@@ -29,7 +29,7 @@ export function makeGanttTasks(n: number, startDay = 0): GanttChartTask[] {
 			name: `任务 ${i + 1}`,
 			start,
 			end,
-			// 进度取三档：100（无进度条）/ 50（有进度条）/ 0
+			// 进度取三档：100（进度矩形填满）/ 50（半宽）/ 0（不画进度矩形）
 			progress: [100, 50, 0][i % 3],
 			completed: i % 3 === 0,
 			filePath: `notes/f${Math.floor(i / 20)}.md`,

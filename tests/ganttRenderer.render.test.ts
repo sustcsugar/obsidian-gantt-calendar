@@ -23,14 +23,29 @@ describe('甘特渲染装置', () => {
 		}
 	});
 
-	it('进行中的任务条挂 6 个图形元素（主条 + 进度 + 左右手柄 + 左右视觉）', () => {
-		// s-t2 的进度是 50，会多一条进度矩形；完成态（100）没有进度条
-		const mounted = mountGantt(makeGanttTasks(2));
+	it('进度填充：0 < progress ≤ 100 都画且盖在主条之上，完成态填满整条，进度 0 不画', () => {
+		// s-t1 进度 100、s-t2 进度 50、s-t3 进度 0。
+		// 旧实现只在 <100 时画进度矩形且先于主条 append，被主条盖住永远看不见（父子关系分支修通）。
+		const mounted = mountGantt(makeGanttTasks(3));
 		try {
-			const inProgress = mounted.container.querySelector('[data-task-bar="s-t2"]');
-			const done = mounted.container.querySelector('[data-task-bar="s-t1"]');
-			expect(inProgress!.children.length).toBe(6);
-			expect(done!.children.length).toBe(5);
+			const done = mounted.container.querySelector('[data-task-bar="s-t1"]')!;
+			const inProgress = mounted.container.querySelector('[data-task-bar="s-t2"]')!;
+			const none = mounted.container.querySelector('[data-task-bar="s-t3"]')!;
+
+			// 主条 + 进度 + 左右手柄 + 左右视觉 = 6；进度 0 没有进度矩形 = 5
+			expect(done.children.length).toBe(6);
+			expect(inProgress.children.length).toBe(6);
+			expect(none.children.length).toBe(5);
+
+			const idx = (group: Element, cls: string) =>
+				Array.from(group.children).findIndex((c) => c.classList.contains(cls));
+			expect(idx(done, 'task-progress')).toBeGreaterThan(idx(done, 'task-bar'));
+			expect(idx(inProgress, 'task-progress')).toBeGreaterThan(idx(inProgress, 'task-bar'));
+
+			const widthOf = (group: Element, cls: string) =>
+				Number(group.querySelector(`.${cls}`)!.getAttribute('width'));
+			expect(widthOf(done, 'task-progress')).toBeCloseTo(widthOf(done, 'task-bar'), 5);
+			expect(widthOf(inProgress, 'task-progress')).toBeCloseTo(widthOf(inProgress, 'task-bar') * 0.5, 5);
 		} finally {
 			mounted.dispose();
 		}
