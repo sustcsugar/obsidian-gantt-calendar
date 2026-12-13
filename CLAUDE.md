@@ -11,7 +11,7 @@ npm run build        # tsc 类型检查 + esbuild 生产打包 + 同步到 examp
 
 构建产物为 `main.js`（单文件 CJS bundle，外部依赖 `obsidian`、`electron`）。
 
-**测试**：`tests/` 与 `src/**/__tests__/` 下共 40 个 Jest 套件，直接 `npx jest` 运行（465 用例）。`npm run bench` 跑两个性能基准（带预算与退出码）。
+**测试**：`tests/` 与 `src/**/__tests__/` 下共 42 个 Jest 套件，直接 `npx jest` 运行（472 用例）。`npm run bench` 跑两个带预算的性能基准；`npm run bench:pipeline` 跑数据链路基准（解析→摄入→取数→排序→建模）。
 
 ## 架构
 
@@ -40,7 +40,7 @@ TaskStore（门面，供视图使用）
 - 任务解析采用四步流水线：`step1` 正则匹配 → `step2` 全局筛选符 → `step3` 格式检测 → `step4` 属性解析
 - 变更检测采用指纹字段级 diff：L3 缓存（`MarkdownFileCache.taskFingerprints`）逐任务比对轻量指纹，未变化的任务不发事件（避免大文件编辑的事件风暴）
 
-**任务身份（2026-12-13 已改造）**：缓存键与同步状态仍用 `路径:行号`（飞书 `obsidianTaskId` 依赖它，不能改格式）；渲染用的稳定身份是内存态 `GCTask.stableId`，由 `src/data-layer/taskIdentity.ts` 在「同文件上下两代任务」之间匹配后沿用（行号+指纹 → 指纹 → 位移校正后的行号），React key 与甘特 ID 优先用它。**不写盘**。剩余：甘特行仍按数组下标摆放，上方插行时整图会重挂并重算坐标（节点复用已实现，见 TODO T31b/T31c）；diff 里的 500 条上限与 O(k²) 二次配对未删。
+**任务身份（2026-12-13 已改造）**：缓存键与同步状态仍用 `路径:行号`（飞书 `obsidianTaskId` 依赖它，不能改格式）；渲染用的稳定身份是内存态 `GCTask.stableId`，由 `src/data-layer/taskIdentity.ts` 在「同文件上下两代任务」之间匹配后沿用（行号+指纹 → 指纹 → 位移校正后的行号），React key 与甘特 ID 优先用它。**不写盘**。剩余：甘特行仍按数组下标摆放，上方插行时整棵 SVG 树会被重挂并重算坐标（节点复用与网格 CSS 化已完成，见 TODO T31b/T31c；真正增量插入见 T33）。diff 的 500 条上限与 O(k²) 二次配对已由 T31d 删除。
 
 ### 同步系统
 

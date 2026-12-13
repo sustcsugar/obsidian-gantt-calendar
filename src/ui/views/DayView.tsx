@@ -9,7 +9,7 @@ import { DayViewConfig } from '../../components/TaskCard';
 import { usePlugin, useApp } from '../pluginContext';
 import { useCalendarStore, selectViewFilter } from '../store/calendarStore';
 import { isPhoneNow, useIsNarrow } from '../utils/platform';
-import { applyStatusFilter, applyTagFilter, applySort } from '../utils/taskFilters';
+import { applyStatusFilter, applyTagFilter } from '../utils/taskFilters';
 import { TaskCard } from '../components/TaskCard';
 import { Icon } from '../components/Icon';
 import { useDropTarget } from '../utils/useDragAndDrop';
@@ -18,7 +18,7 @@ import { updateTaskProperties } from '../../tasks/taskUpdater';
 import { sortTasks } from '../../tasks/taskSorter';
 import { generateVirtualInstances } from '../../tasks/virtualTaskGenerator';
 import { EmbeddedNoteEditor } from '../../views/EmbeddedNoteEditor';
-import { buildDayTimelineModel, getTaskInterval } from './week/timelineModel';
+import { buildDayTimelineModel, getTaskInterval, taskTouchesRange } from './week/timelineModel';
 import { DayTimelineCanvas } from './week/DayTimelineCanvas';
 import { i18n } from '../../i18n/i18n';
 import { Logger } from '../../utils/logger';
@@ -73,7 +73,7 @@ export function DayView(): JSX.Element {
 
 	// ===== 任务数据：视图筛选 + 虚拟周期实例（锚定回退链解析）→ 单日连续画布模型 =====
 	const model = useMemo(() => {
-		const scoped = applySort(applyTagFilter(applyStatusFilter(tasks, filter.status), filter.tag), filter.sort);
+		const scoped = applyTagFilter(applyStatusFilter(tasks, filter.status), filter.tag);
 		const virtualInstances = generateVirtualInstances(
 			scoped,
 			normalized,
@@ -81,7 +81,12 @@ export function DayView(): JSX.Element {
 			undefined,
 			plugin.settings.recurringTaskDisplayLimit ?? 5
 		);
-		const combined = sortTasks([...scoped, ...virtualInstances], filter.sort).filter((t) => !t.cancelled);
+		// 先裁到当日窗口，再排序：全天任务全库排序是可视成本的唯一来源
+		const dayEnd = new Date(normalized);
+		dayEnd.setDate(dayEnd.getDate() + 1);
+		const candidates = [...scoped, ...virtualInstances]
+			.filter((t) => !t.cancelled && taskTouchesRange(t, normalized, dayEnd, startField, endField));
+		const combined = sortTasks(candidates, filter.sort);
 		return buildDayTimelineModel(combined, normalized, startField, endField);
 	}, [tasks, filter, normalized, startField, endField, plugin.settings.recurringTaskDisplayLimit]);
 
@@ -109,13 +114,12 @@ export function DayView(): JSX.Element {
 				const taskToUpdate = { ...task, datePrecision: { ...task.datePrecision, ...precision } };
 				await updateTaskProperties(app, taskToUpdate, updates, plugin.settings.enabledTaskFormats || []);
 				await plugin.taskCache.refreshFile(task.filePath);
-				refreshTasks();
 			} catch (error) {
 				Logger.error('DayView', 'Set all-day failed:', error);
 				new Notice(i18n.t('views.dayView.updateTaskFailed'));
 			}
 		})();
-	}, [dragLookupTasks, normalized, app, plugin, startField, endField, refreshTasks]);
+	}, [dragLookupTasks, normalized, app, plugin, startField, endField]);
 
 	const allDayDropProps = useDropTarget({
 		onDrop: (taskId) => handleAllDayDrop(taskId),

@@ -56,6 +56,14 @@ export default [
 		},
 		rules: {
 			"no-console": "off",
+			// bench 直接操作 jsdom/Node 对象做计数与计时，类型安全规则在这里只会制造噪音
+			"@typescript-eslint/no-unsafe-argument": "off",
+			"@typescript-eslint/no-unsafe-assignment": "off",
+			"@typescript-eslint/no-unsafe-call": "off",
+			"@typescript-eslint/no-unsafe-member-access": "off",
+			"@typescript-eslint/unbound-method": "off",
+			"@typescript-eslint/no-unnecessary-type-assertion": "off",
+			"obsidianmd/no-nodejs-modules": "off",
 			"obsidianmd/rule-custom-message": [
 				"error",
 				{

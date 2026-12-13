@@ -304,7 +304,8 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 				useCalendarStore.getState().notifyTasksUpdated(
 					plugin.taskCache.getAllTasks(), task.filePath
 				);
-				onRefresh?.();
+				// 不再调 onRefresh：上面这次 notify 已经带新数据，回调只会再 bump
+				// updateSeq 让整视图按同一份数据重渲一次（写回后多渲染的主因之一）。
 			} catch (error) {
 				Logger.error('TaskCard', 'Error updating task:', error);
 			}

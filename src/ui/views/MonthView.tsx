@@ -10,14 +10,14 @@ import { MonthViewConfig } from '../../components/TaskCard';
 import { MonthViewClasses, setCssProps } from '../../utils/bem';
 import { usePlugin, useApp } from '../pluginContext';
 import { useCalendarStore, selectViewFilter } from '../store/calendarStore';
-import { applyStatusFilter, applyTagFilter, applySort } from '../utils/taskFilters';
+import { applyStatusFilter, applyTagFilter } from '../utils/taskFilters';
 import { TaskCard } from '../components/TaskCard';
 import { updateTaskProperties } from '../../tasks/taskUpdater';
 import { toISOStringLocal } from '../../dateUtils/timezone';
 import { createMonthWheelStep, shiftMonth, getMonthKey, monthTravelDir } from '../utils/monthWheel';
 import { MOTION, easeOutTransition } from '../motion';
 import { generateVirtualInstances } from '../../tasks/virtualTaskGenerator';
-import { buildMonthTimelineModel, getTaskInterval, clampSingleFieldWrite } from './week/timelineModel';
+import { buildMonthTimelineModel, getTaskInterval, clampSingleFieldWrite, taskTouchesRange } from './week/timelineModel';
 import { sortTasks } from '../../tasks/taskSorter';
 import { i18n } from '../../i18n/i18n';
 import { Logger } from '../../utils/logger';
@@ -106,9 +106,9 @@ export function MonthView(): JSX.Element {
 		return generateMonthCalendar(currentDate.getFullYear(), currentDate.getMonth() + 1, startOnMonday);
 	}, [currentDate, startOnMonday]);
 
-	// 全局筛选
+	// 全局筛选（先不排序：只有与月网格相交的候选才参与排序与建模）
 	const scoped = useMemo(() => (
-		applySort(applyTagFilter(applyStatusFilter(tasks, filter.status), filter.tag), filter.sort)
+		applyTagFilter(applyStatusFilter(tasks, filter.status), filter.tag)
 	), [tasks, filter]);
 
 	// 预生成整月虚拟周期实例（锚定回退链解析）
@@ -131,8 +131,15 @@ export function MonthView(): JSX.Element {
 	// 月视图时间线模型：跨日横跨条 + 格内任务（锚日语义）；横跨条行数受 taskLimit 上限
 	const monthModel = useMemo(() => {
 		if (!monthData) return [];
-		const combined = sortTasks([...scoped, ...virtualInstances], filter.sort).filter((t) => !t.cancelled);
-		return buildMonthTimelineModel(combined, monthData.weeks, startField, endField, taskLimit);
+		const firstDay = new Date(monthData.days[0].date);
+		firstDay.setHours(0, 0, 0, 0);
+		const lastDay = new Date(monthData.days[monthData.days.length - 1].date);
+		lastDay.setHours(0, 0, 0, 0);
+		const rangeEnd = new Date(lastDay);
+		rangeEnd.setDate(rangeEnd.getDate() + 1);
+		const candidates = [...scoped, ...virtualInstances]
+			.filter((t) => !t.cancelled && taskTouchesRange(t, firstDay, rangeEnd, startField, endField));
+		return buildMonthTimelineModel(sortTasks(candidates, filter.sort), monthData.weeks, startField, endField, taskLimit);
 	}, [scoped, virtualInstances, monthData, filter.sort, startField, endField, taskLimit]);
 
 	// 任务全集（拖放源查找）
@@ -189,12 +196,11 @@ export function MonthView(): JSX.Element {
 			const taskToUpdate = { ...sourceTask, datePrecision: { ...sourceTask.datePrecision, ...precision } };
 			await updateTaskProperties(app, taskToUpdate, updates, enabledFormats);
 			await plugin.taskCache.refreshFile(sourceTask.filePath);
-			refreshTasks();
 		} catch (error) {
 			Logger.error('MonthView', 'Error updating task date:', error);
 			new Notice(i18n.t('views.dayView.updateDateFailed'));
 		}
-	}, [app, startField, endField, enabledFormats, dragLookupTasks, plugin, refreshTasks]);
+	}, [app, startField, endField, enabledFormats, dragLookupTasks, plugin]);
 
 	if (!monthData) {
 		return <div ref={viewRef} className="gc-view gc-view--month" />;

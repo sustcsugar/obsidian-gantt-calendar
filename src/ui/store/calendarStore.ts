@@ -16,6 +16,22 @@ export type ViewScope = 'year' | 'month' | 'week' | 'day' | 'task' | 'gantt' | '
 
 export type GanttScrollAction = 'left' | 'today' | 'right';
 
+/**
+ * 判断两次任务集是否没有实质变化。
+ *
+ * 仓库 `getAllTasks()` 每次缓存未命中都会 `Array.from(map.values())` 新建数组，
+ * 但元素仍是同一批任务对象。只比引用会漏掉"数组新、内容同"的情况，
+ * 进而让视图白跑一轮过滤/排序/模型构建；这里逐项比对对象引用（O(N) 指针比较）。
+ */
+function sameTaskList(next: GCTask[], prev: GCTask[]): boolean {
+	if (next === prev) return true;
+	if (next.length !== prev.length) return false;
+	for (let i = 0; i < next.length; i++) {
+		if (next[i] !== prev[i]) return false;
+	}
+	return true;
+}
+
 export interface ViewFilterState {
 	status: StatusFilterState;
 	tag: TagFilterState;
@@ -143,6 +159,9 @@ export const useCalendarStore = create<CalendarStoreState>((set) => ({
 			// 同一次 TaskStore 防抖冲刷会被主视图和侧栏两个订阅者各转发一次，
 			// 第二次传入的数组引用相同（L1 缓存）——直接跳过，
 			// 避免 updateSeq 重复自增引发二次重渲染
+			// 同引用必然无变化（不论路径）；不同引用但逐项同一对象时
+			// 也只是仓库新包了一层数组（Array.from），内容并未变化，同样跳过。
+			if (sameTaskList(tasks, s.tasks)) return s;
 			if (tasks === s.tasks && filePath === s.changedFilePath) return s;
 			// 任务集刷新时同步剔除失效标签（幽灵标签隐形筛选的根治）
 			return {
@@ -198,4 +217,3 @@ export const useCalendarStore = create<CalendarStoreState>((set) => ({
  */
 export const selectViewFilter = (state: CalendarStoreState, scope: ViewScope): ViewFilterState =>
 	state.viewFilters[scope] || defaultFilter();
-

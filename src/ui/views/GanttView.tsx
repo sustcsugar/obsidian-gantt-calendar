@@ -37,7 +37,6 @@ export function GanttView(): JSX.Element {
 	const tasks = useCalendarStore((s) => s.tasks);
 	const filter = useCalendarStore((s) => selectViewFilter(s, 'gantt'));
 	const ganttScroll = useCalendarStore((s) => s.ganttScroll);
-	const refreshTasks = useCalendarStore((s) => s.refreshTasks);
 
 	const startField = plugin.settings.ganttStartField;
 	const endField = plugin.settings.ganttEndField;
@@ -112,22 +111,28 @@ export function GanttView(): JSX.Element {
 				endFieldRef.current,
 				tasksRef.current
 			);
-			refreshTasks();
+			// 只 bump updateSeq 会让甘特先按旧数据重绘、等 50+75ms 事件回流再跳一次；
+			// 直接刷新该文件缓存，一次通知拿到新数据（与其它视图写回路径对齐）。
+			if (ganttTask.filePath) {
+				await plugin.taskCache.refreshFile(ganttTask.filePath);
+			}
 		} catch (error) {
 			Logger.error('GanttView', 'Error handling date change:', error);
 		}
-	}, [refreshTasks]);
+	}, [plugin]);
 
 	const handleProgressChange = useCallback(async (ganttTask: GanttChartTask, progress: number) => {
 		const updateHandler = updateHandlerRef.current;
 		if (!updateHandler) return;
 		try {
 			await updateHandler.handleProgressChange(ganttTask, progress, tasksRef.current);
-			refreshTasks();
+			if (ganttTask.filePath) {
+				await plugin.taskCache.refreshFile(ganttTask.filePath);
+			}
 		} catch (error) {
 			Logger.error('GanttView', 'Error handling progress change:', error);
 		}
-	}, [refreshTasks]);
+	}, [plugin]);
 
 	const config = useMemo<GanttChartConfig>(() => ({
 		...GANTT_CONFIG,

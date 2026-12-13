@@ -181,14 +181,13 @@ export function WeekTimelineGrid({
 			await updateTaskProperties(app, taskToUpdate, updates, enabledFormats);
 			// 立即刷新指定文件缓存（跳过文件事件防抖），再通知视图
 			await plugin.taskCache.refreshFile(task.filePath);
-			refreshTasks();
 			return true;
 		} catch (error) {
 			Logger.error('WeekTimelineGrid', 'Task update failed:', error);
 			new Notice(i18n.t(errorKey));
 			return false;
 		}
-	}, [app, plugin, enabledFormats, refreshTasks, tooltip]);
+	}, [app, plugin, enabledFormats, tooltip]);
 
 	// ===== resize 提交：点任务升级为区间任务 =====
 	const commitResize = useCallback((

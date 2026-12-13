@@ -274,6 +274,49 @@ export function getTaskInterval(
 	return null;
 }
 
+/**
+ * 任务是否可能落入 [rangeStart, rangeEndExclusive) 这个可见窗口。
+ *
+ * 视图目前对"全库"先排序再建模型：几千条任务里只有几百条与当前周/月相关，
+ * 排序与建模都在为不可见的任务付钱。判定与三个模型构建器的纳入条件对齐
+ * （区间/点按半开区间求交；双字段 day 精度按整天区间求交；单字段按锚定日命中），
+ * 用于在排序之前把候选集裁到窗口内。
+ */
+export function taskTouchesRange(
+	task: GCTask,
+	rangeStart: Date,
+	rangeEndExclusive: Date,
+	startField: DateFieldType,
+	endField: DateFieldType,
+): boolean {
+	const start = rangeStart.getTime();
+	const end = rangeEndExclusive.getTime();
+
+	const interval = getTaskInterval(task, startField, endField);
+	if (interval) {
+		return interval.end.getTime() > start && interval.start.getTime() < end;
+	}
+
+	// 双字段 day 精度：整天区间与窗口求交（结束日当天仍覆盖）
+	const startVal = getTaskDateField(task, startField);
+	const endVal = getTaskDateField(task, endField);
+	if (startVal && endVal) {
+		const s = dayStart(startVal);
+		const e = dayStart(endVal);
+		if (e.getTime() >= s.getTime()) {
+			const eExclusive = nextDayStart(e);
+			return eExclusive.getTime() > start && s.getTime() < end;
+		}
+	}
+
+	// 单字段（或倒置数据）：锚定字段命中窗口内某天
+	const anchorField = resolveAnchorDateField(task);
+	const dateVal = anchorField ? getTaskDateField(task, anchorField) : undefined;
+	if (!dateVal || isNaN(dateVal.getTime())) return false;
+	const day = dayStart(dateVal).getTime();
+	return day >= start && day < end;
+}
+
 // ===== 周内分段 =====
 
 /**

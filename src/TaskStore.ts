@@ -335,7 +335,10 @@ export class TaskStore {
 		await (this.markdownSource as unknown as { processFileModification: (p: string) => Promise<void> }).processFileModification(filePath);
 		// 立即通知视图（跳过 75ms 防抖），确保返回最新数据
 		this.invalidateCache();
-		this.notifyListeners();
+		// 必须带 filePath：zustand 侧用 (数组引用, filePath) 去重，
+		// 写成 notifyListeners() 时 filePath 恒为 undefined，后续
+		// notifyTasksUpdated(tasks, path) 永远无法命中，一次写回会多渲染 1~2 轮。
+		this.notifyListeners(filePath);
 	}
 
 	/**
@@ -433,4 +436,3 @@ export class TaskStore {
 		}
 	}
 }
-

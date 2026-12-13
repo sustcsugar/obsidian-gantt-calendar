@@ -16,6 +16,9 @@
 
 ## ✅ 已完成（按日期倒序）
 
+### 2026-12-14
+- [x] 性能改造合并进主检出（来源分支 `perf/100x-data-pipeline`，worktree 已可清理）：① 甘特增量沿用主检出 T31b 的实现（id→行/条索引 + 节点复用 + 行号索引），**分支版同名实现弃用**；② 周/日/月视图先按可见窗口裁剪再排序建模（新增 `taskTouchesRange`），10k 任务 10.01ms → 1.43ms，等价性由 `tests/timelineWindowPrefilter.test.ts` 3 例锁定；③ 写回链收敛：`refreshFile` 通知带 `filePath`（此前恒为 `undefined`，去重永不命中）、store 去重增加"逐项同对象"兜底、删除写回后多余的 `refreshTasks()`、甘特写回改走 `refreshFile`、`TaskCard` 勾选后不再空转刷新；④ 侧栏面板懒挂载。新增 `tests/bench/pipeline.bench.ts` 与 `npm run bench:pipeline`；文档 `docs/perf-100x-2026-12-13.md`、`docs/review-data-pipeline-2026-12-13.md`。验证：tsc 0 error、eslint 0 error/4 warning、472 用例全过、`npm run build` 通过。
+
 ### 2026-12-13
 - [x] 全量审查（架构/性能/UI·UX/工程治理）：产出 `docs/report-full-review-2026-12-13.md`，含 5 个并行子审查的取证结论。实测口径：`tsc` 0 error、`eslint` 0 error/4 warning、441 用例全过、覆盖率行 29.6%（44 个文件从未加载）、产物 937,796B / gzip 266,401B；排序基准 `localeCompare` 92.16ms vs 提升 Collator 2.96ms（2000 条）。新发现 3 个 TODO 未记录的缺陷：① 行号漂移重配后缓存键与 `lineNumber` 分叉 → 重复任务（P0）② 状态符号解析/写入不对齐 → `[X]`/自定义符号被静默改写（P0）③ `feishu-sync/syncDirection` 设置引擎不读、`mergeFields` 死代码（P0/P1）。同步修正 `CLAUDE.md` 的用例数（270 → 441）。
 
@@ -108,6 +111,7 @@
 - [x] T31d 身份改造验收（2026-12-13）：新增 `tests/incrementalMatchesRescan.prop.test.ts`——4 个固定种子 × 24 步随机编辑（插行/删行/改内容/换序），**每一步**都比对「增量维护的仓库」与「全新数据源重扫」的任务集；顺带把 diff 的二次匹配从 O(k²) filter/findIndex 改成 Map 索引 O(k)，并删掉 500 条静默上限
 - [ ] 方案 B（显式 GUID 写回文件）已否决于 2026-12-13：会改写用户笔记、回滚成本高，且 A 已覆盖实际痛点
 - [x] T32 甘特渲染装置（2026-12-13）：`tests/harness/{obsidianDom,ganttHarness}.ts` 在 jsdom 里挂载 `svgGanttRenderer`，可统计节点/行/条/监听器/全文档查询/渲染耗时；`tests/ganttRenderer.render.test.ts` 5 例锁定行为。实测（jsdom，非浏览器）：节点 ≈18.6/任务、监听器 ≈9/任务（2000 行推算 ≈3.7 万节点 / ≈1.8 万监听器），全量渲染 300 行 103ms；**单条任务改动的增量更新做 3N 次全文档查询**，300 行 876ms、600 行 4043ms（jsdom 绝对值为上界，倍率是真实信号）
+- [ ] T33 P1 甘特真正增量插入：把行/条创建抽成节点工厂，插入时 `insertBefore` 只挂新节点、只重排下方行（不清空整棵 SVG）；补渲染层性质测试「增量 DOM == 全量重建」。证据与验收见 `docs/plans/2026-12-13-gantt-incremental-insertion-spec.md` 与 `docs/issues/L-012` → L-012
 - [ ] T25 P1 可达性三件套：roving tabindex（年/月）、任务卡可聚焦、Modal 换原生 `<dialog>`
 - [ ] T26 P1 对比度整改：标签药丸改墨色档、甘特条改双编码（WCAG 实测 1.79–3.50）
 - [ ] T27 P1 图标收口：`PRIORITY_ICONS` → Lucide 映射，卡片/菜单/甘特共用

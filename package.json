@@ -13,7 +13,8 @@
 		"version": "node version-bump.mjs && git add manifest.json versions.json",
 		"bench": "npm run bench:model && npm run bench:sorter",
 		"bench:model": "esbuild tests/bench/timelineModel.bench.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/timeline-bench.cjs --external:obsidian --log-level=error && node node_modules/.cache/timeline-bench.cjs",
-		"bench:sorter": "esbuild tests/bench/taskSorter.bench.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/sorter-bench.cjs --external:obsidian --log-level=error && node node_modules/.cache/sorter-bench.cjs"
+		"bench:sorter": "esbuild tests/bench/taskSorter.bench.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/sorter-bench.cjs --external:obsidian --log-level=error && node node_modules/.cache/sorter-bench.cjs",
+		"bench:pipeline": "esbuild tests/bench/pipeline.bench.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/pipeline-bench.cjs --alias:obsidian=./tests/bench/obsidianStub.ts --log-level=error && node node_modules/.cache/pipeline-bench.cjs"
 	},
 	"keywords": [],
 	"author": "",

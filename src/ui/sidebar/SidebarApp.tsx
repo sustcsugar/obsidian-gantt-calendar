@@ -11,15 +11,20 @@ type SidebarTab = 'taskList' | 'dailyTimeline';
 
 /**
  * 侧边栏 React 外壳：Tab 切换 + 内容区
- * 两个面板同时挂载，通过 display 显隐切换（保留各面板内部状态）
+ * 面板懒挂载（首次进入后保活），通过 display 显隐切换（保留各面板内部状态）
  */
 export function SidebarApp(): JSX.Element {
 	const [tab, setTab] = useState<SidebarTab>('dailyTimeline');
+	// 懒挂载 + 首次进入后保活：未打开过的面板不参与渲染与派生计算，
+	// 已打开过的保留内部状态（滚动位置/筛选项）。
+	// 常驻挂载时隐藏面板每次任务刷新仍会全量 filter+sort+建模型（实测 ~2.6ms/次）。
+	const [mountedTabs, setMountedTabs] = useState<Set<SidebarTab>>(() => new Set(['dailyTimeline']));
 	const tasksReady = useCalendarStore((s) => s.tasksReady);
 
 	const switchTab = (next: SidebarTab) => {
 		if (tab === next) return;
 		setTab(next);
+		setMountedTabs((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
 	};
 
 	return (
@@ -49,12 +54,16 @@ export function SidebarApp(): JSX.Element {
 			<div className={SidebarClasses.elements.content}>
 				{tasksReady ? (
 					<>
-						<div style={{ display: tab === 'taskList' ? undefined : 'none' }}>
-							<TaskListPanel />
-						</div>
-						<div style={{ display: tab === 'dailyTimeline' ? undefined : 'none' }}>
-							<DailyTimelinePanel />
-						</div>
+						{mountedTabs.has('taskList') && (
+							<div style={{ display: tab === 'taskList' ? undefined : 'none' }}>
+								<TaskListPanel />
+							</div>
+						)}
+						{mountedTabs.has('dailyTimeline') && (
+							<div style={{ display: tab === 'dailyTimeline' ? undefined : 'none' }}>
+								<DailyTimelinePanel />
+							</div>
+						)}
 					</>
 				) : (
 					<CalendarSkeleton />
