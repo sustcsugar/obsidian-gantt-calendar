@@ -35,16 +35,21 @@ export interface GridRenderOptions {
 }
 
 /**
- * 渲染网格（垂直线 + 行背景 + 水平线）
- * 返回行背景元素数组，供后续拖拽高亮使用
+ * 渲染网格（只画垂直时间线）
+ *
+ * 行底纹（斑马纹）与行分隔线交给 CSS：过去每行一个 rect、每行一条 line，
+ * 2000 行就是 4000 个元素，插入一行还要全部重建（实测占一次插入分配量的 95%）。
+ * 现在用 repeating-linear-gradient 画在 svg 背景上，行高通过 CSS 变量传入。
  */
 export function renderGrid(
 	ns: string,
-	opts: GridRenderOptions,
-	rowBgStorage: SVGRectElement[]
+	opts: GridRenderOptions
 ): void {
-	const { svg, totalUnits, granularity, columnWidth, rowHeight, tasksLength, width, height } = opts;
+	const { svg, totalUnits, granularity, columnWidth, rowHeight, height } = opts;
 	if (!svg) return;
+
+	// 行高驱动 CSS 底纹；改行高时这里同步
+	svg.style.setProperty('--gc-gantt-row-h', `${rowHeight}px`);
 
 	const gridGroup = activeDocument.createElementNS(ns, 'g');
 	addSvgClass(gridGroup, GanttClasses.elements.grid);
@@ -60,35 +65,6 @@ export function renderGrid(
 		line.setAttribute('stroke', 'var(--background-modifier-border)');
 		line.setAttribute('stroke-width', '0.5');
 		line.setAttribute('stroke-dasharray', isMajorGridLine(i, granularity) ? 'none' : '2 2');
-		gridGroup.appendChild(line);
-	}
-
-	// 行背景（斑马纹）
-	for (let i = 0; i < tasksLength; i++) {
-		const y = i * rowHeight;
-		const rowBg = activeDocument.createElementNS(ns, 'rect') as SVGRectElement;
-		rowBg.setAttribute('x', '0');
-		rowBg.setAttribute('y', String(y));
-		rowBg.setAttribute('width', String(width));
-		rowBg.setAttribute('height', String(rowHeight));
-		rowBg.setAttribute('data-row-index', String(i));
-		addSvgClass(rowBg, GanttClasses.elements.rowBg);
-		rowBg.setAttribute('fill', i % 2 === 0 ? 'var(--background-secondary)' : 'transparent');
-		if (i % 2 === 0) rowBg.setAttribute('opacity', '0.3');
-		gridGroup.appendChild(rowBg);
-		rowBgStorage.push(rowBg);
-	}
-
-	// 水平线（任务行分隔）
-	for (let i = 0; i <= tasksLength; i++) {
-		const y = i * rowHeight;
-		const line = activeDocument.createElementNS(ns, 'line');
-		line.setAttribute('x1', '0');
-		line.setAttribute('y1', String(y));
-		line.setAttribute('x2', String(width));
-		line.setAttribute('y2', String(y));
-		line.setAttribute('stroke', 'var(--background-modifier-border)');
-		line.setAttribute('stroke-width', '0.5');
 		gridGroup.appendChild(line);
 	}
 

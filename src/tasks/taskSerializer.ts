@@ -186,6 +186,21 @@ export function serializeTask(
 			checkboxSymbol = 'x';
 		}
 	}
+
+	// 无法映射到任何状态的原始符号（如用户自定义的 `[a]`）原样写回。
+	// 解析端只认内置/已配置符号，其余会回落成 todo；若不保留原文，
+	// 任意属性编辑都会把它抹平成 `[ ]`，等于静默删掉用户的自定义状态。
+	// 已知符号按小写比较：`[X]` 属于已知状态（大小写不敏感解析），
+	// 应归一成配置的符号，而不是把大写形式原样保留下来。
+	// 显式改状态时（updates.status 有值）以新状态为准，不沿用旧符号。
+	const knownSymbols = new Set(taskStatuses.map(s => s.symbol.toLowerCase()));
+	if (updates.status === undefined
+		&& task.checkboxSymbol
+		&& task.checkboxSymbol.trim() !== ''
+		&& !knownSymbols.has(task.checkboxSymbol.toLowerCase())) {
+		checkboxSymbol = task.checkboxSymbol;
+	}
+
 	parts.push(`[${checkboxSymbol}]`);
 
 	// 全局过滤器

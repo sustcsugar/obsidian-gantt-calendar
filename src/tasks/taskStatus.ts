@@ -459,7 +459,10 @@ export function parseStatusFromCheckbox(
     checkboxStatus: string,
     statuses: TaskStatus[] = ALL_BUILTIN_STATUSES
 ): string {
-    const status = statuses.find(s => s.symbol === checkboxStatus);
+    // 大小写不敏感：`[X]` 是模板与其他插件最常见的写法。严格相等会把它当成
+    // 未知符号回落成 todo，之后任意属性编辑都会把已完成任务写成 `[ ]`。
+    const status = statuses.find(s => s.symbol === checkboxStatus)
+        || statuses.find(s => s.symbol.toLowerCase() === checkboxStatus.toLowerCase());
     return status?.key || 'todo';
 }
 

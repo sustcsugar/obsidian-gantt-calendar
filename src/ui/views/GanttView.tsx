@@ -171,7 +171,12 @@ export function GanttView(): JSX.Element {
 
 	useEffect(() => {
 		if (!hasTasks) return;
-		buildEngine();
+		try {
+			buildEngine();
+		} catch (error) {
+			Logger.error('GanttView', 'Error building gantt engine:', error);
+			setErrorMsg((error as Error).message);
+		}
 		return () => destroyEngine();
 	}, [hasTasks, startField, endField, buildEngine, destroyEngine]);
 
@@ -181,14 +186,18 @@ export function GanttView(): JSX.Element {
 		const sig = tasksSignature(ganttTasks);
 		if (sig === syncedSigRef.current) return;
 		syncedSigRef.current = sig;
-		const oldTasks = lastGanttRef.current;
 		lastGanttRef.current = ganttTasks;
-		if (shouldFullRefresh(oldTasks, ganttTasks)) {
-			destroyEngine();
-			buildEngine();
-			return;
+		// 行序变化不再销毁重建：渲染器按任务 ID 复用行/条节点，只改坐标。
+		// 真正需要重算网格的情况（任务落到渲染范围之外）由 updateTasks 内部升级为全量重绘。
+		//
+		// 兜底：渲染器是命令式代码，抛出的异常会穿过 React effect 把整棵视图树卸载
+		// （用户看到的就是整窗白屏）。这里把异常收在甘特视图内部，显示错误而不是拖垮应用。
+		try {
+			engine.updateTasks(ganttTasks);
+		} catch (error) {
+			Logger.error('GanttView', 'Error updating gantt:', error);
+			setErrorMsg((error as Error).message);
 		}
-		engine.updateTasks(ganttTasks);
 	}, [ganttTasks, hasTasks, startField, endField, buildEngine, destroyEngine]);
 
 	useEffect(() => {
@@ -248,18 +257,4 @@ export function GanttView(): JSX.Element {
 
 function tasksSignature(tasks: GanttChartTask[]): string {
 	return tasks.map((t) => `${t.id}|${t.start}|${t.end}|${t.leadStart || ''}|${t.progress}|${t.completed}|${t.name}|${t.custom_class || ''}`).join('\u0001');
-}
-
-/**
- * Full engine rebuild is only needed when the row ORDER changes: bars are
- * positioned by row index, so an insert in the middle shifts every row below.
- * Appending or removing at the tail keeps the prefix sequence intact and can
- * be handled incrementally by the renderer (with stable task ids).
- */
-function shouldFullRefresh(oldTasks: GanttChartTask[], newTasks: GanttChartTask[]): boolean {
-	const commonLength = Math.min(oldTasks.length, newTasks.length);
-	for (let i = 0; i < commonLength; i++) {
-		if (oldTasks[i].id !== newTasks[i].id) return true;
-	}
-	return false;
 }

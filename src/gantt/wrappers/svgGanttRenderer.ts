@@ -91,11 +91,25 @@ export class SvgGanttRenderer {
 	private resizeMoveHandler: ((e: MouseEvent) => void) | null = null;
 	private resizeEndHandler: ((e: MouseEvent) => void) | null = null;
 
-	// 行背景元素引用（用于鼠标悬停高亮）
-	private rowBgElements = {
-		taskList: [] as SVGRectElement[],
-		gantt: [] as SVGRectElement[],
+	/**
+	 * 行悬停高亮带：每个区域只保留一条矩形，悬停时移动它。
+	 * 旧实现给每一行都建一个背景 rect 再改 fill，2000 行就是 2000 个元素 + 逐行改色；
+	 * 现在斑马纹交给 CSS 底纹，高亮只动一条。
+	 */
+	private rowHighlight = {
+		taskList: null as SVGRectElement | null,
+		gantt: null as SVGRectElement | null,
 	};
+	/**
+	 * 增量更新的定位索引：任务 ID → 行元素 / 条元素，以及 ID → 行号。
+	 *
+	 * 旧实现每次刷新对**每个任务**做一次 `querySelector('[data-task-row=…]')`，
+	 * 2000 行时单次编辑约 6000 次全文档查询（实测 3N+8，见 tests/harness）。
+	 * 改成渲染时顺手登记、更新时直接查表。
+	 */
+	private rowElements = new Map<string, SVGGElement>();
+	private barElements = new Map<string, SVGGElement>();
+	private rowIndexById = new Map<string, number>();
 	private currentHighlightRow = -1;
 
 	// 事件回调
@@ -182,6 +196,8 @@ export class SvgGanttRenderer {
 	updateTasks(newTasks: GanttChartTask[]): void {
 		const oldTasks = this.tasks;
 		this.tasks = newTasks;
+		// 行号索引每轮重建一次（O(N) 次字符串映射），换取后续 O(1) 定位
+		this.rowIndexById = new Map(newTasks.map((t, index) => [t.id, index]));
 
 		// 构建任务ID映射
 		const oldTaskMap = new Map(oldTasks.map(t => [t.id, t]));
@@ -260,6 +276,9 @@ export class SvgGanttRenderer {
 			this.dragController?.destroy();
 			this.taskDragState.isDragging = false;
 		}
+		// 行号索引与本次渲染的任务顺序对齐（复用节点时坐标按新行号算）
+		this.rowIndexById = new Map(this.tasks.map((t, index) => [t.id, index]));
+
 		// Preserve scroll across full re-renders (config change / bulk task change).
 		// First render starts at 0 and GanttView then explicitly scrolls to today.
 		const savedScrollLeft = this.ganttContainer?.scrollLeft ?? 0;
@@ -267,6 +286,8 @@ export class SvgGanttRenderer {
 
 		// 清空容器
 		this.container.empty();
+		this.rowElements.clear();
+		this.barElements.clear();
 
 		// 计算日期范围
 		const { minDate, totalUnits, granularity } = this.calculateDateRange();
@@ -579,131 +600,69 @@ export class SvgGanttRenderer {
 		this.isResizing = false;
 	}
 
+	/** 创建一条横跨整行的悬停高亮带（默认隐藏、不吃事件、绘制在内容之下） */
+	private createRowHighlightBand(svg: SVGSVGElement, width: number): SVGRectElement {
+		const ns = 'http://www.w3.org/2000/svg';
+		const band = activeDocument.createElementNS(ns, 'rect');
+		band.setAttribute('x', '0');
+		band.setAttribute('y', '0');
+		band.setAttribute('width', String(width));
+		band.setAttribute('height', String(this.rowHeight));
+		band.setAttribute('pointer-events', 'none');
+		setCssProps(band as unknown as HTMLElement, { display: 'none' });
+		addSvgClass(band, GanttClasses.elements.rowHighlight);
+		// 插在第一个内容节点之前，保证高亮在行的下方（不遮文字）
+		svg.insertBefore(band, svg.children[1] ?? null);
+		return band;
+	}
+
 	/**
 	 * 设置行悬停高亮
-	 * 监听任务列表和甘特图区域的鼠标移动，高亮对应的行
+	 *
+	 * 旧实现给每行建一个背景 rect、悬停时改两条 rect 的 fill/class，
+	 * 行数一多不仅要维护 N 个元素，插入行还得逐个纠正。
+	 * 现在斑马纹由 CSS 底纹绘制，高亮是一条可移动的矩形：只需改 y。
 	 */
 	private setupRowHighlight(): void {
 		if (!this.taskListContainer || !this.ganttContainer) return;
 
-		// 更新行高亮的辅助方法
-		const updateHighlight = (rowIndex: number) => {
-			// 如果行索引超出范围或没有变化，直接返回
-			if (rowIndex < 0 || rowIndex >= this.tasks.length || rowIndex === this.currentHighlightRow) {
-				return;
-			}
+		const setBand = (band: SVGRectElement | null, rowIndex: number): void => {
+			if (!band) return;
+			band.setAttribute('y', String(rowIndex * this.rowHeight));
+		};
 
-			// 清除之前的高亮
-			if (this.currentHighlightRow >= 0) {
-				const oldTaskListRow = this.rowBgElements.taskList[this.currentHighlightRow];
-				const oldGanttRow = this.rowBgElements.gantt[this.currentHighlightRow];
-				if (oldTaskListRow) {
-					addSvgClass(oldTaskListRow, GanttClasses.elements.rowBg);
-					const classes = oldTaskListRow.getAttribute('class')?.split(' ') || [];
-					const newClasses = classes.filter(c => c !== GanttClasses.elements.rowHighlight);
-					oldTaskListRow.setAttribute('class', newClasses.join(' '));
-					// 恢复原始背景
-					if (this.currentHighlightRow % 2 === 0) {
-						oldTaskListRow.setAttribute('fill', 'var(--background-secondary)');
-						oldTaskListRow.setAttribute('opacity', '0.3');
-					} else {
-						oldTaskListRow.setAttribute('fill', 'transparent');
-					}
-				}
-				if (oldGanttRow) {
-					addSvgClass(oldGanttRow, GanttClasses.elements.rowBg);
-					const classes = oldGanttRow.getAttribute('class')?.split(' ') || [];
-					const newClasses = classes.filter(c => c !== GanttClasses.elements.rowHighlight);
-					oldGanttRow.setAttribute('class', newClasses.join(' '));
-					// 恢复原始背景
-					if (this.currentHighlightRow % 2 === 0) {
-						oldGanttRow.setAttribute('fill', 'var(--background-secondary)');
-						oldGanttRow.setAttribute('opacity', '0.3');
-					} else {
-						oldGanttRow.setAttribute('fill', 'transparent');
-					}
-				}
-			}
-
-			// 添加新的高亮
-			const newTaskListRow = this.rowBgElements.taskList[rowIndex];
-			const newGanttRow = this.rowBgElements.gantt[rowIndex];
-			if (newTaskListRow) {
-				const classes = newTaskListRow.getAttribute('class')?.split(' ') || [];
-				const newClasses = classes.filter(c => c !== GanttClasses.elements.rowBg);
-				newClasses.push(GanttClasses.elements.rowHighlight);
-				newTaskListRow.setAttribute('class', newClasses.join(' '));
-			}
-			if (newGanttRow) {
-				const classes = newGanttRow.getAttribute('class')?.split(' ') || [];
-				const newClasses = classes.filter(c => c !== GanttClasses.elements.rowBg);
-				newClasses.push(GanttClasses.elements.rowHighlight);
-				newGanttRow.setAttribute('class', newClasses.join(' '));
-			}
-
+		const updateHighlight = (rowIndex: number): void => {
+			if (rowIndex < 0 || rowIndex >= this.tasks.length || rowIndex === this.currentHighlightRow) return;
 			this.currentHighlightRow = rowIndex;
-		};
-
-		// 清除高亮的辅助方法
-		const clearHighlight = () => {
-			if (this.currentHighlightRow >= 0) {
-				const oldTaskListRow = this.rowBgElements.taskList[this.currentHighlightRow];
-				const oldGanttRow = this.rowBgElements.gantt[this.currentHighlightRow];
-				if (oldTaskListRow) {
-					addSvgClass(oldTaskListRow, GanttClasses.elements.rowBg);
-					const classes = oldTaskListRow.getAttribute('class')?.split(' ') || [];
-					const newClasses = classes.filter(c => c !== GanttClasses.elements.rowHighlight);
-					oldTaskListRow.setAttribute('class', newClasses.join(' '));
-					// 恢复原始背景
-					if (this.currentHighlightRow % 2 === 0) {
-						oldTaskListRow.setAttribute('fill', 'var(--background-secondary)');
-						oldTaskListRow.setAttribute('opacity', '0.3');
-					} else {
-						oldTaskListRow.setAttribute('fill', 'transparent');
-					}
-				}
-				if (oldGanttRow) {
-					addSvgClass(oldGanttRow, GanttClasses.elements.rowBg);
-					const classes = oldGanttRow.getAttribute('class')?.split(' ') || [];
-					const newClasses = classes.filter(c => c !== GanttClasses.elements.rowHighlight);
-					oldGanttRow.setAttribute('class', newClasses.join(' '));
-					// 恢复原始背景
-					if (this.currentHighlightRow % 2 === 0) {
-						oldGanttRow.setAttribute('fill', 'var(--background-secondary)');
-						oldGanttRow.setAttribute('opacity', '0.3');
-					} else {
-						oldGanttRow.setAttribute('fill', 'transparent');
-					}
-				}
-				this.currentHighlightRow = -1;
+			for (const band of [this.rowHighlight.taskList, this.rowHighlight.gantt]) {
+				if (!band) continue;
+				setBand(band, rowIndex);
+				setCssProps(band as unknown as HTMLElement, { display: 'block' });
 			}
 		};
 
-		// 监听任务列表容器的鼠标移动
+		const clearHighlight = (): void => {
+			if (this.currentHighlightRow < 0) return;
+			this.currentHighlightRow = -1;
+			for (const band of [this.rowHighlight.taskList, this.rowHighlight.gantt]) {
+				if (!band) continue;
+				setCssProps(band as unknown as HTMLElement, { display: 'none' });
+			}
+		};
+
 		this.taskListContainer.addEventListener('mousemove', (e) => {
 			const rect = this.taskListContainer!.getBoundingClientRect();
 			const offsetY = e.clientY - rect.top + this.taskListContainer!.scrollTop;
-			const rowIndex = Math.floor(offsetY / this.rowHeight);
-			updateHighlight(rowIndex);
+			updateHighlight(Math.floor(offsetY / this.rowHeight));
 		});
+		this.taskListContainer.addEventListener('mouseleave', clearHighlight);
 
-		// 监听任务列表容器的鼠标离开
-		this.taskListContainer.addEventListener('mouseleave', () => {
-			clearHighlight();
-		});
-
-		// 监听甘特图容器的鼠标移动
 		this.ganttContainer.addEventListener('mousemove', (e) => {
 			const rect = this.ganttContainer!.getBoundingClientRect();
 			const offsetY = e.clientY - rect.top + this.ganttContainer!.scrollTop;
-			const rowIndex = Math.floor(offsetY / this.rowHeight);
-			updateHighlight(rowIndex);
+			updateHighlight(Math.floor(offsetY / this.rowHeight));
 		});
-
-		// 监听甘特图容器的鼠标离开
-		this.ganttContainer.addEventListener('mouseleave', () => {
-			clearHighlight();
-		});
+		this.ganttContainer.addEventListener('mouseleave', clearHighlight);
 	}
 
 	/**
@@ -790,48 +749,42 @@ export class SvgGanttRenderer {
 		// 使用足够大的宽度来显示完整任务描述
 		const contentWidth = 2000;
 
-		// 清空行背景元素数组
-		this.rowBgElements.taskList = [];
+		// 结构变化时复用同 ID 的旧行：监听器与 foreignObject 内的 HTML 都保留，
+		// 只把整行搬到新行号对应的位置（比重建整行便宜一个量级）
+		const reuse = new Map(this.rowElements);
+		this.rowElements.clear();
 
-		// 背景 - 只需要任务区域的高度
-		const bg = activeDocument.createElementNS(ns, 'rect');
-		bg.setAttribute('x', '0');
-		bg.setAttribute('y', '0');
-		bg.setAttribute('width', String(contentWidth + numberWidth));
-		bg.setAttribute('height', String(this.tasks.length * this.rowHeight));
-		bg.setAttribute('fill', 'var(--background-primary)');
-		svg.appendChild(bg);
+		// 底色与底纹都由 svg 的 CSS 背景提供（见 gantt.css），这里不再铺不透明矩形，
+		// 否则会盖住底纹，行分隔线也就看不见了
+
+		// 行悬停高亮带（整块只有一条，悬停时移动）
+		this.rowHighlight.taskList = this.createRowHighlightBand(svg, contentWidth + numberWidth);
 
 		// 绘制任务名称
 		this.tasks.forEach((task, index) => {
 			const y = index * this.rowHeight;
 			const taskNumber = index + 1;
 
+			// 结构重绘时优先复用既有行节点：监听器、foreignObject 里的 HTML 都保留，
+			// 只把整行搬到新行号对应的位置
+			const reused = reuse.get(task.id);
+			if (reused) {
+				reuse.delete(task.id);
+				this.positionRowGroup(reused, index);
+				this.refreshRowContent(reused, index, task);
+				this.rowElements.set(task.id, reused);
+				svg.appendChild(reused);
+				return;
+			}
+
 			// Row wrapper with stable data-task-row id: enables incremental
 			// add/remove/update of individual rows by task id.
 			const rowGroup = activeDocument.createElementNS(ns, 'g');
 			rowGroup.setAttribute('data-task-row', task.id);
+			this.rowElements.set(task.id, rowGroup);
 
 			// 直接从 GanttChartTask 获取信息（不需要查找 originalTask）
 			const isCompleted = task.completed || task.progress === 100;
-
-			// 行背景（所有行都添加，用于悬停高亮）
-			const rowBg = activeDocument.createElementNS(ns, 'rect');
-			rowBg.setAttribute('x', '0');
-			rowBg.setAttribute('y', String(y));
-			rowBg.setAttribute('width', String(contentWidth + numberWidth));
-			rowBg.setAttribute('height', String(this.rowHeight));
-			rowBg.setAttribute('data-row-index', String(index));
-			addSvgClass(rowBg, GanttClasses.elements.rowBg);
-			// 偶数行使用默认背景色
-			if (index % 2 === 0) {
-				rowBg.setAttribute('fill', 'var(--background-secondary)');
-				rowBg.setAttribute('opacity', '0.3');
-			} else {
-				rowBg.setAttribute('fill', 'transparent');
-			}
-			rowGroup.appendChild(rowBg);
-			this.rowBgElements.taskList.push(rowBg);
 
 			// === 序号列 ===
 			const numberForeignObj = activeDocument.createElementNS(ns, 'foreignObject');
@@ -890,27 +843,42 @@ export class SvgGanttRenderer {
 			contentForeignObj.appendChild(contentDiv);
 			rowGroup.appendChild(contentForeignObj);
 
-			// 序号列和任务列之间的竖线分隔
-			const dividerLine = activeDocument.createElementNS(ns, 'line');
-			dividerLine.setAttribute('x1', String(numberWidth));
-			dividerLine.setAttribute('y1', String(y));
-			dividerLine.setAttribute('x2', String(numberWidth));
-			dividerLine.setAttribute('y2', String((index + 1) * this.rowHeight));
-			dividerLine.setAttribute('stroke', 'var(--background-modifier-border)');
-			dividerLine.setAttribute('stroke-width', '1');
-			rowGroup.appendChild(dividerLine);
-
-			// 底部分隔线
-			const line = activeDocument.createElementNS(ns, 'line');
-			line.setAttribute('x1', '0');
-			line.setAttribute('y1', String((index + 1) * this.rowHeight));
-			line.setAttribute('x2', String(contentWidth + numberWidth));
-			line.setAttribute('y2', String((index + 1) * this.rowHeight));
-			line.setAttribute('stroke', 'var(--background-modifier-border)');
-			line.setAttribute('stroke-width', '0.5');
-			rowGroup.appendChild(line);
 			svg.appendChild(rowGroup);
 		});
+	}
+
+	/**
+	 * 把已存在的行整组搬到新的行号位置。
+	 *
+	 * 行内子元素用的是绝对 y 坐标，所以搬一行要改 5 个属性；
+	 * 相比重建整行（图形 + 2 个 foreignObject + 内部 HTML + 事件）便宜一个量级。
+	 */
+	private positionRowGroup(group: SVGGElement, index: number): void {
+		const top = index * this.rowHeight;
+		const [numberFo, contentFo] = Array.from(group.children);
+		numberFo?.setAttribute('y', String(top));
+		contentFo?.setAttribute('y', String(top));
+	}
+
+	/** 复用行时刷新序号、描述与勾选态（插入/改名都会让它们过期） */
+	private refreshRowContent(group: SVGGElement, index: number, task: GanttChartTask): void {
+		const numberCell = group.querySelector(`.${GanttClasses.elements.taskNumberCell}`);
+		if (numberCell) numberCell.textContent = String(index + 1);
+
+		const textContainer = group.querySelector('.gantt-task-list-item__text');
+		if (textContainer instanceof HTMLElement) {
+			const gf = (this.plugin?.settings?.globalTaskFilter || '').trim();
+			const displayText = (this.plugin?.settings?.showGlobalFilterInTaskText && gf)
+				? gf + ' ' + task.name
+				: task.name;
+			textContainer.empty();
+			this.renderTaskDescriptionWithLinks(textContainer, displayText);
+		}
+
+		const checkbox = group.querySelector('input[type="checkbox"]');
+		if (checkbox instanceof HTMLInputElement) {
+			checkbox.checked = task.completed || task.progress === 100;
+		}
 	}
 
 	/**
@@ -1006,19 +974,10 @@ export class SvgGanttRenderer {
 		const width = totalUnits * this.columnWidth + this.padding;
 		const height = fullHeight - this.headerHeight;
 
-		// 背景 - 从 x=0 开始（与任务列表分隔线对齐）
-		const bg = activeDocument.createElementNS(ns, 'rect');
-		bg.setAttribute('x', '0');
-		bg.setAttribute('y', '0');
-		bg.setAttribute('width', String(width));
-		bg.setAttribute('height', String(height));
-		bg.setAttribute('fill', 'var(--background-primary)');
-		svg.appendChild(bg);
+		// 行悬停高亮带（网格底纹由 CSS 画，不再逐行建元素）
+		this.rowHighlight.gantt = this.createRowHighlightBand(svg, width);
 
-		// 清空甘特图行背景元素数组
-		this.rowBgElements.gantt = [];
-
-		// 绘制网格线（传递 width 用于水平线）
+		// 绘制网格线（垂直时间线；行底纹与行分隔线由 CSS 承担）
 		this.renderGrid(ns, svg, minDate, totalUnits, width, height, granularity);
 
 		// 绘制今天线
@@ -1086,7 +1045,6 @@ export class SvgGanttRenderer {
 			ns,
 			{ svg, minDate, totalUnits, granularity, columnWidth: this.columnWidth, rowHeight: this.rowHeight,
 			  tasksLength: this.tasks.length, width, height, padding: this.padding },
-			this.rowBgElements.gantt,
 		);
 	}
 
@@ -1104,8 +1062,22 @@ export class SvgGanttRenderer {
 
 		const tasksGroup = activeDocument.createElementNS(ns, 'g');
 		addSvgClass(tasksGroup, GanttClasses.elements.tasks);
+		// 同上：按 ID 复用旧任务条
+		const reuse = new Map(this.barElements);
+		this.barElements.clear();
 
 		this.tasks.forEach((task, index) => {
+			// 同 ID 复用旧条：只按新行号与新日期改坐标，不重建子元素与事件。
+			// 必须放在计算几何之前，否则会为每个复用任务白造一个 group。
+			const reusedBar = reuse.get(task.id);
+			if (reusedBar) {
+				reuse.delete(task.id);
+				this.barElements.set(task.id, reusedBar);
+				tasksGroup.appendChild(reusedBar);
+				this.updateTaskBarElement(reusedBar, task);
+				return;
+			}
+
 			const taskStart = SvgGanttRenderer.parseLocalDate(task.start);
 			const taskEnd = SvgGanttRenderer.parseLocalDate(task.end);
 
@@ -1123,6 +1095,7 @@ export class SvgGanttRenderer {
 			const barGroup = activeDocument.createElementNS(ns, 'g');
 			addSvgClass(barGroup, GanttClasses.elements.barGroup);
 			barGroup.setAttribute('data-task-bar', task.id);
+			this.barElements.set(task.id, barGroup as SVGGElement);
 
 			// Lead-in segment (creation → start): muted, non-interactive context bar.
 			// Only drawn when it has positive width (created strictly before start).
@@ -1390,14 +1363,14 @@ export class SvgGanttRenderer {
 
 		// 1. 移除删除的任务
 		removed.forEach(task => {
-			const row = svg.querySelector(`[data-task-row="${task.id}"]`);
+			const row = this.rowElements.get(task.id);
 			if (row) row.remove();
+			this.rowElements.delete(task.id);
 		});
 
-		// 2. 更新现有任务
-		const modifiedIds = new Set(modified.map(t => t.id));
-		allTasks.forEach((task, index) => {
-			const row = svg.querySelector(`[data-task-row="${task.id}"]`);
+		// 2. 只更新被修改的任务（序号与勾选态在增删场景下由下方整表重渲染负责）
+		modified.forEach(task => {
+			const row = this.rowElements.get(task.id);
 			if (row) {
 				// 更新复选框状态
 				const checkbox = row.querySelector('input[type="checkbox"]') as HTMLInputElement;
@@ -1405,22 +1378,15 @@ export class SvgGanttRenderer {
 					const isCompleted = task.completed || task.progress === 100;
 					checkbox.checked = isCompleted;
 				}
-				// 更新序号
-				const numberCell = row.querySelector(`.${GanttClasses.elements.taskNumberCell}`);
-				if (numberCell) {
-					numberCell.textContent = String(index + 1);
-				}
 				// 任务名变更时重渲染文本（此前改名后列表显示旧标题直到全量重绘）
-				if (modifiedIds.has(task.id)) {
-					const textContainer = row.querySelector('.gantt-task-list-item__text');
-					if (textContainer instanceof HTMLElement) {
-						const gf = (this.plugin?.settings?.globalTaskFilter || '').trim();
-						const displayText = (this.plugin?.settings?.showGlobalFilterInTaskText && gf)
-							? gf + ' ' + task.name
-							: task.name;
-						textContainer.empty();
-						this.renderTaskDescriptionWithLinks(textContainer, displayText);
-					}
+				const textContainer = row.querySelector('.gantt-task-list-item__text');
+				if (textContainer instanceof HTMLElement) {
+					const gf = (this.plugin?.settings?.globalTaskFilter || '').trim();
+					const displayText = (this.plugin?.settings?.showGlobalFilterInTaskText && gf)
+						? gf + ' ' + task.name
+						: task.name;
+					textContainer.empty();
+					this.renderTaskDescriptionWithLinks(textContainer, displayText);
 				}
 			}
 		});
@@ -1457,13 +1423,14 @@ export class SvgGanttRenderer {
 
 		// 1. 移除删除的任务条
 		removed.forEach(task => {
-			const barGroup = tasksGroup.querySelector(`[data-task-bar="${task.id}"]`);
+			const barGroup = this.barElements.get(task.id);
 			if (barGroup) barGroup.remove();
+			this.barElements.delete(task.id);
 		});
 
 		// 2. 更新现有任务条
 		modified.forEach(task => {
-			const barGroup = tasksGroup.querySelector(`[data-task-bar="${task.id}"]`) as SVGGElement;
+			const barGroup = this.barElements.get(task.id);
 			if (barGroup) {
 				this.updateTaskBarElement(barGroup, task);
 			}
@@ -1518,7 +1485,7 @@ export class SvgGanttRenderer {
 		const minDate = this.minDate;
 		const startDate = SvgGanttRenderer.parseLocalDate(task.start);
 		const endDate = SvgGanttRenderer.parseLocalDate(task.end);
-		const rowIndex = Math.max(0, this.tasks.findIndex(t => t.id === task.id));
+		const rowIndex = this.rowIndexById.get(task.id) ?? 0;
 		const HANDLE_HIT_AREA = 12;
 		const HANDLE_VISUAL_SIZE = 4;
 

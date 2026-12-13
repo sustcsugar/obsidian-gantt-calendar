@@ -108,6 +108,9 @@ function createVirtualTask(
     // 克隆源任务（引用类型属性做深拷贝，防止虚拟任务修改意外影响源任务）
     const virtualTask: GCTask = {
         ...sourceTask,
+        // 身份属于真实任务行；虚拟实例是同一任务的另一次出现，不继承稳定身份，
+        // 否则甘特 ID 会与源任务撞车
+        stableId: undefined,
         tags: sourceTask.tags ? [...sourceTask.tags] : undefined,
         metadataFields: sourceTask.metadataFields ? sourceTask.metadataFields.map(f => ({ ...f })) : undefined,
         datePrecision: sourceTask.datePrecision ? { ...sourceTask.datePrecision } : undefined,

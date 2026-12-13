@@ -199,7 +199,7 @@ export class TaskRepository {
 			// 优先使用完整的新任务对象（如果提供）
 			if (newTask) {
 				updatedTask = newTask;
-				this.taskCache.set(id, newTask);
+				this.storeTask(id, newTask);
 			} else {
 				// 否则使用增量更新
 				const task = this.taskCache.get(id);
@@ -260,6 +260,51 @@ export class TaskRepository {
 
 		const elapsed = performance.now() - startTime;
 		Logger.debug('TaskRepository', `Changes processed in ${elapsed.toFixed(2)}ms`);
+	}
+
+	/**
+	 * 写入缓存，并保证键与任务自身的规范 ID（`filePath:lineNumber`）一致。
+	 *
+	 * 行号漂移时 MarkdownDataSource 会用旧 ID 上报 updated（"错位继承"，
+	 * 目的是少发事件）；若这里只 `set(旧 ID, 新任务)`，缓存键就与任务的
+	 * `lineNumber` 分叉。下一次编辑按新 ID 写入会多出一份，而旧键永不回收
+	 * → 同一任务在 getAllTasks() 中出现两次（视图渲染两张同 key 卡片）。
+	 *
+	 * 因此把键迁移到规范 ID，并同步文件索引，否则删除整文件时清理不到新键，
+	 * 会留下永不消失的幽灵任务。
+	 */
+	private storeTask(sourceId: string, task: GCTask): void {
+		const canonicalId = generateTaskId(task);
+
+		if (canonicalId === sourceId) {
+			this.taskCache.set(sourceId, task);
+			return;
+		}
+
+		const previous = this.taskCache.get(sourceId);
+		if (previous) {
+			this.taskCache.delete(sourceId);
+			this.unindexFileTask(previous.filePath, sourceId);
+		}
+
+		this.taskCache.set(canonicalId, task);
+		if (task.filePath) {
+			if (!this.fileIndex.has(task.filePath)) {
+				this.fileIndex.set(task.filePath, new Set());
+			}
+			this.fileIndex.get(task.filePath)!.add(canonicalId);
+		}
+	}
+
+	/** 从文件索引中摘除一个任务 ID（空集合即删除该文件的索引项） */
+	private unindexFileTask(filePath: string | undefined, taskId: string): void {
+		if (!filePath) return;
+		const taskIds = this.fileIndex.get(filePath);
+		if (!taskIds) return;
+		taskIds.delete(taskId);
+		if (taskIds.size === 0) {
+			this.fileIndex.delete(filePath);
+		}
 	}
 
 	/**

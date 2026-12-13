@@ -16,6 +16,9 @@
 
 ## ✅ 已完成（按日期倒序）
 
+### 2026-12-13
+- [x] 全量审查（架构/性能/UI·UX/工程治理）：产出 `docs/report-full-review-2026-12-13.md`，含 5 个并行子审查的取证结论。实测口径：`tsc` 0 error、`eslint` 0 error/4 warning、441 用例全过、覆盖率行 29.6%（44 个文件从未加载）、产物 937,796B / gzip 266,401B；排序基准 `localeCompare` 92.16ms vs 提升 Collator 2.96ms（2000 条）。新发现 3 个 TODO 未记录的缺陷：① 行号漂移重配后缓存键与 `lineNumber` 分叉 → 重复任务（P0）② 状态符号解析/写入不对齐 → `[X]`/自定义符号被静默改写（P0）③ `feishu-sync/syncDirection` 设置引擎不读、`mergeFields` 死代码（P0/P1）。同步修正 `CLAUDE.md` 的用例数（270 → 441）。
+
 ### 2026-11-17
 - [x] GitHub issue 定期监控：新增 `scripts/check_github_issues.py`（抓取 issues 列表页内嵌 JSON，无需认证、规避 API 匿名限流）；创建 Harness 定时任务「检查 GitHub issue 并发送汇总」，每天 10:00（Asia/Shanghai）运行脚本并与历史对比汇总新增/有更新的 issue 到本会话。注：基线 11 个 open issues（#31/#34-#43）。11-18 追加：gh CLI 重新认证成功后，定时任务已切换为 `gh issue list`（认证限额 5000 次/小时），Python 脚本保留作后备。
 
@@ -79,6 +82,37 @@
 - [ ] T16 同步架构收敛：老引擎迁移至新框架
 - [ ] T17 GitHub Actions CI
 - [ ] T18 首次安装引导（空库示例卡）
+
+### Phase F — 全量审查新发现（2026-12-13，详见 `docs/report-full-review-2026-12-13.md` §8）
+- [x] T19 P0 缓存键分叉（2026-12-13）：`TaskRepository.storeTask()` 写入时把键迁移到任务自身规范 ID 并同步 fileIndex；新增 `tests/taskRepositoryKeyMigration.test.ts`（红：同一任务 2 份 → 绿：1 份，且整文件删除不留幽灵）
+- [ ] T20 P0 排序提速：Collator 已完成（2026-12-13，2000 条描述排序 88.87ms → 2.79ms，bench 断言 ≤8ms）；**剩余**：合并 Week/Month/Day 三视图各自的两次 `sortTasks`
+- [x] T21a P0 `TaskCard` memo 击穿（2026-12-13）：`hideTooltip` 改 `useCallback` 并传给周视图时间块/全天条；**剩余** T21b：拖拽落点状态移出 React state（改 ref + 直改样式）
+- [x] T22 P0 甘特增量 O(N²)（2026-12-13）：渲染时登记 `rowElements` / `barElements` / `rowIndexById` 三个索引，增量更新改为查表，删掉逐任务 `querySelector` 与 `tasks.findIndex`；任务列表增量只更新 modified，不再遍历全集
+  - 实测（jsdom，单条任务改动）：全文档查询 **308/908/1808 次（3N+8）→ 恒定 8 次**；耗时 300 行 876ms → **3.1ms**、600 行 4043ms → **4.9ms**、2000 行 20.7ms（此前无法在 jsdom 里跑完）
+  - 守卫：`tests/ganttRenderer.render.test.ts` 第 5 例断言「代价与任务总数无关」；另补删任务、增任务两例（索引不留残项）
+- [x] T23 P0 解析/写回状态符号对齐（2026-12-13）：解析大小写不敏感（`[X]`→done）、未知符号经 `checkboxSymbol` 原样写回、显式改状态时清除原始符号；新增 `tests/checkboxSymbolRoundTrip.test.ts`（红 3 项 → 绿 4 项）；**剩余**：把 `settings.taskStatuses` 传入解析链，让自定义符号映射到自定义状态 key（当前只保证不被抹平）
+- [ ] T24 P0 同步：`syncDirection` 生效 + 状态文件原子写 + 删除墓碑
+- [x] T30 i18n 缺键（2026-12-13）：补 `common.open`（中英），新增 `tests/i18nKeyIntegrity.test.ts` 守卫「源码字面量键 ⊆ 两个 locale」（当前 652 个键全绿）
+
+### Phase G — 已拍板的改动（2026-12-13 用户确认）
+- [x] 决策：`[X]` 统一归一成小写 `[x]` 写回（用户确认保留归一，不再逐字保留大写；`tests/checkboxSymbolRoundTrip.test.ts` 锁定该行为，后续不要"修回去"）
+- [x] T31a 稳定身份落地（2026-12-13，用户批准方案 A）：新增 `src/data-layer/taskIdentity.ts`（指纹 + 匹配：行号&指纹 → 指纹 → 位移校正后的行号），解析时把上一代 `stableId` 沿用到新一代任务；`taskKey` 与甘特 ID 优先用 `stableId`；删除占位改用上一代任务对象（带 stableId）。**不改缓存键/同步状态**——那是 `filePath:lineNumber` 的协议键（飞书 `obsidianTaskId` 依赖它），ID 掺哈希会让每次编辑都换身份、并冲掉现有同步状态。测试：`tests/taskIdentity.test.ts` 6 例（插行/就地改/插行+改/删除/同内容多条）
+- [x] T31b 甘特行按身份复用（2026-12-13）：结构重绘时按任务 ID 快照旧行/旧条，同 ID 直接搬回并只改坐标（新增 `positionRowGroup` / `refreshRowContent`），监听器与 foreignObject 内 HTML 原样保留；`GanttView` 不再因行序变化销毁重建，改由渲染器内部升级
+  - 实测（jsdom，中间插一条 vs 全量重绘）：300 行 76.3 / 92.4ms；600 行 122.7 / 216.6ms；1200 行 239.4 / 364.4ms
+  - 守卫：`tests/ganttRenderer.render.test.ts` 断言插行后 s-t5 的行/条是**同一个 DOM 节点**，且 y 恰好平移一行（40px）
+- [x] T31c 甘特网格改 CSS 底纹 + 单条高亮带（2026-12-13，方案 A）：
+  - `gridRenderer` 只画垂直时间线；斑马纹与行分隔线改由 svg 的 `background-image`（两条 `repeating-linear-gradient`，行高经 `--gc-gantt-row-h` 传入）；删掉逐行 rect/line 与不透明底色矩形
+  - 行悬停高亮从一个「每行一个 rect 改 fill」变成每个区域一条可移动矩形（`createRowHighlightBand`）
+  - 实测一次插入（600 行）：分配元素 **1310 → 71**，且与行数无关；耗时 123.9 → 101.5ms（剩余成本是整棵树重挂与逐条改坐标，不是创建）
+  - 视觉核对：用真实渲染器 + 真实 CSS 在 Chrome 里出图（preview 见 `docs/` 说明），斑马纹、0.5px 行分隔线、跨双栏悬停高亮均正常
+- [x] T31d 身份改造验收（2026-12-13）：新增 `tests/incrementalMatchesRescan.prop.test.ts`——4 个固定种子 × 24 步随机编辑（插行/删行/改内容/换序），**每一步**都比对「增量维护的仓库」与「全新数据源重扫」的任务集；顺带把 diff 的二次匹配从 O(k²) filter/findIndex 改成 Map 索引 O(k)，并删掉 500 条静默上限
+- [ ] 方案 B（显式 GUID 写回文件）已否决于 2026-12-13：会改写用户笔记、回滚成本高，且 A 已覆盖实际痛点
+- [x] T32 甘特渲染装置（2026-12-13）：`tests/harness/{obsidianDom,ganttHarness}.ts` 在 jsdom 里挂载 `svgGanttRenderer`，可统计节点/行/条/监听器/全文档查询/渲染耗时；`tests/ganttRenderer.render.test.ts` 5 例锁定行为。实测（jsdom，非浏览器）：节点 ≈18.6/任务、监听器 ≈9/任务（2000 行推算 ≈3.7 万节点 / ≈1.8 万监听器），全量渲染 300 行 103ms；**单条任务改动的增量更新做 3N 次全文档查询**，300 行 876ms、600 行 4043ms（jsdom 绝对值为上界，倍率是真实信号）
+- [ ] T25 P1 可达性三件套：roving tabindex（年/月）、任务卡可聚焦、Modal 换原生 `<dialog>`
+- [ ] T26 P1 对比度整改：标签药丸改墨色档、甘特条改双编码（WCAG 实测 1.79–3.50）
+- [ ] T27 P1 图标收口：`PRIORITY_ICONS` → Lucide 映射，卡片/菜单/甘特共用
+- [ ] T28 P1 `<MotionConfig reducedMotion="user">` + 去掉 `AnimatePresence mode="wait"`
+- [ ] T29 P1 减法版 T8：先删 26 个零引用 token 与约 250 行死 CSS（`toolbar.css` 的 view-toggle/date-mode/today 等），再按原值替换间距/字号
 
 ---
 

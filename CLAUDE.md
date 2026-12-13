@@ -11,7 +11,7 @@ npm run build        # tsc 类型检查 + esbuild 生产打包 + 同步到 examp
 
 构建产物为 `main.js`（单文件 CJS bundle，外部依赖 `obsidian`、`electron`）。
 
-**测试**：`src/data-layer/__tests__/` 下有少量 Jest 测试，直接 `npx jest` 运行（270 用例）。
+**测试**：`tests/` 与 `src/**/__tests__/` 下共 40 个 Jest 套件，直接 `npx jest` 运行（465 用例）。`npm run bench` 跑两个性能基准（带预算与退出码）。
 
 ## 架构
 
@@ -40,7 +40,7 @@ TaskStore（门面，供视图使用）
 - 任务解析采用四步流水线：`step1` 正则匹配 → `step2` 全局筛选符 → `step3` 格式检测 → `step4` 属性解析
 - 变更检测采用指纹字段级 diff：L3 缓存（`MarkdownFileCache.taskFingerprints`）逐任务比对轻量指纹，未变化的任务不发事件（避免大文件编辑的事件风暴）
 
-**已知优化空间——任务身份跟行号走**：任务 ID 均为 `路径:行号` 制（数据层 `filePath:lineNumber`，甘特层 `文件名-行号-路径哈希`），内容指纹只用于变更检测、不参与身份判定。插入/删除行会导致下方任务 ID 集体漂移（diff 走"错位继承"保证内容正确，但甘特增量更新可能误判为大量新增+删除而升级全量重绘）。如后续遇到"插入行导致甘特图闪重绘/身份重排"类问题，优化方向是 ID 掺入内容短哈希（`文件名-行号-内容哈希`），diff 改为内容哈希匹配优先、行号兜底；涉及数据层 diff、甘特 diff、删除占位三处配套改造。当前为有意保持的现状（2026-08 决策），非缺陷。
+**任务身份（2026-12-13 已改造）**：缓存键与同步状态仍用 `路径:行号`（飞书 `obsidianTaskId` 依赖它，不能改格式）；渲染用的稳定身份是内存态 `GCTask.stableId`，由 `src/data-layer/taskIdentity.ts` 在「同文件上下两代任务」之间匹配后沿用（行号+指纹 → 指纹 → 位移校正后的行号），React key 与甘特 ID 优先用它。**不写盘**。剩余：甘特行仍按数组下标摆放，上方插行时整图会重挂并重算坐标（节点复用已实现，见 TODO T31b/T31c）；diff 里的 500 条上限与 O(k²) 二次配对未删。
 
 ### 同步系统
 
@@ -86,3 +86,17 @@ TaskStore（门面，供视图使用）
 - **NEVER 自动 commit 或 push** — 仅当用户明确要求时执行
 - 允许 `npm run build`、`git status`、`git diff` 等验证性操作
 - `npm run version` 用于 bump manifest.json + versions.json
+
+## Agent skills
+
+### Issue tracker
+
+Two parallel tracks: user-reported issues live in GitHub Issues of `sustcsugar/obsidian-gantt-calendar` (driven by `gh`, currently not installed on this machine); internal dev issues live in `docs/issues/` as `L-00x` files. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical roles with default strings (`needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` plus `docs/adr/` at the repo root, created lazily when terms or decisions actually get resolved. See `docs/agents/domain.md`.

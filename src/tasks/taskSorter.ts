@@ -33,6 +33,20 @@ const PRIORITY_WEIGHTS: Record<string, number> = {
 };
 
 /**
+ * 中文排序用 Collator（模块级复用）。
+ *
+ * `a.localeCompare(b, 'zh-CN', { numeric: true })` 每次调用都会重新构造
+ * ICU collator，代价落在每一次比较上：2000 条标题排序实测 ~89ms
+ * （tests/bench/taskSorter.bench.ts）。复用同一个 Collator 后 ~3ms。
+ */
+const ZH_COLLATOR = new Intl.Collator('zh-CN', { numeric: true });
+
+/** 按描述文本做二级排序（主排序值相同时保证顺序稳定） */
+function compareDescription(a: GCTask, b: GCTask): number {
+	return ZH_COLLATOR.compare(a.description, b.description);
+}
+
+/**
  * 比较可选日期
  * 无日期的任务排在后面
  * 【修复】日期相同时，按描述文本二级排序，确保顺序一致
@@ -40,14 +54,14 @@ const PRIORITY_WEIGHTS: Record<string, number> = {
 function compareDates(a: Date | undefined, b: Date | undefined, taskA: GCTask, taskB: GCTask): number {
 	if (!a && !b) {
 		// 都没有日期时，按描述文本排序
-		return taskA.description.localeCompare(taskB.description, 'zh-CN', { numeric: true });
+		return compareDescription(taskA, taskB);
 	}
 	if (!a) return 1;  // a 无日期排在后面
 	if (!b) return -1; // b 无日期排在后面
 	const timeDiff = a.getTime() - b.getTime();
 	if (timeDiff !== 0) return timeDiff;
 	// 日期相同时，按描述文本排序
-	return taskA.description.localeCompare(taskB.description, 'zh-CN', { numeric: true });
+	return compareDescription(taskA, taskB);
 }
 
 /**
@@ -63,11 +77,11 @@ const comparators: Record<SortField, (a: GCTask, b: GCTask) => number> = {
 			return aPriority - bPriority; // 升序：低优先级在前
 		}
 		// 【修复】优先级相同时，按描述文本字母排序
-		return a.description.localeCompare(b.description, 'zh-CN', { numeric: true });
+		return compareDescription(a, b);
 	},
 
 	description: (a, b) => {
-		return a.description.localeCompare(b.description, 'zh-CN', { numeric: true });
+		return compareDescription(a, b);
 	},
 
 	createdDate: (a, b) => compareDates(a.createdDate, b.createdDate, a, b),

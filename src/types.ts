@@ -114,6 +114,12 @@ export interface GCTask {
 	completed: boolean;            // 任务是否已完成
 	cancelled?: boolean;           // 任务是否已取消（使用 [-] 复选框）
 	status?: TaskStatusType;       // 任务状态类型
+	/** 原始复选框符号（如 `a`）。仅当该符号无法映射到任何已知状态时用于写回，
+	 *  避免用户自定义符号在任意属性编辑后被抹平成 `[ ]`。显式改状态时应被清除。 */
+	checkboxSymbol?: string;
+	/** 稳定身份：跨行号漂移与就地编辑沿用，只用于 UI 渲染键（React key / 甘特 ID），
+	 *  不参与缓存键与同步状态（那是 `filePath:lineNumber` 的协议键）。内存态，不写盘。 */
+	stableId?: string;
 	format?: 'tasks' | 'dataview'; // 源格式：用于写回时选择正确的字段样式
 	priority: string;              // 优先级：highest, high, medium, normal, low, lowest（默认normal）
 	tags?: string[];               // 任务标签列表
@@ -283,7 +289,8 @@ export function setTaskMergeableField(task: GCTask, field: MergeableTaskField, v
 		case 'dueDate': task.dueDate = value as Date | undefined; break;
 		case 'startDate': task.startDate = value as Date | undefined; break;
 		case 'priority': task.priority = value as string; break;
-		case 'status': task.status = value as TaskStatusType | undefined; break;
+		// 显式改状态后，原始符号不再代表当前状态，必须一并清除
+		case 'status': task.status = value as TaskStatusType | undefined; task.checkboxSymbol = undefined; break;
 		case 'tags': task.tags = value as string[] | undefined; break;
 	}
 }

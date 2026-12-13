@@ -108,6 +108,7 @@ export function parseTasksFromListItems(
             completed,
             cancelled,
             status,
+            checkboxSymbol: checkboxStatus,
             priority: 'normal', // 默认优先级
             metadataFields: metadataFields.length > 0 ? metadataFields : undefined,
             // 从统一的 metadataFields 数组中派生 feishuGuid（供飞书同步使用）
@@ -307,6 +308,7 @@ export function parseSingleTaskLine(
         completed,
         cancelled,
         status,
+        checkboxSymbol: checkboxStatus,
         priority: 'normal', // 默认优先级
         metadataFields: metadataFields.length > 0 ? metadataFields : undefined,
         feishuGuid: findMetadataValue(metadataFields, 'guid'),

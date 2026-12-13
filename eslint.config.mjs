@@ -99,10 +99,26 @@ export default [
 		// jsdom 渲染测试：运行在 jsdom 而非 Obsidian 环境中，
 		// 没有 createDiv/createEl 等 Obsidian 全局 DOM 助手，也不涉及 popout
 		// window（globalThis 仅用于设置 React act 标志），因此在配置层放行这两条规则
-		files: ["tests/app.skeleton.test.ts", "tests/dayViewNarrowLayout.test.ts"],
+		// tests/harness/** 本身就是「实现 Obsidian 那套 DOM 助手」的装置，
+		// 必然直接调用 createElement / createElementNS
+		files: ["tests/app.skeleton.test.ts", "tests/dayViewNarrowLayout.test.ts", "tests/harness/**"],
 		rules: {
 			"obsidianmd/prefer-create-el": "off",
 			"obsidianmd/no-global-this": "off",
+		},
+	},
+	{
+		// i18n 键完整性守卫：需要读源码与 locale JSON 做静态对齐，
+		// 只在 jest（node 环境）下运行，不进 main.js，因此放行 Node 内置模块；
+		// `__dirname` 由 jest 提供，声明为全局供 no-undef 识别
+		files: ["tests/i18nKeyIntegrity.test.ts"],
+		languageOptions: {
+			globals: {
+				__dirname: "readonly",
+			},
+		},
+		rules: {
+			"obsidianmd/no-nodejs-modules": "off",
 		},
 	},
 	{
@@ -112,4 +128,3 @@ export default [
 		},
 	},
 ];
-

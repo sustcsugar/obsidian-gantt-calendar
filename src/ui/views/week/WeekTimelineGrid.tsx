@@ -399,6 +399,10 @@ export function WeekTimelineGrid({
 
 	const handleCardRefresh = useCallback(() => refreshTasks(), [refreshTasks]);
 
+	// 稳定的隐藏回调：TaskCard 是 memo 组件，内联箭头会让每次网格渲染
+	// （拖拽落点每跨一个吸附点就渲一次）把全部时间块的卡片 memo 全部击穿。
+	const hideTooltip = useCallback(() => tooltip.hide(), [tooltip]);
+
 	return (
 		<div
 			className={WeekViewClasses.elements.tasksGrid}
@@ -474,7 +478,7 @@ export function WeekTimelineGrid({
 								task={bar.task}
 								config={config}
 								targetDate={days[bar.startDayIndex]?.date}
-								onClick={() => tooltip.hide()}
+								onClick={hideTooltip}
 								onRefresh={handleCardRefresh}
 							/>
 							{/* 长区间任务的起止时刻标注（如 "22:00 → 03:00"） */}
@@ -535,7 +539,7 @@ export function WeekTimelineGrid({
 					dragOverCol={dragOverCol}
 					setDragOverCol={setDragOverCol}
 					tasks={tasks}
-					hideTooltip={() => tooltip.hide()}
+					hideTooltip={hideTooltip}
 					onCardRefresh={handleCardRefresh}
 				/>
 			))}

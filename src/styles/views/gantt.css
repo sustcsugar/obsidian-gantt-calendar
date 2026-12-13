@@ -445,9 +445,24 @@
    甘特图行悬停高亮样式
    ============================================ */
 
-/* 基础行背景 */
-.gc-gantt-view__row-bg {
-	transition: fill var(--gc-dur-fast) var(--gc-ease-out), opacity var(--gc-dur-fast) var(--gc-ease-out);
+/* 行底纹与行分隔线：画在 svg 背景上，避免每行一个 rect / line
+   （2000 行曾是 4000 个元素，占一次插入分配量的 95%）。
+   行高由 renderGrid 写入 --gc-gantt-row-h。 */
+.gc-gantt-view__chart-svg,
+.gc-gantt-view__tasklist-svg {
+	--gc-gantt-row-h: 40px;
+	background-color: var(--background-primary);
+	background-image:
+		repeating-linear-gradient(
+			to bottom,
+			var(--background-modifier-border) 0 0.5px,
+			transparent 0.5px var(--gc-gantt-row-h)
+		),
+		repeating-linear-gradient(
+			to bottom,
+			color-mix(in srgb, var(--background-secondary) 30%, transparent) 0 var(--gc-gantt-row-h),
+			transparent var(--gc-gantt-row-h) calc(var(--gc-gantt-row-h) * 2)
+		);
 }
 
 /* 行高亮状态 */

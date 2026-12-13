@@ -149,6 +149,11 @@ export class TaskDataAdapter {
 	 * @returns 唯一任务ID
 	 */
 	private static generateTaskId(task: GCTask): string {
+		// 优先用稳定身份：行号漂移后甘特的 data-task-bar 仍指向同一条任务，
+		// 增量更新才不会把"整段下移"误判成"全部删除 + 全部新增"。
+		if (task.stableId) {
+			return `s-${task.stableId}`;
+		}
 		// 移除文件扩展名并替换特殊字符
 		const sanitizedName = task.fileName.replace(/\.md$/, '').replace(/[^a-zA-Z0-9_-]/g, '_');
 		// Same-named files in different folders are disambiguated by a short path hash

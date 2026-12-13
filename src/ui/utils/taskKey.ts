@@ -8,12 +8,13 @@ import { getVirtualMetadata } from '../../tasks/virtualTaskGenerator';
  * 虚拟实例追加出现日期消歧。
  */
 export function taskKey(t: GCTask): string {
+	const base = t.stableId ? `s:${t.stableId}` : `${t.filePath}:${t.lineNumber}`;
 	const occ = getVirtualMetadata(t)?.occurrenceDate;
 	if (occ) {
 		const y = occ.getFullYear();
 		const m = String(occ.getMonth() + 1).padStart(2, '0');
 		const d = String(occ.getDate()).padStart(2, '0');
-		return `${t.filePath}:${t.lineNumber}@${y}-${m}-${d}`;
+		return `${base}@${y}-${m}-${d}`;
 	}
-	return `${t.filePath}:${t.lineNumber}`;
+	return base;
 }

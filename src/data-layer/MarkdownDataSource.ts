@@ -29,6 +29,7 @@ import {
 } from './types';
 import { IDataSource, ChangeEventHandler } from './IDataSource';
 import { Logger } from '../utils/logger';
+import { assignStableIds, fingerprintTask } from './taskIdentity';
 
 /**
  * 生成任务ID
@@ -50,6 +51,9 @@ interface MarkdownFileCache {
 	// 与 taskIds 同序的轻量指纹：修改事件中用于字段级 diff，
 	// 未变化的任务不再进入 updated（事件风暴修复）
 	taskFingerprints: string[];
+	// 上一次解析出的任务对象（与仓库共享引用，不额外复制内容）：
+	// 新一轮解析要用它做身份匹配，把 stableId 沿用到下移/编辑后的任务上
+	tasks: GCTask[];
 }
 
 /**
@@ -57,26 +61,6 @@ interface MarkdownFileCache {
  * content 已包含描述/标签/状态标记原文；datePrecision 影响时间显示；
  * metadataFields 含同步 GUID。任一字段变化指纹即变化。
  */
-function fingerprintTask(task: GCTask): string {
-	return [
-		task.content,
-		task.completed ? '1' : '0',
-		task.cancelled ? '1' : '0',
-		task.status || '',
-		task.priority || '',
-		task.format || '',
-		task.repeat || '',
-		task.createdDate?.getTime() ?? '',
-		task.startDate?.getTime() ?? '',
-		task.scheduledDate?.getTime() ?? '',
-		task.dueDate?.getTime() ?? '',
-		task.cancelledDate?.getTime() ?? '',
-		task.completionDate?.getTime() ?? '',
-		task.datePrecision ? JSON.stringify(task.datePrecision) : '',
-		task.metadataFields ? JSON.stringify(task.metadataFields) : '',
-	].join('|');
-}
-
 /**
  * Markdown 数据源
  */
@@ -436,6 +420,10 @@ export class MarkdownDataSource implements IDataSource {
 			this.config.globalFilter
 		);
 
+		// 身份先于 diff：把上一代任务的 stableId 沿用到这一次解析结果上，
+		// 后续 diff / 仓库 / UI 看到的是同一批对象
+		assignStableIds(this.cache.get(filePath)?.tasks ?? [], tasks);
+
 		return {
 			filePath,
 			tasks,
@@ -444,6 +432,7 @@ export class MarkdownDataSource implements IDataSource {
 				taskFingerprints: tasks.map(t => fingerprintTask(t)),
 				lastModified: file.stat.mtime,
 				taskCount: tasks.length,
+				tasks,
 			},
 		};
 	}
@@ -479,6 +468,8 @@ export class MarkdownDataSource implements IDataSource {
 			this.config.globalFilter
 		);
 
+		assignStableIds(this.cache.get(filePath)?.tasks ?? [], tasks);
+
 		return {
 			filePath,
 			tasks,
@@ -486,7 +477,8 @@ export class MarkdownDataSource implements IDataSource {
 				taskIds: tasks.map(t => generateTaskId(t)),
 				taskFingerprints: tasks.map(t => fingerprintTask(t)),
 				lastModified: file.stat.mtime,
-				taskCount: tasks.length
+				taskCount: tasks.length,
+				tasks
 			}
 		};
 	}
@@ -668,11 +660,13 @@ export class MarkdownDataSource implements IDataSource {
 		if (tasks && tasks.length > 0) {
 			const file = this.app.vault.getAbstractFileByPath(filePath);
 			if (file instanceof TFile) {
+				assignStableIds(this.cache.get(filePath)?.tasks ?? [], tasks);
 				this.cache.set(filePath, {
 					taskIds: tasks.map(t => generateTaskId(t)),
 					taskFingerprints: tasks.map(t => fingerprintTask(t)),
 					lastModified: file.stat.mtime,
-					taskCount: tasks.length
+					taskCount: tasks.length,
+					tasks
 				});
 			}
 		} else {
@@ -712,10 +706,17 @@ export class MarkdownDataSource implements IDataSource {
 		}
 
 		// 检测删除
+		// 用上一代任务对象（而不是从 ID 反解）作为删除占位：它带着 stableId，
+		// 渲染层才能按稳定身份精确移除，而不是等下一次全量重绘
+		const oldById = new Map((oldCache?.tasks ?? []).map(t => [generateTaskId(t), t]));
 		for (const id of oldTaskIds) {
 			if (!newIdMap.has(id)) {
-				// 删除的任务没有完整对象，只能返回ID
-				// 这里我们需要返回一个占位任务对象
+				const oldTask = oldById.get(id);
+				if (oldTask) {
+					changes.deleted.push(oldTask);
+					continue;
+				}
+				// 缓存里没有对象（理论上不会发生）：退回最小占位
 				const [filePath, lineNumber] = id.split(':');
 				changes.deleted.push({
 					filePath,
@@ -751,6 +752,10 @@ export class MarkdownDataSource implements IDataSource {
 		// deleted+created 降级为 updated（原地更新），避免：
 		// 1. React key 全变 → 卡片全部卸载重挂（最坏 0.5-4s 卡顿）
 		// 2. 甘特增量更新 added+removed > 5 → 全量重绘
+		//
+		// 复杂度：配对与撤回都走 Map，O(k)；旧实现每次配对都 filter/findIndex
+		// 整个 deleted/created 数组（O(k²)），且有 500 条静默上限——超过就直接
+		// 退化成全量增删。两条都去掉。
 		if (oldFingerprintMap && oldFingerprintMap.size > 0) {
 			// 收集第一轮未匹配的旧任务（指纹 → 旧ID）
 			const unmatchedOld = new Map<string, string>(); // fingerprint → oldId
@@ -763,7 +768,7 @@ export class MarkdownDataSource implements IDataSource {
 				}
 			}
 
-			if (unmatchedOld.size > 0 && unmatchedOld.size <= 500) {
+			if (unmatchedOld.size > 0) {
 				// 收集第一轮新创建的任务（指纹 → newTask）
 				const unmatchedNew = new Map<string, GCTask>();
 				for (const [id, task] of newIdMap) {
@@ -775,26 +780,31 @@ export class MarkdownDataSource implements IDataSource {
 					}
 				}
 
+				// 撤回用的索引：一次性建好，避免逐个 filter / findIndex
+				const deletedById = new Map(changes.deleted.map(t => [generateTaskId(t), t]));
+				const createdById = new Map(changes.created.map(t => [generateTaskId(t), t]));
+
 				// 指纹匹配：相同内容 → 行号漂移，不是真创建/删除
-				const matchedNewIds = new Set<string>();
 				for (const [fp, oldId] of unmatchedOld) {
 					const newTask = unmatchedNew.get(fp);
-					if (newTask) {
-						const newId = generateTaskId(newTask);
-						matchedNewIds.add(newId);
-						unmatchedOld.delete(fp);
-						unmatchedNew.delete(fp);
+					if (!newTask) continue;
 
-						// 从 deleted/created 撤回，改为 updated
-						changes.deleted = changes.deleted.filter(d => generateTaskId(d) !== oldId);
-						const newTaskIdx = changes.created.findIndex(c => generateTaskId(c) === newId);
-						if (newTaskIdx !== -1) changes.created.splice(newTaskIdx, 1);
+					const newId = generateTaskId(newTask);
+					unmatchedOld.delete(fp);
+					unmatchedNew.delete(fp);
 
-						// 用旧 ID 做 updated，保持缓存键稳定
-						// （新任务对象的 lineNumber 已经是新值，写回正确）
-						changes.updated.push({ id: oldId, changes: {}, task: newTask });
-					}
+					// 从 deleted/created 撤回，改为 updated
+					deletedById.delete(oldId);
+					createdById.delete(newId);
+
+					// 用旧 ID 做 updated，保持缓存键稳定
+					// （新任务对象的 lineNumber 已经是新值，写回正确；
+					//   仓库侧会把键迁移到任务自身的规范 ID，见 TaskRepository.storeTask）
+					changes.updated.push({ id: oldId, changes: {}, task: newTask });
 				}
+
+				changes.deleted = [...deletedById.values()];
+				changes.created = [...createdById.values()];
 			}
 		}
 
