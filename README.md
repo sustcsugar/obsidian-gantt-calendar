@@ -173,9 +173,9 @@ Add a time to the minute and the task lands on the timeline canvas:
 | Drag a task card | Month / Week | Reschedules the task in the source file |
 | Click empty canvas | Week / Day / Sidebar | Creates a task at that time (15-min snap) |
 | Drag a block's top/bottom edge | Week / Day / Sidebar | Adjusts start/end; hold <kbd>Alt</kbd> for 5-min precision |
-| Drag a Gantt bar / endpoint | Gantt | Shifts dates, or changes the progress percentage |
-| Right-click any task | Everywhere | Edit / set priority / postpone / cancel / delete |
-| Click a task | Configurable | Jumps to the source file, or opens the edit panel |
+| Drag a scheduled leaf bar or endpoint | Gantt | Shift the range or change one date |
+| Right-click a task card | Calendar / Tasks | Open available task commands |
+| Click a task card | Configurable | Open the source or editor |
 
 ### 5. Wire up Daily Notes (Day View)
 
@@ -353,16 +353,19 @@ On mobile the toolbar is replaced by a floating **Navigation Dock** — one-thum
 
 ### Gantt View
 
-- **Interactive Gantt Bars** — Custom SVG rendering engine
-  - Drag entire bar to shift dates
-  - Drag endpoints to adjust start/end dates
-  - Drag to change progress percentage
-  - Click to open task edit modal
-- **Navigation** — Jump to today / scroll left / scroll right
-- **Incremental Refresh** — Fingerprint-based diff (O(1) events) + immediate drag-write-back (no delay)
-- **Tag & Status Filtering** — Filter gantt bars by tags and status
-- **Configurable Fields** — Choose which date fields map to gantt start/end
-- **Time-Aligned** — Day-granularity grid aligned with calendar view semantics; touch-friendly handles (22px hit area); bar-end time annotations
+These changes describe the current source tree. Installed releases may differ.
+
+1. Open **…** (More actions) to add a child, select or change its parent, unlink it, edit the task or inspect its schedule. Day, Week, Month and Tasks expose relationship actions on task cards. In Year, open a date first.
+2. Click a scheduled task title to reveal its bar. Search can expand a collapsed branch. Click the bar to open the source note. Titles without a bar and recurring previews open the source. Drag a leaf bar to shift both dates or drag an endpoint. Resize the divider to save your preferred width.
+3. Check any real row independently. Progress counts completed leaves. With hierarchy enabled, the default **To do** filter keeps completed descendants under a pending root until the root is complete. Tags and the completed-only filter still apply individually.
+4. A summary spans the parent plan and its descendants. A parent due on the 18th stays there for a child due on the 16th, extends to the 20th when that child slips, and returns to the 18th when it moves back. The parent note keeps its own dates.
+
+An explicit reference works across notes. Indentation alone does not create a relationship.
+
+```markdown
+- [ ] 🎯 Launch 🛫 2026-12-12 📅 2026-12-18 %%[tid:: aaaaaaaa]%%
+- [ ] 🎯 Review 🛫 2026-12-14 📅 2026-12-16 %%[parent:: aaaaaaaa]%%
+```
 
 ### Sidebar View
 
@@ -519,7 +522,7 @@ Restore from a backup or Obsidian's File Recovery core plugin. Always back up be
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 24+ and Google Chrome (or set `CHROME_PATH` to a Chromium executable)
 - npm
 
 ### Setup
@@ -527,10 +530,10 @@ Restore from a backup or Obsidian's File Recovery core plugin. Always back up be
 ```bash
 git clone https://github.com/sustcsugar/obsidian-gantt-calendar.git
 cd obsidian-gantt-calendar
-npm install
+npm ci
 ```
 
-> `npm install` runs a `postinstall` that removes a stray nested `obsidian` copy pulled in by `obsidian-daily-notes-interface`. This is expected.
+> `npm ci` runs a `postinstall` that removes a stray nested `obsidian` copy pulled in by `obsidian-daily-notes-interface`. This is expected.
 
 ### Scripts
 
@@ -541,12 +544,18 @@ npm install
 | `npm run lint` | ESLint (`eslint-plugin-obsidianmd` recommended config) |
 | `npm test` | Jest test suite (verbose) |
 | `npm run test:watch` | Jest in watch mode |
-| `npm run bench` | Timeline model micro-benchmark |
+| `npm run bench` / `npm run bench:pipeline` | Model and sorter / data pipeline |
 | `npm run version` | Bump `manifest.json` + `versions.json` via `version-bump.mjs` |
+| `npm run verify` | Local and CI checks |
+| `npm run bench:gantt` / `npm run bench:browser` | jsdom structure / Chrome timings |
+| `npm run test:visual` | Chrome screenshots and geometry after build |
+| `npm run check:docs` / `npm run check:tasks` | Links, commands, task indexes and history |
+| `npm run check:rules` / `npm run check:tools` | Lint fixtures / tracker and vault lifecycle |
+| `npm run tasks -- sync` | Refresh generated task indexes |
 
-### Testing against a real vault
+### Isolated test vault
 
-Symlink or copy the project folder into `<vault>/.obsidian/plugins/gantt-calendar/`, run `npm run dev`, then reload the plugin (`Ctrl/Cmd+P → Reload app without saving`, or toggle it off/on in settings). Output is a single CommonJS bundle `main.js` with `obsidian` and `electron` left external.
+Run `npm run build` then `npm run vault -- create`. Open the printed temporary folder as an Obsidian vault. Use synthetic notes only. See the [validation guide](docs/agents/validation.md) for reload, reset, cleanup and mobile checks.
 
 ### Architecture
 
@@ -563,12 +572,8 @@ src/
     modals/                      TaskFormModal, ConfirmDialog, SyncResultDialog,
                                  modalHost (imperative bridge for non-React callers)
     store/calendarStore.ts       zustand store for view state + filters
-  data-layer/
-    TaskStore                    Facade consumed by views
-      ├── EventBus               Publish/subscribe
-      ├── TaskRepository         In-memory Map cache + file index
-      │     └── MarkdownDataSource   Vault scan (batches of 50, metadataCache)
-      └── SyncManager (optional) Multi-source sync orchestration
+  TaskStore.ts                   Facade consumed by views
+  data-layer/                    TaskRepository, MarkdownDataSource, SyncManager
   tasks/                         Four-step parser + write-back (drift protection)
   gantt/wrappers/                Custom SVG Gantt renderer
   settings/                      Builder-pattern settings tab
@@ -583,7 +588,7 @@ tests/                           Jest suites (parser steps, drift, recurrence, �
 - Regexes live in `src/utils/RegularExpressions.ts` — no inline regex
 - Tooltips reuse `src/utils/tooltipManager.ts` — do not reimplement
 - Task edits go through `updateTaskProperties()` — never patch Markdown text directly
-- UI is declarative React; no manual `createEl` / `addEventListener` outside base components, hosts, and the icon wrapper
+- Use declarative React for business UI. The SVG renderer and host bridges own their DOM lifecycle.
 
 ---
 
@@ -609,12 +614,8 @@ Please search existing issues first.
 2. **Keep the diff focused** — one logical change per PR. Avoid unrelated reformatting.
 3. **Follow the conventions** listed in [Architecture](#architecture) — BEM constants, shared regexes, `updateTaskProperties()`, declarative React.
 4. **Add tests** for parser, date-utility, and data-layer changes under `tests/`.
-5. **Verify before pushing** — all three must pass:
-   ```bash
-   npm run lint
-   npm run build
-   npm test
-   ```
+5. Run `npm run verify`. Update both READMEs for visible behavior and [AGENTS.md](AGENTS.md) for workflow changes. Track work in the [task index](TODO.md). Explain internal-only changes in the PR.
+
 6. **Commit messages** — short imperative subject, optional body explaining *why*. Reference issues with `#123`.
 7. **Open the PR** with a description covering: what changed, why, how you tested it, and any UI screenshots.
 8. Be responsive to review feedback — maintainers may ask for a rebase or changes.
@@ -628,7 +629,7 @@ UI strings live in `src/i18n/locales/`. To add a language, copy `en.json`, trans
 ### Releasing (maintainers)
 
 1. Bump the version in three places — `manifest.json`, `package.json`, and `versions.json` (`"<version>": "<minAppVersion>"`). `npm run version` handles `manifest.json` + `versions.json`.
-2. `npm run build`
+2. Run `bash scripts/release.sh --verify-only` for local checks before any tag or release.
 3. Commit, then create an annotated tag **without** a `v` prefix (e.g. `1.6.3`)
 4. Push `master` and the tag
 5. Create a GitHub Release whose assets are exactly `main.js`, `manifest.json`, and `styles.css` — the community plugin store pulls from there
@@ -649,7 +650,8 @@ UI strings live in `src/i18n/locales/`. To add a language, copy `en.json`, trans
 - [x] Smart write-back (line drift protection, file-level locking, mixed-format preservation)
 - [ ] Nested tag recognition
 - [ ] Multi-line task recognition
-- [ ] Sub-task recognition
+- [x] Explicit parent and child references across notes (current source)
+- [ ] Infer subtasks from Markdown indentation
 - [ ] Task dependency relationships
 
 ### Views

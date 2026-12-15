@@ -173,9 +173,9 @@
 | 拖拽任务卡片 | 月视图 / 周视图 | 在源文件中重新排期 |
 | 点击空白画布 | 周 / 日 / 侧边栏 | 在该时刻创建任务（15 分钟吸附） |
 | 拖拽区块上下边缘 | 周 / 日 / 侧边栏 | 调整开始/结束时间；按住 <kbd>Alt</kbd> 精调到 5 分钟 |
-| 拖拽甘特条 / 端点 | 甘特视图 | 平移日期，或修改进度百分比 |
-| 右键任意任务 | 所有视图 | 编辑 / 设置优先级 / 延期 / 取消 / 删除 |
-| 点击任务 | 可配置 | 跳转到源文件，或弹出编辑面板 |
+| 拖动有排期的叶子条或端点 | 甘特视图 | 平移排期或修改一端日期 |
+| 右键任务卡片 | 日历与任务视图 | 打开可用命令 |
+| 点击任务卡片 | 可配置 | 跳转到源文件或打开编辑面板 |
 
 ### 5. 接通日记（日视图）
 
@@ -353,16 +353,19 @@
 
 ### 甘特视图
 
-- **交互式甘特条** — 自定义 SVG 渲染引擎
-  - 拖动整体任务条调整时间
-  - 拖动左右端点调整开始/结束时间
-  - 拖动调整任务进度百分比
-  - 点击打开任务编辑弹窗
-- **导航按钮** — 跳转到今天 / 向左 / 向右滚动
-- **增量刷新** — 基于指纹的差分（O(1) 事件）+ 拖拽即时写回（无延迟）
-- **标签/状态筛选** — 按标签和任务状态过滤甘特条
-- **可配置字段** — 选择映射到甘特图起止时间的日期字段
-- **时间对齐** — 日粒度网格与日历视图语义一致；触屏友好手柄（22px 命中区）；条尾时间标注
+以下说明对应当前源码，已安装版本的功能可能不同。
+
+1. 用行尾 **…（更多操作）** 添加子任务、设置或更换父任务、解除关联、编辑任务或查看排期。日、周、月和任务视图可用卡片菜单，年视图先点日期进入当日。
+2. 点有排期的任务标题定位时间条，搜索可展开折叠的分支。点时间条打开原笔记。无条任务和周期预览的标题也打开来源。拖动叶子任务条平移日期，拖动端点调整一端。分割线宽度会保存。
+3. 父子行独立勾选，进度统计完成的叶子任务。开启层级时，默认“待办”会把已完成的子孙保留到根任务完成，随后整组隐藏。标签和仅查已完成仍逐项筛选。
+4. 摘要同时覆盖父项计划和下级排期。父项原定 18 日截止，子项 16 日截止时仍显示到 18 日。子项推迟到 20 日后摘要延长，移回后恢复到 18 日。父笔记保留原计划。
+
+以下显式引用可以跨文件。仅靠 Markdown 缩进不会建立关系。
+
+```markdown
+- [ ] 🎯 Launch 🛫 2026-12-12 📅 2026-12-18 %%[tid:: aaaaaaaa]%%
+- [ ] 🎯 Review 🛫 2026-12-14 📅 2026-12-16 %%[parent:: aaaaaaaa]%%
+```
 
 ### 侧边栏视图
 
@@ -519,7 +522,7 @@
 
 ### 前置要求
 
-- Node.js 18+
+- Node.js 24+ 与 Google Chrome，或用 `CHROME_PATH` 指向 Chromium 可执行文件
 - npm
 
 ### 初始化
@@ -527,10 +530,10 @@
 ```bash
 git clone https://github.com/sustcsugar/obsidian-gantt-calendar.git
 cd obsidian-gantt-calendar
-npm install
+npm ci
 ```
 
-> `npm install` 会执行 `postinstall`，删除 `obsidian-daily-notes-interface` 带进来的嵌套 `obsidian` 副本。这是预期行为。
+> `npm ci` 会执行 `postinstall`，删除 `obsidian-daily-notes-interface` 带进来的嵌套 `obsidian` 副本。这是预期行为。
 
 ### 脚本
 
@@ -541,12 +544,18 @@ npm install
 | `npm run lint` | ESLint（`eslint-plugin-obsidianmd` 推荐配置） |
 | `npm test` | Jest 测试套件（verbose） |
 | `npm run test:watch` | Jest watch 模式 |
-| `npm run bench` | 时间轴模型微基准测试 |
+| `npm run bench` / `npm run bench:pipeline` | 模型与排序 / 数据链路 |
 | `npm run version` | 通过 `version-bump.mjs` 升级 `manifest.json` + `versions.json` |
+| `npm run verify` | 本地与 CI 完整检查 |
+| `npm run bench:gantt` / `npm run bench:browser` | jsdom 结构预算 / Chrome 实测 |
+| `npm run test:visual` | 构建后检查 Chrome 像素和坐标 |
+| `npm run check:docs` / `npm run check:tasks` | 链接、命令、任务索引与历史 |
+| `npm run check:rules` / `npm run check:tools` | 静态规则样例 / 任务与验收库生命周期 |
+| `npm run tasks -- sync` | 从详情生成索引 |
 
-### 在真实笔记库中调试
+### 隔离验收库
 
-把项目文件夹软链接或复制到 `<你的库>/.obsidian/plugins/gantt-calendar/`，运行 `npm run dev`，然后重载插件（`Ctrl/Cmd+P → 不保存重载应用`，或在设置中关闭再启用）。产物是单文件 CommonJS bundle `main.js`，`obsidian` 与 `electron` 保持外部依赖。
+执行 `npm run build` 和 `npm run vault -- create`，在 Obsidian 中打开命令输出的临时目录。仅使用合成笔记。重载、重置、清理和触屏步骤见[验收清单](docs/agents/validation.md)。
 
 ### 架构
 
@@ -563,12 +572,8 @@ src/
     modals/                      TaskFormModal、ConfirmDialog、SyncResultDialog、
                                  modalHost（供非 React 环境调用的命令式桥接）
     store/calendarStore.ts       zustand store，承载视图状态与筛选
-  data-layer/
-    TaskStore                    供视图使用的门面
-      ├── EventBus               发布-订阅
-      ├── TaskRepository         内存 Map 缓存 + 文件索引
-      │     └── MarkdownDataSource   库扫描（50 个一批，走 metadataCache）
-      └── SyncManager（可选）     多源同步编排
+  TaskStore.ts                   视图使用的门面
+  data-layer/                    仓库、Markdown 数据源与同步编排
   tasks/                         四步任务解析流水线 + 安全写回（防行号漂移）
   gantt/wrappers/                自定义 SVG 甘特渲染器
   settings/                      Builder 模式设置面板
@@ -583,7 +588,7 @@ tests/                           Jest 测试（解析各步骤、行漂移、重
 - 正则统一放在 `src/utils/RegularExpressions.ts` —— 禁止内联正则
 - 悬浮提示复用 `src/utils/tooltipManager.ts` —— 禁止自行实现
 - 任务修改走 `updateTaskProperties()` —— 禁止直接改写 Markdown 文本
-- UI 一律声明式 React；基础组件、宿主与 Icon 封装之外禁止手写 `createEl` / `addEventListener`
+- 业务界面使用声明式 React，SVG 渲染器和宿主桥接管理各自的 DOM 生命周期。
 
 ---
 
@@ -609,12 +614,8 @@ tests/                           Jest 测试（解析各步骤、行漂移、重
 2. **保持改动聚焦** —— 一个 PR 只做一件事，避免顺带做无关的格式化
 3. **遵守约定** —— 见上文[架构](#架构)一节：BEM 常量、共享正则、`updateTaskProperties()`、声明式 React
 4. **补充测试** —— 解析器、日期工具、数据层改动请在 `tests/` 下补用例
-5. **推送前验证** —— 以下三项必须全部通过：
-   ```bash
-   npm run lint
-   npm run build
-   npm test
-   ```
+5. 运行 `npm run verify`。用户行为变化同步双语 README，流程变化核对 [AGENTS.md](AGENTS.md)。在[任务索引](TODO.md)跟进。纯内部改动可在 PR 说明无需改文档的理由。
+
 6. **提交信息** —— 简短的祈使句标题，正文可选但需说明**为什么**。用 `#123` 关联 issue
 7. **开 PR** —— 描述中说明：改了什么、为什么改、如何验证，以及 UI 截图
 8. **及时响应评审** —— 维护者可能要求 rebase 或补充改动
@@ -628,7 +629,7 @@ tests/                           Jest 测试（解析各步骤、行漂移、重
 ### 发布流程（维护者）
 
 1. 升级三处版本号 —— `manifest.json`、`package.json`、`versions.json`（`"<版本>": "<最低 Obsidian 版本>"`）。`npm run version` 会处理 `manifest.json` + `versions.json`
-2. `npm run build`
+2. 执行 `bash scripts/release.sh --verify-only` 进行本地检查，通过后再处理标签与发布。
 3. 提交，然后创建 **不带 `v` 前缀** 的 annotated tag（如 `1.6.3`）
 4. 推送 `master` 与 tag
 5. 创建 GitHub Release，附件固定为 `main.js`、`manifest.json`、`styles.css` 三个文件 —— 社区插件市场从这里拉取
@@ -649,7 +650,8 @@ tests/                           Jest 测试（解析各步骤、行漂移、重
 - [x] 智能写回（防行号漂移、文件级锁、混合格式保留）
 - [ ] 嵌套标签识别
 - [ ] 多行任务识别
-- [ ] 子任务识别
+- [x] 跨笔记显式父子关系（当前源码）
+- [ ] 根据 Markdown 缩进识别子任务
 - [ ] 任务依赖关系
 
 ### 视图功能

@@ -1,37 +1,16 @@
-# Agent Session Protocol
+# 项目协作指引
 
-本项目面向 Codex / Claude 等代码代理的会话规范如下。
+## 每次变更
 
-## 1. 项目约定入口
+1. 读完 [当前任务](TODO.md)，打开相关详情。检查 `git status --short --untracked-files=all`、`git diff`、`git diff --cached`，保留已有改动。
+2. 复用已有 L 编号，新增需求按[任务流程](docs/agents/issue-tracker.md)登记。只改详情，执行 `npm run tasks -- sync` 更新两个索引。
+3. 用合成笔记复现，先补行为测试，再改实现。运行 `npm run verify`，按[验收清单](docs/agents/validation.md)分别记录自动化、桌面和触屏结果。
+4. 同一次变更维护指引和文档。目录、命令、机制有变就核对本页与[开发导航](docs/agents/development.md)。用户行为变化同步 [English](README.md) 和 [中文](README_zh.md)，纯内部变更可在交付中说明无需更新的理由。
+5. 结束前再读索引，写入实际证据和剩余步骤，验收达标才归档。最后执行 `npm run check:tasks` 和 `npm run check:docs`。
 
-- 构建命令、测试命令、架构说明、代码约定和 Git 规则见根目录的 `CLAUDE.md`。
-- 所有代理必须遵守 `CLAUDE.md` 中的项目规则；本文件只补充会话进度追踪要求。
+## 边界
 
-## 2. TODO.md 会话协议
-
-根目录的 `TODO.md` 是项目唯一的主要待办与进度追踪文件。
-
-每次会话必须按以下顺序处理：
-
-1. **会话开始**
-   - 先完整读取 `TODO.md`。
-   - 查看「进行中」「待办」「新需求」区块，确认上次进度和当前上下文。
-   - 不要仅凭记忆恢复上下文。
-2. **会话中出现新需求**
-   - 用户提出的新功能、修复、重构、发布、文档或排查任务，应及时追加到 `TODO.md`。
-   - 适合纳入既有改进计划的，添加到对应 Phase 任务下。
-   - 暂不确定排期或范围的，放入「💡 新需求」区块。
-   - 新需求应使用可勾选的 `- [ ]` 形式，并写清目标和关键验收点。
-3. **会话结束**
-   - 再次读取并更新 `TODO.md`。
-   - 已完成事项改为 `- [x]`，移入「✅ 已完成」区块，并注明完成日期。
-   - 部分完成事项保留在「📌 进行中」，明确说明剩余步骤。
-   - 未开始或延期事项保留在「📋 待办」「🔭 远期路线图」对应区块。
-   - 不删除历史已完成记录；如有关联提交哈希，应保留可追溯信息。
-
-## 3. 记录要求
-
-- 只记录已实际完成的内容；必须先通过必要的 build、test 或人工验证，再标记完成。
-- 不虚构日期、提交哈希或测试结果。
-- 保持 `TODO.md` 中文、简洁、可扫描。
-- 遵守 `CLAUDE.md` 的 Git 规则：代理绝不自动 commit 或 push。
+- 禁止自动提交、推送、发布或回复外部议题。保护用户未提交内容、真实笔记与凭证。只在工具创建的验收库里做破坏性测试。
+- 任务属性走 [updateTaskProperties](src/tasks/taskUpdater.ts)，关系走[层级写回](src/tasks/taskHierarchyUpdater.ts)。不得绕过写回保护直接拼改笔记。缓存和同步保留路径与行号，渲染身份仅在内存使用。
+- React 业务 UI 使用声明式组件。命令式 SVG 限在甘特渲染层。复用[悬浮管理器](src/utils/tooltipManager.ts)与共享内容组件。类名和正则分别集中到 [BEM](src/utils/bem.ts) 和 [正则模块](src/utils/RegularExpressions.ts)，修改样式时核查废弃类名。
+- 改甘特前看[聚合、筛选与绘制入口](docs/agents/development.md)。分诊查[标签](docs/agents/triage-labels.md)，涉及术语或决策查[领域文档约定](docs/agents/domain.md)。
