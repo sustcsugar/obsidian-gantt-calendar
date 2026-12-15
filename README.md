@@ -520,7 +520,7 @@ Restore from a backup or Obsidian's File Recovery core plugin. Always back up be
 
 ## Development
 
-See the [technical timeline and document audit](docs/README.md) for the history of design decisions, archived proposals and outstanding verification work.
+See the [documentation guide](docs/README.md) for current work and the [technical timeline](docs/archive/timeline-2026-12-15.md#方案时间线) for earlier decisions and reviews.
 
 ### Prerequisites
 

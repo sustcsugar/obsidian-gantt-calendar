@@ -59,10 +59,14 @@ function chronology(docs) {
 	return history;
 }
 
+export const historyIndex = 'docs/archive/README.md';
+const snapshotPath = /^docs\/archive\/timeline-\d{4}-\d{2}-\d{2}\.md$/;
+
 function infer({ file, prose, timeline }, incoming) {
-	const archived = file.startsWith('docs/archive/');
+	const archived = file !== historyIndex && file.startsWith('docs/archive/');
 	const spec = file.startsWith('docs/plans/') && file.endsWith('-spec.md');
-	const guide = /^(?:AGENTS.md|README(?:_zh)?.md|docs\/(?:agents\/.*|README.md)|tests\/.*)$/.test(file);
+	const guide = file === historyIndex ||
+		/^(?:AGENTS.md|README(?:_zh)?.md|docs\/(?:agents\/.*|README.md)|tests\/.*)$/.test(file);
 	let status = 'unknown';
 	if (archived || /^> 历史手测清单/m.test(prose)) status = 'archived';
 	else if (guide || /实施规格|状态：待实现/.test(prose)) status = 'current';
@@ -76,7 +80,7 @@ function infer({ file, prose, timeline }, incoming) {
 	else if (file.includes('/plans/') || file.includes('/plan-')) type = 'plan';
 	else if (file.includes('validation')) type = 'validation';
 	else if (file.includes('research')) type = 'research';
-	else if (/report|review|analysis|audit|perf-/.test(file)) type = 'report';
+	else if (snapshotPath.test(file) || /report|review|analysis|audit|perf-/.test(file)) type = 'report';
 	const created = file.match(/\d{4}-\d\d-\d\d/)?.[0] ?? 'unknown';
 	return {
 		type,
@@ -150,6 +154,32 @@ export function checkGaps(doc, docs) {
 		if (!items.has(item.trim())) throw Error('unclassified gap ' + item.trim());
 }
 
+function checkNavigation(docs, errors) {
+	const home = 'docs/README.md';
+	function requireLinks(file, ...targets) {
+		const links = new Set(docs.get(file)?.links.map((link) => link.target));
+		for (const target of targets) {
+			if (!links.has(target)) errors.push(file + ':1:1 → missing navigation link to ' + target);
+		}
+	}
+	requireLinks(
+		'AGENTS.md',
+		home,
+		'docs/agents/development.md',
+		'docs/agents/validation.md',
+		'src/tasks/taskUpdater.ts',
+		'src/tasks/taskHierarchyUpdater.ts',
+	);
+	requireLinks(home, 'AGENTS.md', 'TODO.md', 'docs/tasks/README.md', historyIndex);
+	const snapshots = [...docs.keys()].filter((file) => snapshotPath.test(file));
+	if (!snapshots.length) errors.push(historyIndex + ':1:1 → missing dated timeline');
+	requireLinks(historyIndex, ...snapshots);
+	for (const snapshot of snapshots) requireLinks(snapshot, home);
+	for (const { file, meta } of docs.values()) {
+		if (meta?.type === 'spec' && meta.status === 'current') requireLinks(home, file);
+	}
+}
+
 export function inspect(tree, requireRoadmap = false) {
 	const result = audit(tree);
 	const { docs, errors } = result;
@@ -220,6 +250,7 @@ export function inspect(tree, requireRoadmap = false) {
 		if (docs.get(meta.supersededBy)?.meta?.status !== 'current' || meta.supersededBy === file)
 			errors.push(file + ':1:1 → missing current supersededBy ' + meta.supersededBy);
 	}
+	if (requireRoadmap || docs.has('AGENTS.md')) checkNavigation(docs, errors);
 	if (requireRoadmap || (docs.has('README.md') && docs.has('README_zh.md'))) {
 		try {
 			roadmap(docs.get('README.md')?.text ?? '', docs.get('README_zh.md')?.text ?? '');

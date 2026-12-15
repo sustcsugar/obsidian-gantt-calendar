@@ -19,4 +19,4 @@ Closed: 2026-12-15
 
 - 2026-12-15 登记。
 
-- 2026-12-15 · needs-triage → done · 七份文档已归档，见[复核时间线](../README.md)。本地 verify 十项通过，远端校准见 TSK-124。
+- 2026-12-15 · needs-triage → done · 七份文档已归档，见[复核时间线](../archive/timeline-2026-12-15.md#方案时间线)。本地 verify 十项通过，远端校准见 TSK-124。

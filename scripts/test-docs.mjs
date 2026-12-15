@@ -330,3 +330,68 @@ test('inventory separates dated history from unknowns without traversing credent
 	assert.equal(row.timelineDate, '2026-03-01');
 	assert.deepEqual(row.tasks, ['TSK-001']);
 });
+
+test('new archives join the history index without growing the project navigation', (t) => {
+	const { run, write, read } = archiveRepo(t);
+	const index = 'docs/archive/README.md';
+	const navigation = '[历史](archive/README.md)\n';
+	write('docs/README.md', navigation);
+	write(index, '[现行规则](../README.md)\n');
+	write(source, report(mapped));
+	const args = ['archive', source];
+	const preview = run('docs', ...args);
+	assert.equal(preview.status, 0, preview.out);
+	const { links, digest } = JSON.parse(preview.out);
+	assert.ok(links.some((link) => link.file === index));
+	const result = run('docs', ...args, '--apply', '--expect', digest);
+	assert.equal(result.status, 0, result.out);
+	assert.equal(read('docs/README.md'), navigation);
+	assert.match(read(index), /测试.*方案\.md/);
+	assert.equal(run('docs', 'check').status, 0);
+});
+
+test('project navigation connects current work, write safeguards and dated history in both directions', (t) => {
+	const { run, write } = repo(t);
+	const route = (file, ...targets) => write(file, targets.map((url) => '[入口](' + url + ')').join('\n'));
+	const history = 'docs/archive/timeline-2026-12-15.md';
+	route('AGENTS.md', 'docs/README.md', 'docs/agents/development.md', 'src/tasks/taskUpdater.ts');
+	write('src/tasks/taskUpdater.ts', '');
+	write('src/tasks/taskHierarchyUpdater.ts', '');
+	write('docs/agents/development.md', '# 开发');
+	write('docs/agents/validation.md', '# 验收');
+	write('TODO.md', '# 任务');
+	write('docs/tasks/README.md', '# 旧任务');
+	write('docs/tasks/TSK-001-one.md', '# TSK-001 One\nStatus: open\nPriority: P2\nArea: QA\n');
+	write('docs/plans/current-spec.md', '# TSK-001 实施规格');
+	route('docs/README.md', '../AGENTS.md', '../TODO.md', 'tasks/README.md', 'archive/README.md');
+	route('docs/archive/README.md', 'timeline-2026-12-15.md');
+	write(history, '```\n[示例](../README.md)\n```');
+	const result = run('docs', 'check');
+	assert.equal(result.status, 1);
+	assert.match(result.out, /AGENTS.md:.*taskHierarchyUpdater.ts/);
+	assert.match(result.out, /AGENTS.md:.*validation.md/);
+	assert.match(result.out, /docs\/README.md:.*current-spec.md/);
+	assert.match(result.out, /timeline-2026-12-15.md:.*docs\/README.md/);
+	route(
+		'AGENTS.md',
+		'docs/README.md',
+		'docs/agents/development.md',
+		'docs/agents/validation.md',
+		'src/tasks/taskUpdater.ts',
+		'src/tasks/taskHierarchyUpdater.ts',
+	);
+	route(
+		'docs/README.md',
+		'../AGENTS.md',
+		'../TODO.md',
+		'tasks/README.md',
+		'archive/README.md',
+		'plans/current-spec.md',
+	);
+	route(history, '../README.md');
+	const fixed = run('docs', 'inventory');
+	assert.equal(fixed.status, 0, fixed.out);
+	const { documents } = JSON.parse(fixed.out);
+	assert.equal(documents.find((d) => d.file === 'docs/archive/README.md').status, 'current');
+	assert.equal(documents.find((d) => d.file === history).type, 'report');
+});
