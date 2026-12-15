@@ -12,7 +12,9 @@ import { App, Notice } from 'obsidian';
 import type { GCTask } from '../types';
 import { i18n } from '../i18n/i18n';
 import { Logger } from '../utils/logger';
-import { updateTaskProperties } from './taskUpdater';
+import { readLatestTask, TaskConflictError, updateTaskProperties, withFileLock } from './taskUpdater';
+import { isVirtualTask } from './virtualTaskGenerator';
+import type { TaskUpdates } from './taskSerializer';
 import {
 	HIERARCHY_METADATA_KEYS,
 	generateTid,
@@ -27,7 +29,7 @@ import {
 	type TaskHierarchyIndex,
 } from './hierarchy/taskHierarchy';
 
-export type HierarchyErrorCode = 'self' | 'cycle' | 'repeat-parent' | 'ineligible' | 'parent-missing' | 'write-failed';
+export type HierarchyErrorCode = 'self' | 'cycle' | 'repeat-parent' | 'ineligible' | 'parent-missing' | 'write-failed' | 'child-create-failed' | 'child-move-failed';
 
 const ERROR_I18N_KEYS: Record<HierarchyErrorCode, string> = {
 	self: 'taskHierarchy.selfRejected',
@@ -36,6 +38,8 @@ const ERROR_I18N_KEYS: Record<HierarchyErrorCode, string> = {
 	ineligible: 'taskHierarchy.ineligible',
 	'parent-missing': 'taskHierarchy.parentMissing',
 	'write-failed': 'taskHierarchy.writeFailed',
+	'child-create-failed': 'taskHierarchy.childCreateFailed',
+	'child-move-failed': 'taskHierarchy.childMoveFailed',
 };
 
 export class HierarchyWriteError extends Error {
@@ -47,6 +51,7 @@ export class HierarchyWriteError extends Error {
 
 /** 错误 → 可展示文案 */
 export function hierarchyErrorMessage(error: unknown): string {
+	if (error instanceof TaskConflictError) return i18n.t('taskHierarchy.conflict');
 	if (error instanceof HierarchyWriteError) {
 		return i18n.t(ERROR_I18N_KEYS[error.code]);
 	}
@@ -68,17 +73,19 @@ export interface HierarchyWriteResult {
 	tid?: string;
 	/** 是否真的改动了文件 */
 	changed: boolean;
+	task?: GCTask;
 	/** 写入后的元数据数组（供撤销注册使用） */
 	metadataFields?: import('../types').MetadataField[];
 }
 
 /** 远程任务 / 无行号任务无法写回，不参与父子关系 */
 export function isHierarchyEligible(task: GCTask): boolean {
-	return Boolean(task.filePath) && task.lineNumber > 0;
+	return Boolean(task.filePath) && task.lineNumber > 0 && !isVirtualTask(task);
 }
 
-/** 同一任务判定：路径 + 行号（当前身份口径） */
+/** 优先使用内存稳定身份。刚从笔记重读的任务没有 stableId，按实际位置比较。 */
 export function isSameTask(a: GCTask, b: GCTask): boolean {
+	if (a.stableId && b.stableId) return a.stableId === b.stableId;
 	return a.filePath === b.filePath && a.lineNumber === b.lineNumber;
 }
 
@@ -118,6 +125,14 @@ export function listParentCandidates(
 	const selfKey = self ? getTaskKey(self) : null;
 	const selfTid = self ? resolveTaskTid(self) : undefined;
 	const forbiddenKeys = new Set<string>();
+	const seen = new Set<string>();
+	const conflicts = new Set<string>();
+	for (const candidate of allTasks) {
+		const tid = resolveTaskTid(candidate);
+		if (!tid || isVirtualTask(candidate)) continue;
+		if (seen.has(tid)) conflicts.add(tid);
+		seen.add(tid);
+	}
 
 	if (hierarchy && self) {
 		const node = getHierarchyNode(hierarchy, self);
@@ -130,11 +145,11 @@ export function listParentCandidates(
 		if (!isHierarchyEligible(candidate)) return false;
 		if (candidate.repeat) return false; // 重复任务不能当父
 		const key = getTaskKey(candidate);
-		if (selfKey && key === selfKey) return false;
+		if (self && (key === selfKey || isSameTask(candidate, self))) return false;
 		if (forbiddenKeys.has(key)) return false;
 		const tid = resolveTaskTid(candidate);
 		if (!tid) return true; // 尚未分配 tid，仍可当父（保存时懒写入）
-		return tid !== selfTid; // tid 与自身重复的后来者也不能当父
+		return !conflicts.has(tid) && tid !== selfTid; // tid 与自身重复的后来者也不能当父
 	});
 }
 
@@ -150,14 +165,22 @@ export async function ensureTaskTid(
 	formats: string[],
 	knownTids: ReadonlySet<string> = new Set()
 ): Promise<string> {
-	const existing = getMetadataValue(task.metadataFields, HIERARCHY_METADATA_KEYS.tid);
+	const existing = resolveTaskTid(task);
 	if (existing) return existing;
 
-	const tid = generateTid(knownTids);
+	let tid = generateTid(knownTids);
 	const next = setMetadataField(task.metadataFields, HIERARCHY_METADATA_KEYS.tid, tid);
 	try {
-		await updateTaskProperties(app, task, { metadataFields: next }, formats);
+		await updateTaskProperties(app, task, { metadataFields: next }, formats, latest => {
+			if (latest.repeat) throw new HierarchyWriteError('repeat-parent');
+			if (latest.tid) {
+				tid = latest.tid;
+				return null;
+			}
+			return { updates: { metadataFields: setMetadataField(latest.metadataFields, 'tid', tid) } };
+		});
 	} catch (error) {
+		if (error instanceof TaskConflictError || error instanceof HierarchyWriteError) throw error;
 		throw new HierarchyWriteError('write-failed', (error as Error)?.message);
 	}
 	return tid;
@@ -194,66 +217,83 @@ export function wouldCreateCycle(
 	return false;
 }
 
-/**
- * 建立/更换父子关系。
- *
- * 顺序：校验 → 懒写父 tid → 环检测 → 写子 parent。
- * 任何一步失败都不留下半成品关系（父 tid 若已写入，属于无害的惰性身份，可复用）。
- */
-export async function assignParent(
-	app: App,
-	child: GCTask,
-	parent: GCTask,
-	allTasks: readonly GCTask[],
-	formats: string[]
-): Promise<HierarchyWriteResult> {
-	if (isSameTask(child, parent)) {
-		throw new HierarchyWriteError('self');
-	}
-	if (parent.repeat) {
-		throw new HierarchyWriteError('repeat-parent');
-	}
-	if (!isHierarchyEligible(child) || !isHierarchyEligible(parent)) {
-		throw new HierarchyWriteError('ineligible');
-	}
+/** 在提交时重读父链。缓存提供标识到文件的映射，文件内容决定真实父引用。 */
+export async function prepareParent(
+	app: App, parent: GCTask, allTasks: readonly GCTask[], formats: string[], child?: GCTask
+): Promise<string> {
+	if (child && isSameTask(child, parent)) throw new HierarchyWriteError('self');
+	if (!isHierarchyEligible(parent) || (child && !isHierarchyEligible(child))) throw new HierarchyWriteError('ineligible');
+	if (parent.repeat) throw new HierarchyWriteError('repeat-parent');
 
-	const parentTid = await ensureTaskTid(app, parent, formats, collectKnownTids(allTasks));
-
-	if (wouldCreateCycle(allTasks, resolveTaskTid(child), parentTid)) {
-		throw new HierarchyWriteError('cycle');
+	const byTid = new Map<string, GCTask | null>();
+	for (const candidate of allTasks) {
+		const tid = resolveTaskTid(candidate);
+		if (tid && !isVirtualTask(candidate)) byTid.set(tid, byTid.has(tid) ? null : candidate);
 	}
-
-	if (getMetadataValue(child.metadataFields, HIERARCHY_METADATA_KEYS.parent) === parentTid) {
-		return { tid: parentTid, changed: false };
+	const target = await readLatestTask(app, parent);
+	if (target.repeat) throw new HierarchyWriteError('repeat-parent');
+	const actualChild = child && await readLatestTask(app, child);
+	if (actualChild && isSameTask(actualChild, target)) throw new HierarchyWriteError('self');
+	if (child && actualChild && resolveTaskParentTid(actualChild) !== resolveTaskParentTid(child)) {
+		throw new TaskConflictError('Parent changed');
 	}
-
-	const next = setMetadataField(child.metadataFields, HIERARCHY_METADATA_KEYS.parent, parentTid);
-	try {
-		await updateTaskProperties(app, child, { metadataFields: next }, formats);
-	} catch (error) {
-		throw new HierarchyWriteError('write-failed', (error as Error)?.message);
+	const childTid = actualChild && resolveTaskTid(actualChild);
+	if (childTid && byTid.get(childTid) === null) throw new TaskConflictError('Duplicate child tid');
+	const visited = new Set<string>();
+	let current = target;
+	for (;;) {
+		const tid = resolveTaskTid(current);
+		if (tid && byTid.get(tid) === null) throw new TaskConflictError('Duplicate tid');
+		const ancestor = resolveTaskParentTid(current);
+		if (!ancestor) break;
+		if (ancestor === childTid || visited.has(ancestor)) throw new HierarchyWriteError('cycle');
+		visited.add(ancestor);
+		const candidate = byTid.get(ancestor);
+		if (candidate === null) throw new TaskConflictError('Duplicate ancestor');
+		if (!candidate) throw new TaskConflictError('Missing ancestor');
+		current = await readLatestTask(app, candidate);
 	}
-	return { tid: parentTid, changed: true, metadataFields: next };
+	return ensureTaskTid(app, target, formats, collectKnownTids(allTasks));
 }
 
-/**
- * 解除父子关系：只删除 parent 字段，保留 tid（tid 是稳定身份，删除会导致其它引用断链）。
- */
-export async function clearParent(
-	app: App,
-	child: GCTask,
-	formats: string[]
+/** 按预期旧值修改 parent，合并本次表单变更，不替换整份旧元数据。 */
+export async function writeRelationship(
+	app: App, child: GCTask, previous: string | undefined, tid: string | undefined, formats: string[], edits: TaskUpdates = {}
 ): Promise<HierarchyWriteResult> {
-	const current = getMetadataValue(child.metadataFields, HIERARCHY_METADATA_KEYS.parent);
-	if (!current) return { changed: false };
+	const changed = previous !== tid;
+	if (!changed && !Object.keys(edits).length) return { changed, tid };
+	const fields = (task: GCTask) => tid
+		? setMetadataField(task.metadataFields, 'parent', tid)
+		: removeMetadataField(task.metadataFields, 'parent');
+	let metadataFields = fields(child);
+	const task = await updateTaskProperties(app, child, { ...edits, metadataFields }, formats, latest => {
+		if (latest.parentTid !== previous || (tid && latest.tid === tid)) throw new TaskConflictError('Parent changed');
+		metadataFields = fields(latest);
+		return { updates: { ...edits, metadataFields } };
+	});
+	return { changed, tid, metadataFields, task };
+}
 
-	const next = removeMetadataField(child.metadataFields, HIERARCHY_METADATA_KEYS.parent);
-	try {
-		await updateTaskProperties(app, child, { metadataFields: next }, formats);
-	} catch (error) {
-		throw new HierarchyWriteError('write-failed', (error as Error)?.message);
-	}
-	return { changed: true, metadataFields: next };
+/** 跨文件改挂串行校验，避免两个同时提交的反向挂载形成环。 */
+export async function assignParent(
+	app: App, child: GCTask, parent: GCTask, allTasks: readonly GCTask[], formats: string[], edits?: TaskUpdates
+): Promise<HierarchyWriteResult> {
+	return withFileLock('hierarchy:assign', async () => {
+		const tid = await prepareParent(app, parent, allTasks, formats, child);
+		try {
+			return await writeRelationship(app, child, resolveTaskParentTid(child), tid, formats, edits);
+		} catch (error) {
+			if (error instanceof TaskConflictError) throw error;
+			throw new HierarchyWriteError('child-move-failed', (error as Error).message);
+		}
+	});
+}
+
+export async function clearParent(
+	app: App, child: GCTask, formats: string[], edits?: TaskUpdates
+): Promise<HierarchyWriteResult> {
+	return withFileLock('hierarchy:assign', () =>
+		writeRelationship(app, child, resolveTaskParentTid(child), undefined, formats, edits));
 }
 
 /**

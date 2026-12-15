@@ -3,7 +3,7 @@
  *
  * 进度：等权 —— 已完成叶子数 / 叶子总数，递归到最底层任务计数，
  *       避免「孙子任务被算两次」。取消任务计入分母、不计入分子。
- * 时间：显式优先 —— 父任务自己填的日期优先，缺哪一侧才由叶子任务推导。
+ * 时间：显示范围覆盖自身计划和有效后代。计划本身保留供原文编辑。
  */
 
 import type { GCTask } from '../../types';
@@ -18,40 +18,120 @@ export interface GroupStats {
 	hasChildren: boolean;
 }
 
+// 节点属于一代只读索引。悬浮显示复用本代统计，旧代随索引被回收。
+const groupStats = new WeakMap<HierarchyNode, GroupStats>();
+
 export interface AggregateDates {
 	start?: Date;
 	end?: Date;
 	/** 该侧是否由子任务推导而来（UI 需要标注来源） */
 	startDerived: boolean;
 	endDerived: boolean;
+	startFromEnd?: boolean;
+	endFromStart?: boolean;
 }
 
-/** 遍历子树里的叶子节点（迭代 + 访问标记，兼容非法环数据） */
-function forEachLeaf(root: HierarchyNode, visit: (leaf: HierarchyNode) => void): void {
-	const visited = new Set<HierarchyNode>();
-	const stack: HierarchyNode[] = [root];
+export interface LeafSummary {
+	leafTotal: number;
+	leafDone: number;
+	cancelledLeaves: number;
+	earliestLeafStart?: Date;
+	latestLeafEnd?: Date;
+	startTimed?: boolean;
+	endTimed?: boolean;
+}
 
-	while (stack.length > 0) {
-		const node = stack.pop() as HierarchyNode;
-		if (visited.has(node)) continue;
-		visited.add(node);
-
-		if (node.children.length === 0) {
-			visit(node);
+/** 逆序折叠森林，结果按子先父后排列。日期含中间层计划，进度只计叶子。 */
+export function summarizeLeaves(
+	roots: readonly HierarchyNode[],
+	getStart?: (task: GCTask) => Date | undefined,
+	getEnd?: (task: GCTask) => Date | undefined,
+	getPlanStart = getStart,
+	isTimed?: (task: GCTask, side: 'start' | 'end') => boolean
+): Map<HierarchyNode, LeafSummary> {
+	const nodes = [...roots];
+	for (const node of nodes) {
+		for (const child of node.children) nodes.push(child);
+	}
+	const result = new Map<HierarchyNode, LeafSummary>();
+	for (const node of nodes.reverse()) {
+		if (!node.hasChildren) {
+			const task = node.task;
+			result.set(node, {
+				leafTotal: 1,
+				leafDone: task.completed && !task.cancelled ? 1 : 0,
+				cancelledLeaves: task.cancelled ? 1 : 0,
+				earliestLeafStart: getStart?.(task),
+				latestLeafEnd: getEnd?.(task),
+				startTimed: isTimed?.(task, 'start'),
+				endTimed: isTimed?.(task, 'end'),
+			});
 			continue;
 		}
+		const sum: LeafSummary = { leafTotal: 0, leafDone: 0, cancelledLeaves: 0 };
 		for (const child of node.children) {
-			if (!visited.has(child)) stack.push(child);
+			const part = result.get(child);
+			if (!part) continue;
+			sum.leafTotal += part.leafTotal;
+			sum.leafDone += part.leafDone;
+			sum.cancelledLeaves += part.cancelledLeaves;
+			const plannedStart = child.hasChildren ? getPlanStart?.(child.task) : undefined;
+			const plannedEnd = child.hasChildren ? getEnd?.(child.task) : undefined;
+			const invalid = plannedStart && plannedEnd && plannedStart > plannedEnd &&
+				(plannedStart.toDateString() !== plannedEnd.toDateString() || (isTimed?.(child.task, 'start') && isTimed?.(child.task, 'end')));
+			const bounds = child.hasChildren && !invalid
+				? scheduleEnvelope(plannedStart, plannedEnd, part, isTimed?.(child.task, 'end'))
+				: undefined;
+			const start = bounds?.start ?? part.earliestLeafStart;
+			const end = bounds?.end ?? part.latestLeafEnd;
+			const startTimed = bounds && !bounds.startDerived ? isTimed?.(child.task, bounds.startFromEnd ? 'end' : 'start') : part.startTimed;
+			const endTimed = bounds && !bounds.endDerived ? isTimed?.(child.task, bounds.endFromStart ? 'start' : 'end') : part.endTimed;
+			if (start && end && start > end && (start.toDateString() !== end.toDateString() || (startTimed && endTimed))) continue;
+			if (start && (!sum.earliestLeafStart || start < sum.earliestLeafStart)) {
+				sum.earliestLeafStart = start;
+				sum.startTimed = startTimed;
+			}
+			if (end && (!sum.latestLeafEnd || endsLater(end, endTimed, sum.latestLeafEnd, sum.endTimed))) {
+				sum.latestLeafEnd = end;
+				sum.endTimed = endTimed;
+			}
 		}
+		result.set(node, sum);
+		groupStats.set(node, toGroupStats(sum, true));
 	}
+	return result;
 }
 
-/**
- * 分组进度。
- *
- * 父任务自身的 completed 在「有子任务」时被忽略（勾选框只读，由子任务决定）。
- * 没有子任务时退化为自身完成态（0 / 100），保持与旧行为一致。
- */
+function endsLater(a: Date, timedA: boolean | undefined, b: Date, timedB: boolean | undefined): boolean {
+	if (a.getDate() !== b.getDate() || a.getMonth() !== b.getMonth() || a.getFullYear() !== b.getFullYear()) return a > b;
+	// 同一天的全天截止包含当天所有时刻。
+	if (!timedA || !timedB) return !timedA && !!timedB;
+	return a > b;
+}
+
+export function scheduleEnvelope(ownStart?: Date, ownEnd?: Date, children?: LeafSummary, endTimed?: boolean): AggregateDates {
+	const first = children?.earliestLeafStart;
+	const last = children?.latestLeafEnd;
+	// 只有一个计划日期且完全落在后代区间外时，仍让摘要覆盖该计划点。
+	if (first && last && first <= last) {
+		if (ownStart && !ownEnd && ownStart > last && (children?.endTimed || ownStart.toDateString() !== last.toDateString())) {
+			return { start: first, end: ownStart, startDerived: true, endDerived: false, endFromStart: true };
+		}
+		if (ownEnd && !ownStart && ownEnd < first && (endTimed || ownEnd.toDateString() !== first.toDateString())) {
+			return { start: ownEnd, end: last, startDerived: false, endDerived: true, startFromEnd: true };
+		}
+	}
+	const startDerived = Boolean(first && (!ownStart || first < ownStart));
+	const endDerived = Boolean(last && (!ownEnd || endsLater(last, children?.endTimed, ownEnd, endTimed)));
+	return { start: startDerived ? first : ownStart, end: endDerived ? last : ownEnd, startDerived, endDerived };
+}
+
+export function toGroupStats(summary: LeafSummary, hasChildren: boolean): GroupStats {
+	const { leafTotal, leafDone } = summary;
+	return { leafTotal, leafDone, progress: leafTotal ? Math.floor(100 * leafDone / leafTotal) : 0, hasChildren };
+}
+
+/** 父任务自身的完成状态仅用于勾选，不参与分组统计。 */
 export function computeGroupStats(index: TaskHierarchyIndex, tid: string): GroupStats {
 	const node = index.byTid.get(tid);
 	if (!node) {
@@ -62,20 +142,11 @@ export function computeGroupStats(index: TaskHierarchyIndex, tid: string): Group
 
 /** 按节点直接算（调用方已持有节点时少一次查找） */
 export function computeNodeStats(node: HierarchyNode): GroupStats {
-	if (!node.hasChildren) {
-		const done = node.task.completed && !node.task.cancelled;
-		return { leafTotal: 1, leafDone: done ? 1 : 0, progress: done ? 100 : 0, hasChildren: false };
-	}
-
-	let leafTotal = 0;
-	let leafDone = 0;
-	forEachLeaf(node, (leaf) => {
-		leafTotal += 1;
-		if (leaf.task.completed && !leaf.task.cancelled) leafDone += 1;
-	});
-
-	const progress = leafTotal > 0 ? Math.floor((leafDone / leafTotal) * 100) : 0;
-	return { leafTotal, leafDone, progress, hasChildren: true };
+	const cached = groupStats.get(node);
+	if (cached) return cached;
+	const summary = summarizeLeaves([node]).get(node);
+	return summary ? toGroupStats(summary, node.hasChildren)
+		: { leafTotal: 0, leafDone: 0, progress: 0, hasChildren: node.hasChildren };
 }
 
 /**
@@ -110,24 +181,11 @@ export function computeNodeAggregateDates(
 		return { start: explicitStart, end: explicitEnd, startDerived: false, endDerived: false };
 	}
 
-	let minStart: Date | undefined;
-	let maxEnd: Date | undefined;
-
-	forEachLeaf(node, (leaf) => {
-		const start = getField(leaf.task, startField);
-		if (start && (!minStart || start.getTime() < minStart.getTime())) minStart = start;
-
-		const end = getField(leaf.task, endField);
-		if (end && (!maxEnd || end.getTime() > maxEnd.getTime())) maxEnd = end;
-	});
-
-	const start = explicitStart ?? minStart;
-	const end = explicitEnd ?? maxEnd;
-
-	return {
-		start,
-		end,
-		startDerived: !explicitStart && Boolean(minStart),
-		endDerived: !explicitEnd && Boolean(maxEnd),
-	};
+	const summary = summarizeLeaves([node],
+		(task) => getField(task, startField),
+		(task) => getField(task, endField),
+		(task) => getExplicitField(task, startField),
+		(task, side) => task.datePrecision?.[side === 'start' ? startField : endField] === 'time'
+	).get(node);
+	return scheduleEnvelope(explicitStart, explicitEnd, summary, node.task.datePrecision?.[endField] === 'time');
 }

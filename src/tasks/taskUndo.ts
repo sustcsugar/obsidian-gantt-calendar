@@ -1,7 +1,8 @@
 import { App, Notice, TFile } from 'obsidian';
 import type { GCTask } from '../types';
 import type { TaskUpdates } from './taskSerializer';
-import { refreshTaskView, updateTaskProperties, withFileLock } from './taskUpdater';
+import { HierarchyWriteError, setParentByTid } from './taskHierarchyUpdater';
+import { TaskConflictError, getPluginTaskCache, refreshTaskView, updateTaskProperties, withFileLock } from './taskUpdater';
 import { Logger } from '../utils/logger';
 import { i18n } from '../i18n/i18n';
 
@@ -22,7 +23,17 @@ function createDefaultUndoButton(): HTMLButtonElement {
 	return document.createElement('button');
 }
 
+interface RelationshipSnapshot {
+	app: App;
+	task: GCTask;
+	previous?: string;
+	current?: string;
+	enabledFormats: string[];
+	onRefresh?: () => void;
+}
+
 type TaskUndoSnapshot =
+	| (RelationshipSnapshot & { type: 'relationship' })
 	| {
 		type: 'properties';
 		app: App;
@@ -72,6 +83,11 @@ export class TaskUndoService {
 		this.showUndoNotice(successMessage);
 	}
 
+	registerRelationship(input: RelationshipSnapshot, successMessage: string): void {
+		this.snapshot = { ...input, type: 'relationship' };
+		this.showUndoNotice(successMessage);
+	}
+
 	registerDeletedLine(input: {
 		app: App;
 		filePath: string;
@@ -98,7 +114,13 @@ export class TaskUndoService {
 		this.snapshot = null;
 
 		try {
-			if (target.type === 'properties') {
+			if (target.type === 'relationship') {
+				const { app, task, previous, current, enabledFormats } = target;
+				if (task.parentTid !== current) throw new TaskConflictError('Invalid relationship snapshot');
+				await setParentByTid(app, task, previous ?? null, getPluginTaskCache(app)?.getAllTasks() ?? [], enabledFormats);
+				await refreshTaskView(target.app, target.task.filePath);
+				target.onRefresh?.();
+			} else if (target.type === 'properties') {
 				await this.undoProperties(target);
 			} else {
 				await this.undoDeletedLine(target);
@@ -107,7 +129,8 @@ export class TaskUndoService {
 			return true;
 		} catch (error) {
 			Logger.error('taskUndo', 'Failed to undo task operation:', error);
-			this.noticeFactory(i18n.t('contextMenu.commands.undoFailed'), 8000);
+			const conflict = error instanceof TaskConflictError || error instanceof HierarchyWriteError;
+			this.noticeFactory(conflict ? i18n.t('taskHierarchy.conflict') : i18n.t('contextMenu.commands.undoFailed'), 8000);
 			return false;
 		}
 	}
@@ -150,7 +173,7 @@ export class TaskUndoService {
 		const snapshot = this.snapshot;
 		const notice = this.noticeFactory(message, 8000);
 		const button = this.buttonFactory();
-		button.textContent = i18n.t('contextMenu.commands.undoAction');
+		button.textContent = snapshot?.type === 'relationship' ? i18n.t('taskHierarchy.undoLink') : i18n.t('contextMenu.commands.undoAction');
 		button.onclick = () => {
 			notice.hide?.();
 			void this.undo(snapshot);

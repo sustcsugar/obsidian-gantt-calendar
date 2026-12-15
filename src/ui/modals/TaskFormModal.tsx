@@ -2,10 +2,10 @@ import { useCallback,  useEffect, useMemo, useRef, useState, type JSX  } from 'r
 import { Notice } from 'obsidian';
 import type { App } from 'obsidian';
 import type { GCTask, IPluginContext } from '../../types';
-import type { CreateTaskData } from '../../utils/dailyNoteHelper';
+import type { CreateTaskData, CreationReceipt } from '../../utils/dailyNoteHelper';
 import { createTaskInDailyNote } from '../../utils/dailyNoteHelper';
 import type { TaskUpdates } from '../../tasks/taskSerializer';
-import { updateTaskProperties } from '../../tasks/taskUpdater';
+import { getPluginTaskCache, refreshTaskView, updateTaskProperties } from '../../tasks/taskUpdater';
 import { Logger } from '../../utils/logger';
 import { i18n } from '../../i18n/i18n';
 import { EditTaskModalClasses } from '../../utils/bem';
@@ -17,16 +17,13 @@ import { DateTimePicker } from '../components/DateTimePicker';
 import { openReactModal } from './modalHost';
 import { useCalendarStore } from '../store/calendarStore';
 import { getTaskKey } from '../../tasks/hierarchy/taskHierarchy';
-import { removeMetadataField, setMetadataField } from '../../tasks/taskMetadata';
 import {
-	collectKnownTids,
-	ensureTaskTid,
+	assignParent,
+	clearParent,
 	isHierarchyEligible,
 	listParentCandidates,
 	notifyHierarchyError,
 	resolveTaskTid,
-	setParentByTid,
-	wouldCreateCycle,
 } from '../../tasks/taskHierarchyUpdater';
 import { taskUndo } from '../../tasks/taskUndo';
 
@@ -45,6 +42,9 @@ export interface TaskFormModalProps {
 	app: App;
 	/** 创建模式需要：插件上下文 */
 	plugin?: IPluginContext;
+	initialParent?: GCTask;
+	onCreated?: (task: GCTask) => void;
+	focusParent?: boolean;
 	/** 创建模式：目标日期/小时/分钟（预填 dueDate 时刻） */
 	targetDate?: Date;
 	targetHour?: number;
@@ -122,6 +122,9 @@ export function TaskFormModal({
 	mode,
 	app,
 	plugin,
+	initialParent,
+	onCreated,
+	focusParent,
 	targetDate,
 	targetHour,
 	targetMinute,
@@ -133,6 +136,12 @@ export function TaskFormModal({
 	onClose,
 }: TaskFormModalProps): JSX.Element {
 	const [open, setOpen] = useState(true);
+	const saving = useRef(false);
+	const creationReceipt = useRef<CreationReceipt>({});
+	const [busy, setBusy] = useState(false);
+	const context = plugin ?? (app as App & { plugins?: { getPlugin?: (id: string) => IPluginContext } }).plugins?.getPlugin?.('gantt-calendar');
+	const cache = context?.taskCache ?? getPluginTaskCache(app);
+	const hierarchyEnabled = context?.settings?.enableTaskHierarchy !== false && (!task || isHierarchyEligible(task));
 	const priorityOptions = useMemo(getPriorityOptions, []);
 	const dateFields = useMemo(getDateFields, []);
 
@@ -186,7 +195,7 @@ export function TaskFormModal({
 	const [description, setDescription] = useState(mode === 'edit' ? (task?.description || '') : '');
 	// 父任务：选中后保存时才落盘（父任务可能还没有 tid，需要懒写入）
 	// undefined = 用户没动过；null = 用户显式清除；GCTask = 用户选择了新父任务
-	const [parentSelection, setParentSelection] = useState<GCTask | null | undefined>(undefined);
+	const [parentSelection, setParentSelection] = useState<GCTask | null | undefined>(initialParent);
 	const parentChanged = parentSelection !== undefined;
 	const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -211,14 +220,14 @@ export function TaskFormModal({
 	// 直接调 onClose 会立即卸载整个弹窗，动画中断且可能丢弃动画中的状态。
 	// useCallback：Modal 的焦点管理 useEffect 依赖 onClose，
 	// 未 memo 化会导致每次键入触发 focus 面板（输入框焦点被抢走）
-	const handleClose = useCallback(() => setOpen(false), []);
+	const handleClose = useCallback(() => { if (!saving.current) setOpen(false); }, []);
 
 	const isEdit = mode === 'edit';
 	const title = isEdit ? i18n.t('modals.editTask.title') : i18n.t('modals.createTask.title');
 	const saveText = isEdit ? i18n.t('common.save') : i18n.t('common.add');
 
 	// ========== 保存逻辑 ==========
-	const saveTask = async () => {
+	const submit = async () => {
 		if (mode === 'create') {
 			if (!plugin) return;
 			const desc = description.trim().replace(/[\r\n]+/g, ' ');
@@ -237,6 +246,8 @@ export function TaskFormModal({
 			}
 			try {
 				const taskData: CreateTaskData = {
+					receipt: creationReceipt.current,
+					parent: hierarchyEnabled ? parentSelection ?? undefined : undefined,
 					description: desc,
 					priority: priority === 'normal' ? undefined : priority,
 					repeat: repeat || undefined,
@@ -249,39 +260,23 @@ export function TaskFormModal({
 					tags: selectedTags.length > 0 ? selectedTags : undefined,
 					datePrecision: Object.keys(datePrecision).length > 0 ? datePrecision : undefined,
 				};
-				const targetFilePath = await createTaskInDailyNote(app, taskData, plugin.settings, plugin.dailyNoteIndex);
-				// 写回后立即刷新缓存并推送数据，跳过文件事件防抖回流
-				let createdTask: GCTask | undefined;
-				if (targetFilePath && plugin.taskCache) {
-					await plugin.taskCache.refreshFile(targetFilePath);
-					const all = plugin.taskCache.getAllTasks();
-					// 新建任务还没有稳定身份：用「文件 + 描述」定位刚追加的那一行（取行号最大者）
-					createdTask = all
-						.filter((candidate) => candidate.filePath === targetFilePath && candidate.description === desc)
-						.sort((a, b) => b.lineNumber - a.lineNumber)[0];
-					useCalendarStore.getState().notifyTasksUpdated(all, targetFilePath);
+				const created = await createTaskInDailyNote(app, taskData, plugin.settings, plugin.dailyNoteIndex);
+				if (!created) return;
+				setOpen(false);
+				await refreshTaskView(app, created.filePath, plugin.taskCache);
+				if (created.parentTid) {
+					taskUndo.registerRelationship({
+						app, task: created, current: created.parentTid, enabledFormats: plugin.settings.enabledTaskFormats,
+					}, i18n.t('modals.createTask.success'));
+				} else {
+					new Notice(i18n.t('modals.createTask.success'));
 				}
-
-				// 创建模式下补写父子关系
-				if (parentChanged && parentSelection && createdTask && plugin.taskCache) {
-					const all = plugin.taskCache.getAllTasks();
-					try {
-						const parentTidResolved = await ensureTaskTid(
-							app, parentSelection, enabledFormats || [], collectKnownTids(all)
-						);
-						await setParentByTid(app, createdTask, parentTidResolved, all, enabledFormats || []);
-						await plugin.taskCache.refreshFile(createdTask.filePath);
-						useCalendarStore.getState().notifyTasksUpdated(plugin.taskCache.getAllTasks(), createdTask.filePath);
-					} catch (error) {
-						notifyHierarchyError(error);
-					}
-				}
-				new Notice(i18n.t('modals.createTask.success'));
+				onCreated?.(created);
 				onSuccess();
-				handleClose();
 			} catch (error) {
 				Logger.error('CreateTaskModal', 'Error creating task:', error);
-				new Notice(i18n.t('modals.createTask.error', { error: (error as Error).message }));
+				if (parentSelection) notifyHierarchyError(error);
+				else new Notice(i18n.t('modals.createTask.error', { error: (error as Error).message }));
 			}
 			return;
 		}
@@ -295,93 +290,67 @@ export function TaskFormModal({
 		try {
 			const updates: TaskUpdates = {};
 			if (priorityChanged) updates.priority = priority;
-			if (repeatChanged) updates.repeat = repeat;
+			if (repeatChanged && repeat !== (task.repeat ?? null)) updates.repeat = repeat;
 			if (datesChanged) {
-				updates.createdDate = dates.createdDate;
-				updates.startDate = dates.startDate;
-				updates.scheduledDate = dates.scheduledDate;
-				updates.dueDate = dates.dueDate;
-				updates.completionDate = dates.completionDate;
-				updates.cancelledDate = dates.cancelledDate;
+				for (const field of ['createdDate', 'startDate', 'scheduledDate', 'dueDate', 'completionDate', 'cancelledDate'] as const) {
+					if (dates[field]?.getTime() === initialDates[field]?.getTime()
+						&& datePrecision[field] === task.datePrecision?.[field]) continue;
+					updates[field] = dates[field];
+					updates.datePrecision = { ...updates.datePrecision, [field]: datePrecision[field] };
+				}
 			}
 			if (contentChanged) updates.content = description;
 			if (tagsChanged) updates.tags = selectedTags;
 
-			// 父子关系：与属性更新合并成一次写回（避免两次整行重建互相覆盖）
-			if (parentChanged) {
-				const desiredParent = parentSelection ?? null;
-				if (desiredParent) {
-					if (!isHierarchyEligible(desiredParent)) {
-						new Notice(i18n.t('taskHierarchy.ineligible'));
-						return;
-					}
-					if (desiredParent.repeat) {
-						new Notice(i18n.t('taskHierarchy.repeatParentRejected'));
-						return;
-					}
-					try {
-						const resolvedTid = await ensureTaskTid(
-							app, desiredParent, enabledFormats || [], collectKnownTids(allTasksForTags)
-						);
-						if (wouldCreateCycle(allTasksForTags, resolveTaskTid(task), resolvedTid)) {
-							new Notice(i18n.t('taskHierarchy.cycleRejected'));
-							return;
-						}
-						updates.metadataFields = setMetadataField(task.metadataFields, 'parent', resolvedTid);
-					} catch (error) {
-						notifyHierarchyError(error);
-						return;
-					}
-				} else {
-					updates.metadataFields = removeMetadataField(task.metadataFields, 'parent');
+			const formats = enabledFormats ?? context?.settings.enabledTaskFormats ?? [];
+			let relationship;
+			if (parentChanged && hierarchyEnabled) {
+				const all = cache?.getAllTasks() ?? useCalendarStore.getState().tasks;
+				try {
+					relationship = parentSelection
+						? await assignParent(app, task, parentSelection, all, formats, updates)
+						: await clearParent(app, task, formats, updates);
+				} finally {
+					if (parentSelection && !parentSelection.tid) await refreshTaskView(app, parentSelection.filePath, cache);
 				}
+			} else if (Object.keys(updates).length) {
+				await updateTaskProperties(app, task, updates, formats);
 			}
-
-			if (Object.keys(updates).length === 0) {
-				handleClose();
-				return;
-			}
-			// 日期精度变化时传入浅拷贝，不变异 store 中的共享任务对象
-			const taskToUpdate = datesChanged
-				? { ...task, datePrecision: { ...datePrecision } }
-				: task;
-			await updateTaskProperties(app, taskToUpdate, updates, enabledFormats || []);
-			if (plugin?.taskCache) {
-				await plugin.taskCache.refreshFile(taskToUpdate.filePath);
-				const { useCalendarStore } = await import('../store/calendarStore');
-				useCalendarStore.getState().notifyTasksUpdated(
-					plugin.taskCache.getAllTasks(), taskToUpdate.filePath
-				);
-			}
-			// 父子关系变更注册撤销（恢复原 metadataFields）
-			if (parentChanged) {
-				taskUndo.registerProperty({
-					app,
-					oldTask: task,
-					updates,
-					enabledFormats: enabledFormats || [],
-					onRefresh: onSuccess,
+			setOpen(false);
+			if (!relationship?.changed && !Object.keys(updates).length) return;
+			await refreshTaskView(app, task.filePath, cache);
+			if (relationship?.changed) {
+				taskUndo.registerRelationship({
+					app, task: relationship.task ?? task, previous: task.parentTid, current: relationship.tid,
+					enabledFormats: formats, onRefresh: onSuccess,
 				}, i18n.t('taskForm.changed'));
+			} else {
+				new Notice(i18n.t('modals.editTask.success'));
 			}
-
 			onSuccess();
-			handleClose();
-			new Notice(i18n.t('modals.editTask.success'));
 		} catch (err) {
-			Logger.error('editTask', 'Failed to update task', err);
-			new Notice(i18n.t('modals.editTask.error'));
+			if (parentChanged) notifyHierarchyError(err);
+			else {
+				Logger.error('editTask', 'Failed to update task', err);
+				new Notice(i18n.t('modals.editTask.error'));
+			}
 		}
 	};
 
-	// 编辑模式的标签推荐：通过 Obsidian 内部 API 获取所有任务
-	const allTasksForTags = useMemo(() => {
-		if (mode === 'create') {
-			return plugin?.taskCache.getAllTasks() || [];
+	const saveTask = async () => {
+		if (saving.current) return;
+		saving.current = true;
+		setBusy(true);
+		try {
+			await submit();
+		} finally {
+			saving.current = false;
+			setBusy(false);
 		}
-		const internal = (app as unknown as Record<string, Record<string, Record<string, unknown>>>).plugins
-			?.plugins?.['gantt-calendar'] as { taskCache?: { getAllTasks: () => GCTask[] } } | undefined;
-		return internal?.taskCache?.getAllTasks() || [];
-	}, [mode, plugin, app]);
+	};
+
+	const tasks = useCalendarStore(s => s.tasks);
+	const allTasksForTags = cache?.getAllTasks() ?? tasks;
 
 	// ========== 父任务候选 ==========
 	const hierarchy = useCalendarStore((s) => s.hierarchy);
@@ -502,7 +471,7 @@ export function TaskFormModal({
 					</div>
 
 					{/* 3.6. 父任务板块 */}
-					<div className={EditTaskModalClasses.elements.section} style={{ marginBottom: '20px' }}>
+					{hierarchyEnabled && <div className={EditTaskModalClasses.elements.section} style={{ marginBottom: '20px' }}>
 						<div>
 							<label className={EditTaskModalClasses.elements.sectionLabel}>
 								{i18n.t('taskForm.parentTask')}
@@ -519,12 +488,13 @@ export function TaskFormModal({
 								</div>
 							) : null}
 							<ParentTaskSelector
+								focusOnOpen={focusParent}
 								candidates={parentCandidates}
 								selectedTaskKey={selectedParentKey}
 								onSelect={(parentTask) => setParentSelection(parentTask)}
 							/>
 						</div>
-					</div>
+					</div>}
 
 					{/* 4. 标签选择器 */}
 					<div className={EditTaskModalClasses.elements.section} style={{ marginBottom: '20px' }}>
@@ -543,8 +513,8 @@ export function TaskFormModal({
 
 				{/* 操作按钮 */}
 				<div className={EditTaskModalClasses.elements.buttons}>
-					<button onClick={handleClose}>{i18n.t('common.cancel')}</button>
-					<button className="mod-cta" onClick={() => void saveTask()}>
+					<button disabled={busy} onClick={handleClose}>{i18n.t('common.cancel')}</button>
+					<button disabled={busy} className="mod-cta" onClick={() => void saveTask()}>
 						{saveText}
 					</button>
 				</div>
@@ -592,6 +562,8 @@ function DateField({ label, current, onChange, onPrecisionChange }: DateFieldPro
 export function openCreateTaskModal(options: {
 	app: App;
 	plugin: IPluginContext;
+	initialParent?: GCTask;
+	onCreated?: (task: GCTask) => void;
 	targetDate?: Date;
 	targetHour?: number;
 	targetMinute?: number;
@@ -603,6 +575,8 @@ export function openCreateTaskModal(options: {
 			mode="create"
 			app={options.app}
 			plugin={options.plugin}
+			initialParent={options.initialParent}
+			onCreated={options.onCreated}
 			targetDate={options.targetDate}
 			targetHour={options.targetHour}
 			targetMinute={options.targetMinute}
@@ -621,11 +595,15 @@ export function openEditTaskModal(
 	task: GCTask,
 	enabledFormats: string[],
 	onSuccess: () => void,
-	allowEditContent?: boolean
+	allowEditContent?: boolean,
+	plugin?: IPluginContext,
+	focusParent?: boolean
 ): void {
 	const close = openReactModal(
 		<TaskFormModal
 			mode="edit"
+			plugin={plugin}
+			focusParent={focusParent}
 			app={app}
 			task={task}
 			enabledFormats={enabledFormats}

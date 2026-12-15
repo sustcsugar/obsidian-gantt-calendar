@@ -45,4 +45,11 @@ describe('复选框符号往返', () => {
 		const task = parse('- [a] 自定义状态');
 		expect(serializeTask(app, task, { status: 'done' }, 'tasks').startsWith('[x]')).toBe(true);
 	});
+
+	it('G13 · 已配置的自定义符号也应原样保留', () => {
+		const settings = { taskStatuses: [{ key: 'todo', symbol: ' ' }, { key: 'review', symbol: 'a' }] };
+		const configured = { plugins: { getPlugin: () => ({ settings }) } } as unknown as App;
+		const line = serializeTask(configured, parse('- [a] 自定义状态'), { dueDate: new Date(2026, 11, 17) }, 'tasks');
+		expect(line).toBe('[a] 自定义状态 📅 2026-12-17');
+	});
 });

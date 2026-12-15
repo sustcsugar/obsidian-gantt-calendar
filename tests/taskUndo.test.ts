@@ -2,6 +2,8 @@ import { TFile } from 'obsidian';
 import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 import { updateTaskProperties } from '../src/tasks/taskUpdater';
 import { TaskUndoService } from '../src/tasks/taskUndo';
+import { assignParent, listParentCandidates } from '../src/tasks/taskHierarchyUpdater';
+import { buildTaskHierarchy } from '../src/tasks/hierarchy/taskHierarchy';
 import { i18n } from '../src/i18n/i18n';
 import type { GCTask } from '../src/types';
 
@@ -17,7 +19,7 @@ interface FakeNotice {
 	button?: FakeButton;
 }
 
-function makeApp(files: Record<string, string>) {
+function makeApp(files: Record<string, string>, tasks: GCTask[] = []) {
 	const writes: string[] = [];
 	const fileOf = (path: string) => {
 		const file = new TFile();
@@ -33,7 +35,7 @@ function makeApp(files: Record<string, string>) {
 				writes.push(content);
 			},
 		},
-		plugins: { getPlugin: () => null },
+		plugins: { getPlugin: () => ({ taskCache: { getAllTasks: () => tasks } }) },
 	};
 
 	return { app: app as unknown as Parameters<typeof updateTaskProperties>[0], writes };
@@ -76,6 +78,57 @@ async function flushAsync(): Promise<void> {
 }
 
 describe('TaskUndoService', () => {
+	it.each([
+		'- [ ] 发布 %%[tid:: A]%% %%[parent:: B]%%',
+		'- [ ] 发布 %%[tid:: X]%%',
+		'- [ ] 发布 %%[tid:: A]%%\n- [ ] 重复 %%[tid:: A]%%',
+	])('G10 · 撤销解除前重读父链，拒绝成环或标识冲突 %s', async latest => {
+		const child = makeTask('- [ ] 写作 %%[tid:: B]%%');
+		const parent = { ...makeTask('- [ ] 发布 %%[tid:: A]%%'), filePath: 'parent.md' };
+		const files = { [child.filePath]: '- [ ] 写作 %%[tid:: B]%%', 'parent.md': latest };
+		const { app, writes } = makeApp(files, [child, parent]);
+		const { service } = makeService();
+		service.registerRelationship({ app, task: child, previous: 'A', enabledFormats: ['tasks'] }, 'detached');
+		expect(await service.undo()).toBe(false);
+		expect(writes).toEqual([]);
+	});
+
+	it('G10 · 改挂与撤销只改父引用，外部再次改挂时停止撤销', async () => {
+		const original = '- [a] 复核 %%[tid:: D]%% %%[parent:: B]%%';
+		const task = makeTask(original);
+		const parent = { ...makeTask('- [ ] 发布 %%[tid:: A]%%'), filePath: 'parent.md' };
+		const path = task.filePath;
+		const files = { [path]: original + ' %%[guid:: sync]%%', 'parent.md': '- [ ] 发布 %%[tid:: A]%%' };
+		const oldParent = { ...makeTask('- [ ] 说明 %%[tid:: B]%%'), filePath: 'old.md' };
+		files[oldParent.filePath] = '- [ ] 说明 %%[tid:: B]%%';
+		const { app } = makeApp(files, [task, parent, oldParent]);
+		const { service } = makeService();
+		const move = async () => {
+			const moved = await assignParent(app, task, parent, [task, parent], ['tasks']);
+			service.registerRelationship({ app, task: moved.task!, previous: 'B', current: 'A', enabledFormats: ['tasks'] }, 'moved');
+		};
+		await move();
+		expect(files[path]).toBe('- [a] 复核 %%[tid:: D]%% %%[parent:: A]%% %%[guid:: sync]%%');
+		files[path] += ' #编辑器 %%[owner:: 李]%%';
+		expect(await service.undo()).toBe(true);
+		expect(files[path]).toBe('- [a] #编辑器 复核 %%[tid:: D]%% %%[parent:: B]%% %%[guid:: sync]%% %%[owner:: 李]%%');
+		await move();
+		files[path] = files[path].replace('parent:: A', 'parent:: X');
+		expect(await service.undo()).toBe(false);
+		expect(files[path]).toContain('parent:: X');
+	});
+
+	it('G11 · 冲突的 tid 全部不可选，保存时拒绝缓存尚未反映的环', async () => {
+		const task = makeTask('- [ ] 复核 %%[tid:: D]%%');
+		const parent = makeTask('- [ ] 发布 %%[tid:: A]%%', 2);
+		const duplicate = { ...parent, lineNumber: 3 };
+		const all = [task, parent, duplicate];
+		expect(listParentCandidates(all, task, buildTaskHierarchy(all))).toEqual([]);
+		const files = { [task.filePath]: '- [ ] 复核 %%[tid:: D]%%\n- [ ] 发布 %%[tid:: A]%% %%[parent:: D]%%' };
+		const { app, writes } = makeApp(files);
+		await expect(assignParent(app, task, parent, [task, parent], ['tasks'])).rejects.toMatchObject({ code: 'cycle' });
+		expect(writes).toHaveLength(0);
+	});
 	it('撤销属性更新时恢复旧字段值并刷新视图', async () => {
 		const original = '- [ ] 目标任务 📅 2026-08-01';
 		const files = { 'notes/p.md': original };

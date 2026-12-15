@@ -15,6 +15,7 @@ import { parseRepeatRule, getOccurrencesInRange, ParsedRecurrenceRule } from './
 export interface VirtualTaskMetadata {
     /** 源任务 ID: "filePath:lineNumber" */
     sourceTaskId: string;
+    sourceTask: GCTask;
     /** 计算出的出现日期 */
     occurrenceDate: Date;
 }
@@ -136,6 +137,7 @@ function createVirtualTask(
 
     // 存储虚拟任务元数据
     virtualTaskMetadata.set(virtualTask, {
+        sourceTask,
         sourceTaskId: `${sourceTask.filePath}:${sourceTask.lineNumber}`,
         occurrenceDate: new Date(occurrenceDate),
     });

@@ -205,7 +205,7 @@ export class RegularExpressions {
          * "📅 2024-01-15" -> 匹配，捕获 "2024-01-15"
          * "📆2024-01-15" -> 匹配，捕获 "2024-01-15"
          */
-        dueDateRegex: /(?:📅|📆|🗓)\s*(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)/g,
+        dueDateRegex: /(?:📅|📆|🗓\uFE0F?)\s*(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)/g,
 
         /**
          * 取消日期正则
@@ -238,7 +238,7 @@ export class RegularExpressions {
          * "🔁every week on Monday" -> 匹配，捕获 "every week on Monday"
          * "🔁 every 3 days when done" -> 匹配，捕获 "every 3 days when done"
          */
-        repeatRegex: /🔁\s*(every\s+.+?)(?=\s*(?:➕|🛫|⏳|📅|❌|✅|⏫|🔺|🔼|🔽|⏬|$))/gi,
+        repeatRegex: /🔁\s*(every\s+.+?)(?=\s*(?:➕|🛫|⏳|⌛|📅|📆|🗓\uFE0F?|❌|✅|⏫|🔺|🔼|🔽|⏬|$))/gi,
 
         /**
          * 任意日期字段正则
@@ -249,7 +249,7 @@ export class RegularExpressions {
          * "任务 📅 2024-01-15" -> 匹配
          * "任务 ➕2024-01-15 ✅2024-01-20" -> 可多次匹配
          */
-        anyDateFieldRegex: /(➕|🛫|⏳|📅|❌|✅)\s*(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)/g,
+        anyDateFieldRegex: /(➕|🛫|⏳|⌛|📅|📆|🗓\uFE0F?|❌|✅)\s*(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)/g,
 
         /**
          * 任意优先级正则
@@ -272,7 +272,7 @@ export class RegularExpressions {
          * "- [ ] 任务 🔁 every day" -> 匹配（Tasks 格式）
          * "- [ ] 普通任务" -> 不匹配
          */
-        formatDetectionRegex: /([➕🛫⏳📅❌✅])\s*\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?|[🔺⏫🔼🔽⏬]|🔁\s+every/u,
+        formatDetectionRegex: /([➕🛫⏳⌛📅📆❌✅]|🗓\uFE0F?)\s*\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?|[🔺⏫🔼🔽⏬]|🔁\s+every/u,
     } as const;
 
     // ==================== Dataview 格式正则表达式 ====================
@@ -440,7 +440,7 @@ export class RegularExpressions {
          * "任务 📅 2024-01-15 内容" -> "任务  内容"
          * "➕2024-01-15" -> ""
          */
-        removeTasksDate: /\s*(➕|🛫|⏳|📅|❌|✅)\s*\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?\s*/g,
+        removeTasksDate: /\s*(➕|🛫|⏳|⌛|📅|📆|🗓\uFE0F?|❌|✅)\s*\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?\s*/g,
 
         /**
          * 移除 Dataview 字段
@@ -460,7 +460,7 @@ export class RegularExpressions {
          * "任务 🔁 every day 内容" -> "任务  内容"
          * "🔁every week" -> ""
          */
-        removeTasksRepeat: /\s*🔁\s+every\s+(?:(?!🔺|⏫|🔼|🔽|⏬|➕|🛫|⏳|📅|❌|✅|\[).)+?(?=\s*(?:🔺|⏫|🔼|🔽|⏬|➕|🛫|⏳|📅|❌|✅|\[|$))/gi,
+        removeTasksRepeat: /\s*🔁\s+every\s+(?:(?!🔺|⏫|🔼|🔽|⏬|➕|🛫|⏳|⌛|📅|📆|🗓\uFE0F?|❌|✅|\[).)+?(?=\s*(?:🔺|⏫|🔼|🔽|⏬|➕|🛫|⏳|⌛|📅|📆|🗓\uFE0F?|❌|✅|\[|$))/gi,
 
         /**
          * 移除 Dataview 周期任务字段

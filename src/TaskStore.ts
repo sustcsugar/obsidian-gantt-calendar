@@ -240,6 +240,10 @@ export class TaskStore {
 		Logger.debug('TaskStore', '===== Initialization complete =====');
 	}
 
+	getTasksByFilePath(filePath: string): GCTask[] {
+		return this.repository.getTasksByFilePath(filePath);
+	}
+
 	/**
 	 * 获取所有任务（带缓存）
 	 */
@@ -332,7 +336,7 @@ export class TaskStore {
 	 * 写回完成后立即调用此方法，确保 getAllTasks() 返回最新数据。
 	 */
 	async refreshFile(filePath: string): Promise<void> {
-		await (this.markdownSource as unknown as { processFileModification: (p: string) => Promise<void> }).processFileModification(filePath);
+		await this.markdownSource.processFileModification(filePath);
 		// 立即通知视图（跳过 75ms 防抖），确保返回最新数据
 		this.invalidateCache();
 		// 必须带 filePath：zustand 侧用 (数组引用, filePath) 去重，

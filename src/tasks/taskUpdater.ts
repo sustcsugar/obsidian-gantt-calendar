@@ -2,7 +2,8 @@ import { App, TFile } from 'obsidian';
 import { GCTask } from '../types';
 import { serializeTask, TaskUpdates } from './taskSerializer';
 import { parseSingleTaskLine } from './taskParser/main';
-import { Logger } from '../utils/logger';
+import { RegularExpressions } from '../utils/RegularExpressions';
+import { isVirtualTask } from './virtualTaskGenerator';
 
 // ==================== 文件级写锁 ====================
 // 同一文件的多次更新（如快速连续勾选、批量拖拽）必须串行执行，
@@ -40,9 +41,9 @@ function extractUnrecognizedTokens(line: string): string[] {
 		tokens.push(m[0]);
 	}
 	// 非结构化 %%注释%%（%%[key::value]%% 除外）
-	const commentRegex = /%%(?!\s*\[)[^%]*%%/g;
+	const commentRegex = new RegExp(RegularExpressions.DescriptionExtraction.matchTicktick);
 	while ((m = commentRegex.exec(line))) {
-		tokens.push(m[0]);
+		if (!m[1].trim().startsWith('[')) tokens.push(m[0]);
 	}
 	return tokens;
 }
@@ -53,11 +54,12 @@ function extractUnrecognizedTokens(line: string): string[] {
 // 立即重建该文件的 Repository 缓存并推送最新任务，消除 1~2s 的延迟感。
 
 interface PluginTaskCache {
+	getTasksByFilePath?: (path: string) => GCTask[];
 	refreshFile: (filePath: string) => Promise<void>;
 	getAllTasks: () => GCTask[];
 }
 
-function getPluginTaskCache(app: App): PluginTaskCache | null {
+export function getPluginTaskCache(app: App): PluginTaskCache | null {
 	const appWithPlugins = app as App & {
 		plugins?: { getPlugin?: (id: string) => { taskCache?: PluginTaskCache } | null };
 	};
@@ -67,16 +69,10 @@ function getPluginTaskCache(app: App): PluginTaskCache | null {
 /**
  * 写回任务文件后的即时刷新：跳过文件事件防抖，立即更新缓存并通知视图。
  */
-export async function refreshTaskView(app: App, filePath: string): Promise<void> {
-	try {
-		const taskCache = getPluginTaskCache(app);
-		if (!taskCache?.refreshFile) return;
-		await taskCache.refreshFile(filePath);
-		const { useCalendarStore } = await import('../ui/store/calendarStore');
-		useCalendarStore.getState().notifyTasksUpdated(taskCache.getAllTasks(), filePath);
-	} catch (error) {
-		Logger.error('refreshTaskView', 'Immediate refresh after write-back failed:', error);
-	}
+export async function refreshTaskView(app: App, filePath: string, taskCache = getPluginTaskCache(app)): Promise<void> {
+	if (!taskCache?.refreshFile) return;
+	const { refreshAfterSave } = await import('./refreshAfterSave');
+	await refreshAfterSave(taskCache, filePath);
 }
 
 // ==================== 行内容校验 ====================
@@ -88,20 +84,43 @@ export function getGlobalTaskFilter(app: App): string {
 	return appWithPlugins.plugins?.getPlugin?.('gantt-calendar')?.settings?.globalTaskFilter || '';
 }
 
-function lineMatchesTask(line: string, task: GCTask, globalFilter: string): boolean {
-	const parsed = parseSingleTaskLine(line, task.filePath, task.fileName, 1, ['tasks', 'dataview'], globalFilter);
-	if (!parsed) return false;
-	return parsed.content === task.content || parsed.description === task.description;
+export class TaskConflictError extends Error {}
+
+export async function readLatestTask(app: App, task: GCTask): Promise<GCTask> {
+	const file = app.vault.getAbstractFileByPath(task.filePath);
+	if (!(file instanceof TFile)) throw new TaskConflictError(`File not found: ${task.filePath}`);
+	return latestTaskInFile(app, task, (await app.vault.read(file)).split('\n'));
 }
 
-/**
- * 在重读后的文件中定位任务行，兼容并发编辑导致的行号漂移。
- * 返回 0-based 行索引；找不到返回 -1。
- */
-export function locateTaskLine(lines: readonly string[], task: GCTask, globalFilter: string): number {
-	return lines.findIndex(line => lineMatchesTask(line, task, globalFilter));
-}
+/** 只接受唯一匹配。即使原行号恰好还是同名任务，也不能据此断定没有发生插行。 */
+export function locateTaskLine(lines: readonly string[], task: GCTask, globalFilter: string, cache?: PluginTaskCache | null): number {
+	if (isVirtualTask(task) || task.lineNumber <= 0) return -1;
+	const candidates: GCTask[] = [];
+	for (let i = 0; i < lines.length; i++) {
+		const parsed = parseSingleTaskLine(lines[i], task.filePath, task.fileName, i + 1, ['tasks', 'dataview'], globalFilter);
+		if (!parsed) continue;
+		const matches = task.tid ? parsed.tid === task.tid
+			: task.feishuGuid ? parsed.feishuGuid === task.feishuGuid
+			: parsed.description === task.description;
+		if (matches) candidates.push(parsed);
+	}
+	if (candidates.length === 1) return candidates[0].lineNumber - 1;
+	if (!candidates.length || task.tid || task.feishuGuid || !cache) return -1;
 
+	// 同名无标识：仅在选中行和所有同名行的数量、位置、原文与勾选符号都未变时允许操作。
+	const cached = cache.getTasksByFilePath?.(task.filePath) ?? cache.getAllTasks();
+	const snapshot = new Map<number, GCTask>();
+	for (const entry of cached) {
+		if (entry.filePath === task.filePath && entry.description === task.description) snapshot.set(entry.lineNumber, entry);
+	}
+	const unchanged = (entry: GCTask) => {
+		const old = snapshot.get(entry.lineNumber);
+		return old && old.content === entry.content && old.checkboxSymbol === entry.checkboxSymbol;
+	};
+	if (snapshot.size !== candidates.length || !unchanged(task) || !candidates.every(unchanged)) return -1;
+	if (task.stableId && snapshot.get(task.lineNumber)?.stableId !== task.stableId) return -1;
+	return task.lineNumber - 1;
+}
 
 /**
  * 确定任务使用的格式
@@ -130,25 +149,48 @@ export function determineTaskFormat(
 	return formatToUse;
 }
 
-/**
- * 读取任务行并返回文件内容和行索引
- */
-async function readTaskLine(app: App, task: GCTask): Promise<{ file: TFile; content: string; lines: string[]; taskLineIndex: number }> {
-	const file = app.vault.getAbstractFileByPath(task.filePath);
-	if (!(file instanceof TFile)) {
-		throw new Error(`File not found: ${task.filePath}`);
-	}
+/** 使用宿主原子读改写，兼容只提供 read/modify 的文件接口。提交响应丢失时先核对落盘内容。 */
+export async function processTaskFile<T>(
+	app: App, file: TFile, edit: (lines: string[]) => T,
+	reconcile?: (actual: string[], unchanged: boolean) => T | undefined
+): Promise<T> {
+	return withFileLock(file.path, async () => {
+		let result!: T;
+		let original: string | undefined;
+		let expected: string | undefined;
+		const transform = (content: string) => {
+			original = content;
+			const lines = content.split('\n');
+			result = edit(lines);
+			expected = lines.join('\n');
+			return expected;
+		};
+		try {
+			if (app.vault.process) await app.vault.process(file, transform);
+			else {
+				const before = await app.vault.read(file);
+				const after = transform(before);
+				if (before !== after) await app.vault.modify(file, after);
+			}
+		} catch (error) {
+			if (expected === undefined) throw error;
+			const actual = await app.vault.read(file);
+			if (actual !== expected) {
+				const restored = reconcile?.(actual.split('\n'), actual === original);
+				if (restored !== undefined) return restored;
+				if (actual !== original) throw new TaskConflictError('File changed during save');
+				throw error;
+			}
+		}
+		return result;
+	});
+}
 
-	const content = await app.vault.read(file);
-	const lines = content.split('\n');
-
-	// 获取任务行的索引（lineNumber 是 1-based）
-	const taskLineIndex = task.lineNumber - 1;
-	if (taskLineIndex < 0 || taskLineIndex >= lines.length) {
-		throw new Error(`Invalid line number: ${task.lineNumber}`);
-	}
-
-	return { file, content, lines, taskLineIndex };
+export function latestTaskInFile(app: App, task: GCTask, lines: readonly string[]): GCTask {
+	const filter = getGlobalTaskFilter(app);
+	const index = locateTaskLine(lines, task, filter, getPluginTaskCache(app));
+	if (index < 0) throw new TaskConflictError(`Task not found in file or ambiguous: ${task.filePath}:${task.lineNumber}`);
+	return parseSingleTaskLine(lines[index], task.filePath, task.fileName, index + 1, ['tasks', 'dataview'], filter)!;
 }
 
 /**
@@ -170,23 +212,15 @@ export async function updateTaskCompletion(
 	task: GCTask,
 	completed: boolean,
 	enabledFormats: string[]
-): Promise<void> {
-	const updates: TaskUpdates = { completed };
-
-	// 标记为完成时添加完成日期，取消完成时移除完成日期
-	if (completed) {
-		updates.completionDate = new Date();
-		// 同步更新状态为 done
-		updates.status = 'done';
-	} else {
-		updates.completionDate = null;
-		// 取消完成时，如果当前状态是 done，则改为 todo；其他状态保持不变
-		if (task.status === 'done') {
-			updates.status = 'todo';
-		}
-	}
-
-	await updateTaskProperties(app, task, updates, enabledFormats);
+): Promise<GCTask> {
+	const updates: TaskUpdates = {
+		completed,
+		status: completed ? 'done' : 'todo',
+		completionDate: completed ? new Date() : null,
+	};
+	// 延迟到达的重复提交不重置已经确认的完成日期。
+	return updateTaskProperties(app, task, updates, enabledFormats, latest =>
+		latest.completed === completed ? null : { updates });
 }
 
 /**
@@ -224,87 +258,34 @@ export async function updateTaskProperties(
 	app: App,
 	task: GCTask,
 	updates: TaskUpdates,
-	enabledFormats: string[]
-): Promise<void> {
-	// 同文件更新串行化，消除读-改-写竞态（P0）
-	await withFileLock(task.filePath, async () => {
-		const startTime = performance.now();
-		Logger.debug('taskUpdater', 'updateTaskProperties called:', {
-			task: task.description || task.content,
-			filePath: task.filePath,
-			lineNumber: task.lineNumber,
-			updates,
-			format: task.format
-		});
-
-		const { file, lines, taskLineIndex: rawIndex } = await readTaskLine(app, task);
-
-		// 行号漂移校验（P0）：文件被并发编辑后 lineNumber 可能指向别的行。
-		// 校验失败时在文件内重定位；找不到则报错刷新缓存，绝不盲写。
-		const globalFilter = getGlobalTaskFilter(app);
-		let taskLineIndex = rawIndex;
-		if (!lineMatchesTask(lines[taskLineIndex], task, globalFilter)) {
-			Logger.warn('taskUpdater', `Line drift detected at ${task.filePath}:${task.lineNumber}, relocating...`);
-			const found = lines.findIndex(line => lineMatchesTask(line, task, globalFilter));
-			if (found === -1) {
-				throw new Error(
-					`Task not found in file (line drift): ${task.filePath}:${task.lineNumber} — ` +
-					`"${task.description || task.content}". File changed externally; task cache will refresh.`
-				);
+	enabledFormats: string[],
+	prepare?: (latest: GCTask) => { updates: TaskUpdates; nextOccurrence?: TaskUpdates } | null
+): Promise<GCTask> {
+	const file = app.vault.getAbstractFileByPath(task.filePath);
+	if (!(file instanceof TFile)) throw new TaskConflictError(`File not found: ${task.filePath}`);
+	return processTaskFile(app, file, lines => {
+		const latest = latestTaskInFile(app, task, lines);
+		const change = prepare ? prepare(latest) : { updates };
+		if (!change) return { ...latest, stableId: task.stableId };
+		const index = latest.lineNumber - 1;
+		const line = lines[index];
+		const format = determineTaskFormat(latest, line, enabledFormats);
+		const marker = line.match(RegularExpressions.taskRegex);
+		if (!marker) throw new TaskConflictError('Invalid task format');
+		const serialize = (patch: TaskUpdates) => {
+			// 日周月视图将拖拽精度附在 task 上，只采纳本次修改的日期字段。
+			const precision = { ...latest.datePrecision };
+			for (const key of Object.keys(task.datePrecision ?? {}) as (keyof typeof precision)[]) {
+				if (patch[key] !== undefined) precision[key] = task.datePrecision?.[key];
 			}
-			taskLineIndex = found;
-		}
-
-		const taskLine = lines[taskLineIndex];
-
-		Logger.debug('taskUpdater', 'Original task line:', taskLine);
-
-		// 确定任务格式
-		const formatToUse = determineTaskFormat(task, taskLine, enabledFormats);
-
-		// 提取列表标记和缩进。与 step1 解析正则保持一致：
-		// 支持 -/*/+/数字列表、引用块前缀（>）、自定义单字符复选框状态
-		const listMatch = taskLine.match(/^([\s\t>]*)([-*+]|\d+[.)])\s+\[.\]\s*/);
-		if (!listMatch) {
-			throw new Error('Invalid task format: cannot find list marker');
-		}
-
-		const indent = listMatch[1];  // 缩进（含引用前缀）
-		const listMarker = listMatch[2];  // 列表标记
-
-		// 使用新的序列化函数重建任务行（只返回任务内容部分，不包含列表标记）
-		// 序列化函数会直接从插件设置中获取全局过滤器
-		const taskContent = serializeTask(
-			app,
-			task,
-			updates,
-			formatToUse
-		);
-
-		Logger.debug('taskUpdater', 'Serialized task content:', taskContent);
-
-		// 拼接完整的任务行：缩进 + 列表标记 + 空格 + 任务内容
-		let finalTaskLine = `${indent}${listMarker} ${taskContent}`;
-
-		// 保留未识别字段（P0 混合格式数据丢失）：未知的 [key:: value]
-		// 内联字段与 %%注释%% 不参与序列化，从原行原样追加
-		const preservedTokens = extractUnrecognizedTokens(taskLine)
-			.filter(token => !finalTaskLine.includes(token));
-		if (preservedTokens.length > 0) {
-			finalTaskLine = `${finalTaskLine} ${preservedTokens.join(' ')}`;
-		}
-
-		Logger.debug('taskUpdater', 'Final task line:', finalTaskLine);
-
-		// 写回文件
-		lines[taskLineIndex] = finalTaskLine;
-		const newContent = lines.join('\n');
-
-		const writeStart = performance.now();
-		await app.vault.modify(file, newContent);
-		const writeElapsed = performance.now() - writeStart;
-
-		const totalElapsed = performance.now() - startTime;
-		Logger.debug('taskUpdater', `Task updated in ${totalElapsed.toFixed(2)}ms (write: ${writeElapsed.toFixed(2)}ms)`);
+			const body = serializeTask(app, latest, { ...patch, datePrecision: { ...precision, ...patch.datePrecision } }, format);
+			const extra = extractUnrecognizedTokens(line).filter(token => !body.includes(token));
+			return [`${marker[1]}${marker[2]} ${body}`, ...extra].join(' ') + (line.endsWith('\r') ? '\r' : '');
+		};
+		lines[index] = serialize(change.updates);
+		if (change.nextOccurrence) lines.splice(index + 1, 0, serialize(change.nextOccurrence));
+		const updated = parseSingleTaskLine(lines[index], task.filePath, task.fileName, index + 1, ['tasks', 'dataview'], getGlobalTaskFilter(app));
+		if (!updated) throw new TaskConflictError('Invalid task after update');
+		return { ...updated, stableId: task.stableId };
 	});
 }

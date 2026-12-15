@@ -187,3 +187,13 @@ describe('buildTaskHierarchy', () => {
 		expect(getHierarchyNode(index, second)?.task).toBe(first);
 	});
 });
+
+it('环外叶子先出现时仍保留真实父项，只断开环内边', () => {
+	const child = makeTask('a.md', 1, withRelation(undefined, 'A'));
+	const a = makeTask('a.md', 2, withRelation('A', 'B'));
+	const b = makeTask('a.md', 3, withRelation('B', 'A'));
+	const index = buildTaskHierarchy([child, a, b]);
+	expect(getHierarchyNode(index, child)?.cyclic).toBe(false);
+	expect(getParentNode(index, child)?.task).toBe(a);
+	expect(index.roots).toHaveLength(1);
+});

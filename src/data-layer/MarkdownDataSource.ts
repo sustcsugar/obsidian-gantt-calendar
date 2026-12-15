@@ -82,11 +82,8 @@ export class MarkdownDataSource implements IDataSource {
 	private readonly MAX_WAIT_MS = 500;
 	/** 各文件防抖窗口首次事件时间（maxWait 用） */
 	private debounceFirstAt: Map<string, number> = new Map();
-	// 防止并发处理同一文件
-	private processingFiles: Set<string> = new Set();
-	// 待处理文件队列：当文件正在处理时，新的修改请求会被加入此队列
-	// 处理完成后会重新检查这些文件，避免遗漏快速连续的修改
-	private pendingFileChecks: Set<string> = new Set();
+	// 显式写后重读与后台文件事件共用同一队列，避免迟到结果冲掉更新的状态。
+	private readonly refreshes = new Map<string, Promise<void>>();
 	// 防止重复注册事件监听器
 	private fileWatchersRegistered: boolean = false;
 	// 保存事件监听器引用，用于清理
@@ -247,50 +244,36 @@ export class MarkdownDataSource implements IDataSource {
 		this.debounceTimers.set(path, timer);
 	}
 
-	private async processFileModification(filePath: string): Promise<void> {
-		this.processingFiles.add(filePath);
-		Logger.debug('MarkdownDataSource', `Processing file modification: ${filePath}`);
-
+	async processFileModification(filePath: string): Promise<void> {
+		const previous = this.refreshes.get(filePath);
+		const read = () => this.readAndPublish(filePath);
+		const pending = previous ? previous.then(read, read) : read();
+		this.refreshes.set(filePath, pending);
 		try {
-			const oldCache = this.cache.get(filePath);
-
-			const parseResult = await this.parseFileFromContent(filePath);
-			if (parseResult) {
-				this.cache.set(filePath, parseResult.cache);
-			} else {
-				this.cache.delete(filePath);
-			}
-
-			if (this.changeHandler) {
-				// 当旧缓存不存在时，将旧任务ID列表视为空数组
-				// 这样可以正确处理"从无任务到有任务"的场景
-				const changes = this.detectChangesByIds(oldCache, parseResult?.tasks || []);
-
-				if (changes) {
-					Logger.debug('MarkdownDataSource', `Changes detected for ${filePath}:`, {
-						created: changes.created.length,
-						updated: changes.updated.length,
-						deleted: changes.deleted.length
-					});
-					await this.changeHandler(changes);
-				} else {
-					Logger.debug('MarkdownDataSource', `No actual changes detected for ${filePath}`);
-				}
-			}
-		} catch (error) {
-			Logger.error('MarkdownDataSource', `Error processing file modification: ${filePath}`, error);
+			await pending;
 		} finally {
-			this.processingFiles.delete(filePath);
-
-			// 处理完成后，检查是否有待处理的重新检查
-			// 【修复Bug 2】这是关键：快速连续的修改不会丢失
-			if (this.pendingFileChecks.has(filePath)) {
-				this.pendingFileChecks.delete(filePath);
-				Logger.debug('MarkdownDataSource', `Rechecking pending file: ${filePath}`);
-				// 重新处理该文件
-				await this.processFileModification(filePath);
-			}
+			if (this.refreshes.get(filePath) === pending) this.refreshes.delete(filePath);
 		}
+	}
+
+	private async readAndPublish(filePath: string): Promise<void> {
+		const oldCache = this.cache.get(filePath);
+		const parsed = await this.parseFileFromContent(filePath);
+		if (this.changeHandler) {
+			const changes = this.detectChangesByIds(oldCache, parsed?.tasks ?? []);
+			if (changes) await this.changeHandler(changes);
+		}
+		// 读取或发布失败时保留上一版基线，重试才能重新发出变更。
+		if (parsed) this.cache.set(filePath, parsed.cache);
+		else this.cache.delete(filePath);
+	}
+
+	private scheduleBackgroundRead(file: TFile): void {
+		this.scheduleFileDebounce(file.path, () => {
+			void this.processFileModification(file.path).catch((error) => {
+				Logger.error('MarkdownDataSource', 'File refresh failed: ' + file.path, error);
+			});
+		});
 	}
 
 	/**
@@ -307,8 +290,7 @@ export class MarkdownDataSource implements IDataSource {
 		this.debounceTimers.forEach((timer) => window.clearTimeout(timer));
 		this.debounceTimers.clear();
 		this.debounceFirstAt.clear();
-		this.processingFiles.clear();
-		this.pendingFileChecks.clear();  // 清理待处理队列
+		this.refreshes.clear();
 		this.cache.clear();
 	}
 
@@ -493,15 +475,7 @@ export class MarkdownDataSource implements IDataSource {
 			if (file instanceof TFile && file.extension === 'md') {
 				Logger.debug('MarkdownDataSource', `File modify event received: ${file.path}`);
 
-				this.scheduleFileDebounce(file.path, () => {
-					// 【修复Bug 2】如果文件正在处理，标记为待处理而非跳过
-					if (this.processingFiles.has(file.path)) {
-						this.pendingFileChecks.add(file.path);
-						Logger.debug('MarkdownDataSource', `File pending for recheck: ${file.path}`);
-						return;
-					}
-					void this.processFileModification(file.path);
-				});
+				this.scheduleBackgroundRead(file);
 			}
 		});
 		this.vaultEventRefs.push(modifyRef);
@@ -512,24 +486,7 @@ export class MarkdownDataSource implements IDataSource {
 			if (file instanceof TFile && file.extension === 'md') {
 				Logger.debug('MarkdownDataSource', `File create event: ${file.path}`);
 
-				this.scheduleFileDebounce(file.path, () => {
-					// create 事件常在 metadataCache 索引完成前触发，走
-					// parseFileForScan 会拿到空 listItems 导致任务静默丢失。
-					// 改用直接读文件内容解析（modify 路径同款）
-					void this.parseFileFromContent(file.path).then((parseResult) => {
-						if (parseResult && this.changeHandler) {
-							// 新文件的所有任务都是新增的
-							Logger.debug('MarkdownDataSource', `New file created with ${parseResult.tasks.length} tasks: ${file.path}`);
-							void this.changeHandler({
-								sourceId: this.sourceId,
-								created: parseResult.tasks,
-								updated: [],
-								deleted: []
-							});
-							this.cache.set(file.path, parseResult.cache);
-						}
-					});
-				});
+				this.scheduleBackgroundRead(file);
 			}
 		});
 		this.vaultEventRefs.push(createRef);
@@ -607,14 +564,7 @@ export class MarkdownDataSource implements IDataSource {
 					Logger.debug('MarkdownDataSource', `[DEV] Metadata changed: ${file.path}`);
 
 					// 使用相同的防抖机制
-					this.scheduleFileDebounce(file.path, () => {
-						// 如果文件正在处理，标记为待处理
-						if (this.processingFiles.has(file.path)) {
-							this.pendingFileChecks.add(file.path);
-							return;
-						}
-						void this.processFileModification(file.path);
-					});
+					this.scheduleBackgroundRead(file);
 				}
 			});
 			this.vaultEventRefs.push(metadataRef);

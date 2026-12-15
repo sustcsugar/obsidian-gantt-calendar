@@ -15,6 +15,8 @@ import {
 import { buildTaskHierarchy } from '../hierarchy/taskHierarchy';
 
 jest.mock('../taskUpdater', () => ({
+	...jest.requireActual<typeof import('../taskUpdater')>('../taskUpdater'),
+	readLatestTask: async (_app: App, task: GCTask) => task,
 	updateTaskProperties: jest.fn().mockResolvedValue(undefined),
 }));
 

@@ -90,3 +90,22 @@ describe('useCalendarStore viewFilters', () => {
 		expect(after.month).toBe(before.month);
 	});
 });
+
+it('恢复仓库折叠偏好，忽略空值与重复，索引就绪后清理无效父项且不影响内层开合', () => {
+	const store = useCalendarStore.getState();
+	store.hydrateGanttCollapsed(undefined);
+	expect(useCalendarStore.getState().ganttCollapsedTids).toEqual([]);
+	store.hydrateGanttCollapsed(['A', 'B', 'B', ' ', 'gone']);
+	store.setTasks([]);
+	expect(useCalendarStore.getState().ganttCollapsedTids).toEqual(['A', 'B', 'gone']);
+	const tasks = ['A', 'B', 'C'].map((tid, idx) => ({
+		tid, parentTid: [undefined, 'A', 'B'][idx], filePath: 'a.md', fileName: 'a', lineNumber: idx + 1,
+		content: tid, description: tid, completed: false, priority: 'normal' as const,
+	}));
+	store.setTasks(tasks);
+	store.pruneGanttCollapsed();
+	store.toggleGanttCollapsed('A');
+	expect(useCalendarStore.getState().ganttCollapsedTids).toEqual(['B']);
+	store.hydrateGanttCollapsed(undefined);
+	store.setTasks([]);
+});

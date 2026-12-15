@@ -57,9 +57,8 @@ function buildPipeline(files: Record<string, string>, filePath: string): Pipelin
 	const repo = new TaskRepository(new EventBus());
 	const source = new MarkdownDataSource(makeApp(files), new EventBus(), CONFIG);
 	repo.registerDataSource(source);
-	const driver = source as unknown as { processFileModification: (p: string) => Promise<void> };
 	return {
-		render: (p) => driver.processFileModification(p),
+		render: (p) => source.processFileModification(p),
 		getAll: () => repo.getAllTasks(),
 	};
 }
@@ -147,4 +146,24 @@ describe('增量 == 全量重扫（属性测试）', () => {
 			}
 		});
 	}
+});
+
+it('主动刷新读取失败时保留旧任务，重试只发布已保存行', async () => {
+	let reject = false;
+	const files = {
+		get 'a.md'() {
+			if (reject) throw new Error('read failed');
+			return line;
+		},
+	};
+	let line = '- [ ] 待处理 📅 2026-12-17';
+	const pipeline = buildPipeline(files, 'a.md');
+	await pipeline.render('a.md');
+	line = '- [x] 已完成 📅 2026-12-17';
+	reject = true;
+	await expect(pipeline.render('a.md')).rejects.toThrow('read failed');
+	expect(signature(pipeline.getAll())).toEqual(['待处理@1']);
+	reject = false;
+	await pipeline.render('a.md');
+	expect(signature(pipeline.getAll())).toEqual(['已完成@1']);
 });

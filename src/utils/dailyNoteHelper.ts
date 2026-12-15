@@ -8,7 +8,11 @@ import { App, Notice, TFile, TFolder } from 'obsidian';
 import type { GanttCalendarSettings } from '../settings';
 import { i18n } from '../i18n/i18n';
 import { formatDate } from '../dateUtils/dateUtilsIndex';
-import { Logger } from './logger';
+import { HierarchyWriteError, prepareParent } from '../tasks/taskHierarchyUpdater';
+import { getPluginTaskCache, processTaskFile, refreshTaskView, TaskConflictError } from '../tasks/taskUpdater';
+import { parseSingleTaskLine } from '../tasks/taskParser/main';
+import { serializeTask } from '../tasks/taskSerializer';
+import type { GCTask } from '../types';
 import type { DailyNoteIndex } from './dailyNoteSettingsBridge';
 import { getDailyNote as getDailyNoteFromIndex, createDailyNote } from 'obsidian-daily-notes-interface';
 import { showConfirmDialog } from '../ui/modals/ConfirmDialog';
@@ -78,6 +82,8 @@ function searchFolderRecursive(
  * 新任务数据接口
  */
 export interface CreateTaskData {
+	receipt?: CreationReceipt;
+	parent?: GCTask;
 	description: string;
 	priority?: 'highest' | 'high' | 'medium' | 'low' | 'lowest';
 	repeat?: string;
@@ -99,14 +105,14 @@ export interface CreateTaskData {
  * @param taskData 任务数据
  * @param settings 插件设置
  * @param dailyNoteIndex 日记索引缓存（Obsidian 模式时使用）
- * @returns 任务写入的目标文件路径；用户取消或写入失败时返回 null
+ * @returns 实际插入的新任务，用户取消时返回 null
  */
 export async function createTaskInDailyNote(
 	app: App,
 	taskData: CreateTaskData,
 	settings: GanttCalendarSettings,
 	dailyNoteIndex?: DailyNoteIndex
-): Promise<string | null> {
+): Promise<GCTask | null> {
 	if (settings.followObsidianDailyNote && dailyNoteIndex) {
 		// Obsidian 模式：使用 obsidian-daily-notes-interface
 		const momentDate = window.moment();
@@ -127,16 +133,11 @@ export async function createTaskInDailyNote(
 			dailyNoteIndex.invalidate();
 		}
 
-		if (file) {
-			await insertTaskToFile(app, file, taskData, settings.newTaskHeading);
-			new Notice(i18n.t('dailyNote.taskAdded'));
-			return file.path;
-		}
-		return null;
+		return file ? insertTaskToFile(app, file, taskData, settings) : null;
 	}
 
 	// 手动模式
-	const { dailyNotePath, dailyNoteNameFormat, newTaskHeading } = settings;
+	const { dailyNotePath, dailyNoteNameFormat } = settings;
 
 	// 修复嵌套文件夹格式 bug：提取纯文件名用于搜索
 	const fullFormatResult = formatDate(new Date(), dailyNoteNameFormat);
@@ -145,8 +146,7 @@ export async function createTaskInDailyNote(
 	const searchResult = findDailyNoteRecursive(app, dailyNotePath, fileName);
 
 	if (searchResult) {
-		await insertTaskToFile(app, searchResult.file, taskData, newTaskHeading);
-		return searchResult.file.path;
+		return insertTaskToFile(app, searchResult.file, taskData, settings);
 	} else {
 		// 创建新文件时使用完整格式路径（支持嵌套文件夹）
 		const filePath = `${dailyNotePath}/${fullFormatResult}.md`;
@@ -156,14 +156,14 @@ export async function createTaskInDailyNote(
 
 /**
  * 处理 Daily Note 不存在的情况
- * @returns 任务写入的目标文件路径；用户取消或失败时返回 null
+ * @returns 实际插入的新任务，用户取消时返回 null
  */
 async function handleMissingDailyNote(
 	app: App,
 	filePath: string,
 	taskData: CreateTaskData,
 	settings: GanttCalendarSettings
-): Promise<string | null> {
+): Promise<GCTask | null> {
 	// 弹出确认对话框
 	const confirmed = await showConfirmDialog(
 		app, 'Daily Note 不存在', '当天的 Daily Note 尚未创建，是否现在创建？',
@@ -175,22 +175,10 @@ async function handleMissingDailyNote(
 		return null;
 	}
 
-	try {
-		await createDailyNoteFromTemplate(app, filePath, settings.dailyNoteTemplatePath);
-
-		// 创建后插入任务
-		const abstractFile = app.vault.getAbstractFileByPath(filePath);
-		if (abstractFile instanceof TFile) {
-			await insertTaskToFile(app, abstractFile, taskData, settings.newTaskHeading);
-			new Notice(i18n.t('dailyNote.createdAndAdded'));
-			return filePath;
-		}
-		return null;
-	} catch (error) {
-		Logger.error('DailyNoteHelper', 'Error creating daily note:', error);
-		new Notice(i18n.t('dailyNote.createFailed', { error: (error as Error).message }));
-		return null;
-	}
+	await createDailyNoteFromTemplate(app, filePath, settings.dailyNoteTemplatePath);
+	const file = app.vault.getAbstractFileByPath(filePath);
+	if (!(file instanceof TFile)) throw new TaskConflictError(filePath);
+	return insertTaskToFile(app, file, taskData, settings);
 }
 
 /**
@@ -258,169 +246,75 @@ function replaceTemplateVariables(content: string, filePath: string): string {
 	return content;
 }
 
-/**
- * 在文件中插入任务
- */
+/** 保留在当前表单。提交结果不明时重试只能核对这一次插入，不能再次追加。 */
+export interface CreationReceipt {
+	pending?: { task: GCTask; line: string; count: number; above?: string; below?: string };
+}
+
+function recoverCreation(receipt: CreationReceipt, lines: string[]): GCTask {
+	const { task, line, count, above, below } = receipt.pending!;
+	const matches = lines.flatMap((candidate, i) => candidate === line ? [i] : []);
+	const located = matches.filter(i => !count || (lines[i - 1] === above && lines[i + 1] === below));
+	if (matches.length !== count + 1 || located.length !== 1) throw new TaskConflictError('Ambiguous insertion');
+	return { ...task, lineNumber: located[0] + 1 };
+}
+
 async function insertTaskToFile(
 	app: App,
 	file: TFile,
-	taskData: CreateTaskData,
-	heading?: string
-): Promise<void> {
-	const content = await app.vault.read(file);
-	const lines = content.split('\n');
-
-	// 序列化任务为文本
-	const taskLine = serializeNewTask(taskData, app);
-
-	if (heading) {
-		// 在指定标题下插入
-		const headingIndex = findHeadingIndex(lines, heading);
-		if (headingIndex !== -1) {
-			// 找到标题后的最后一个内容行
-			const insertIndex = findLastContentLineIndex(lines, headingIndex);
-			lines.splice(insertIndex + 1, 0, taskLine);
-		} else {
-			// 标题不存在，添加到文件末尾并创建标题
-			lines.push('', heading.startsWith('#') ? heading : `## ${heading}`, '', taskLine);
-		}
-	} else {
-		// 添加到文件末尾
-		if (lines[lines.length - 1].trim()) {
-			lines.push('');  // 添加空行
-		}
-		lines.push(taskLine);
+	data: CreateTaskData,
+	settings: GanttCalendarSettings
+): Promise<GCTask> {
+	const formats = settings.enabledTaskFormats ?? ['tasks'];
+	const receipt = data.receipt ?? {};
+	if (receipt.pending) {
+		if (receipt.pending.task.filePath !== file.path) throw new TaskConflictError('Creation target changed');
+		return recoverCreation(receipt, (await app.vault.read(file)).split('\n'));
 	}
+	const parent = data.parent;
+	const parentTid = parent && await prepareParent(
+		app, parent, getPluginTaskCache(app)?.getAllTasks() ?? [], formats
+	);
 
-	await app.vault.modify(file, lines.join('\n'));
-}
-
-/**
- * 序列化新任务为文本行
- */
-function serializeNewTask(taskData: CreateTaskData, app: App): string {
-	// Access Obsidian internal plugin API (not in public types)
-	const plugin = (app as unknown as Record<string, Record<string, Record<string, unknown>>>).plugins.plugins['gantt-calendar'] as Record<string, unknown> | undefined;
-	const settings = plugin?.settings as Record<string, unknown> | undefined;
-	const globalFilter: string = (settings?.globalTaskFilter as string) || '';
-	const enabledFormats: string[] = (settings?.enabledTaskFormats as string[]) || ['tasks'];
-	const format = enabledFormats.includes('dataview') ? 'dataview' : 'tasks';
-
-	const parts: string[] = [];
-
-	// 复选框
-	parts.push('[ ]');
-
-	// 全局过滤器
-	if (globalFilter) {
-		parts.push(globalFilter.trim());
+	try {
+		return await processTaskFile(app, file, lines => {
+			const heading = settings.newTaskHeading;
+			const headingIndex = heading ? findHeadingIndex(lines, heading) : -1;
+			if (heading && headingIndex === -1) {
+				lines.push('', heading.startsWith('#') ? heading : `## ${heading}`, '');
+			} else if (!heading && lines[lines.length - 1].trim()) {
+				lines.push('');
+			}
+			const index = headingIndex === -1 ? lines.length : findLastContentLineIndex(lines, headingIndex) + 1;
+			const task: GCTask = {
+				filePath: file.path, fileName: file.name, lineNumber: index + 1,
+				content: data.description, description: data.description,
+				priority: data.priority ?? 'normal', completed: false,
+				metadataFields: parentTid ? [{ key: 'parent', value: parentTid }] : undefined,
+			};
+			const format = formats.includes('dataview') ? 'dataview' : 'tasks';
+			const body = serializeTask(app, task, data, format);
+			const line = `- ${body}`;
+			const created = parseSingleTaskLine(line, file.path, file.name, index + 1, ['tasks', 'dataview'], settings.globalTaskFilter);
+			if (!created || created.parentTid !== parentTid) throw new TaskConflictError('Invalid task');
+			receipt.pending = {
+				task: created, line, count: lines.filter(existing => existing === line).length,
+				above: lines[index - 1], below: lines[index],
+			};
+			lines.splice(index, 0, line);
+			return created;
+		}, (actual, unchanged) => {
+			if (!unchanged) return recoverCreation(receipt, actual);
+			receipt.pending = undefined;
+			return undefined;
+		});
+	} catch (error) {
+		if (!parent || error instanceof TaskConflictError) throw error;
+		throw new HierarchyWriteError('child-create-failed', (error as Error).message);
+	} finally {
+		// 子项失败仍刷新已分配的父标识，重试时沿用该标识。
+		if (parent && !parent.tid) await refreshTaskView(app, parent.filePath);
 	}
-
-	// 标签
-	if (taskData.tags && taskData.tags.length > 0) {
-		parts.push(taskData.tags.map(t => `#${t}`).join(' '));
-	}
-
-	// 描述
-	parts.push(taskData.description);
-
-	// 优先级
-	if (taskData.priority) {
-		if (format === 'tasks') {
-			const priorityEmoji = getPriorityEmoji(taskData.priority);
-			if (priorityEmoji) parts.push(priorityEmoji);
-		} else {
-			parts.push(`[priority:: ${taskData.priority}]`);
-		}
-	}
-
-	// 周期任务
-	if (taskData.repeat) {
-		if (format === 'tasks') {
-			parts.push(`🔁 ${taskData.repeat}`);
-		} else {
-			parts.push(`[repeat:: ${taskData.repeat}]`);
-		}
-	}
-
-	// 创建日期
-	const createdPrecision = taskData.datePrecision?.['createdDate'];
-		const createdStr = formatDate(taskData.createdDate, createdPrecision === 'time' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
-	if (format === 'tasks') {
-		parts.push(`➕ ${createdStr}`);
-	} else {
-		parts.push(`[created:: ${createdStr}]`);
-	}
-
-	// 开始日期
-	if (taskData.startDate) {
-		const startPrecision = taskData.datePrecision?.['startDate'];
-		const startStr = formatDate(taskData.startDate, startPrecision === 'time' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
-		if (format === 'tasks') {
-			parts.push(`🛫 ${startStr}`);
-		} else {
-			parts.push(`[start:: ${startStr}]`);
-		}
-	}
-
-	// 计划日期
-	if (taskData.scheduledDate) {
-		const scheduledPrecision = taskData.datePrecision?.['scheduledDate'];
-		const scheduledStr = formatDate(taskData.scheduledDate, scheduledPrecision === 'time' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
-		if (format === 'tasks') {
-			parts.push(`⏳ ${scheduledStr}`);
-		} else {
-			parts.push(`[scheduled:: ${scheduledStr}]`);
-		}
-	}
-
-	// 截止日期
-	const duePrecision = taskData.datePrecision?.['dueDate'];
-		const dueStr = formatDate(taskData.dueDate, duePrecision === 'time' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
-	if (format === 'tasks') {
-		parts.push(`📅 ${dueStr}`);
-	} else {
-		parts.push(`[due:: ${dueStr}]`);
-	}
-
-	// 完成日期
-	if (taskData.completionDate) {
-		const completionPrecision = taskData.datePrecision?.['completionDate'];
-		const completionStr = formatDate(taskData.completionDate, completionPrecision === 'time' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
-		if (format === 'tasks') {
-			parts.push(`✅ ${completionStr}`);
-		} else {
-			parts.push(`[completed:: ${completionStr}]`);
-		}
-	}
-
-	// 取消日期
-	if (taskData.cancelledDate) {
-		const cancelledPrecision = taskData.datePrecision?.['cancelledDate'];
-		const cancelledStr = formatDate(taskData.cancelledDate, cancelledPrecision === 'time' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
-		if (format === 'tasks') {
-			parts.push(`❌ ${cancelledStr}`);
-		} else {
-			parts.push(`[cancelled:: ${cancelledStr}]`);
-		}
-	}
-
-	return `- ${parts.join(' ')}`;
-}
-
-/**
- * 获取优先级 emoji
- */
-function getPriorityEmoji(priority: string): string {
-	const map: Record<string, string> = {
-		highest: '🔺',
-		high: '⏫',
-		medium: '🔼',
-		low: '🔽',
-		lowest: '⏬',
-		normal: '',
-	};
-	return map[priority] || '';
 }
 
 /**

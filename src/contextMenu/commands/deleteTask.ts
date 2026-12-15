@@ -1,6 +1,6 @@
 import { App, Notice, TFile } from 'obsidian';
 import type { GCTask } from '../../types';
-import { refreshTaskView, withFileLock, getGlobalTaskFilter, locateTaskLine } from '../../tasks/taskUpdater';
+import { refreshTaskView, withFileLock, getGlobalTaskFilter, getPluginTaskCache, locateTaskLine } from '../../tasks/taskUpdater';
 import { taskUndo } from '../../tasks/taskUndo';
 import { Logger } from '../../utils/logger';
 import { i18n } from '../../i18n/i18n';
@@ -42,7 +42,7 @@ export async function deleteTask(
 			// 锁内重读，防止确认期间或并发操作后基于旧内容删行
 			const content = await app.vault.read(file);
 			const lines = content.split('\n');
-			const taskLineIndex = locateTaskLine(lines, task, getGlobalTaskFilter(app));
+			const taskLineIndex = locateTaskLine(lines, task, getGlobalTaskFilter(app), getPluginTaskCache(app));
 
 			if (taskLineIndex === -1) {
 				new Notice(i18n.t('contextMenu.commands.deleteTask.taskNotFound'));

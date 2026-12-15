@@ -25,15 +25,9 @@ export async function clearTaskParent(
 
 		await refreshTaskView(app, task.filePath);
 
-		if (result.metadataFields) {
-			taskUndo.registerProperty({
-				app,
-				oldTask: task,
-				updates: { metadataFields: result.metadataFields },
-				enabledFormats,
-				onRefresh,
-			}, i18n.t('taskHierarchy.cleared'));
-		}
+		taskUndo.registerRelationship({
+			app, task: result.task ?? task, previous: task.parentTid, enabledFormats, onRefresh,
+		}, i18n.t('taskHierarchy.cleared'));
 		onRefresh();
 	} catch (error) {
 		notifyHierarchyError(error);

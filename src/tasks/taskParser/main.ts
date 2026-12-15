@@ -74,98 +74,8 @@ export function parseTasksFromListItems(
         const line = lines[lineNumber];
         if (!line) continue;
 
-        // ==================== 第一步：识别任务行 ====================
-        const taskMatch = parseTaskLine(line);
-        if (!taskMatch) continue;
-
-        const { checkboxStatus, content: rawContent } = taskMatch;
-
-        // ==================== 第二步：筛选任务行 ====================
-        if (!passesGlobalFilter(rawContent, globalTaskFilter)) {
-            continue;
-        }
-
-        const contentWithoutFilter = removeGlobalFilter(rawContent, globalTaskFilter);
-
-        // 解析复选框状态（包括 status）
-        const { completed, cancelled, status } = parseCheckboxStatus(checkboxStatus);
-
-        // ==================== 第三步：判断格式 ====================
-        const detectedFormat = detectFormat(contentWithoutFilter, enabledFormats);
-        // 混合格式默认使用 tasks 格式进行解析
-        const format = detectedFormat === 'mixed' ? 'tasks' : detectedFormat;
-
-        // 统一提取所有 %%[key::value]%% 内联元数据（包括 guid、desc 等）
-        const { metadataFields, contentWithoutTicktick } = extractTicktick(contentWithoutFilter);
-
-        // ==================== 第四步：解析属性 ====================
-        const task: GCTask = {
-            filePath: file.path,
-            fileName: file.basename,
-            lineNumber: lineNumber + 1, // 转换为 1-based 行号
-            content: contentWithoutFilter,
-            description: extractTaskDescription(contentWithoutTicktick),
-            completed,
-            cancelled,
-            status,
-            checkboxSymbol: checkboxStatus,
-            priority: 'normal', // 默认优先级
-            metadataFields: metadataFields.length > 0 ? metadataFields : undefined,
-            // 从统一的 metadataFields 数组中派生 feishuGuid（供飞书同步使用）
-            feishuGuid: findMetadataValue(metadataFields, 'guid'),
-            // 从统一的 metadataFields 数组中派生任务层级字段
-            tid: findMetadataValue(metadataFields, 'tid'),
-            parentTid: findMetadataValue(metadataFields, 'parent'),
-        };
-
-        // 解析标签
-        const tags = extractTags(contentWithoutFilter);
-        if (tags.length > 0) {
-            task.tags = tags;
-        }
-
-        // 如果检测到有效格式，解析任务属性
-        if (format && enabledFormats.includes(format)) {
-            const { priority, dates, datePrecisions, hasCancelledDate, repeat } = parseTaskAttributes(
-                contentWithoutFilter,
-                format
-            );
-
-            task.format = format;
-            task.priority = priority || 'normal'; // 确保有默认优先级
-            task.createdDate = dates.createdDate;
-            task.startDate = dates.startDate;
-            task.scheduledDate = dates.scheduledDate;
-            task.dueDate = dates.dueDate;
-            task.cancelledDate = dates.cancelledDate;
-            task.completionDate = dates.completionDate;
-            task.repeat = repeat;
-            task.datePrecision = datePrecisions;
-
-            // 如果存在取消日期且任务未完成，确保取消状态被设置
-            if (hasCancelledDate && !task.completed) {
-                task.cancelled = true;
-            }
-        }
-
-        // ==================== 警告检查 ====================
-        // 混合格式警告
-        if (detectedFormat === 'mixed') {
-            task.warning = '混用任务格式，请修改';
-        }
-        // 未规划时间警告
-        else if (
-            !task.priority &&
-            !task.createdDate &&
-            !task.startDate &&
-            !task.scheduledDate &&
-            !task.dueDate &&
-            !task.cancelledDate &&
-            !task.completionDate
-        ) {
-            task.warning = '未规划任务时间，请设置';
-        }
-
+        const task = parseSingleTaskLine(line, file.path, file.basename, lineNumber + 1, enabledFormats, globalTaskFilter);
+        if (!task) continue;
         tasks.push(task);
     }
 
@@ -296,11 +206,10 @@ export function parseSingleTaskLine(
     const contentWithoutFilter = removeGlobalFilter(rawContent, globalTaskFilter);
     const { completed, cancelled, status } = parseCheckboxStatus(checkboxStatus);
 
-    const detectedFormat = detectFormat(contentWithoutFilter, enabledFormats);
-    const format = detectedFormat === 'mixed' ? 'tasks' : detectedFormat;
-
-    // 统一提取所有 %%[key::value]%% 内联元数据
+    // 隐藏元数据中的日期、标签和周期只是字段值，不参与正文格式识别。
     const { metadataFields, contentWithoutTicktick } = extractTicktick(contentWithoutFilter);
+    const detectedFormat = detectFormat(contentWithoutTicktick, enabledFormats);
+    const format = detectedFormat === 'mixed' ? 'tasks' : detectedFormat;
 
     const task: GCTask = {
         filePath: filePath || '',
@@ -320,14 +229,14 @@ export function parseSingleTaskLine(
     };
 
     // 解析标签
-    const tags = extractTags(contentWithoutFilter);
+    const tags = extractTags(contentWithoutTicktick);
     if (tags.length > 0) {
         task.tags = tags;
     }
 
     if (format && enabledFormats.includes(format)) {
         const { priority, dates, datePrecisions, hasCancelledDate, repeat } = parseTaskAttributes(
-            contentWithoutFilter,
+            contentWithoutTicktick,
             format
         );
 

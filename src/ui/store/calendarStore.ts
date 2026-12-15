@@ -15,7 +15,33 @@ import { buildTaskHierarchy, type TaskHierarchyIndex } from '../../tasks/hierarc
 
 export type ViewScope = 'year' | 'month' | 'week' | 'day' | 'task' | 'gantt' | 'sidebar';
 
-export type GanttScrollAction = 'left' | 'today' | 'right';
+export type GanttScrollAction = 'left' | 'today' | 'right' | 'search';
+
+// 读取失败时只替代仓库里的那一版对象。其他文件刷新仍沿用该对象，真实回流会给出新对象。
+const confirmedWrites = new Map<GCTask, GCTask>();
+
+export function confirmSavedTask(before: GCTask, after: GCTask): void {
+	const store = useCalendarStore.getState();
+	if (before === after || before.stableId !== after.stableId || !store.tasks.includes(before)) return;
+	const original = [...confirmedWrites].find(([, saved]) => saved === before)?.[0] ?? before;
+	confirmedWrites.set(original, after);
+	store.notifyTasksUpdated(store.tasks.map(task => task === before ? after : task), after.filePath);
+}
+
+function applyConfirmedWrites(tasks: GCTask[], refreshedPath?: string): GCTask[] {
+	if (!confirmedWrites.size) return tasks;
+	let result = tasks;
+	for (const [original, saved] of confirmedWrites) {
+		const index = tasks.indexOf(original);
+		if (refreshedPath === original.filePath || (index < 0 && !tasks.includes(saved))) {
+			confirmedWrites.delete(original);
+		} else if (index >= 0) {
+			if (result === tasks) result = tasks.slice();
+			result[index] = saved;
+		}
+	}
+	return result;
+}
 
 /**
  * 判断两次任务集是否没有实质变化。
@@ -61,13 +87,15 @@ interface CalendarStoreState {
 	/** 甘特图滚动请求（工具栏按钮 → GanttView 引擎） */
 	ganttScroll: { seq: number; action: GanttScrollAction } | null;
 
-	/** 甘特图中已折叠的父任务 tid（会话内记忆，重启重置；不写 data.json） */
+	/** 甘特图中已折叠的父任务 tid（按仓库保存，独立于视图筛选） */
 	ganttCollapsedTids: string[];
+	ganttColumnWidth: number;
+	setGanttColumnWidth: (width?: number) => void;
 
 	setViewType: (type: CalendarViewType) => void;
 	setCurrentDate: (date: Date) => void;
 	/** 数据层 TaskStore 通知时调用（防抖已由 TaskStore 处理） */
-	notifyTasksUpdated: (tasks: GCTask[], filePath?: string) => void;
+	notifyTasksUpdated: (tasks: GCTask[], filePath?: string, confirmed?: boolean) => void;
 	setTasks: (tasks: GCTask[]) => void;
 	/** 设置/视图全量刷新：自增 settingsVersion，触发整体重挂载 */
 	bumpSettings: () => void;
@@ -75,6 +103,9 @@ interface CalendarStoreState {
 	requestGanttScroll: (action: GanttScrollAction) => void;
 	/** 折叠/展开甘特图中的父任务行 */
 	toggleGanttCollapsed: (tid: string) => void;
+	hydrateGanttCollapsed: (tids?: readonly string[]) => void;
+	pruneGanttCollapsed: () => void;
+	expandGanttAncestors: (ancestors: ReadonlySet<string>) => void;
 	/** 插件启动时从 data.json 恢复持久化筛选（main.ts 在 loadSettings 后调用） */
 	hydrateViewFilters: (filters?: Partial<Record<ViewScope, ViewFilterState>> | null) => void;
 
@@ -152,6 +183,11 @@ export function pruneTagFilters(
 	return changed ? next : viewFilters;
 }
 
+export function normalizeCollapsedTids(tids: unknown): string[] {
+	if (!Array.isArray(tids)) return [];
+	return [...new Set(tids.filter((tid): tid is string => typeof tid === 'string' && Boolean(tid.trim())))];
+}
+
 export const useCalendarStore = create<CalendarStoreState>((set) => ({
 	viewType: 'year',
 	currentDate: new Date(),
@@ -164,11 +200,15 @@ export const useCalendarStore = create<CalendarStoreState>((set) => ({
 	settingsVersion: 0,
 	ganttScroll: null,
 	ganttCollapsedTids: [],
+	ganttColumnWidth: 240,
+	setGanttColumnWidth: (width) => set({ ganttColumnWidth:
+		typeof width === 'number' && Number.isFinite(width) && width >= 100 ? Math.round(width) : 240 }),
 
 	setViewType: (type) => set({ viewType: type }),
 	setCurrentDate: (date) => set({ currentDate: new Date(date) }),
-	notifyTasksUpdated: (tasks, filePath) =>
+	notifyTasksUpdated: (tasks, filePath, confirmed) =>
 		set((s) => {
+			tasks = applyConfirmedWrites(tasks, confirmed ? filePath : undefined);
 			// 同一次 TaskStore 防抖冲刷会被主视图和侧栏两个订阅者各转发一次，
 			// 第二次传入的数组引用相同（L1 缓存）——直接跳过，
 			// 避免 updateSeq 重复自增引发二次重渲染
@@ -186,16 +226,28 @@ export const useCalendarStore = create<CalendarStoreState>((set) => ({
 				viewFilters: pruneTagFilters(s.viewFilters, tasks),
 			};
 		}),
-	setTasks: (tasks) =>
+	setTasks: (tasks) => {
+		tasks = applyConfirmedWrites(tasks);
 		set((s) => ({
 			tasks,
 			hierarchy: buildTaskHierarchy(tasks),
 			tasksReady: true,
 			viewFilters: pruneTagFilters(s.viewFilters, tasks),
-		})),
+		}));
+	},
 	bumpSettings: () => set((s) => ({ settingsVersion: s.settingsVersion + 1 })),
 	requestGanttScroll: (action) =>
 		set((s) => ({ ganttScroll: { seq: (s.ganttScroll?.seq ?? 0) + 1, action } })),
+	hydrateGanttCollapsed: (tids) => set({ ganttCollapsedTids: normalizeCollapsedTids(tids) }),
+	pruneGanttCollapsed: () => set((s) => {
+		if (!s.hierarchy) return s;
+		const kept = s.ganttCollapsedTids.filter((tid) => s.hierarchy?.byTid.get(tid)?.hasChildren);
+		return kept.length === s.ganttCollapsedTids.length ? s : { ganttCollapsedTids: kept };
+	}),
+	expandGanttAncestors: (ancestors) => set((s) => {
+		const kept = s.ganttCollapsedTids.filter((tid) => !ancestors.has(tid));
+		return kept.length === s.ganttCollapsedTids.length ? s : { ganttCollapsedTids: kept };
+	}),
 	toggleGanttCollapsed: (tid) =>
 		set((s) => ({
 			ganttCollapsedTids: s.ganttCollapsedTids.includes(tid)

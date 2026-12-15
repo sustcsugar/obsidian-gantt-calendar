@@ -5,7 +5,8 @@
  * - 混合格式未识别字段保留（P0）
  */
 import { TFile } from 'obsidian';
-import { updateTaskProperties } from '../src/tasks/taskUpdater';
+import { completeRecurringTask } from '../src/tasks/recurringTaskCompleter';
+import { updateTaskCompletion, updateTaskProperties } from '../src/tasks/taskUpdater';
 import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 import type { GCTask } from '../src/types';
 
@@ -151,4 +152,60 @@ describe('updateTaskProperties - 写回安全', () => {
 		expect(files['notes/p.md']).toMatch(/^\+ \[ \]/);
 		expect(files['notes/p.md']).toContain('📅 2026-09-03');
 	});
+});
+
+it('G12 · 按唯一原行写入，保留编辑器刚改的状态、标签、时刻和元数据', async () => {
+	const task = makeTask('- [ ] 复核 #旧 📅 2026-12-17');
+	const path = task.filePath;
+	const files = { [path]: '- [a] 复核 #新增 %%[guid:: sync]%% 🛫 2026-12-16 15:35 📅 2026-12-17' };
+	await updateTaskProperties(makeApp(files), task, { dueDate: new Date(2026, 11, 18) }, ['tasks']);
+	expect(files[path]).toBe('- [a] #新增 复核 %%[guid:: sync]%% 🛫 2026-12-16 15:35 📅 2026-12-18');
+});
+
+it('G12 · 行号指向同名但不同 tid 时按 tid 定位；没有唯一身份时拒写', async () => {
+	const task = makeTask('- [ ] 同名 %%[tid:: target]%%');
+	const path = task.filePath;
+	const files = { [path]: '- [ ] 同名 %%[tid:: first]%%\n- [ ] 同名 %%[tid:: target]%%' };
+	const update = (target: GCTask) => updateTaskProperties(makeApp(files), target, { status: 'done' }, ['tasks']);
+	await update(task);
+	expect(files[path]).toBe('- [ ] 同名 %%[tid:: first]%%\n- [x] 同名 %%[tid:: target]%%');
+	files[path] = '- [ ] 同名\n- [ ] 同名';
+	await expect(update(makeTask('- [ ] 同名'))).rejects.toThrow();
+	expect(files[path]).toBe('- [ ] 同名\n- [ ] 同名');
+	const old = '- [ ] 复核 #旧';
+	files[path] = old + '\n- [ ] 复核 #新增';
+	await expect(update(makeTask(old))).rejects.toThrow();
+	expect(files[path]).toBe(old + '\n- [ ] 复核 #新增');
+	const app = makeApp(files);
+	const selected = makeTask(old);
+	const snapshot = [selected, makeTask('- [ ] 复核 #另一项', path, 2)];
+	Object.assign(app, { plugins: { getPlugin: () => ({ taskCache: { getTasksByFilePath: () => snapshot } }) } });
+	await expect(updateTaskCompletion(app, selected, true, ['tasks'])).rejects.toThrow();
+	expect(files[path]).toBe(old + '\n- [ ] 复核 #新增');
+});
+
+it.each(['🔁 every day 📅 2026-12-17', '[repeat:: every day] [due:: 2026-12-17]'])('G13 · %s 周期完成重试不产生重复下一期，保留父关联并分离身份', async rule => {
+	const line = '- [ ] 复核 %%[parent:: P]%% %%[tid:: T]%% %%[guid:: G]%% ' + rule;
+	const task = makeTask(line);
+	const files = { [task.filePath]: '# 新增\n' + line.replace('复核', '复核 #新增') };
+	const complete = () => completeRecurringTask(makeApp(files), task, ['tasks', 'dataview'], 'dueDate');
+	await Promise.all([complete(), complete()]);
+	const lines = files[task.filePath].split('\n');
+	expect(lines).toHaveLength(3);
+	expect(lines[0]).toBe('# 新增');
+	expect(makeTask(lines[1])).toMatchObject({ completed: true, parentTid: 'P', tid: 'T', feishuGuid: 'G', tags: ['新增'] });
+	const next = makeTask(lines[2]);
+	expect(next).toMatchObject({ completed: false, parentTid: 'P', dueDate: new Date(2026, 11, 18), tags: ['新增'] });
+	expect(next.tid).not.toBe('T');
+	expect(next.feishuGuid).toBeUndefined();
+});
+
+it('G12 · 原子提交时文件已完成，重试保留已有完成时间', async () => {
+	const cached = makeTask('- [ ] 复核');
+	const files = { [cached.filePath]: '- [x] 复核 ✅ 2026-12-16 12:30' };
+	const app = makeApp(files);
+	app.vault.process = async (file, edit) => files[file.path] = edit(files[file.path]);
+	const saved = await updateTaskCompletion(app, cached, true, ['tasks']);
+	expect(saved.completionDate).toEqual(new Date(2026, 11, 16, 12, 30));
+	expect(files[cached.filePath]).toBe('- [x] 复核 ✅ 2026-12-16 12:30');
 });

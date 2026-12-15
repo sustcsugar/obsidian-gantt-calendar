@@ -17,6 +17,8 @@ import { HIERARCHY_METADATA_KEYS, getMetadataValue } from '../taskMetadata';
 
 export interface HierarchyNode {
 	task: GCTask;
+	/** 断开无效关系后的根任务，供整组筛选使用，避免逐行回溯祖先。 */
+	rootTask: GCTask;
 	/** 稳定身份；重复 tid 的后来者会被置空 */
 	tid: string | null;
 	parentTid: string | null;
@@ -37,6 +39,7 @@ export interface HierarchyNode {
 
 export interface TaskHierarchyIndex {
 	byTid: Map<string, HierarchyNode>;
+	duplicateTids: Set<string>;
 	byKey: Map<string, HierarchyNode>;
 	/** tid → 直接子节点（断链/环的节点不在任何父的列表里） */
 	childrenOfTid: Map<string, HierarchyNode[]>;
@@ -74,6 +77,7 @@ function resolveParentTid(task: GCTask): string | null {
  * - 自己指向自己 / 环 → cyclic，断成根节点，不抛错、不死循环
  */
 export function buildTaskHierarchy(tasks: readonly GCTask[]): TaskHierarchyIndex {
+	const duplicateTids = new Set<string>();
 	const byTid = new Map<string, HierarchyNode>();
 	const byKey = new Map<string, HierarchyNode>();
 	const childrenOfTid = new Map<string, HierarchyNode[]>();
@@ -91,6 +95,7 @@ export function buildTaskHierarchy(tasks: readonly GCTask[]): TaskHierarchyIndex
 		const tid = resolveTid(task);
 		const node: HierarchyNode = {
 			task,
+			rootTask: task,
 			tid,
 			parentTid: resolveParentTid(task),
 			key,
@@ -108,6 +113,7 @@ export function buildTaskHierarchy(tasks: readonly GCTask[]): TaskHierarchyIndex
 		if (tid) {
 			const existing = byTid.get(tid);
 			if (existing) {
+				duplicateTids.add(tid);
 				node.duplicateTid = true;
 				node.tid = null;
 				invalid += 1;
@@ -119,7 +125,7 @@ export function buildTaskHierarchy(tasks: readonly GCTask[]): TaskHierarchyIndex
 
 	// 第二遍：连边（自指与父缺失在此处理）
 	for (const node of nodes) {
-		if (!node.parentTid) continue;
+		if (node.duplicateTid || !node.parentTid) continue;
 
 		if (node.parentTid === node.tid) {
 			node.cyclic = true;
@@ -157,6 +163,7 @@ export function buildTaskHierarchy(tasks: readonly GCTask[]): TaskHierarchyIndex
 			if (visited.has(item.node)) continue;
 			visited.add(item.node);
 			item.node.depth = item.depth;
+			item.node.rootTask = start.task;
 			for (const child of item.node.children) {
 				if (!visited.has(child)) stack.push({ node: child, depth: item.depth + 1 });
 			}
@@ -172,10 +179,18 @@ export function buildTaskHierarchy(tasks: readonly GCTask[]): TaskHierarchyIndex
 		walk(node);
 	}
 
-	// 剩余未访问的节点一定处在环里（环没有根，DFS 到不了）：
-	// 取一个代表断成根，继续遍历，避免死循环。
-	for (const node of nodes) {
-		if (visited.has(node)) continue;
+	// 剩余分支由环及其子树组成。沿父链找到真正的环内节点再断边，
+	// 否则排在环之前的普通叶子也会被错误地提升为根。
+	for (const start of nodes) {
+		if (visited.has(start)) continue;
+		const chain = new Set<HierarchyNode>();
+		let node = start;
+		while (!chain.has(node)) {
+			chain.add(node);
+			const next = node.parentTid && byTid.get(node.parentTid);
+			if (!next) break;
+			node = next;
+		}
 		node.cyclic = true;
 		invalid += 1;
 		const parent = node.parentTid ? byTid.get(node.parentTid) : undefined;
@@ -188,7 +203,7 @@ export function buildTaskHierarchy(tasks: readonly GCTask[]): TaskHierarchyIndex
 		walk(node);
 	}
 
-	return { byTid, byKey, childrenOfTid, roots, invalid };
+	return { byTid, duplicateTids, byKey, childrenOfTid, roots, invalid };
 }
 
 /** 按任务取节点 */
@@ -200,7 +215,7 @@ export function getHierarchyNode(index: TaskHierarchyIndex | null | undefined, t
 /** 取父节点（断链时返回 undefined） */
 export function getParentNode(index: TaskHierarchyIndex | null | undefined, task: GCTask): HierarchyNode | undefined {
 	const node = getHierarchyNode(index, task);
-	if (!node?.parentTid) return undefined;
+	if (!node?.parentTid || node.cyclic || node.invalidParent || node.duplicateTid) return undefined;
 	return index?.byTid.get(node.parentTid);
 }
 
@@ -221,7 +236,7 @@ export function getDescendantNodes(node: HierarchyNode): HierarchyNode[] {
 		if (seen.has(current)) continue;
 		seen.add(current);
 		out.push(current);
-		stack.push(...current.children);
+		for (const child of current.children) stack.push(child);
 	}
 	return out;
 }
@@ -234,7 +249,7 @@ export function getAncestorChain(index: TaskHierarchyIndex, node: HierarchyNode)
 	while (cursor && !seen.has(cursor)) {
 		seen.add(cursor);
 		chain.push(cursor);
-		cursor = cursor.parentTid ? index.byTid.get(cursor.parentTid) : undefined;
+		cursor = getParentNode(index, cursor.task);
 	}
 	return chain;
 }

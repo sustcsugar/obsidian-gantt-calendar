@@ -9,7 +9,7 @@ import { DEFAULT_SETTINGS } from '../settings/constants';
 import type { GanttCalendarSettings } from '../settings/types';
 import { ThemeColors, deleteLegacyColors } from '../tasks/taskStatus';
 import { setTimezoneOffset } from '../dateUtils/timezone';
-import { mergeViewFilters } from '../ui/store/calendarStore';
+import { mergeViewFilters, normalizeCollapsedTids } from '../ui/store/calendarStore';
 import { readLegacyViewFilters } from '../utils/legacyViewFilters';
 
 /**
@@ -17,6 +17,7 @@ import { readLegacyViewFilters } from '../utils/legacyViewFilters';
  */
 export class SettingsManager {
 	private plugin: GanttCalendarPlugin;
+	private pendingSave?: Promise<void>;
 
 	constructor(plugin: GanttCalendarPlugin) {
 		this.plugin = plugin;
@@ -31,6 +32,8 @@ export class SettingsManager {
 			DEFAULT_SETTINGS,
 			await this.plugin.loadData()
 		) as GanttCalendarSettings;
+
+		settings.ganttCollapsedTids = normalizeCollapsedTids(settings.ganttCollapsedTids);
 
 		// 迁移旧的颜色格式到新的主题分离格式
 		await this.migrateTaskStatusColors(settings);
@@ -54,7 +57,16 @@ export class SettingsManager {
 	 * 保存设置
 	 */
 	async saveSettings(settings: GanttCalendarSettings): Promise<void> {
-		await this.plugin.saveData(settings);
+		// 防抖触发、手动保存和卸载冲刷可能交错。同一仓库只允许顺序写入。
+		const snapshot = { ...settings };
+		const save = () => this.plugin.saveData(snapshot);
+		const pending = this.pendingSave ? this.pendingSave.then(save, save) : save();
+		this.pendingSave = pending;
+		try {
+			await pending;
+		} finally {
+			if (this.pendingSave === pending) this.pendingSave = undefined;
+		}
 		this.updateCSSVariables(settings);
 		// 同步时区设置到时区模块
 		setTimezoneOffset(settings.timezoneOffset);
