@@ -1,6 +1,6 @@
 # TSK-125 完善任务并发保护、文档归档与验证证据
 
-Status: ready-for-agent
+Status: in-progress
 Priority: P0
 Area: 工程
 
@@ -21,3 +21,5 @@ Area: 工程
 - 2026-12-15 · needs-triage → ready-for-agent · 已发布[四阶段实施规格](../plans/2026-12-15-engineering-governance-spec.md)。已确认隔离仓库真实 CLI、既有行为测试及 GitHub Actions 实际产物三个边界。首项先复现并发创建撞号与追加丢失。
 
 - 2026-12-15 · ready-for-agent → ready-for-agent · 规格核对通过，七节、30 条用户故事、12 项验收及 65 项基线均已对账。本地 verify 十步通过。尚未实施，桌面、触屏与远端 CI 本轮未运行。
+
+- 2026-12-15 · ready-for-agent → in-progress · 已在本地集成分支保存实施前基线 cacf5e4，任务与文档检查通过。先在隔离副本复现并发创建及追加进展问题，再逐项记录验收证据。

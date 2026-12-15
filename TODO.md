@@ -5,6 +5,7 @@
 ## 进行中
 
 - [TSK-061 核实日周月单次排序与等价性](docs/tasks/TSK-061-sort.md) · P0 · partial
+- [TSK-125 完善任务并发保护、文档归档与验证证据](docs/tasks/TSK-125-engineering-governance.md) · P0 · in-progress
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial
 - [TSK-015 跨文件三级关系与性能验收](docs/tasks/TSK-015-hierarchy-qa.md) · unknown · in-progress
 - [TSK-016 复核父子关系访问器与写入契约](docs/tasks/TSK-016-hierarchy-audit.md) · unknown · partial
@@ -16,7 +17,6 @@
 - [TSK-002 甘特写回丢失 checkboxSymbol，自定义状态被抹平](docs/tasks/TSK-002-gantt-writeback-checkbox-symbol.md) · P0 · open
 - [TSK-065 接入自定义状态映射](docs/tasks/TSK-065-custom-status.md) · P0 · open
 - [TSK-066 同步方向、原子写入和删除墓碑](docs/tasks/TSK-066-sync-safety.md) · P0 · open
-- [TSK-125 完善任务并发保护、文档归档与验证证据](docs/tasks/TSK-125-engineering-governance.md) · P0 · ready-for-agent
 - [TSK-003 撤销把原文当描述写回，标签与日期重复](docs/tasks/TSK-003-undo-content-as-description.md) · P1 · open
 - [TSK-004 modify 路径逐行扫描，代码块里的任务行被误纳](docs/tasks/TSK-004-modify-path-scans-code-fences.md) · P1 · open
 - [TSK-005 行号漂移让一次插行产生 k−1 条更新事件](docs/tasks/TSK-005-line-drift-event-storm.md) · P1 · open
