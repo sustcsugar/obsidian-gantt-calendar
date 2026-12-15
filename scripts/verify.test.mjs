@@ -1,0 +1,192 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const docs = ['check:tasks', 'check:docs', 'check:moves'];
+const gantt = ['build', 'test', 'bench:gantt', 'test:visual', 'bench:browser'];
+const full = [...docs, 'lint', 'check:rules', 'build', 'check:tools', 'check:verify', ...gantt.slice(1)];
+
+function project(t, scripts = {}) {
+	const cwd = mkdtempSync(join(tmpdir(), 'verify-project-'));
+	t.after(() => rmSync(cwd, { recursive: true, force: true }));
+	const write = (path, data) => {
+		const file = join(cwd, path);
+		mkdirSync(resolve(file, '..'), { recursive: true });
+		writeFileSync(file, data);
+	};
+	const read = (path) => readFileSync(join(cwd, path), 'utf8');
+	const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+	write('.gitignore', 'artifacts/\n');
+	write('manifest.json', '{"version":"1.2.3"}');
+	write('package.json', JSON.stringify({
+		scripts: {
+			...Object.fromEntries(full.map((key) => [key, 'node stage.cjs'])),
+			...scripts,
+		},
+	}));
+	write('stage.cjs', "require('fs').appendFileSync('artifacts/steps', process.env.npm_lifecycle_event + '\\n')");
+	git('init', '-q');
+	git('add', '.');
+	git('-c', 'user.email=local@example.invalid', '-c', 'user.name=Test', 'commit', '-qm', 'base');
+	function run(script, args = [], env = {}) {
+		return spawnSync(process.execPath, [resolve('scripts', script + '.mjs'), ...args], {
+			cwd, encoding: 'utf8',
+			env: { ...process.env, CI: '', GITHUB_ACTIONS: '', VERIFY_BASE: '', ...env },
+		});
+	}
+	function verify(scope, env, expected = 0) {
+		write('artifacts/steps', '');
+		const result = run('verify', scope ? ['--scope', scope, '--task', 'TSK-125'] : [], env);
+		assert.equal(result.status, expected, result.stdout + result.stderr);
+		return JSON.parse(read('artifacts/verify.json'));
+	}
+	return { cwd, write, read, git, verify, run, steps: () => read('artifacts/steps').trim().split('\n') };
+}
+
+test('untracked docs select only documentation checks and identify the exact inputs', (t) => {
+	const p = project(t);
+	p.write('docs/计划 A.md', '# A');
+	const result = p.verify('auto');
+	assert.deepEqual(p.steps(), docs);
+	assert.deepEqual(result.tasks, ['TSK-125']);
+	assert.equal(result.inputs.commit, p.git('rev-parse', 'HEAD'));
+	assert.match(result.inputs.index, /^[a-f0-9]{64}$/);
+	assert.match(result.inputs.worktree, /^[a-f0-9]{64}$/);
+	assert.equal(result.status, 'passed');
+	assert.equal(result.steps.build.status, 'skipped');
+});
+
+test('staged gantt plus unstaged documentation and tracker work use their union', (t) => {
+	const p = project(t);
+	p.write('src/gantt/demo.ts', 'export {}');
+	p.git('add', 'src/gantt/demo.ts');
+	p.write('docs/agents/validation.md', 'help');
+	p.write('scripts/tasks.mjs', 'export {}');
+	const result = p.verify('docs');
+	assert.deepEqual(p.steps(), [...docs, 'build', 'check:tools', ...gantt.slice(1)]);
+	assert.deepEqual(result.scopes, ['docs', 'tracker', 'gantt']);
+	assert.equal(result.steps.lint.status, 'skipped');
+});
+
+for (const [reason, change, scope, env] of [
+	['default', 'docs/new.md'],
+	['CI', 'docs/new.md', 'auto', { CI: 'true' }],
+	['shared', 'package-lock.json', 'docs'],
+	['unknown', 'new-tool.rb', 'auto'],
+	['validator', 'scripts/verify.mjs', 'auto'],
+]) {
+	test(reason + ' requires full verification and records why', (t) => {
+		const p = project(t);
+		p.write(change, 'change');
+		const report = p.verify(scope, env);
+		assert.deepEqual(p.steps(), full);
+		assert.deepEqual(report.scopes, ['full']);
+		assert(report.reasons.includes(reason));
+		assert.equal(report.environment.node, process.version);
+		assert.equal(report.environment.os, process.platform);
+		assert(Date.parse(report.ended) >= Date.parse(report.started));
+		assert(report.steps.build.seconds > 0);
+		assert.deepEqual(JSON.parse(p.read('artifacts/verify-full.json')), report);
+	});
+}
+
+test('mid-run changes invalidate a passing subset and preserve the last full result', (t) => {
+	const p = project(t, { 'check:docs': "node -e \"require('fs').writeFileSync('docs/plan.md','new')\"" });
+	p.write('docs/plan.md', 'new');
+	p.verify();
+	const previous = p.read('artifacts/verify-full.json');
+	p.write('docs/plan.md', 'old');
+	const result = p.verify('docs', {}, 1);
+	assert.equal(result.status, 'stale');
+	assert.deepEqual(result.rerun, ['docs']);
+	assert.notEqual(result.inputs.worktree, result.finalInputs.worktree);
+	assert.equal(p.read('artifacts/verify-full.json'), previous);
+});
+
+test('failure preserves completed steps without treating pending work as passed', (t) => {
+	const p = project(t, { 'check:docs': 'node -e "process.exit(9)"' });
+	const result = p.verify('docs', {}, 9);
+	assert.equal(result.status, 'failed');
+	assert.equal(result.steps['check:tasks'].status, 'passed');
+	assert.equal(result.steps['check:docs'].exit, 9);
+	assert.equal(result.steps['check:moves'].status, 'pending');
+	assert.deepEqual(result.rerun, ['docs']);
+});
+
+test('terminating a running verification leaves a readable partial report', async (t) => {
+	const p = project(t, { 'check:docs': 'node -e "console.log(12345678);setTimeout(()=>{},1200)"' });
+	const child = spawn(process.execPath, [resolve('scripts/verify.mjs'), '--scope', 'docs'], {
+		cwd: p.cwd, env: { ...process.env, CI: '', GITHUB_ACTIONS: '' },
+	});
+	child.stdout.on('data', (data) => {
+		if (data.toString().trim() === '12345678') child.kill('SIGTERM');
+	});
+	const code = await new Promise((resolve) => child.once('close', resolve));
+	assert.notEqual(code, 0);
+	const report = JSON.parse(p.read('artifacts/verify.json'));
+	assert.equal(report.status, 'interrupted');
+	assert.equal(report.steps['check:tasks'].status, 'passed');
+	assert.equal(report.steps['check:docs'].status, 'interrupted');
+	assert.equal(report.steps['check:moves'].status, 'pending');
+});
+
+test('context summarizes three project areas read-only and distinguishes stale inputs from private data', (t) => {
+	const p = project(t);
+	for (const [id, area] of [['001', '甘特'], ['002', '同步'], ['003', '工程'], ['004', '文档']]) {
+		const status = id === '004' ? 'done\nClosed: 2026-01-01' : 'open';
+		p.write('docs/tasks/TSK-' + id + '-demo.md',
+			'# TSK-' + id + ' Demo\nStatus: ' + status + '\nPriority: P1\nArea: ' + area + '\n');
+	}
+	p.git('add', 'docs');
+	const ctx = (...args) => {
+		const r = p.run('context', args);
+		assert.equal(r.status, 0, r.stderr);
+		assert.doesNotMatch(r.stdout, /do-not-print/);
+		return JSON.parse(r.stdout);
+	};
+	const initial = ctx();
+	assert.equal(initial.version, '1.2.3');
+	assert.equal(initial.git.staged.length, 4);
+	assert.deepEqual(initial.stats, { active: 3, archived: 1 });
+	assert.equal(initial.verification.freshness, 'unknown');
+	const original = p.git('status', '--porcelain');
+	for (const [area, id] of [['gantt', '001'], ['sync', '002'], ['tracker', '003']]) {
+		const summary = ctx(area);
+		assert.deepEqual(summary.tasks.map((task) => task.id), ['TSK-' + id]);
+		assert(summary.navigation.length > 0);
+	}
+	assert.equal(p.git('status', '--porcelain'), original);
+	p.verify('docs');
+	p.write('.env', 'do-not-print');
+	p.write('data.json', 'do-not-print');
+	p.write('.obsidian/private.md', 'do-not-print');
+	p.write('artifacts/private.txt', 'do-not-print');
+	p.write('vault/个人笔记.md', 'do-not-print');
+	p.write('notes/private.md', 'do-not-print');
+	p.write('private/auth.json', 'do-not-print');
+	assert.equal(ctx().verification.freshness, 'current');
+	p.write('docs/new.md', 'do-not-print');
+	p.write('docs/tasks/TSK-001-demo.md', p.read('docs/tasks/TSK-001-demo.md') + '\ndo-not-print');
+	const changed = ctx('gantt');
+	assert.equal(changed.git.untracked, 7);
+	assert.equal(changed.git.unstaged.length, 1);
+	assert.equal(changed.verification.freshness, 'stale');
+	rmSync(join(p.cwd, '.git'), { recursive: true });
+	assert.equal(ctx().git, null);
+	assert.equal(ctx().verification.freshness, 'unknown');
+});
+
+test('Actions checks the staged tree against the supplied base and links the report to a run attempt', (t) => {
+	const p = project(t, { 'check:moves': 'node moves.cjs' });
+	p.write('moves.cjs', "require('fs').writeFileSync('artifacts/args',JSON.stringify(process.argv.slice(2)))");
+	const base = p.git('rev-parse', 'HEAD');
+	const report = p.verify('auto', {
+		GITHUB_ACTIONS: 'true', GITHUB_RUN_ID: '81', GITHUB_RUN_ATTEMPT: '2', VERIFY_BASE: base,
+	});
+	assert.equal(report.run, '81-2');
+	assert.equal(report.base, base);
+	assert.deepEqual(JSON.parse(p.read('artifacts/args')), ['--staged', '--base', base]);
+});

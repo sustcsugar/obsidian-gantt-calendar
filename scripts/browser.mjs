@@ -20,6 +20,12 @@ const { outputFiles } = await build({
 const browser = await chromium.launch(
 	process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
 );
+const metadata = {
+	run: process.env.VERIFY_RUN ?? null,
+	commit: process.env.VERIFY_COMMIT || null,
+	chrome: browser.version(),
+};
+save('browser', metadata);
 async function setup(width, scale) {
 	const page = await browser.newPage({
 		viewport: { width, height: 650 },
@@ -40,7 +46,8 @@ async function performanceCheck() {
 		cpu: os.cpus()[0].model,
 		os: process.platform,
 		arch: process.arch,
-		chrome: browser.version(),
+		...metadata,
+		samples: {},
 		node: process.version,
 		stages: {},
 	};
@@ -48,7 +55,11 @@ async function performanceCheck() {
 		const page = await setup(1064, 1);
 		const run = () => page.evaluate((n) => window.benchmark(n), count);
 		await run();
-		const samples = [await run(), await run(), await run()];
+		const samples = results.samples[count] = [];
+		for (let i = 0; i < 3; i++) {
+			samples.push(await run());
+			save('performance', results);
+		}
 		const stats = Object.fromEntries(
 			Object.keys(samples[0]).map((key) => {
 				const [min, median, max] = samples
@@ -222,7 +233,7 @@ async function visual(opts) {
 	} catch (error) {
 		await page.screenshot({ path: `${dir}/${name}-failed.png` });
 		save(name + '-error', {
-			message: error.message,
+			error: error instanceof assert.AssertionError ? 'assertion' : 'browser',
 			geometry: await page.evaluate(measure).catch(() => null),
 		});
 		throw error;

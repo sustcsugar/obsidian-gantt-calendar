@@ -1,6 +1,6 @@
 # 验收清单
 
-从干净检出运行 `npm ci` 和 `npm run verify`。准备 Chrome 或设置 CHROME_PATH。只做本地发布前验证时运行 `bash scripts/release.sh --verify-only`。工作流仅上传合成截图、几何和计时 JSON。可在 artifacts 查看每步退出码与用时。执行 build 后单跑浏览器测试，保证加载的 styles.css 来自当前源文件。
+从干净检出运行 `npm ci` 和 `npm run verify`。准备 Chrome 或设置 CHROME_PATH。只做本地发布前验证时运行 `bash scripts/release.sh --verify-only`。在 artifacts/verify.json 查看每步退出码与用时。执行 build 后单跑浏览器测试，保证加载的 styles.css 来自当前源文件。
 
 | 层次 | 命令 | 判断 |
 |---|---|---|
@@ -10,6 +10,25 @@
 | 浏览器 | `npm run bench:browser` | 每档预热一次，再做三次。计时与 CPU、浏览器版本见 artifacts/performance.json。排除样本生成、磁盘、全文搜索和真实库启动 |
 | 其他性能 | `npm run bench`、`npm run bench:pipeline` | 模型与排序、数据链路独立诊断 |
 | 工具与说明 | `npm run check:tools`、`npm run check:rules`、`npm run check:tasks`、`npm run check:docs` | 验收库和工单生命周期、类型脚本规则、历史与链接 |
+
+## 选择检查范围
+
+默认、CI 和发布前执行全量，含上表的必测项、迁移完整性及验证工具自身测试。局部检查用 `npm run verify -- --scope auto --task TSK-125`。按需重复 --task。也可以把 auto 换成下面的范围作为最低要求。自动选择根据相对 HEAD 的暂存、未暂存与未跟踪输入取并集。公共依赖、校验器、未知改动、无 Git 及 auto 下无改动升级 full，查看输出中的 reasons。
+
+- docs 执行 `npm run check:tasks`、`npm run check:docs` 和 `npm run check:moves`。
+- tracker 含 docs，另构建验收库所需产物并执行 `npm run check:tools`，覆盖生命周期、并发和中断恢复。
+- gantt 构建后运行全部常规 Jest 行为测试、甘特结构、视觉及浏览器基准。
+- full 执行以上并集，另加 lint、规则反例和 `npm run check:verify`。
+
+`npm run context` 只读输出项目概况。可加 `-- gantt`、`-- sync` 或 `-- tracker`，查看相关任务总数、按优先级排列的前十项和导航。git 为 null 表示没有可用的提交信息。freshness 为 unknown 时不能认定证据仍适用。
+
+验证开始和结束分别摘要提交、暂存树和工作区文件，忽略构建产物、临时目录、个人数据目录及凭证。只在项目目录工作，个人笔记和密钥保留在仓库外。最新结果在 artifacts/verify.json，最近成功全量另存 artifacts/verify-full.json。stale 时按 rerun 重跑，failed、interrupted、running、pending 和 skipped 均无通过结论。不同次局部结果不能拼接为全量。
+
+## CI 证据
+
+[Verify](../../.github/workflows/verify.yml) 检查 PR 基线或推送前提交至暂存树的迁移。没有可用旧提交时在日志注明回退到父提交或 HEAD。成功后 `node scripts/check-evidence.mjs` 核对运行标识、提交和环境，重算三档各三轮中位数。下载对应运行与尝试编号的 verification 产物，解压到独立目录的 artifacts 后可复用此命令核验。保留七天，成功只含 verify.json 和 performance.json。失败时 verification-diagnostics 仅收集已生成的上述文件与合成网格截图、几何和错误类别。未进入对应阶段就没有该阶段产物。
+
+比较回归先确认 CPU、系统、架构、Node 和 Chrome 相同。跨环境仅记录差异，性能预算校准见 [TSK-124](../tasks/TSK-124-linux-budgets.md)。验收记录分别注明自动化、桌面、触屏和远端实测范围。
 
 ## 桌面 Obsidian
 
