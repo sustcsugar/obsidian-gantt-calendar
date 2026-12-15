@@ -16,19 +16,41 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: google-chrome --version
-      - run: npm run verify
+      - name: Verify project
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if ! git rev-parse --verify --quiet "$BEFORE^{commit}" >/dev/null; then
+            BEFORE=$(git rev-parse --verify --quiet HEAD^ || git rev-parse HEAD)
+            echo "No previous tip available. Using $BEFORE for move checks."
+          fi
+          VERIFY_BASE="$BEFORE" npm run verify
+      - name: Validate completed samples
+        run: node scripts/check-evidence.mjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            artifacts/verify.json
+            artifacts/performance.json
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: verification-diagnostics
+          name: verification-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            artifacts/*.json
-            artifacts/*.png
-          if-no-files-found: ignore
+            artifacts/verify.json
+            artifacts/performance.json
+            artifacts/grid-*.json
+            artifacts/grid-*.png
+          if-no-files-found: warn
           retention-days: 7
