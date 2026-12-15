@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, renameSync, symlinkSync } from 'node:fs';
+import {
+	mkdtempSync,
+	mkdirSync,
+	writeFileSync,
+	rmSync,
+	readFileSync,
+	renameSync,
+	symlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -8,28 +16,35 @@ import { execFileSync, spawnSync } from 'node:child_process';
 function repo(t) {
 	const cwd = mkdtempSync(join(tmpdir(), 'docs-test-'));
 	t.after(() => rmSync(cwd, { recursive: true, force: true }));
-	const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+	const git = (...args) =>
+		execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args], {
+			cwd,
+			encoding: 'utf8',
+		});
 	const write = (file, body) => {
 		mkdirSync(dirname(join(cwd, file)), { recursive: true });
 		writeFileSync(join(cwd, file), body);
 	};
-	const read = file => readFileSync(join(cwd, file), 'utf8');
+	const read = (file) => readFileSync(join(cwd, file), 'utf8');
 	const save = () => {
 		git('add', '.');
 		git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture');
 	};
 	const run = (script, ...args) => {
-		const result = spawnSync(process.execPath, [join(import.meta.dirname, script + '.mjs'), ...args], { cwd, encoding: 'utf8' });
+		const result = spawnSync(process.execPath, [join(import.meta.dirname, script + '.mjs'), ...args], {
+			cwd,
+			encoding: 'utf8',
+		});
 		return { status: result.status, out: result.stdout + result.stderr };
 	};
 	git('init', '-q');
-	write('package.json', '{"scripts":{}}');
+	write('package.json', '{"scripts":{"tasks":"node scripts/tasks.mjs"}}');
 	write('.gitignore', '/artifacts/\n/node_modules/\n');
 	save();
 	return { cwd, git, write, read, save, run };
 }
 
-test('audit locates missing archived images and new fragments, skips samples and private files', t => {
+test('audit locates missing archived images and new fragments, skips samples and private files', (t) => {
 	const { write, run } = repo(t);
 	write('docs/archive/指南.md', '# 旧\n![丢失](图.png)\n```\n[示例](skip.md)\n```');
 	write('docs/plans/新 计划.md', '# 中文\n# 中文\n[错误](#过期)\n[有效](#中文-1)');
@@ -49,7 +64,7 @@ test('audit locates missing archived images and new fragments, skips samples and
 	assert.equal(run('docs', 'check').status, 0);
 });
 
-test('move check separates untracked destinations from staged files and never stages changes', t => {
+test('move check separates untracked destinations from staged files and never stages changes', (t) => {
 	const { cwd, git, write, save, run } = repo(t);
 	write('docs/旧.md', '[图](a.png)');
 	write('docs/a.png', Buffer.from([0, 255]));
@@ -73,7 +88,7 @@ test('move check separates untracked destinations from staged files and never st
 	assert.match(changed.out, /不存在.png/);
 });
 
-test('edited moves must match reviewed edits, original bytes and binary attachments', t => {
+test('edited moves must match reviewed edits, original bytes and binary attachments', (t) => {
 	const { cwd, write, save, run } = repo(t);
 	write('docs/old.md', '# Original\n![image](a.png)');
 	write('docs/a.png', Buffer.from([0, 255]));
@@ -94,7 +109,7 @@ test('edited moves must match reviewed edits, original bytes and binary attachme
 	assert.match(changed.out, /attachment.*a.png/);
 });
 
-test('ignored, duplicate and case-conflicting targets fail closed', t => {
+test('ignored, duplicate and case-conflicting targets fail closed', (t) => {
 	const { cwd, write, save, run } = repo(t);
 	write('old.md', '# old');
 	write('.gitignore', '/ignored.md');
@@ -108,4 +123,210 @@ test('ignored, duplicate and case-conflicting targets fail closed', t => {
 	assert.match(ambiguous.out, /duplicate/);
 	renameSync(join(cwd, 'second.md'), join(cwd, 'OLD.md'));
 	assert.match(run('check-moves').out, /case conflict/);
+});
+
+test('rules distinguish historical examples from current commands and task references', (t) => {
+	const { write, run } = repo(t);
+	write('docs/agents/new.md', '# Current\n`npm run missing`\n`src/gone.ts`');
+	write('docs/archive/old.md', 'npm run obsolete\n`src/obsolete.ts`');
+	write('docs/tasks/TSK-001-one.md', '# TSK-001 One\nStatus: typo\nPriority: P0\nArea: UI\n\nTSK-999');
+	write('docs/plans/empty-spec.md', '# Unlinked');
+	const { status, out } = run('docs', 'check');
+	assert.equal(status, 1);
+	assert.match(out, /new.md:2:.*missing/);
+	assert.match(out, /new.md:3:.*gone.ts/);
+	assert.match(out, /TSK-001-one.md:.*Invalid task/);
+	assert.match(out, /TSK-001-one.md:6:.*TSK-999/);
+	assert.match(out, /empty-spec.md:.*status/);
+	assert.match(out, /empty-spec.md:.*task/);
+	assert.doesNotMatch(out, /obsolete/);
+});
+
+const source = 'docs/plans/测试 方案.md',
+	target = 'docs/archive/测试 方案.md';
+const report = (gaps = '[]', status = 'implemented') =>
+	[
+		'---',
+		'type: report',
+		'status: ' + status,
+		'created: 2026-10-01',
+		'reviewed: 2026-12-15',
+		'tasks: [TSK-001]',
+		'supersededBy: null',
+		'gaps: ' + gaps,
+		'---',
+		'# 中文',
+		'- [ ] 触屏',
+		'[说明](../README.md)',
+		'![图][图]',
+		'',
+		'[图]: ../a.png',
+		'',
+	].join('\n');
+const mapped = '[{item: 触屏, task: TSK-001}]';
+
+function archiveRepo(t) {
+	const r = repo(t);
+	r.write('docs/tasks/TSK-001-touch.md', '# TSK-001 Touch\nStatus: open\nPriority: P2\nArea: QA\n');
+	r.write('docs/README.md', '[原稿](<plans/测试 方案.md#中文> "标题")\n![图](a.png)');
+	r.write('docs/a.png', 'img');
+	r.write(source, report());
+	r.save();
+	return r;
+}
+
+test('inventory exposes legacy unknowns, archive requires a recorded outcome for each open item', (t) => {
+	const { run, read } = archiveRepo(t);
+	const inventory = JSON.parse(run('docs', 'inventory').out);
+	assert.equal(inventory.documents.find((d) => d.file === 'docs/README.md').reviewed, 'unknown');
+	assert.equal(inventory.documents.find((d) => d.file === source).status, 'implemented');
+	const blocked = run('docs', 'archive', source, '--apply', '--expect', 'invalid');
+	assert.equal(blocked.status, 1);
+	assert.match(blocked.out, /unclassified.*触屏/);
+	assert.equal(read(source), report());
+});
+
+test('reviewed archive retargets both directions, preserves shared bytes and replays safely', (t) => {
+	const { cwd, git, read, write, run } = archiveRepo(t);
+	const nested = 'docs/archive/2026/测试 方案.md';
+	write(source, report(mapped));
+	const args = ['archive', source, '--to', nested];
+	const status = () => git('status', '--porcelain', '-z', '--untracked-files=all');
+	const original = status();
+	const preview = run('docs', ...args);
+	assert.equal(preview.status, 0, preview.out);
+	const plan = JSON.parse(preview.out);
+	assert.deepEqual(plan.incoming, ['docs/README.md']);
+	assert.deepEqual(plan.shared, ['docs/a.png']);
+	assert.equal(status(), original);
+	const apply = () => run('docs', ...args, '--apply', '--expect', plan.digest);
+	write(source, report(mapped) + 'newer');
+	assert.equal(apply().status, 1);
+	assert.ok(read(source).endsWith('newer'));
+	write(source, report(mapped));
+	const applied = apply();
+	assert.equal(applied.status, 0, applied.out);
+	assert.match(read(nested), /status: archived/);
+	assert.match(read(nested), /\.\.\/\.\.\/a.png/);
+	assert.match(read('docs/README.md'), /archive\/2026\/.*#中文> "标题"/);
+	assert.equal(read('docs/a.png'), 'img');
+	assert.equal(run('docs', 'check').status, 0);
+	const check = run('check-moves');
+	assert.equal(check.status, 0, check.out);
+	const after = status();
+	assert.equal(apply().status, 0);
+	assert.equal(status(), after);
+	assert.throws(() => readFileSync(join(cwd, source)), /ENOENT/);
+});
+
+test('archive rejects stale backlinks, repository escape, symlinks and occupied destinations', (t) => {
+	const { run, write, read, cwd } = archiveRepo(t);
+	write(source, report(mapped));
+	const args = ['archive', source];
+	const { digest } = JSON.parse(run('docs', ...args).out);
+	const apply = (...more) => run('docs', ...args, '--apply', '--expect', digest, ...more);
+	write('docs/README.md', read('docs/README.md') + '\nadditional');
+	assert.match(apply().out, /Stale/);
+	assert.match(apply('--to', 'docs/archive/../../outside.md').out, /Unsafe/);
+	symlinkSync(cwd, join(cwd, 'docs/archive'));
+	assert.match(apply().out, /Unsafe/);
+	rmSync(join(cwd, 'docs/archive'));
+	write(target, 'occupied');
+	assert.match(apply().out, /existing/);
+	assert.equal(read(target), 'occupied');
+	assert.equal(read(source), report(mapped));
+});
+
+test('killed archive recovers once when retried', { timeout: 15000 }, async (t) => {
+	const { fork } = await import('node:child_process');
+	const { once } = await import('node:events');
+	const { run, write, read, cwd } = archiveRepo(t);
+	write(source, report(mapped));
+	const args = ['archive', source];
+	const { digest } = JSON.parse(run('docs', ...args).out);
+	args.push('--apply', '--expect', digest);
+	const child = fork(join(import.meta.dirname, 'docs.mjs'), args, {
+		cwd,
+		stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+		env: { ...process.env, TRACKER_PAUSE_AFTER: target },
+	});
+	t.after(() => child.kill('SIGKILL'));
+	const exit = once(child, 'exit');
+	assert.equal((await Promise.race([once(child, 'message'), exit]))[0], 'paused');
+	child.kill('SIGKILL');
+	await exit;
+	assert.equal(run('docs', 'check').status, 1);
+	assert.equal(run('docs', ...args).status, 0);
+	const after = read('docs/README.md');
+	assert.equal(run('docs', ...args).status, 0);
+	assert.equal(read('docs/README.md'), after);
+	assert.equal(run('check-moves').status, 0);
+});
+
+test('status transition requires a permitted path and a current replacement', (t) => {
+	const { run, write, read } = archiveRepo(t);
+	write(source, report(mapped, 'draft'));
+	const args = ['transition', source];
+	assert.match(run('docs', ...args, 'implemented').out, /Cannot transition/);
+	const apply = (...tail) => {
+		const { digest } = JSON.parse(run('docs', ...args, ...tail).out);
+		const result = run('docs', ...args, ...tail, '--apply', '--expect', digest);
+		assert.equal(result.status, 0, result.out);
+	};
+	apply('current');
+	assert.match(run('docs', ...args, 'superseded').out, /supersededBy/);
+	apply('superseded', '--superseded-by', 'docs/README.md');
+	assert.match(read(source), /status: superseded/);
+	assert.match(read(source), /supersededBy: docs\/README.md/);
+});
+
+test('archived reports still require classified gaps and valid task outcomes', (t) => {
+	const { read, write, run } = archiveRepo(t);
+	write('docs/archive/old.md', report('[]', 'archived'));
+	const { status, out } = run('docs', 'audit');
+	assert.equal(status, 1);
+	assert.match(out, /old.md:.*unclassified gap/);
+	write('docs/archive/old.md', report('[{item: 触屏, decision: defer, reason: 缺设备}]', 'archived'));
+	assert.equal(run('docs', 'check').status, 0);
+	write('docs/archive/old.md', read('docs/archive/old.md').replace('缺设备', '""'));
+	assert.equal(run('docs', 'check').status, 1);
+});
+
+test('archive plan accounts for automatically added navigation and task backlinks', (t) => {
+	const { run, write, read } = archiveRepo(t);
+	write(source, report(mapped));
+	write('docs/README.md', '# 文档\n');
+	write('docs/agents/task-tracker.md', '# Tracker');
+	write(
+		'docs/tasks/TSK-001-touch.md',
+		read('docs/tasks/TSK-001-touch.md') + '[原稿](<../plans/测试 方案.md>)',
+	);
+	const sync = run('tasks', 'sync');
+	assert.equal(sync.status, 0, sync.out);
+	const preview = run('docs', 'archive', source);
+	assert.equal(preview.status, 0, preview.out);
+	const plan = JSON.parse(preview.out);
+	assert.ok(plan.links.some((d) => d.file === 'docs/README.md'));
+	const result = run('docs', 'archive', source, '--apply', '--expect', plan.digest);
+	assert.equal(result.status, 0, result.out);
+	assert.match(read('docs/tasks/TSK-001-touch.md'), /\.\.\/archive\//);
+	assert.equal(run('tasks', 'check').status, 0);
+});
+
+test('inventory separates dated history from unknowns without traversing credentials and vault data', (t) => {
+	const { write, run } = repo(t);
+	write('docs/README.md', '| 2026-03-01 | 2026-03-04 | [审查](archive/report-review.md) | TSK-001 |');
+	write('docs/archive/report-review.md', '# Old');
+	write('docs/tasks/TSK-001-one.md', '# TSK-001 One\nStatus: open\nPriority: P2\nArea: QA\n');
+	write('Private/hidden.md', '[x](private.md)');
+	write('credentials.md', '[x](private.md)');
+	const { status, out } = run('docs', 'inventory');
+	assert.equal(status, 0, out);
+	assert.doesNotMatch(out, /hidden.md|credentials.md/);
+	const row = JSON.parse(out).documents.find((d) => d.file === 'docs/archive/report-review.md');
+	assert.equal(row.inferred, true);
+	assert.equal(row.type, 'report');
+	assert.equal(row.created, 'unknown');
+	assert.equal(row.timelineDate, '2026-03-01');
+	assert.deepEqual(row.tasks, ['TSK-001']);
 });
