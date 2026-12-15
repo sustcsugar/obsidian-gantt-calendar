@@ -198,7 +198,8 @@ function searchMatches(body, text) {
 	const hits = new Set();
 	let section = 'current';
 	for (const line of body.split('\n')) {
-		if (/^## /.test(line)) section = /^## 迁移来源/.test(line) ? 'history' : 'current';
+		if (/^## /.test(line))
+			section = /^## (?:迁移来源|历史问题|历史证据|复核前进展)/.test(line) ? 'history' : 'current';
 		if (line.toLowerCase().includes(text.toLowerCase())) hits.add(section);
 	}
 	return [...hits];

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
+import { fixtureGit, withForeignGit } from './fixture-git.mjs';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,7 +19,7 @@ function project(t, scripts = {}) {
 		writeFileSync(file, data);
 	};
 	const read = (path) => readFileSync(join(cwd, path), 'utf8');
-	const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+	const { git, env: gitEnv } = fixtureGit(cwd);
 	write('.gitignore', 'artifacts/\n');
 	write('manifest.json', '{"version":"1.2.3"}');
 	write('package.json', JSON.stringify({
@@ -28,13 +29,12 @@ function project(t, scripts = {}) {
 		},
 	}));
 	write('stage.cjs', "require('fs').appendFileSync('artifacts/steps', process.env.npm_lifecycle_event + '\\n')");
-	git('init', '-q');
 	git('add', '.');
 	git('-c', 'user.email=local@example.invalid', '-c', 'user.name=Test', 'commit', '-qm', 'base');
 	function run(script, args = [], env = {}) {
 		return spawnSync(process.execPath, [resolve('scripts', script + '.mjs'), ...args], {
 			cwd, encoding: 'utf8',
-			env: { ...process.env, CI: '', GITHUB_ACTIONS: '', VERIFY_BASE: '', ...env },
+			env: { ...gitEnv, CI: '', GITHUB_ACTIONS: '', VERIFY_BASE: '', ...env },
 		});
 	}
 	function verify(scope, env, expected = 0) {
@@ -43,8 +43,17 @@ function project(t, scripts = {}) {
 		assert.equal(result.status, expected, result.stdout + result.stderr);
 		return JSON.parse(read('artifacts/verify.json'));
 	}
-	return { cwd, write, read, git, verify, run, steps: () => read('artifacts/steps').trim().split('\n') };
+	return { cwd, gitEnv, write, read, git, verify, run, steps: () => read('artifacts/steps').trim().split('\n') };
 }
+
+test('fixture git and CLI ignore inherited repository and index settings', (t) => {
+	withForeignGit(() => {
+		const fixture = project(t);
+		assert.equal(fixture.git('status', '--porcelain'), '');
+		fixture.write('docs/tasks/TSK-001-demo.md', '# TSK-001 Demo\nStatus: open\nPriority: P1\nArea: QA\n');
+		assert.ok(JSON.parse(fixture.run('context').stdout).git);
+	});
+});
 
 test('untracked docs select only documentation checks and identify the exact inputs', (t) => {
 	const p = project(t);
@@ -119,7 +128,7 @@ test('failure preserves completed steps without treating pending work as passed'
 test('terminating a running verification leaves a readable partial report', async (t) => {
 	const p = project(t, { 'check:docs': 'node -e "console.log(12345678);setTimeout(()=>{},1200)"' });
 	const child = spawn(process.execPath, [resolve('scripts/verify.mjs'), '--scope', 'docs'], {
-		cwd: p.cwd, env: { ...process.env, CI: '', GITHUB_ACTIONS: '' },
+		cwd: p.cwd, env: { ...p.gitEnv, CI: '', GITHUB_ACTIONS: '' },
 	});
 	child.stdout.on('data', (data) => {
 		if (data.toString().trim() === '12345678') child.kill('SIGTERM');
@@ -161,6 +170,7 @@ test('context summarizes three project areas read-only and distinguishes stale i
 	assert.equal(p.git('status', '--porcelain'), original);
 	p.verify('docs');
 	p.write('.env', 'do-not-print');
+	p.write('config/.npmrc.local', 'do-not-print');
 	p.write('data.json', 'do-not-print');
 	p.write('.obsidian/private.md', 'do-not-print');
 	p.write('artifacts/private.txt', 'do-not-print');
@@ -171,7 +181,7 @@ test('context summarizes three project areas read-only and distinguishes stale i
 	p.write('docs/new.md', 'do-not-print');
 	p.write('docs/tasks/TSK-001-demo.md', p.read('docs/tasks/TSK-001-demo.md') + '\ndo-not-print');
 	const changed = ctx('gantt');
-	assert.equal(changed.git.untracked, 7);
+	assert.equal(changed.git.untracked, 8);
 	assert.equal(changed.git.unstaged.length, 1);
 	assert.equal(changed.verification.freshness, 'stale');
 	rmSync(join(p.cwd, '.git'), { recursive: true });

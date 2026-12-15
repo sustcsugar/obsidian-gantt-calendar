@@ -1,3 +1,5 @@
+import { audit, parseDocument, projected, retarget, worktree } from './documents.mjs';
+import { moveRecord } from './check-moves.mjs';
 import { initialMerge, knownIndex } from './initial-merge.mjs';
 import { existsSync, readdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -69,6 +71,40 @@ function upgradeLegacy(input) {
 	return output;
 }
 
+function planMoves(legacy, changes) {
+	const tree = worktree();
+	const { docs } = audit(tree);
+	const moves = new Map(legacy.map((name) => [old + name, dir + currentNames(name)]));
+	const guide = 'docs/agents/issue-tracker.md';
+	safePath(guide);
+	if (docs.has(guide)) {
+		const target = 'docs/agents/task-tracker.md';
+		safePath(target);
+		moves.set(guide, target);
+	}
+	const links = new Map(moves);
+	links.set('docs/issues', 'docs/tasks');
+	for (const change of changes) {
+		if (change.file.startsWith(dir + 'TSK-'))
+			change.after = retarget(parseDocument(change.file, change.after), links);
+	}
+	for (const doc of docs.values()) {
+		const { file, text } = doc;
+		if (file === 'TODO.md' || file.startsWith(old)) continue;
+		const after = retarget(doc, links);
+		if (moves.has(file)) {
+			changes.push({ file: moves.get(file), before: null, after });
+			changes.push({ file, before: text, after: null });
+		} else if (text !== after) changes.push({ file, before: text, after });
+	}
+	const output = projected(tree, new Map(changes.map(({ file, after }) => [file, after])));
+	const records = Array.from(moves, ([source, target]) => moveRecord(tree, output, source, target));
+	const file = 'docs/moves/legacy-tasks.json';
+	safePath(file);
+	if (existsSync(file)) throw Error('Existing manifest ' + file);
+	changes.push({ file, before: null, after: JSON.stringify({ moves: records }, null, 2) + '\n' });
+}
+
 function migrate() {
 	const legacy = files(old),
 		current = files(dir);
@@ -99,12 +135,13 @@ function migrate() {
 		{ file: ledger, before: recorded, after: upgraded },
 		...legacy.map((name) => ({ file: old + name, before: input.get(name), after: null })),
 	];
+	planMoves(legacy, changes);
 	console.log(
 		recorded === null ? 'Initial merge' : resume ? 'Resume upgrade' : 'Upgrade',
 		'docs/issues/ → docs/tasks/, 149 source lines, 164 mappings',
 	);
 	if (!apply) {
-		for (const file of details.keys()) console.log(dir + file);
+		for (const { file, after } of changes) console.log(after === null ? 'remove' : 'write', file);
 		return;
 	}
 	commit(changes);

@@ -169,9 +169,10 @@ function inspect(change, replay) {
 function apply(plan) {
 	const { changes, ...summary } = plan;
 	for (const change of changes) {
+		inspect(change, true);
+		if (change.before === change.after) continue;
 		const data = change.data === null ? null : Buffer.from(change.data, 'base64');
 		if (digest(data) !== change.after) throw Error('Invalid recovery data for ' + change.file);
-		inspect(change, true);
 	}
 	for (const change of changes) {
 		if (!inspect(change, true)) continue;
@@ -200,13 +201,12 @@ export function commit(changes, { id, input, result } = {}) {
 		if (seen.has(file)) throw Error('Duplicate output ' + file);
 		seen.add(file);
 		const change = { file, before: digest(before), after: digest(after) };
+		// Unchanged inputs (including shared attachments) remain replay preconditions.
 		if (inspect(change, false))
-			outputs.push({
-				...change,
-				data: after === null ? null : Buffer.from(after).toString('base64'),
-			});
+			change.data = after === null ? null : Buffer.from(after).toString('base64');
+		outputs.push(change);
 	}
-	if (!outputs.length && !id) return result;
+	if (!id && outputs.every(({ before, after }) => before === after)) return result;
 	const plan = {
 		id: id ?? randomUUID(),
 		explicit: Boolean(id),

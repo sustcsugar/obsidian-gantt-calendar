@@ -150,8 +150,8 @@ export function checkGaps(doc, docs) {
 			continue;
 		throw Error('unclassified gap ' + item);
 	}
-	for (const [, item] of doc.prose.matchAll(/^\s*[-*+] \[ \] (.+)$/gm))
-		if (!items.has(item.trim())) throw Error('unclassified gap ' + item.trim());
+	for (const item of doc.unchecked)
+		if (!items.has(item)) throw Error('unclassified gap ' + item);
 }
 
 function checkNavigation(docs, errors) {

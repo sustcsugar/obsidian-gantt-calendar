@@ -32,7 +32,7 @@ npm run tasks -- search "重读" --all
 npm run tasks -- stats --area 甘特 --json
 ```
 
-四项筛选取交集。list、search、stats 默认只看活跃任务，加 `--all` 包含归档。结果先按优先级，再按编号排序。search 搜索文字，current 表示当前正文，history 表示迁移来源。show 可直接打开归档，接受 TSK 编号、旧 L 号和 Aliases 别名。四个命令均支持 `--json`。索引过期、正在写入或存在未恢复操作时查询会报错。
+四项筛选取交集。list、search、stats 默认只看活跃任务，加 `--all` 包含归档。结果先按优先级，再按编号排序。search 搜索文字，current 表示当前正文，history 表示历史问题、历史证据、复核前进展和迁移来源。show 可直接打开归档，接受 TSK 编号、旧 L 号和 Aliases 别名。四个命令均支持 `--json`。索引过期、正在写入或存在未恢复操作时查询会报错。
 
 Verification 独立于 Priority 和 Status，更新结论不会自动关闭任务。用 `update` 的 `--verification` 记录结论，在详情注明复核日期、提交或输入摘要、原判断、当前观察、行为证据、剩余步骤和重复关系。不能复现时写清条件和限制。功能提议需写明待决定的问题。
 
@@ -65,6 +65,6 @@ Verification 独立于 Priority 和 Status，更新结论不会自动关闭任�
 
 ### 升级旧副本
 
-先在独立副本中执行 `npm run tasks:migrate` 只读预览，确认来源与目标后加 `-- --apply`。首次归并要求原索引摘要、13 个旧详情和来源行相符。有旧指纹表与旧目录时走编号升级，核对引文、登记簿和两份旧索引，保留已有进展。已升级的副本只核验。混合目录、未知版本或内容冲突时先保留现场，核对版本和差异。
+先在独立副本中执行 `npm run tasks:migrate` 只读预览，确认来源与目标后加 `-- --apply`。首次归并要求原索引摘要、13 个旧详情和来源行相符。有旧指纹表与旧目录时走编号升级，核对引文、登记簿和两份旧索引，保留已有进展。旧流程指南随目录升级，迁移会调整 Markdown 入链，保留引用文字和示例。完整副本生成 docs/moves/legacy-tasks.json，按[移动核对流程](documentation.md#核对待提交内容)检查工作区和暂存树。已升级的副本只核验。混合目录、未知版本或内容冲突时先保留现场，核对版本和差异。
 
 迁移与日常命令共用写入保护。进程中断后重新执行 `npm run tasks:migrate -- --apply`。早期工具若已生成指纹表却未写完索引，用 `npm run tasks:migrate -- --resume` 预览，再加 `--apply`。仅接受能核实来源的残留索引。日常编辑仍用 `npm run tasks -- sync`。首次归并的历史数据见[交付报告](../archive/report-project-2026-12-15.md)。

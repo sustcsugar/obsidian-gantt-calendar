@@ -1,14 +1,26 @@
+import { exclusion } from './exclusion.mjs';
 import { diffLines } from 'diff';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, isDeepStrictEqual } from 'node:util';
-import { audit, exclusion, markdown, worktree } from './documents.mjs';
+import { audit, markdown, parseDocument, worktree } from './documents.mjs';
 
 const git = (args, input) => execFileSync('git', args, { input, maxBuffer: 128 * 1024 ** 2 });
 const lines = (bytes) => bytes.toString().split('\0').filter(Boolean);
-const related = (file) =>
-	markdown(file) || file.startsWith('docs/') || /\.(?:png|jpe?g|gif|svg|pdf|webp|drawio)$/i.test(file);
+const media = /\.(?:png|jpe?g|gif|svg|pdf|webp|drawio)$/i;
+const related = (file) => markdown(file) || file.startsWith('docs/') || media.test(file);
+
+// Links to live source code, build configuration and tracker state are not archived assets.
+function projectInput(file) {
+	return (
+		/^(?:(?:src|tests|scripts)\/.*|[^/]+)\.(?:[cm]?[jt]sx?|css|sh|py)$/.test(file) ||
+		/^(?:package(?:-lock)?|tsconfig|manifest|scripts\/lint-debt)\.json$/.test(file) ||
+		/^\.github\/workflows\/[^/]+\.ya?ml$/.test(file) ||
+		file === 'docs/tasks/ids.txt' ||
+		file === 'docs/agents/history.sha256'
+	);
+}
 export const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 export function gitTree(base) {
@@ -64,7 +76,12 @@ export function moveRecord(before, tree, source, target) {
 		result = tree.read(target);
 	const edits = [];
 	if (!original.equals(result)) {
-		if (!markdown(source) || !markdown(target)) throw Error('changed attachment ' + target);
+		const registry =
+			source === 'docs/issues/ids.txt' &&
+			target === 'docs/tasks/ids.txt' &&
+			original.toString().replace(/^L-/gm, 'TSK-') === result.toString();
+		if (!registry && (!markdown(source) || !markdown(target)))
+			throw Error('changed attachment ' + target);
 		let line = 1;
 		for (const { value, count, added, removed } of diffLines(original.toString(), result.toString())) {
 			if (added || removed) edits.push({ line, [added ? 'add' : 'remove']: value });
@@ -79,7 +96,7 @@ const manifestPath = (file) => /^docs\/moves\/[^/]+\.json$/.test(file);
 export function checkMoves(before, tree, { staged = false, manifest } = {}) {
 	const added = new Set([...tree.files].filter((file) => related(file) && !before.files.has(file)));
 	const missing = new Set([...before.files].filter((file) => related(file) && !tree.files.has(file)));
-	const { errors } = audit(tree);
+	const { docs, errors } = audit(tree);
 	const reports = [];
 	const seen = new Map();
 	for (const file of [...before.files, ...tree.files]) {
@@ -128,18 +145,28 @@ export function checkMoves(before, tree, { staged = false, manifest } = {}) {
 			errors.push((matches.length ? 'duplicate targets ' : 'missing destination ') + file);
 			continue;
 		}
+		sources.add(file);
+		targets.add(matches[0]);
 		reports.push('moved ' + file + ' → ' + matches[0]);
 		added.delete(matches[0]);
 	}
-	if (sources.size || missing.size)
-		for (const file of before.files) {
-			if (
-				tree.files.has(file) &&
-				/\.(?:png|jpe?g|gif|svg|pdf|webp|drawio)$/i.test(file) &&
-				!before.read(file).equals(tree.read(file))
-			)
-				errors.push('changed attachment ' + file);
+	if (sources.size || missing.size) {
+		const attachments = new Set([...before.files].filter((file) => media.test(file)));
+		function collect(doc) {
+			for (const { target } of doc.links) {
+				if (!target || markdown(target) || !before.files.has(target) || projectInput(target))
+					continue;
+				attachments.add(target);
+			}
 		}
+		for (const source of sources)
+			if (markdown(source)) collect(parseDocument(source, before.read(source).toString()));
+		for (const target of targets)
+			if (docs.has(target)) collect(docs.get(target));
+		for (const file of attachments)
+			if (tree.files.has(file) && !before.read(file).equals(tree.read(file)))
+				errors.push('changed attachment ' + file);
+	}
 	for (const file of added) reports.push('added ' + file);
 	return { reports, errors };
 }

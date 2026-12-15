@@ -1,3 +1,4 @@
+import { fixtureGit } from './fixture-git.mjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { execFileSync, fork } from 'node:child_process';
@@ -6,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 const cwd = mkdtempSync(join(tmpdir(), 'task-migration-'));
+const { git, env } = fixtureGit(cwd);
 const read = (file) => readFileSync(join(cwd, file), 'utf8');
 function write(file, body) {
 	mkdirSync(dirname(join(cwd, file)), { recursive: true });
@@ -13,7 +15,7 @@ function write(file, body) {
 }
 function snapshot() {
 	return readdirSync(cwd, { recursive: true, withFileTypes: true })
-		.filter((f) => f.isFile())
+		.filter((f) => f.isFile() && !f.parentPath.startsWith(join(cwd, '.git')))
 		.map((f) => {
 			const file = join(f.parentPath, f.name);
 			return file + '\n' + readFileSync(file, 'utf8');
@@ -23,6 +25,7 @@ function snapshot() {
 const run = (script, ...args) =>
 	execFileSync(process.execPath, [resolve('scripts/' + script + '.mjs'), ...args], {
 		cwd,
+		env,
 		encoding: 'utf8',
 		stdio: 'pipe',
 	});
@@ -93,7 +96,7 @@ function initialMerge() {
 async function interrupt() {
 	const child = fork(resolve('scripts/migrate.mjs'), ['--apply'], {
 		cwd,
-		env: { ...process.env, TRACKER_PAUSE_AFTER: first },
+		env: { ...env, TRACKER_PAUSE_AFTER: first },
 		stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
 	});
 	const exited = once(child, 'exit');
@@ -161,6 +164,26 @@ try {
 	write(ledger, original);
 	console.log('Tampered ledger, changed quote and conflicting destination refused');
 
+	for (const name of ['README.md', 'README_zh.md']) write(name, 'Outlook Microsoft To Do CalDAV');
+	for (const name of [
+		'assets/gantt-hierarchy/wide-row-lines.png',
+		'plans/2026-12-15-gantt-hierarchy-ux-spec.md',
+		'report-gantt-engine-2026-12-15.md',
+		'report-gantt-hierarchy-ux-review-2026-12-15.md',
+		'report-gantt-hierarchy-ux-validation-2026-12-15.md',
+		'report-task-fields-2026-12-15.md',
+	]) write('docs/' + name, 'Fixture');
+	write('docs/agents/issue-tracker.md', '[目录](../issues/) · [归档](../issues/README.md)');
+	write('docs/archive/report.md', '[L-001][task]\n\n[task]: ../issues/' + ids[0] + '#进展\n\n`[例](../issues/)`');
+	write('AGENTS.md', '[流程](docs/agents/issue-tracker.md)');
+	write(old + ids[0], source + '\n[流程](../agents/issue-tracker.md)\n');
+	for (const conflict of ['docs/agents/task-tracker.md', 'docs/moves/legacy-tasks.json']) {
+		write(conflict, 'Personal changes');
+		blocked(/existing|already exists/i);
+		rmSync(join(cwd, conflict));
+	}
+	git('add', '.');
+	git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'legacy');
 	const initial = snapshot();
 	assert.match(migrate(), /upgrade/i);
 	assert.deepEqual(snapshot(), initial);
@@ -169,6 +192,12 @@ try {
 	assert.match(run('tasks', 'show', 'L-001'), /Preserve this note/);
 	assert.match(run('check-history'), /149 source lines, 164 mappings, 99 unique tasks/);
 	assert.equal(read(ledger), readFileSync(ledger, 'utf8'));
+	assert.match(run('check-moves'), /failed=0/);
+	assert.equal(read('AGENTS.md'), '[流程](docs/agents/task-tracker.md)');
+	assert.equal(read('docs/archive/report.md'),
+		'[L-001][task]\n\n[task]: ../tasks/TSK-001-writeback-base-cached-object.md#进展\n\n`[例](../issues/)`');
+	git('add', '.');
+	assert.match(run('check-moves', '--staged'), /failed=0/);
 	assert.equal(readdirSync(join(cwd, old)).length, 0);
 	const upgraded = snapshot();
 	migrate('--apply');
