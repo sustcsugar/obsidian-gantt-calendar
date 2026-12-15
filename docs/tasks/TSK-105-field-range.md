@@ -3,6 +3,17 @@
 Status: needs-triage
 Priority: unknown
 Area: 写回
+Verification: reproduced
+Related: TSK-001, TSK-002, TSK-003, TSK-103
+
+## 基线复核 · 2026-12-15
+
+输入 · `d6d5f09` · reproduced
+
+- 原判断 · 单字段编辑会重排未改动的片段。
+- 观察与依据 · 在 calendarHierarchy.test.ts 的 TSK-002 中把输入和期望的标签均移至标题后，输入为 `- [a] 复核 #发布 🛫 2026-12-16 📅 2026-12-17`，整条右拖一天。实得 `- [a] #发布 复核 🛫 2026-12-17 📅 2026-12-18`。日期正确，标签移到标题前。
+- 下一步 · 加入单端点、改挂、解除和重读用例，逐字节比对空格、标签、未知字段、guid 及符号。TSK-002 只要求拖动保留状态。
+- 去重 · 与 TSK-001, TSK-002, TSK-003, TSK-103 相关，验收目标独立。
 
 ## 目标与来源
 

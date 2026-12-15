@@ -1,12 +1,19 @@
-# TSK-081 #44 文件列表目录缩进漂移
+# TSK-081 #44 复核文件列表目录缩进漂移
 
 Status: open
 Priority: unknown
 Area: 样式
+Verification: needs-regression
+Related: TSK-017
 
-## 下一步与验收
+## 基线复核 · 2026-12-15
 
-按下方目标核对行为与验收条件，记录复现或验证结果。
+输入 · `d6d5f09` · needs-regression
+
+- 原判断 · #44 报告打开子文件后目录缩进增加。
+- 观察与依据 · EmbeddedNoteEditor.ts 仍临时替换并恢复 setActiveLeaf。未在宿主复现，不能据此归因。
+- 下一步 · 空白隔离库仅启用该插件，依次点目录、子文档、原目录，记录缩进和活动叶，再禁用对照并补主题版本。
+- 去重 · 与 TSK-017 相关，验收目标独立。
 
 ## 迁移来源 · 2026-12-15
 

@@ -6,12 +6,23 @@ Area: 甘特
 Aliases: T33
 
 2026-12-15 更新。[视口重构](../archive/report-gantt-engine-2026-12-15.md)已复用可见行并按身份更新，以下为历史基线。仍需按可见窗口和缓冲区复验随机编辑等价性，包含插入时的滚动位置与拖拽中断。
+Verification: needs-regression
+Related: TSK-005, TSK-006, TSK-069, TSK-071
 
-## 问题
+## 基线复核 · 2026-12-15
+
+输入 · `d6d5f09` · needs-regression
+
+- 原判断 · 中间插入可能重建全表并破坏交互。
+- 观察与依据 · ganttRenderer.render.test.ts 的单行增删、节点复用和改挂重排通过。calendarHierarchy.test.ts 的 G14 比对了固定改挂序列。仓库性质测试没有覆盖随机 DOM 编辑。
+- 下一步 · 给 200 行生成固定种子的 50 次插删和改挂，每步对照全量重建，再检查拖动中断、悬停与滚动锚点。
+- 去重 · 与 TSK-005, TSK-006, TSK-069, TSK-071 相关，验收目标独立。
+
+## 历史问题
 
 在中间插入一行时，甘特仍清空整棵 SVG 树并重排全部行；渲染层没有测试能证明"增量渲染结果 == 全量重建"（仓库层已有 T31d 的性质测试）。
 
-## 证据
+## 历史证据
 
 - spec：[docs/plans/2026-12-13-gantt-incremental-insertion-spec.md](../plans/2026-12-13-gantt-incremental-insertion-spec.md)
 - 现状实测（jsdom，相对比较）：增量更新约 3N 次全文档查询，300 行 876ms / 600 行 4043ms；全量渲染 300 行 103ms；每任务约 18.6 节点、9 监听器

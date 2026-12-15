@@ -3,10 +3,17 @@
 Status: needs-triage
 Priority: unknown
 Area: 性能
+Verification: needs-regression
+Related: TSK-049
 
-## 下一步与验收
+## 基线复核 · 2026-12-15
 
-先按下方记录复现并补充影响范围与验收条件。
+输入 · `d6d5f09` · needs-regression
+
+- 原判断 · 已访问的隐藏面板仍随任务变化重算。
+- 观察与依据 · SidebarApp.tsx 按 mountedTabs 保留已打开的列表和时间线。挂载状态不能证明隐藏时发生重算。
+- 下一步 · 对照从未打开、打开后隐藏、当前可见三组，修改同一任务并采集各面板的提交数及耗时。
+- 去重 · 与 TSK-049 相关，验收目标独立。
 
 ## 迁移来源 · 2026-12-15
 

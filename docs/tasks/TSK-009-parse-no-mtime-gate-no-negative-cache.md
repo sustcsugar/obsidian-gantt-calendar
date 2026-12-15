@@ -1,15 +1,26 @@
-# TSK-009 解析入口无 mtime 门闩，无任务文件没有负缓存
+# TSK-009 减少重复修改读取并核验空文件扫描成本
 
 Status: open
 Priority: P2
 Area: 数据层
 Aliases: T37
+Verification: reproduced
+Related: TSK-004, TSK-115
 
-## 问题
+## 基线复核 · 2026-12-15
+
+输入 · `d6d5f09` · reproduced
+
+- 原判断 · 无任务文件每次全扫都会读正文，重复修改也会重读。
+- 观察与依据 · 用 lineDrift.test.ts 内存装置固定 mtime、正文 notes、listItems 为空。相同配置连续 initialize 两次，getFileCache 两次、vault.read 零次。再连续两次 processFileModification，vault.read 增至两次。只复现修改路径重读，空列表全扫跳过正文。
+- 下一步 · 分开量测索引查询与正文读取。先验证同时间戳下真实编辑和迟到索引不会漏任务，再决定缓存策略。
+- 去重 · 与 TSK-004, TSK-115 相关，验收目标独立。
+
+## 历史问题
 
 写回后的文件会被解析两次（文件级刷新一次、50ms 后的修改事件再一次），入口不比对 mtime/size；不含任务的文件解析完不写缓存，于是每次全量扫描都要重读。
 
-## 证据
+## 历史证据
 
 - `MarkdownDataSource.ts:266` 入口无校验；`:467-469` 空 listItems 直接返回不写缓存。
 - 实测：2517 个文件中约 1054 个含任务，其余每次全量扫描都会重读。

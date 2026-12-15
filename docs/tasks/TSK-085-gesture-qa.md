@@ -3,10 +3,17 @@
 Status: open
 Priority: unknown
 Area: 移动
+Verification: needs-regression
+Related: TSK-017, TSK-055
 
-## 下一步与验收
+## 基线复核 · 2026-12-15
 
-按下方目标核对行为与验收条件，记录复现或验证结果。
+输入 · `d6d5f09` · needs-regression
+
+- 原判断 · 长按创建与正常滑动可能冲突。
+- 观察与依据 · timelineTouchCreate.ts 为 500 ms 和 12 px，timelineTouchCreate.test.ts 通过阈值两侧的滑动判断。没有真实设备触摸和滚动手感数据。
+- 下一步 · 在手机和平板的侧栏、日和周视图轻扫、长按不拖、长按拖动，核对误触、默认一小时和自定义区间。
+- 去重 · 与 TSK-017, TSK-055 相关，验收目标独立。
 
 ## 迁移来源 · 2026-12-15
 

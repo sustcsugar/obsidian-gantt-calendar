@@ -3,10 +3,17 @@
 Status: needs-info
 Priority: unknown
 Area: 交互
+Verification: unverified
+Related: TSK-083
 
-## 下一步与验收
+## 基线复核 · 2026-12-15
 
-按下方目标核对行为与验收条件，记录复现或验证结果。
+输入 · `d6d5f09` · unverified
+
+- 原判断 · #43 希望编辑时自动补计划日。
+- 观察与依据 · TaskFormModal.tsx 编辑时 scheduledDate 取现值或 null。缺少开始日变化和用户主动清空时的回填约定。
+- 下一步 · 确认只显示建议值还是保存时写入，覆盖已有计划日、无开始日、明确清空和取消编辑。
+- 去重 · 与 TSK-083 相关，验收目标独立。
 
 ## 迁移来源 · 2026-12-15
 

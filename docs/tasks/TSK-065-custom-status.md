@@ -3,10 +3,17 @@
 Status: open
 Priority: P0
 Area: 解析
+Verification: reproduced
+Related: TSK-002, TSK-064
 
-## 下一步与验收
+## 基线复核 · 2026-12-15
 
-按下方目标核对行为与验收条件，记录复现或验证结果。
+输入 · `d6d5f09` · reproduced
+
+- 原判断 · settings.taskStatuses 未参与解析映射。
+- 观察与依据 · calendarHierarchy.test.ts 的 TSK-065 给宿主配置 review 对应 a，再通过 modify 写入 `- [a] 复核 📅 2026-12-17`。缓存符号为 a，期望 review，实际 todo。仅状态断言标为 test.failing，去掉 .failing 后运行该用例可见红测。
+- 下一步 · 把用户配置传到首扫、修改和单行重读，改回普通断言，再按 review 筛选并改期重扫。TSK-002 只覆盖符号保留。
+- 去重 · 与 TSK-002, TSK-064 相关，验收目标独立。
 
 ## 迁移来源 · 2026-12-15
 

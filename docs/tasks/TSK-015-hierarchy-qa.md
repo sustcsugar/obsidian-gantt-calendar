@@ -3,10 +3,17 @@
 Status: in-progress
 Priority: unknown
 Area: 关系
+Verification: needs-regression
+Related: TSK-014, TSK-016, TSK-017
 
-## 下一步与验收
+## 基线复核 · 2026-12-15
 
-按下方目标核对行为与验收条件，记录复现或验证结果。
+输入 · `d6d5f09` · needs-regression
+
+- 原判断 · 三级跨文件关系和 3000 条建索引尚待手验。
+- 观察与依据 · calendarHierarchy.test.ts 的 G01、V03 覆盖独立勾选、改挂、解除及撤销。jsdom 不能核验宿主断链颜色，未采集 3000 条索引时间。
+- 下一步 · 桌面合成库检查断链、子孙排除、祖先可选与徽标更新，测索引耗时是否低于 20 ms。
+- 去重 · 与 TSK-014, TSK-016, TSK-017 相关，验收目标独立。
 
 ## 迁移来源 · 2026-12-15
 

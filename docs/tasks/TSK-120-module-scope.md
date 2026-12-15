@@ -3,6 +3,17 @@
 Status: needs-triage
 Priority: unknown
 Area: 架构
+Verification: unverified
+Related: TSK-057, TSK-121
+
+## 基线复核 · 2026-12-15
+
+输入 · `d6d5f09` · unverified
+
+- 原判断 · 大型模块应拆分并分离设置与网络。
+- 观察与依据 · 甘特已抽出 drawBar.ts 和 taskDragController.ts。SyncSettingsBuilder.ts 仍创建请求适配器和飞书引擎。缺少修改频率与联动成本对照。
+- 下一步 · 按提交历史分别统计渲染器、设置、同步引擎和 BEM 的共改频率，先界定连接测试的可观察结果再决定拆分。
+- 去重 · 与 TSK-057, TSK-121 相关，验收目标独立。
 
 ## 目标与来源
 
