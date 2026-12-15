@@ -4,10 +4,17 @@ Status: open
 Priority: P1
 Area: 样式
 Aliases: T9, T27
+Verification: unverified
+Related: TSK-075
 
-## 下一步与验收
+## 基线复核 · 2026-12-15
 
-按下方目标核对行为与验收条件，记录复现或验证结果。
+输入 · `d6d5f09` · unverified
+
+- 原判断 · 优先级图标需要统一为 Lucide。
+- 观察与依据 · TaskCard.tsx 与 tooltipSections.ts 分别声明 PRIORITY_ICONS，drawBar.ts 使用优先级颜色。尚无确定的跨组件图标表。
+- 下一步 · 确认各级与无优先级的图标和可读名称，对照卡片、悬浮、菜单和甘特展示，保留笔记序列化符号。
+- 去重 · 与 TSK-075 相关，验收目标独立。
 
 [原改进计划](../plans/2026-10-12-full-improvement.md)
 

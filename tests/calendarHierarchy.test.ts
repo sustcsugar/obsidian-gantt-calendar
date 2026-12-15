@@ -7,6 +7,7 @@ import { act, type ComponentProps } from 'react';
 import { App, TFile, WorkspaceLeaf } from 'obsidian';
 import { GCSidebarView } from '../src/GCSidebarView';
 import { GCMainView } from '../src/GCMainView';
+import { updateTaskProperties } from '../src/tasks/taskUpdater';
 import { TaskStore } from '../src/TaskStore';
 import { DEFAULT_SETTINGS } from '../src/settings/constants';
 import { useCalendarStore } from '../src/ui/store/calendarStore';
@@ -272,6 +273,33 @@ describe('显式清空筛选后逐视图操作', () => {
 	function yearCounts() {
 		return [14, 15, 16, 17, 18].map(date => Number(day(date).getElementsByClassName(YearViewClasses.elements.taskCount)[0]?.textContent ?? 0));
 	}
+
+	test.each([
+		{ change: '完成', symbol: 'x', due: '17', checked: true },
+		{ change: '改期', symbol: ' ', due: '19', checked: false },
+	])('TSK-001 编辑器已$change，旧缓存只更新优先级，重扫与日视图保留文件字段', async ({ symbol, due, checked }) => {
+		const cached = cache.getTasksByFilePath(work)[0];
+		expect(cached.completed).toBe(false);
+		expect(cached.dueDate?.getDate()).toBe(17);
+		// 文件内容已变，宿主尚未发送 modify 事件。
+		host.notes[work] = initial[work].replace('[ ]', '[' + symbol + ']').replace('12-17', '12-' + due);
+		await act(async () => {
+			await updateTaskProperties(host.app, cached, { priority: 'high' }, ['tasks']);
+			await jest.advanceTimersByTimeAsync(200);
+		});
+		const [line, neighbor] = host.notes[work].split('\n');
+		expect(line.startsWith('- [' + symbol + ']')).toBe(true);
+		for (const token of ['复核', '#发布', '#审核', '⏫', '🛫 2026-12-16', '📅 2026-12-' + due, '%%[parent:: bbbbbbbb]%%']) {
+			expect(line).toContain(token);
+		}
+		expect(neighbor).toBe(initial[work].split('\n')[1]);
+		await reopen();
+		expect(checkbox('复核').checked).toBe(checked);
+		expect(await details('复核')).toContain('2026-12-' + due);
+		await switchTo('day');
+		expect(review().checked).toBe(checked);
+		expect(await tooltip('复核')).toContain('2026-12-' + due);
+	});
 
 	test('G02 复核完成、重开后重新扫描，父层状态始终取自身', async () => {
 		for (const done of [true, false]) {
@@ -660,6 +688,50 @@ describe('显式清空筛选后逐视图操作', () => {
 		expectAligned(1);
 		await toggle();
 		expectAligned(5);
+	});
+
+	test('TSK-002 拖动带 [a] 的独立任务，重扫后符号、条色和待办筛选不变', async () => {
+		await editWork('- [a] #发布 复核 🛫 2026-12-16 📅 2026-12-17');
+		await filterStatus('todo');
+		const shape = () => bar('复核')!.querySelector('.' + GanttClasses.elements.taskBar)!;
+		const color = shape().getAttribute('fill');
+		expect(color).toBeTruthy();
+		expect(checkbox('复核').checked).toBe(false);
+		await act(async () => {
+			shape().dispatchEvent(new MouseEvent('pointerdown', { clientX: 100 }));
+			document.dispatchEvent(new MouseEvent('pointermove', { clientX: 140 }));
+			document.dispatchEvent(new MouseEvent('pointerup', { clientX: 140 }));
+			await jest.advanceTimersByTimeAsync(200);
+		});
+		expect(host.notes[work]).toBe('- [a] #发布 复核 🛫 2026-12-17 📅 2026-12-18');
+		expect(host.notes[plan]).toBe(initial[plan]);
+		await reopen();
+		expect(checkbox('复核').checked).toBe(false);
+		expect(shape().getAttribute('fill')).toBe(color);
+		expect(await details('复核')).toContain('2026-12-18');
+		await switchTo('day');
+		await filterStatus('todo');
+		expect(review().checked).toBe(false);
+		expect(await tooltip('复核')).toContain('2026-12-18');
+	});
+
+	describe('TSK-065 自定义状态设置', () => {
+		let parsedStatus: string | undefined;
+
+		beforeEach(async () => {
+			plugin.settings.taskStatuses = [
+				...DEFAULT_SETTINGS.taskStatuses,
+				{ ...DEFAULT_SETTINGS.taskStatuses[0], key: 'review', symbol: 'a', name: 'Review', isDefault: false },
+			];
+			await editWork('- [a] 复核 📅 2026-12-17');
+			const [task] = cache.getTasksByFilePath(work);
+			expect(task.checkboxSymbol).toBe('a');
+			parsedStatus = task.status;
+		});
+
+		test.failing('已配置的 a 应映射到 review', () => {
+			expect(parsedStatus).toBe('review');
+		});
 	});
 
 	test('G07 拖动草稿左端到 13 日，仅改变其开始日，两级推导起点同步移动', async () => {

@@ -3,10 +3,17 @@
 Status: partial
 Priority: unknown
 Area: 甘特
+Verification: needs-regression
+Related: TSK-014, TSK-015, TSK-074, TSK-085
 
-## 下一步与验收
+## 基线复核 · 2026-12-15
 
-按下方目标核对行为与验收条件，记录复现或验证结果。
+输入 · `d6d5f09` · needs-regression
+
+- 原判断 · 树形列表焦点、窄栏和触摸命中待复验。
+- 观察与依据 · calendarHierarchy.test.ts 的分隔条键盘调整和折叠后搜索定位通过。前次桌面小样本未覆盖跨窗和保存失败，本轮无设备记录。
+- 下一步 · 三种栏宽分别检查亮暗主题、键盘焦点、跨窗重命名、设置保存失败和重启。手机上滚动后打开行菜单并创建子项。
+- 去重 · 与 TSK-014, TSK-015, TSK-074, TSK-085 相关，验收目标独立。
 
 ## 迁移来源 · 2026-12-15
 

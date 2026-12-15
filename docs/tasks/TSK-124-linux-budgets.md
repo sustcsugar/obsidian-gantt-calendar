@@ -3,6 +3,17 @@
 Status: needs-triage
 Priority: unknown
 Area: 性能
+Verification: needs-regression
+Related: TSK-125
+
+## 基线复核 · 2026-12-15
+
+输入 · `d6d5f09` · needs-regression
+
+- 原判断 · Ubuntu 性能预算缺远端校准。
+- 观察与依据 · verify.yml 已安排验证与证据留存。本轮无同一提交的 Ubuntu 运行链接、浏览器环境和多轮数据，本地 Jest 无法支撑阈值变更。
+- 下一步 · 复用 TSK-125 的真实运行链接，核对 Node、Chrome、CPU 和三档原始样本，在相同环境重跑后给出校准依据。本项不负责产物发布机制。
+- 去重 · 与 TSK-125 相关，验收目标独立。
 
 ## 目标与来源
 

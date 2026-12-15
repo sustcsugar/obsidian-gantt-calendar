@@ -3,10 +3,17 @@
 Status: partial
 Priority: unknown
 Area: 甘特
+Verification: needs-regression
+Related: TSK-015, TSK-017, TSK-107
 
-## 下一步与验收
+## 基线复核 · 2026-12-15
 
-按下方目标核对行为与验收条件，记录复现或验证结果。
+输入 · `d6d5f09` · needs-regression
+
+- 原判断 · 甘特跨视图操作和大库冷启动缺宿主证据。
+- 观察与依据 · calendarHierarchy.test.ts 的搜索展开、分栏调整和换父重扫通过。此前桌面只覆盖小库重启等操作，本轮无真实宿主计时或触屏记录。
+- 下一步 · 隔离库复测跨文件换父、主题与搜索，另建一万和十万条样本，记录首扫到布局、峰值内存与连续滚动延迟。
+- 去重 · 与 TSK-015, TSK-017, TSK-107 相关，验收目标独立。
 
 ## 迁移来源 · 2026-12-15
 

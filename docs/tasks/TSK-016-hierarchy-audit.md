@@ -3,10 +3,17 @@
 Status: partial
 Priority: unknown
 Area: 关系
+Verification: needs-regression
+Related: TSK-013, TSK-015
 
-## 下一步与验收
+## 基线复核 · 2026-12-15
 
-按下方目标核对行为与验收条件，记录复现或验证结果。
+输入 · `d6d5f09` · needs-regression
+
+- 原判断 · 旧方案要求专用访问器，关系字段不应混入普通更新。
+- 观察与依据 · tooltipSections.ts 的 buildTooltipSections 接收层级上下文。taskHierarchyUpdater.ts 在关系入口校验后通过 updateTaskProperties 提交 metadataFields。tooltipSections.test.ts 和 taskUndo.test.ts 的 G10 路径通过。
+- 下一步 · 对照原方案 §6.2、§8 登记现行调用契约，补普通属性与同时换父的冲突用例，确认统一访问器是否仍必要。
+- 去重 · 与 TSK-013, TSK-015 相关，验收目标独立。
 
 ## 迁移来源 · 2026-12-15
 

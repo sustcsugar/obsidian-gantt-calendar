@@ -3,6 +3,17 @@
 Status: needs-triage
 Priority: unknown
 Area: 甘特
+Verification: needs-regression
+Related: TSK-014, TSK-106
+
+## 基线复核 · 2026-12-15
+
+输入 · `d6d5f09` · needs-regression
+
+- 原判断 · 稀有词搜索与末行滚动缺独立预算。
+- 观察与依据 · GanttView.tsx 将展开行传给搜索。calendarHierarchy.test.ts 验证小样本展开定位，未覆盖十万和三十万条全文检索或宿主滚动上限。
+- 下一步 · 两档样本分测末行唯一词、无匹配和已知 ID 定位，记录末行可见性、最大滚动坐标和环境后再决定索引方案。
+- 去重 · 与 TSK-014, TSK-106 相关，验收目标独立。
 
 ## 目标与来源
 
