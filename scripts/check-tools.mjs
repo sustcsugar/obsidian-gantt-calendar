@@ -77,3 +77,5 @@ try {
 	if (root) vault(['clean', root]);
 	rmSync(dest, { recursive: true, force: true });
 }
+
+await import('./check-tracker.mjs');

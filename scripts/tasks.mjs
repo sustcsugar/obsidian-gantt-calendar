@@ -23,6 +23,17 @@ const groups = [
 ];
 const active = groups.flatMap(([, states]) => states);
 const field = (body, key) => body.match(new RegExp('^' + key + ': (.+)$', 'm'))?.[1];
+const conclusions = ['unverified', 'reproduced', 'needs-regression', 'verified', 'obsolete'];
+const metadata = ['Verification'];
+function applyFields(body, options) {
+	for (const key of metadata) {
+		const value = options[key.toLowerCase()];
+		if (value === undefined) continue;
+		body = body.replace(new RegExp('^' + key + ': .*\\n', 'm'), '');
+		body = body.replace(/^Area: .+$/m, (line) => line + '\n' + key + ': ' + value);
+	}
+	return body;
+}
 const version = (body) => createHash('sha256').update(body).digest('hex');
 const registry = dir + 'ids.txt';
 export function write(file, content, create = false) {
@@ -43,6 +54,7 @@ export function parse(file, body) {
 		priority = field(body, 'Priority'),
 		area = field(body, 'Area');
 	const date = field(body, 'Closed');
+	const verification = field(body, 'Verification') ?? 'unverified';
 	const aliases = field(body, 'Aliases')?.split(', ') ?? [];
 	if (
 		!id ||
@@ -50,6 +62,7 @@ export function parse(file, body) {
 		!/^[a-z0-9-]+\.md$/.test(file.slice(id.length + 1)) ||
 		![...closed, ...active].includes(status) ||
 		!/^(P[012]|unknown)$/.test(priority) ||
+		!conclusions.includes(verification) ||
 		!area?.trim() ||
 		!title?.trim() ||
 		/[\[\]]/.test(title) ||
@@ -62,11 +75,12 @@ export function parse(file, body) {
 				new Date(date).toISOString().slice(0, 10) !== date))
 	)
 		throw Error('Invalid task header ' + file);
-	for (const key of ['Status', 'Priority', 'Area', 'Aliases', 'Closed']) {
-		if (body.split('\n').filter((line) => line.startsWith(key + ':')).length > 1)
-			throw Error('Duplicate ' + key + ' ' + id);
+	for (const key of ['Status', 'Priority', 'Area', 'Aliases', 'Closed', ...metadata]) {
+		const entries = body.split('\n').filter((line) => line.startsWith(key + ':'));
+		if (entries.length && !field(body, key)?.trim()) throw Error('Invalid ' + key + ' ' + id);
+		if (entries.length > 1) throw Error('Duplicate ' + key + ' ' + id);
 	}
-	return { file, body, id, title, status, priority, area, date, aliases };
+	return { file, body, id, title, status, priority, area, date, aliases, verification };
 }
 function detailsOnDisk() {
 	const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md');
@@ -104,7 +118,8 @@ function indexes(tasks) {
 		'',
 		'[当前任务](../../TODO.md) · 原位归档，重开沿用原编号。由详情自动生成。',
 	];
-	const entry = (t, prefix) => `- [${t.id} ${t.title}](${prefix}${t.file}) · ${t.priority} · ${t.status}`;
+	const entry = (t, prefix) =>
+		`- [${t.id} ${t.title}](${prefix}${t.file}) · ${t.priority} · ${t.status} · ${t.verification}`;
 	for (const [label, states] of groups) {
 		const rows = tasks
 			.filter((t) => states.includes(t.status))
@@ -166,6 +181,7 @@ function run() {
 				'note',
 				'source',
 				'accept',
+				...metadata.map((key) => key.toLowerCase()),
 				'operation-id',
 				'timeout',
 				'expected-version',
@@ -217,11 +233,13 @@ function run() {
 					throw Error('new --title TITLE --slug SLUG --area AREA');
 				const key = idOf(tasks.length + 1);
 				const file = key + '-' + v.slug + '.md';
-				const body = `# ${key} ${v.title}
+				const body = applyFields(
+					`# ${key} ${v.title}
 
 Status: needs-triage
 Priority: ${v.priority || 'unknown'}
 Area: ${v.area}
+Verification: unverified
 
 ## 目标与来源
 
@@ -236,7 +254,9 @@ ${v.accept || '待确认验收范围与复现步骤'}
 ## 进展
 
 - ${date} 登记。
-`;
+`,
+					v,
+				);
 				parse(file, body);
 				details.set(file, body);
 				change = { file: dir + file, before: null, after: body };
@@ -269,6 +289,7 @@ ${v.accept || '待确认验收范围与复现步骤'}
 				if (cmd === 'archive') body = body.replace(/^Area: .+$/m, '$&\nClosed: ' + date);
 				if (!body.includes('\n## 进展\n')) body = body.trimEnd() + '\n\n## 进展';
 				body = body.trimEnd() + `\n\n- ${date} · ${t.status} → ${next} · ${v.note}\n`;
+				body = applyFields(body, v);
 				parse(t.file, body);
 				details.set(t.file, body);
 				change = { file: dir + t.file, before: t.body, after: body };

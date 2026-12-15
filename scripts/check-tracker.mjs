@@ -92,6 +92,13 @@ try {
 	await run(...next);
 	await run('check');
 	console.log('Competing edits and recovery conflicts passed');
+	const sample = 'TSK-002';
+	assert.match(read('TODO.md'), /TSK-002 .* · unverified/);
+	const edit = (id, ...args) => run('update', id, '--note', 'record', ...args);
+	await edit(sample, '--verification', 'needs-regression', '--priority', 'P0');
+	assert.match(read('TODO.md'), /TSK-002 .* · needs-regression/);
+	await assert.rejects(edit(sample, '--verification', 'passed'), /Invalid/);
+	await run('check');
 } finally {
 	rmSync(cwd, { recursive: true, force: true });
 }
