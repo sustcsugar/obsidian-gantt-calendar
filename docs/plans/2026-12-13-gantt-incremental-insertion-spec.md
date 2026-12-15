@@ -2,8 +2,8 @@
 
 - 状态：待实现（TODO T33）
 - 前置（均已落地）：T31a 稳定身份、T31b 按 ID 复用行/条、T31c 网格改 CSS 底纹、T31d 身份验收 + diff O(k) 收敛、T32 jsdom 渲染装置
-- 关联内部 issue：`L-012`
-- 证据：[L-006](../issues/L-006-gantt-full-render-no-windowing.md)、[L-005](../issues/L-005-line-drift-event-storm.md)
+- 关联内部 issue：`TSK-012`
+- 证据：[TSK-006](../tasks/TSK-006-gantt-full-render-no-windowing.md)、[TSK-005](../tasks/TSK-005-line-drift-event-storm.md)
 
 ## Problem Statement
 

@@ -520,6 +520,8 @@
 
 ## 开发指南
 
+查阅[技术方案时间线与文档复核](docs/README.md)，了解设计沿革、已归档方案和仍待验证的问题。
+
 ### 前置要求
 
 - Node.js 24+ 与 Google Chrome，或用 `CHROME_PATH` 指向 Chromium 可执行文件

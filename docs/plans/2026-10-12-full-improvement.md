@@ -1,5 +1,7 @@
 # obsidian-gantt-calendar 全面改进实施计划
 
+> 历史阶段计划。当前进度见[任务索引](../../TODO.md)。下文的提交授权和代理入口仅适用于原会话，现行规则见 [AGENTS.md](../../AGENTS.md)。
+
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** 执行四维度审查的全部改进：性能隐患 1/2/4/5、视觉短板增强、UX 删除确认+撤销、同步架构收敛、TS 升级，以及交叉对比后的其余全部建议（快捷键、月格快速创建、NL 轻解析、边缘滚动、focus trap、CI、首次引导）。

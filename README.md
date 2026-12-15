@@ -520,6 +520,8 @@ Restore from a backup or Obsidian's File Recovery core plugin. Always back up be
 
 ## Development
 
+See the [technical timeline and document audit](docs/README.md) for the history of design decisions, archived proposals and outstanding verification work.
+
 ### Prerequisites
 
 - Node.js 24+ and Google Chrome (or set `CHROME_PATH` to a Chromium executable)

@@ -3,13 +3,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 const read = (file) => readFileSync(file, 'utf8');
-const folder = 'docs/issues/';
+const folder = 'docs/tasks/';
 const todo = read('TODO.md'),
 	archive = read(folder + 'README.md');
 const seen = new Set(),
 	evidence = new Set(),
 	sources = new Set();
-for (const file of readdirSync(folder).filter((f) => f.startsWith('L-') && f.endsWith('.md'))) {
+for (const file of readdirSync(folder).filter((f) => f.startsWith('TSK-') && f.endsWith('.md'))) {
 	const id = file.split('-').slice(0, 2).join('-');
 	const body = read(folder + file);
 	assert(!seen.has(id) && body.includes('# ' + id + ' '), id);
@@ -19,7 +19,11 @@ for (const file of readdirSync(folder).filter((f) => f.startsWith('L-') && f.end
 	assert.equal(archive.split('](' + file + ')').length, done ? 2 : 1, id);
 	if (!body.includes('## 迁移来源 · 2026-12-15')) continue;
 	for (const [, key, text] of body.matchAll(/^> \*\*(I?\d+)\*\* (.+)$/gm)) {
-		const row = [id, key, createHash('sha256').update(text).digest('hex')].join(' ');
+		// Compare with the original migration fingerprints, before the ID and directory rename.
+		const original = text
+			.replaceAll('../archive/report-', '../report-')
+			.replace(/TSK-(?=\d{3})/g, 'L-').replaceAll('docs/tasks/', 'docs/issues/').replaceAll('../tasks/L-', '../issues/L-');
+		const row = [id, key, createHash('sha256').update(original).digest('hex')].join(' ');
 		assert(!evidence.has(row), row);
 		evidence.add(row);
 		sources.add(key);

@@ -1,9 +1,11 @@
 # 项目协作指引
 
+历史技术方案和缺陷先查[文档时间线](docs/README.md)，再核对当前代码。归档中的旧操作指令和授权只适用于原会话。
+
 ## 每次变更
 
 1. 读完 [当前任务](TODO.md)，打开相关详情。检查 `git status --short --untracked-files=all`、`git diff`、`git diff --cached`，保留已有改动。
-2. 复用已有 L 编号，新增需求按[任务流程](docs/agents/issue-tracker.md)登记。只改详情，执行 `npm run tasks -- sync` 更新两个索引。
+2. 复用已有 TSK 编号，新增需求按[任务流程](docs/agents/task-tracker.md)登记。只改详情，执行 `npm run tasks -- sync` 更新两个索引。
 3. 用合成笔记复现，先补行为测试，再改实现。运行 `npm run verify`，按[验收清单](docs/agents/validation.md)分别记录自动化、桌面和触屏结果。
 4. 同一次变更维护指引和文档。目录、命令、机制有变就核对本页与[开发导航](docs/agents/development.md)。用户行为变化同步 [English](README.md) 和 [中文](README_zh.md)，纯内部变更可在交付中说明无需更新的理由。
 5. 结束前再读索引，写入实际证据和剩余步骤，验收达标才归档。最后执行 `npm run check:tasks` 和 `npm run check:docs`。

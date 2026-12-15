@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 
 const read = (file) => readFileSync(file, 'utf8');
 const { scripts } = JSON.parse(read('package.json'));
-const files = ['README.md', 'README_zh.md', 'AGENTS.md', 'TODO.md', 'docs/report-project-2026-12-15.md'];
-for (const dir of ['docs/issues', 'docs/agents']) {
+const files = ['README.md', 'README_zh.md', 'AGENTS.md', 'TODO.md', 'docs/README.md', 'docs/archive/report-project-2026-12-15.md'];
+for (const dir of ['docs/tasks', 'docs/agents']) {
 	for (const name of readdirSync(dir)) if (name.endsWith('.md')) files.push(join(dir, name));
 }
 const commands = (s) =>
@@ -29,7 +29,7 @@ for (const file of files) {
 				file + ' → ' + url,
 			);
 	}
-	if (file.includes('issues/') || file.includes('issues\\')) continue;
+	if (file.includes('tasks/') || file.includes('tasks\\')) continue;
 	assert(!content.replace(/git show [a-f0-9]{7,40}:CLAUDE\.md/g, '').includes('CLAUDE.md'), file + ' has obsolete instructions');
 	for (const cmd of commands(content)) assert(Object.hasOwn(scripts, cmd), file + ' → ' + cmd);
 	for (const [, path] of content.matchAll(/`((?:src|tests|scripts)\/[\w./-]+)`/g))

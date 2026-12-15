@@ -10,9 +10,9 @@ import {
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
-export const dir = 'docs/issues/';
+export const dir = 'docs/tasks/';
 export const read = (file) => readFileSync(file, 'utf8');
-export const idOf = (n) => 'L-' + String(n).padStart(3, '0');
+export const idOf = (n) => 'TSK-' + String(n).padStart(3, '0');
 export const closed = ['done', 'wontfix'];
 const groups = [
 	['进行中', ['in-progress', 'partial']],
@@ -35,7 +35,7 @@ export function write(file, content, create = false) {
 	} else renameSync(temp, file);
 }
 function parse(file, body) {
-	const [, id, title] = body.match(/^# (L-\d+) (.+)$/m) || [];
+	const [, id, title] = body.match(/^# (TSK-\d+) (.+)$/m) || [];
 	const status = field(body, 'Status'),
 		priority = field(body, 'Priority'),
 		area = field(body, 'Area');
@@ -69,7 +69,7 @@ export function inventory() {
 	const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md');
 	const tasks = files
 		.map((file) => parse(file, read(dir + file)))
-		.sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2)));
+		.sort((a, b) => Number(a.id.split('-')[1]) - Number(b.id.split('-')[1]));
 	const keys = new Set();
 	for (const [i, t] of tasks.entries()) {
 		if (t.id !== idOf(i + 1)) throw Error('Duplicate or missing ID before ' + t.file);
@@ -89,7 +89,7 @@ export function sync(check = false) {
 	const lines = [
 		'# 当前任务',
 		'',
-		'[归档](docs/issues/README.md) · [维护流程](docs/agents/issue-tracker.md) · 自动生成，请编辑详情后运行 `npm run tasks -- sync`。',
+		'[归档](docs/tasks/README.md) · [维护流程](docs/agents/task-tracker.md) · 自动生成，请编辑详情后运行 `npm run tasks -- sync`。',
 	];
 	const history = [
 		'# 任务归档',
@@ -178,13 +178,13 @@ ${v.accept || '待确认验收范围与复现步骤'}
 	} else {
 		const t = tasks.find((t) => t.id === id);
 		if (!t || !v.note || !['update', 'archive', 'reopen'].includes(cmd))
-			throw Error('update|archive|reopen L-xxx --note TEXT');
+			throw Error('update|archive|reopen TSK-xxx --note TEXT');
 		if (!!t.date !== (cmd === 'reopen')) throw Error('Invalid transition from ' + t.status);
 		const next = v.status || (cmd === 'archive' ? 'done' : cmd === 'reopen' ? 'open' : t.status);
 		if (!(cmd === 'archive' ? closed : active).includes(next)) throw Error('Invalid status ' + next);
 		let body = t.body.replace(/^Status: .+$/m, 'Status: ' + next).replace(/^Closed: .+\n/m, '');
 		if (v.priority) body = body.replace(/^Priority: .+$/m, 'Priority: ' + v.priority);
-		if (v.title) body = body.replace(/^# L-\d+ .+$/m, () => '# ' + id + ' ' + v.title);
+		if (v.title) body = body.replace(/^# TSK-\d+ .+$/m, () => '# ' + id + ' ' + v.title);
 		if (v.area) body = body.replace(/^Area: .+$/m, () => 'Area: ' + v.area);
 		if (cmd === 'archive') body = body.replace(/^Area: .+$/m, '$&\nClosed: ' + date);
 		if (!body.includes('\n## 进展\n')) body = body.trimEnd() + '\n\n## 进展';

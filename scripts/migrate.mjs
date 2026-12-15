@@ -1,7 +1,9 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, renameSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dir, idOf, read, sync, write } from './tasks.mjs';
 
+const input = existsSync(dir) ? dir : 'docs/issues/';
+const normalize = text => text.replace(/(?<![A-Za-z])L-(?=\d{3})/g, 'TSK-').replaceAll('docs/issues/', 'docs/tasks/').replaceAll('../issues/', '../tasks/');
 const apply = process.argv.includes('--apply');
 const hash = (s) => createHash('sha256').update(s).digest('hex');
 const ledger = 'docs/agents/history.sha256';
@@ -9,7 +11,7 @@ const lines = (s) => s.trimEnd().split('\n');
 const entries = lines(read('scripts/migration-20261215.txt')).slice(1);
 const report = () =>
 	console.log(
-		'原位保留 L-001…013，合并重复记录，按行拆分 T21、T23、#43 及候选，179–181 归 Roadmap。需复核 T20 排序次数、#43 回填、#46 级联、#47 授权与宿主验收。',
+		'保留原数字并统一为 TSK-001 至 TSK-013，合并重复记录，按行拆分 T21、T23、#43 及候选，179–181 归 Roadmap。需复核 T20 排序次数、#43 回填、#46 级联、#47 授权与宿主验收。',
 	);
 report();
 if (existsSync(ledger)) {
@@ -18,7 +20,7 @@ if (existsSync(ledger)) {
 	console.log('Already migrated');
 } else {
 	const todo = read('TODO.md'),
-		index = read(dir + 'README.md');
+		index = read(input + 'README.md');
 	if (
 		hash(todo) !== 'cd0c8768f638062d7a0d84cf3d3ae0f536543a65f267160ab34d9649927dd9be' ||
 		hash(index) !== '413c0aa81dd7b867abcab0ab621337a163921286ba23e037f73dc15386e2d2a9'
@@ -26,7 +28,7 @@ if (existsSync(ledger)) {
 		throw Error('Source changed. Reconcile line mapping before migration.');
 	const old = lines(todo),
 		internal = lines(index);
-	const files = readdirSync(dir);
+	const files = readdirSync(input).map(normalize);
 	const planned = new Map(),
 		fingerprints = [];
 	for (const [i, entry] of entries.entries()) {
@@ -53,12 +55,13 @@ if (existsSync(ledger)) {
 				.replace(/^### /, '')
 				.replaceAll('|', '\\|');
 			fingerprints.push([id, key, hash(line)].join(' '));
-			return `> **${key}** ${line}`;
+			return `> **${key}** ${normalize(line)}`;
 		});
 		const closed = /^!?(?:\d\d-\d\d|unknown)$/.test(state);
 		const status = closed ? (state.startsWith('!') ? 'wontfix' : 'done') : state;
 		const date = state === 'unknown' ? 'unknown' : '2026-' + state.replace('!', '');
-		const previous = existsSync(dir + path) ? read(dir + path) : '';
+		const legacy = input + path.replace(/^TSK-/, 'L-');
+		const previous = existsSync(input + path) ? normalize(read(input + path)) : existsSync(legacy) ? normalize(read(legacy)) : '';
 		const marker = '\n## 迁移来源 · 2026-12-15\n';
 		let body = existing
 			? previous.split(marker)[0].trimEnd()
@@ -69,7 +72,7 @@ if (existsSync(ledger)) {
 				.replace(/- CLAUDE.md .+\n- TODO 待开/, '- [缓存键与渲染身份](../agents/development.md)')
 				.replace('TODO T20 / T22（已完成）', 'T20 阶段交付与 T22 完成')
 				.replace('- TODO：T33（真正增量插入，见 spec）', '- 旧编号 T33（增量插入，见规格）')
-				.replace('见 [TODO](../../TODO.md)', '见 [L-017](L-017-tree-qa.md)')
+				.replace('见 [TODO](../../TODO.md)', '见 [TSK-017](TSK-017-tree-qa.md)')
 				.replaceAll('TODO T', '旧编号 T')
 				.trimEnd();
 		}
@@ -89,7 +92,7 @@ if (existsSync(ledger)) {
 				: state === 'needs-triage'
 					? '先按下方记录复现并补充影响范围与验收条件。'
 					: source.includes('214')
-						? '[检查步骤与交付证据](../report-project-2026-12-15.md)'
+						? '[检查步骤与交付证据](../archive/report-project-2026-12-15.md)'
 						: '按下方目标核对行为与验收条件，记录复现或验证结果。';
 			body += (closed ? (step ? '\n\n' + step : '') : '\n\n## 下一步与验收\n\n' + step) + plan;
 		}
@@ -101,6 +104,13 @@ if (existsSync(ledger)) {
 		if (!apply) console.log(source.join(',') + ' → ' + path);
 	}
 	if (apply) {
+		if (input !== dir) renameSync(input, dir);
+		for (const name of readdirSync(dir)) {
+			if (normalize(name) !== name) {
+				if (existsSync(dir + normalize(name))) throw Error('Duplicate ' + name);
+				renameSync(dir + name, dir + normalize(name));
+			}
+		}
 		for (const [path, body] of planned) write(path, body);
 		write(ledger, fingerprints.join('\n') + '\n', true);
 		sync();

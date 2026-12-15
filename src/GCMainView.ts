@@ -44,7 +44,7 @@ export class GCMainView extends ItemView {
 	async onOpen(): Promise<void> {
 		// P0 启动解耦：onOpen 不再 await 全库首扫。旧行为与「首扫被钉在
 		// onLayoutReady 之后」互相等待成环，会把 ~1s 的扫描放大成 ~10s 的
-		// Load layout 卡顿（docs/report-startup-layout-block-2026-09-23.md §4）。
+		// Load layout 卡顿（docs/archive/report-startup-layout-block-2026-09-23.md §4）。
 		// 现在先挂骨架（tasksReady=false）立即返回，数据就绪后由 store 驱动接管。
 		useCalendarStore.setState({
 			viewType: this.plugin.settings.defaultView || 'year',

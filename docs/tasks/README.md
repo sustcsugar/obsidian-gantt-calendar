@@ -1,0 +1,74 @@
+# 任务归档
+
+[当前任务](../../TODO.md) · 原位归档，重开沿用原编号。由详情自动生成。
+
+## 2026-12
+
+- [TSK-006 甘特全量渲染没有窗口化，节点与监听器数量与任务数线性增长](TSK-006-gantt-full-render-no-windowing.md) · P1 · done
+- [TSK-013 甘特父子任务独立勾选、树形列表与摘要条](TSK-013-gantt-hierarchy-ux.md) · P1 · done
+- [TSK-018 父子契约与聚合落地并合入主线](TSK-018-hierarchy.md) · unknown · done
+- [TSK-019 八项改进实施提示词](TSK-019-prompt.md) · unknown · done
+- [TSK-020 甘特重构复盘](TSK-020-retro.md) · unknown · done
+- [TSK-021 修复宽屏横线缺失](TSK-021-grid.md) · unknown · done
+- [TSK-022 父条取并集与按根筛选](TSK-022-rollup.md) · unknown · done
+- [TSK-023 跨视图快捷关联、统一菜单与悬浮卡](TSK-023-quick-actions.md) · unknown · done
+- [TSK-024 字段与解析器审查](TSK-024-fields.md) · unknown · done
+- [TSK-025 树形列表一期规格](TSK-025-tree-spec.md) · unknown · done
+- [TSK-026 竞品与层级交互审查](TSK-026-tree-research.md) · unknown · done
+- [TSK-027 合并前基线与议题盘点](TSK-027-baseline.md) · unknown · done
+- [TSK-058 统一验证、CI 与发布前检查](TSK-058-verify.md) · P0 · done
+- [TSK-093 真实 Chrome 视觉回归](TSK-093-visual.md) · P0 · done
+- [TSK-094 默认筛选与侧栏联动](TSK-094-default-filter.md) · P1 · done
+- [TSK-095 隔离验收库与宿主验收](TSK-095-fixture.md) · P1 · done
+- [TSK-096 分阶段性能预算](TSK-096-budgets.md) · P1 · done
+- [TSK-097 统一代理指引与双语说明](TSK-097-guides.md) · P2 · done
+- [TSK-098 机械约定自动检查](TSK-098-lint.md) · P2 · done
+- [TSK-099 任务归并、历史核对与归档](TSK-099-archive.md) · P2 · done
+- [TSK-100 按时间审查技术文档并归档旧方案](TSK-100-document-audit.md) · unknown · done
+- [TSK-101 复核十份报告并归档失效基线](TSK-101-reports.md) · unknown · done
+- [TSK-122 统一任务编号与详情目录](TSK-122-task-prefix.md) · unknown · done
+- [TSK-123 复审归档五份报告与同步、样式文档](TSK-123-archive-reports.md) · unknown · done
+- [TSK-011 数据链路性能改造（100× 目标）](TSK-011-perf-100x-data-pipeline.md) · P1 · done
+- [TSK-028 全量工程审查](TSK-028-review.md) · unknown · done
+- [TSK-060 修复缓存键分叉](TSK-060-cache-key.md) · P0 · done
+- [TSK-062 稳定周视图卡片回调](TSK-062-memo.md) · P0 · done
+- [TSK-063 消除增量全表查询](TSK-063-row-lookup.md) · P0 · done
+- [TSK-064 保留未知符号并归一化大写完成符号](TSK-064-symbols.md) · P0 · done
+- [TSK-067 补齐国际化键并建立检查](TSK-067-locale.md) · unknown · done
+- [TSK-068 稳定内存身份](TSK-068-identity.md) · unknown · done
+- [TSK-069 按身份复用甘特行](TSK-069-reuse.md) · unknown · done
+- [TSK-070 网格底纹与悬停带](TSK-070-background.md) · unknown · done
+- [TSK-071 增量与重扫等价性](TSK-071-identity-test.md) · unknown · done
+- [TSK-072 放弃向笔记写入 GUID](TSK-072-guid.md) · unknown · wontfix
+- [TSK-073 渲染测试装置](TSK-073-harness.md) · unknown · done
+
+## 2026-11
+
+- [TSK-082 #43 任务标签显示开关](TSK-082-tag-options.md) · unknown · done
+- [TSK-029 外部反馈监控](TSK-029-github-monitor.md) · unknown · done
+- [TSK-086 #35 分视图打开命令](TSK-086-commands.md) · unknown · done
+- [TSK-030 长按创建与滑动手势](TSK-030-touch.md) · unknown · done
+
+## 2026-10
+
+- [TSK-031 单日期任务锚定链与筛选边界](TSK-031-anchor.md) · unknown · done
+- [TSK-032 飞书日期与时间精度](TSK-032-precision.md) · unknown · done
+- [TSK-033 TypeScript 严格模式](TSK-033-strict.md) · unknown · done
+- [TSK-034 删除确认与文件锁](TSK-034-delete.md) · unknown · done
+- [TSK-035 首扫批量事件](TSK-035-batch.md) · unknown · done
+- [TSK-036 状态栏统计防抖](TSK-036-stats.md) · unknown · done
+- [TSK-037 撤销属性变更与删除](TSK-037-undo.md) · unknown · done
+- [TSK-078 取消月格双击快速创建](TSK-078-double-click.md) · unknown · wontfix
+- [TSK-038 统一换行符](TSK-038-lf.md) · unknown · done
+- [TSK-039 首扫后保留视图](TSK-039-remount.md) · P1 · done
+- [TSK-040 异步首扫与骨架屏](TSK-040-startup.md) · P0 · done
+- [TSK-041 移动导航与窄窗日视图](TSK-041-dock.md) · unknown · done
+- [TSK-042 双语启动与导航说明](TSK-042-docs-dock.md) · unknown · done
+- [TSK-043 初版会话规范](TSK-043-protocol.md) · unknown · done
+- [TSK-044 初版进度追踪](TSK-044-tracking.md) · unknown · done
+
+## 日期未详
+
+- [TSK-045 发布 1.6.2](TSK-045-release-162.md) · unknown · done
+- [TSK-046 移除旧版设置兼容层](TSK-046-compat.md) · unknown · done
+- [TSK-047 弹窗打开提速](TSK-047-modal-lag.md) · unknown · done

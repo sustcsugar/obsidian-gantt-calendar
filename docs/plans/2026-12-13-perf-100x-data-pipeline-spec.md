@@ -2,7 +2,7 @@
 
 - 状态：已实现并验证（2026-12-13），本文件为事后补写的决策记录
 - 分支：`perf/100x-data-pipeline`（worktree `.worktrees/perf-100x`）
-- 证据：[perf-100x-2026-12-13.md](../perf-100x-2026-12-13.md)、[review-data-pipeline-2026-12-13.md](../review-data-pipeline-2026-12-13.md)
+- 证据：[perf-100x-2026-12-13.md](../archive/perf-100x-2026-12-13.md)、[review-data-pipeline-2026-12-13.md](../archive/review-data-pipeline-2026-12-13.md)
 
 ## Problem Statement
 

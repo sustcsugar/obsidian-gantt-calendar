@@ -20,17 +20,18 @@ const tasks = (...args) => invoke('tasks', args);
 const vault = (args, ok = true) => invoke('vault', args, ok, process.cwd());
 let root;
 try {
-	cpSync('docs/issues', file('docs/issues'), { recursive: true });
+	cpSync('docs/tasks', file('docs/tasks'), { recursive: true });
 	tasks('sync');
 	const index = () => read(file('TODO.md'));
 	const old = index();
 	const key = tasks('new', '--title', 'Synthetic', '--slug', 'synthetic', '--area', '测试').split('\n')[0];
-	const path = file('docs/issues/' + key + '-synthetic.md');
+	assert.match(key, /^TSK-\d{3,}$/);
+	const path = file('docs/tasks/' + key + '-synthetic.md');
 	assert(index().includes(key));
 	tasks('update', key, '--status', 'in-progress', '--note', 'start');
 	tasks('archive', key, '--note', 'tested');
 	assert.equal(index(), old);
-	assert(read(file('docs/issues/README.md')).includes(key));
+	assert(read(file('docs/tasks/README.md')).includes(key));
 	invoke('tasks', ['update', key, '--note', 'bypass archive'], false);
 	tasks('reopen', key, '--note', 'again');
 	assert(index().includes(key) && read(path).includes('tested') && read(path).includes('again'));
@@ -40,9 +41,9 @@ try {
 	invoke('tasks', ['sync'], false);
 	rmSync(dup);
 	for (let i = 1; i <= 100; i++) {
-		const id = 'L-' + String(Number(key.slice(2)) + i).padStart(3, '0');
+		const id = 'TSK-' + String(Number(key.split('-')[1]) + i).padStart(3, '0');
 		writeFileSync(
-			file('docs/issues/' + id + '-old.md'),
+			file('docs/tasks/' + id + '-old.md'),
 			`# ${id} Old\nStatus: done\nPriority: P2\nArea: QA\nClosed: 2026-01-01\n`,
 		);
 	}

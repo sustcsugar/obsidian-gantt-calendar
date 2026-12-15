@@ -6,7 +6,7 @@ import { Logger } from '../src/utils/logger';
 
 /**
  * P0 启动解耦：视图 onOpen 不得 await 全库首扫（whenReady）。
- * 根因见 docs/report-startup-layout-block-2026-09-23.md §4：
+ * 根因见 docs/archive/report-startup-layout-block-2026-09-23.md §4：
  * onOpen 等首扫 ↔ 首扫被钉在 onLayoutReady 之后 ↔ layout 恢复等 onOpen，
  * 三者成环，把 ~1s 的扫描放大成 ~10s 的 Load layout 卡顿。
  */
