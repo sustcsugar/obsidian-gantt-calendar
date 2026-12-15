@@ -6,6 +6,8 @@
 
 `npm run docs -- audit` 和 `npm run docs -- check` 只读，报告相对路径、行列、目标、原因和统计。递归读取项目 Markdown 和未跟踪新稿，跳过依赖、构建输出、工具目录、个人目录、符号链接。excluded 统计剪枝入口，failed 统计错误。未分类文件仍检查本地链接。CommonMark 链接、图片、引用定义和 GitHub 风格标题片段参与检查，空格请写成 %20 或用尖括号包围目标。代码块、外部站点不参与链接检查。归档和已注明历史用途的手测清单只保留原命令和旧源码位置，现行规则另查命令与源码。提交前运行 `npm run check:docs` 同时核对双语 Roadmap 并执行隔离仓库用例。
 
+提交流程会检查[项目协作指引](../../AGENTS.md)能否找到写回保护和验收清单。新增现行规格时从[文档导航](../README.md)直接链接。带日期的时间线从[归档导航](../archive/README.md)进入，快照须链接回现行导航。
+
 ## 新技术稿
 
 独立技术稿在文件开头用 YAML 写明以下字段。实际关联请复用已登记的任务，示例仅演示格式。
@@ -34,7 +36,7 @@ type 可用 guide、plan、spec、report、research 或 validation。日期用 Y
 `npm run docs -- transition FILE current` 将 draft 转为 current。current 可转 implemented，或用 `transition FILE superseded --superseded-by docs/agents/development.md` 指明现行依据。示例路径按实际替换。implemented 和 superseded 可以归档，阶段性 research 和 validation 可直接归档。
 
 1. 在 docs 下选择 HEAD 中已有的技术稿，旧稿先补齐字段。流程文档、索引、任务和已归档文件不作归档源。运行 `npm run docs -- archive "docs/plans/测试 方案.md"`，默认保留文件名移入 docs/archive，可加 `--to "docs/archive/2026/测试 方案.md"`。
-2. 以上命令默认预览。复核源摘要、目标、入链、出链、共享资源和逐行差异。共享附件保留原位。归档会更新文档导航和实际链接目标，保留标题、代码及独立历史原文。索引过期时按任务流程同步。
+2. 以上命令默认预览。复核源摘要、目标、入链、出链、共享资源和逐行差异。共享附件保留原位。归档会更新[归档导航](../archive/README.md)和实际链接目标，保留标题、代码及独立历史原文。索引过期时按任务流程同步。
 3. 在原命令后加 `--apply --expect DIGEST`，替换为预览返回的 digest。源、附件或关联改动有变化须重新预览。归档和任务共用事务。中断后用同一命令重试，冲突时保留编辑，按报错核对输入和目标。重复应用同一操作仅返回原结果。
 
 ## 核对待提交内容

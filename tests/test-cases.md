@@ -1,6 +1,6 @@
 # Obsidian Gantt Calendar — 测试用例表
 
-> 历史手测清单。部分渲染器、菜单与甘特操作已变更。按[当前验收清单](../docs/agents/validation.md)执行，旧预期参照[技术复核](../docs/README.md)核对。
+> 历史手测清单。部分渲染器、菜单与甘特操作已变更。按[当前验收清单](../docs/agents/validation.md)执行，旧预期参照[技术复核](../docs/archive/timeline-2026-12-15.md)核对。
 >
 > **状态标记**：✅ 通过 | ❌ 失败 | ⬜ 未测试 | 🚫 不适用 | 🤖 已自动化
 >

@@ -2,6 +2,8 @@
 
 从[项目指引](../../AGENTS.md)进入。使用 Node.js 24 或更新版本、npm 和 Chrome。先 `npm ci`，再按需运行 `npm run dev` 或 `npm run build`。构建执行 TypeScript 严格检查和 esbuild 打包，输出 main.js 与 styles.css。查看 [TS 配置](../../tsconfig.json)和[打包脚本](../../esbuild.config.mjs)确认编译目标、依赖与外部模块。Windows Git Bash 丢弃输出用 `2>/dev/null`，避免产生 nul 文件。
 
+用 `npm run context` 查看改动、任务与验证记录，追加 `-- gantt`、`-- sync` 或 `-- tracker` 缩小范围。查[实施规格](../README.md#查任务和实施规格)、[验证范围](validation.md#选择检查范围)、[桌面验收](validation.md#桌面-obsidian)与[移动端验收](validation.md#移动端)。
+
 ## 按症状定位
 
 | 症状或变更 | 起点与边界 |
@@ -16,8 +18,15 @@
 | 分割线、定位、窗口错位 | [SVG 渲染器](../../src/gantt/wrappers/svgGanttRenderer.ts)、[窗口](../../src/gantt/wrappers/viewport.ts)、[日期几何](../../src/gantt/wrappers/dateGeometry.ts)、[指针拖动](../../src/gantt/wrappers/taskDragController.ts) |
 | 横线、竖线、时间条 | [甘特 CSS](../../src/styles/views/gantt.css) 分别平铺一行分隔线和两行底色。日期竖线在[网格](../../src/gantt/wrappers/gridRenderer.ts)，[表头](../../src/gantt/wrappers/headerRenderer.ts)与[条形](../../src/gantt/wrappers/drawBar.ts)共用日期坐标。运行 `npm run test:visual` |
 
-## 静态规则
+## 静态规则与人工审查
 
-[ESLint 配置](../../eslint.config.mjs) 加载[本地规则](../../scripts/project-rules.mjs)。类名检查面向 JSX 属性、类名赋值和选择器等语境。正则字面量、RegExp 调用和构造集中到正则模块。TSX 业务组件中的手写 DOM 和事件注册需要改用声明式 API。Icon、Modal 有明确的宿主职责，SVG 的 TypeScript 实现不受 React DOM 规则约束。测试装置允许模拟宿主。
+[ESLint 配置](../../eslint.config.mjs)加载[本地规则](../../scripts/project-rules.mjs)。先运行 `npm run check:rules` 验证[违规与豁免样例](../../scripts/check-rules.mjs)，再运行 `npm run lint`。审查者仍需对照历史取舍，在涉及的模块和视图中验证预期行为。
 
-[历史基线](../../scripts/lint-debt.json) 按文件、表达式与次数限定旧债。修复时同步删除或下调对应项。审查新增豁免、动态类名、别名调用、跨文件数据流和资源释放。运行 `npm run check:rules` 验证实际配置，再运行 `npm run lint`。
+| 变更 | 规则与人工复核 |
+|---|---|
+| 类名与样式 | 类名集中到 [BEM](../../src/utils/bem.ts)。检查覆盖 JSX 属性、类名赋值和选择器等语境。人工核查动态类名与废弃选择器 |
+| 正则 | 字面量、RegExp 调用与构造集中到[正则模块](../../src/utils/RegularExpressions.ts)。检查别名调用和跨文件数据流 |
+| 界面与宿主 | React 业务 UI 用声明式组件。检查 TSX 手写 DOM 与事件注册。Icon、Modal 负责宿主桥接，测试装置可模拟宿主。命令式 SVG 限甘特渲染层，人工核查 TypeScript 实现与资源释放 |
+| 悬浮内容 | 复用[悬浮管理器](../../src/utils/tooltipManager.ts)与[共享内容组件](../../src/components/tooltip/)，检查跨视图展示和卸载清理 |
+
+[历史基线](../../scripts/lint-debt.json)按文件、表达式与次数限定旧债。修复时同步删除或下调对应项，新增豁免需人工审查。

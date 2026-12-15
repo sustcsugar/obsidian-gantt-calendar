@@ -3,7 +3,7 @@ import { lstatSync } from 'node:fs';
 import { diffLines } from 'diff';
 import { parseDocument } from 'yaml';
 import { destinationRanges, markdown, exclusion } from './documents.mjs';
-import { inspect } from './doc-rules.mjs';
+import { historyIndex, inspect } from './doc-rules.mjs';
 import { checkMoves, digest, gitTree, moveRecord } from './check-moves.mjs';
 import { commit } from './transaction.mjs';
 import { planIndexes } from './tasks.mjs';
@@ -140,13 +140,11 @@ export function archive({ docs, tree, doc, id, input }) {
 			changes.set(d.file, body);
 		}
 	}
-	const index = 'docs/README.md';
+	const index = docs.has(historyIndex) ? historyIndex : 'docs/README.md';
 	if (!changes.has(index)) {
 		const prefix = docs.get(index)?.text ?? '# 文档导航\n';
-		changes.set(
-			index,
-			prefix + '\n- [' + path.basename(source) + '](' + urlPath(path.relative('docs', target)) + ')\n',
-		);
+		const url = urlPath(path.relative(path.dirname(index), target));
+		changes.set(index, prefix + '\n- [' + path.basename(source) + '](' + url + ')\n');
 	}
 
 	if (incoming.some((file) => file.startsWith('docs/tasks/'))) {
