@@ -13,8 +13,6 @@
 
 ## 待办
 
-- [TSK-001 验证缓存滞后时写回保留文件的完成态和日期](docs/tasks/TSK-001-writeback-base-cached-object.md) · P0 · open · verified
-- [TSK-002 验证甘特拖动和重扫保留自定义复选框符号](docs/tasks/TSK-002-gantt-writeback-checkbox-symbol.md) · P0 · open · verified
 - [TSK-065 接入自定义状态映射](docs/tasks/TSK-065-custom-status.md) · P0 · open · reproduced
 - [TSK-066 同步方向、原子写入和删除墓碑](docs/tasks/TSK-066-sync-safety.md) · P0 · open · needs-regression
 - [TSK-003 修复描述修改后无法撤销的问题](docs/tasks/TSK-003-undo-content-as-description.md) · P1 · open · reproduced

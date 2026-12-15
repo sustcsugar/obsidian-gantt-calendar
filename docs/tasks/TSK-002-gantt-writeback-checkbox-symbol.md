@@ -1,8 +1,9 @@
 # TSK-002 验证甘特拖动和重扫保留自定义复选框符号
 
-Status: open
+Status: done
 Priority: P0
 Area: 写回
+Closed: 2026-12-15
 Aliases: T35
 Verification: verified
 Related: TSK-001, TSK-064, TSK-065, TSK-105
@@ -43,3 +44,7 @@ Related: TSK-001, TSK-064, TSK-065, TSK-105
 ## 复核前进展
 
 - 2026-12-15 · open → open · 适配器当前已传递 checkboxSymbol 和 sourceTask。保留直接拖动自定义状态任务的往返复验，避免与 TSK-065 的状态映射混淆。
+
+## 进展
+
+- 2026-12-15 · open → done · 在 77a197a 执行 npm test -- --runInBand tests/calendarHierarchy.test.ts -t TSK-002，合成笔记拖动用例通过。改期保留 [a]，重扫后勾选、条色与待办筛选不变。自定义状态映射仍由 [TSK-065](TSK-065-custom-status.md) 跟进。

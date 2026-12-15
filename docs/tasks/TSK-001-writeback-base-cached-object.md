@@ -1,8 +1,9 @@
 # TSK-001 验证缓存滞后时写回保留文件的完成态和日期
 
-Status: open
+Status: done
 Priority: P0
 Area: 写回
+Closed: 2026-12-15
 Aliases: T34
 Verification: verified
 Related: TSK-002, TSK-119
@@ -45,3 +46,7 @@ Related: TSK-002, TSK-119
 ## 复核前进展
 
 - 2026-12-15 · open → open · 历史定位需重测。taskUpdater.ts 已在文件锁中经 latestTaskInFile 重读再序列化。保留完成态与日期竞态两项专项复验。
+
+## 进展
+
+- 2026-12-15 · open → done · 在 77a197a 执行 npm test -- --runInBand tests/calendarHierarchy.test.ts -t TSK-001，合成笔记两例通过。旧缓存更新优先级保留文件的完成态或新日期，重扫后甘特与日视图一致。删除撤销覆盖外部编辑另见 [TSK-119](TSK-119-write-coverage.md)。

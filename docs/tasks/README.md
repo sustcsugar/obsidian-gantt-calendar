@@ -4,6 +4,8 @@
 
 ## 2026-12
 
+- [TSK-001 验证缓存滞后时写回保留文件的完成态和日期](TSK-001-writeback-base-cached-object.md) · P0 · done · verified
+- [TSK-002 验证甘特拖动和重扫保留自定义复选框符号](TSK-002-gantt-writeback-checkbox-symbol.md) · P0 · done · verified
 - [TSK-006 甘特全量渲染没有窗口化，节点与监听器数量与任务数线性增长](TSK-006-gantt-full-render-no-windowing.md) · P1 · done · unverified
 - [TSK-013 甘特父子任务独立勾选、树形列表与摘要条](TSK-013-gantt-hierarchy-ux.md) · P1 · done · unverified
 - [TSK-018 父子契约与聚合落地并合入主线](TSK-018-hierarchy.md) · unknown · done · unverified

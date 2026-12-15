@@ -3,6 +3,7 @@
 Status: in-progress
 Priority: P0
 Area: 工程
+Related: TSK-119,TSK-124
 
 ## 目标与来源
 
@@ -23,3 +24,11 @@ Area: 工程
 - 2026-12-15 · ready-for-agent → ready-for-agent · 规格核对通过，七节、30 条用户故事、12 项验收及 65 项基线均已对账。本地 verify 十步通过。尚未实施，桌面、触屏与远端 CI 本轮未运行。
 
 - 2026-12-15 · ready-for-agent → in-progress · 已在本地集成分支保存实施前基线 cacf5e4，任务与文档检查通过。先在隔离副本复现并发创建及追加进展问题，再逐项记录验收证据。
+
+- 2026-12-15 · in-progress → in-progress · 01、10 · 77a197a 的 `node scripts/check-tracker.mjs` 通过。并发创建 20 项、同项追加 20 条，超时、竞争更新、中断恢复、组合查询、别名、历史搜索及关系环均已覆盖。
+
+- 2026-12-15 · in-progress → in-progress · 02 · `node scripts/check-review-20261215.mjs` 核对 65/65 项，2 项通过、7 项复现、38 项待回归、18 项待验证。77a197a 写回专项 3 例通过，TSK-001、TSK-002 已归档。删除撤销可能覆盖外部编辑，见 [TSK-119](TSK-119-write-coverage.md)。
+
+- 2026-12-15 · in-progress → in-progress · 03、04、07 · 77a197a 的 `npm run check:docs` 检查 201 份文档，13 项测试通过，涵盖断链定位、归档恢复、暂存遗漏和附件变更。05 · `node scripts/check-migration.mjs` 和 `npm run check:tasks` 通过，覆盖首次归并、旧目录升级、中断与篡改，核对 149 个来源行及 164 条映射。
+
+- 2026-12-15 · in-progress → in-progress · 08、11 · 77a197a 的 `npm run check:verify` 通过 12 项，含范围选择、输入变化、失败中断及只读领域概况。06、09 待合入导航与协作指引后验收。12 仅完成本地运行标识与证据机制测试，`gh run list` 无运行记录，待下载成功与失败产物并核对三档样本和脱敏诊断。Ubuntu 校准见 [TSK-124](TSK-124-linux-budgets.md)。本轮桌面与触屏未运行。
