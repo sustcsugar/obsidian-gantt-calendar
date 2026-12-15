@@ -5,7 +5,7 @@
  */
 
 import type { TaskStatusType } from '../tasks/taskStatus';
-import type { StatusFilterState, MetadataField } from '../types';
+import type { StatusFilterState, MetadataField, GCTask } from '../types';
 
 /**
  * 甘特图任务格式
@@ -25,8 +25,6 @@ export interface GanttChartTask {
 	progress: number;
 	/** 依赖任务ID列表 */
 	dependencies?: string[] | string;
-	/** 自定义CSS类名 */
-	custom_class?: string;
 
 	// ==================== 扩展字段（用于渲染） ====================
 	/** 是否已完成 */
@@ -48,6 +46,27 @@ export interface GanttChartTask {
 	leadStart?: string;
 	/** Which source field actually provided the draggable start */
 	startSourceField?: DateFieldType;
+	endSourceField?: DateFieldType;
+	/** 用于定位和写入的真实任务。周期预览也指向源行。 */
+	sourceTask?: GCTask;
+	checkboxSymbol?: string;
+	isVirtual?: boolean;
+	parentTask?: GCTask;
+	parentHidden?: boolean;
+	getAncestorNames?: () => string[];
+	/** 最后四级可见树线，各级仍有后续兄弟时为真。 */
+	treeLines?: boolean[];
+	noBarReason?: 'unscheduled' | 'conflict';
+	plannedStart?: string;
+	plannedEnd?: string;
+	startDerived?: boolean;
+	endDerived?: boolean;
+	earliestLeafStart?: string;
+	latestLeafEnd?: string;
+	cancelledLeaves?: number;
+	hiddenByFilter?: number;
+	hiddenByDate?: number;
+	hierarchyIssue?: string;
 	/** 起止时刻标注（如 "09:00 → 18:00"），任一端点带时刻时生成；与时间画布语义一致 */
 	timeLabel?: string;
 
@@ -90,9 +109,9 @@ export interface GanttChartTask {
 	parentId?: string;
 	/** 层级深度，0 = 顶层 */
 	level?: number;
-	/** 本行是否为聚合父行（勾选框只读、不画拖拽手柄） */
+	/** 本行是否为聚合父行（独立勾选、不画拖拽手柄） */
 	isAggregate?: boolean;
-	/** 是否有子行（决定折叠箭头与徽标） */
+	/** 本次筛选后是否有可展示子行（决定折叠箭头） */
 	hasChildren?: boolean;
 	/** 子任务进度统计，用于 `3/5` 徽标 */
 	childProgress?: { done: number; total: number };
@@ -136,7 +155,10 @@ export interface GanttChartConfig {
 	/** 点击任务回调 */
 	on_click?: (task: GanttChartTask) => void;
 	/** 日期变更回调 */
-	on_date_change?: (task: GanttChartTask, start: Date, end: Date) => void;
+	on_date_change?: (task: GanttChartTask, start: Date, end: Date) => void | Promise<void>;
+	on_toggle_complete?: (task: GanttChartTask, completed: boolean) => Promise<void>;
+	on_column_width?: (width: number) => void;
+	on_row_menu?: (task: GanttChartTask, anchor: HTMLElement, details: string[]) => void;
 	/** 进度变更回调 */
 	on_progress_change?: (task: GanttChartTask, progress: number) => void;
 	/** 任务更新完成回调（用于增量更新视图） */

@@ -39,7 +39,7 @@ export function renderCorner(opts: CornerRenderOptions): void {
 	numberText.setAttribute('font-weight', '600');
 	numberText.setAttribute('fill', 'var(--text-muted)');
 	numberText.textContent = i18n.t('gantt.headers.index');
-	svg.appendChild(numberText);
+	if (taskNumberColumnWidth) svg.appendChild(numberText);
 
 	// 任务列标题
 	const taskText = activeDocument.createElementNS(ns, 'text');
@@ -60,5 +60,5 @@ export function renderCorner(opts: CornerRenderOptions): void {
 	dividerLine.setAttribute('y2', String(height));
 	dividerLine.setAttribute('stroke', 'var(--background-modifier-border)');
 	dividerLine.setAttribute('stroke-width', '1');
-	svg.appendChild(dividerLine);
+	if (taskNumberColumnWidth) svg.appendChild(dividerLine);
 }

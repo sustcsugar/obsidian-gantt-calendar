@@ -8,9 +8,15 @@ import { getTaskDateField } from '../../types';
 import { buildIntervalTimeLabel } from '../../ui/views/week/timelineModel';
 import type { GanttChartTask, DateFieldType } from '../types';
 import type { StatusFilterState } from '../../types';
-import { orderTasksWithHierarchy } from './hierarchyOrder';
-import { getTaskKey, getHierarchyNode, type TaskHierarchyIndex } from '../../tasks/hierarchy/taskHierarchy';
-import { computeNodeAggregateDates, computeNodeStats } from '../../tasks/hierarchy/aggregate';
+import { visitHierarchy } from './hierarchyOrder';
+import { getHierarchyNode, getParentNode, getAncestorChain, type TaskHierarchyIndex } from '../../tasks/hierarchy/taskHierarchy';
+import { getVirtualMetadata } from '../../tasks/virtualTaskGenerator';
+import { i18n } from '../../i18n/i18n';
+import { scheduleEnvelope, summarizeLeaves, computeNodeStats, type LeafSummary } from '../../tasks/hierarchy/aggregate';
+
+function validDate(value?: Date): Date | undefined {
+	return value && Number.isFinite(value.getTime()) ? value : undefined;
+}
 
 /**
  * 任务数据适配器
@@ -29,56 +35,51 @@ export class TaskDataAdapter {
 		startField: DateFieldType,
 		endField: DateFieldType,
 		id?: string,
-		/** 层级聚合时覆盖日期（父任务自身没有日期、但子任务能推出范围） */
-		overrides?: { start?: Date; end?: Date }
+		summary?: LeafSummary,
+		keepContext = false
 	): GanttChartTask | null {
-		const endDate = overrides?.end ?? getTaskDateField(task, endField);
+		const ownStart = validDate(getTaskDateField(task, startField));
+		const ownEnd = validDate(getTaskDateField(task, endField));
+		const fallback = !ownStart && !summary?.earliestLeafStart ? this.resolveStartCandidate(task, startField) : null;
+		const timedEnd = task.datePrecision?.[endField] === 'time';
+		const invalidPlan = ownStart && ownEnd && ownStart > ownEnd &&
+			(ownStart.toDateString() !== ownEnd.toDateString() || (timedEnd && task.datePrecision?.[startField] === 'time'));
+		const { start: startDate, end: endDate, startDerived, endDerived, startFromEnd, endFromStart } =
+			scheduleEnvelope(ownStart ?? fallback?.date, ownEnd, invalidPlan ? undefined : summary, timedEnd);
+		const startSourceField = startFromEnd ? endField : fallback?.field ?? startField;
+		const endSourceField = endFromStart ? startField : endField;
+		if ((!startDate || !endDate) && !keepContext) return null;
+		const start = startDate ? this.formatDate(startDate) : '';
+		const end = endDate ? this.formatDate(endDate) : '';
+		const noBarReason = !start || !end ? 'unscheduled' : invalidPlan || start > end ? 'conflict' : undefined;
+		const createdDate = validDate(task.createdDate);
+		const leadStart = !summary && createdDate && startDate && createdDate < startDate
+			? this.formatDate(createdDate) : undefined;
 
-		// End field is always required.
-		if (!endDate || isNaN(endDate.getTime())) {
-			return null;
-		}
-
-		// Start resolution: the configured field first, then the two supported
-		// fallbacks. createdDate and startDate are both valid Gantt start points,
-		// so a task is renderable when ANY candidate exists plus the end field.
-		let startDate: Date | undefined = overrides?.start;
-		let startSourceField: DateFieldType = startField;
-		if (!startDate) {
-			const resolved = this.resolveStartCandidate(task, startField);
-			if (resolved) {
-				startDate = resolved.date;
-				startSourceField = resolved.field;
-			}
-		}
-		if (!startDate) {
-			return null;
-		}
-
-		// 确保结束日期不早于开始日期
-		const normalizedEndDate = endDate < startDate ? startDate : endDate;
-
-		// Lead-in segment: creation → effective start, drawn in a distinct
-		// muted color when both dates exist and creation precedes the start.
-		const createdDate = task.createdDate;
-		const leadStart = (createdDate && !isNaN(createdDate.getTime()) && createdDate < startDate)
-			? this.formatDate(createdDate)
-			: undefined;
-
+		const preview = getVirtualMetadata(task);
+		const sourceTask = preview?.sourceTask ?? task;
+		const sourceId = id ?? this.generateTaskId(sourceTask);
 		return {
-			id: id ?? this.generateTaskId(task),
-			name: task.description || '无标题任务',
-			timeLabel: buildIntervalTimeLabel(
-				startDate, normalizedEndDate,
-				task.datePrecision?.[startField] === 'time',
-				task.datePrecision?.[endField] === 'time'
-			),
-			start: this.formatDate(startDate),
-			end: this.formatDate(normalizedEndDate),
+			id: preview ? sourceId + '@' + preview.occurrenceDate.getTime() : sourceId,
+			isVirtual: Boolean(preview),
+			name: task.description || i18n.t('gantt.untitledTask'),
+			timeLabel: startDate && endDate && !noBarReason ? buildIntervalTimeLabel(
+				startDate, endDate,
+				startDerived ? !!summary?.startTimed : task.datePrecision?.[startSourceField] === 'time',
+				endDerived ? !!summary?.endTimed : task.datePrecision?.[endSourceField] === 'time'
+			) : undefined,
+			start,
+			end,
+			noBarReason,
+			startDerived, endDerived,
+			plannedStart: summary && ownStart ? this.formatDate(ownStart) : undefined,
+			plannedEnd: summary && ownEnd ? this.formatDate(ownEnd) : undefined,
 			leadStart,
 			startSourceField,
+			endSourceField,
+			sourceTask,
+			checkboxSymbol: task.checkboxSymbol,
 			progress: this.calculateProgress(task),
-			custom_class: this.getCustomClass(task),
 
 			// 保存原始任务信息，避免后续查找
 			completed: task.completed,
@@ -166,8 +167,8 @@ export class TaskDataAdapter {
 	 * 层级批量转换：父子整块排序 + 聚合日期/进度注入。
 	 *
 	 * 与 toGanttChartTasks 的区别：
-	 * - 行序按「父 + 子树」整块重排（orderTasksWithHierarchy）
-	 * - 父行的日期/进度由子任务聚合，显式日期优先
+	 * - 行序按「父 + 子树」整块重排（visitHierarchy）
+	 * - 父行的日期/进度由子任务聚合，范围覆盖自身计划和后代
 	 * - 父行即使自身没有日期，只要子任务能推出范围也能渲染
 	 * - 行上带 level / isAggregate / childProgress / collapsed
 	 */
@@ -178,67 +179,106 @@ export class TaskDataAdapter {
 		index: TaskHierarchyIndex,
 		opts: { collapsedTids?: ReadonlySet<string> } = {}
 	): GanttChartTask[] {
-		const rows = orderTasksWithHierarchy(tasks, index, opts);
-		const seenIds = new Map<string, number>();
-		const idByKey = new Map<string, string>();
-		const converted: Array<{ gantt: GanttChartTask; parentKey: string | null }> = [];
+		const selected = new Set(tasks);
+		const visible = new Map<GCTask, GanttChartTask>();
+		const paths = new Map<GCTask, () => string[]>();
+		const summaries = summarizeLeaves(index.roots,
+			(task) => this.resolveStartCandidate(task, startField)?.date,
+			(task) => validDate(getTaskDateField(task, endField)),
+			(task) => validDate(getTaskDateField(task, startField)),
+			(task, side) => !!task.datePrecision && task.datePrecision[side === 'end' ? endField :
+				this.resolveStartCandidate(task, startField)?.field ?? startField] === 'time'
+		);
 
-		// 叶子任务的日期解析（含甘特起点的回退链）；父任务自身的显式日期则严格取配置字段
-		const leafField = (task: GCTask, field: DateFieldType): Date | undefined => {
-			if (field === startField) return this.resolveStartCandidate(task, startField)?.date;
-			return getTaskDateField(task, field);
-		};
-		const explicitField = (task: GCTask, field: DateFieldType): Date | undefined =>
-			getTaskDateField(task, field);
-
-		for (const row of rows) {
-			const node = getHierarchyNode(index, row.task);
-			const isAggregate = Boolean(node?.hasChildren);
-			let overrides: { start?: Date; end?: Date } | undefined;
-			let stats: ReturnType<typeof computeNodeStats> | undefined;
-
-			if (node && isAggregate) {
-				const dates = computeNodeAggregateDates(node, leafField, startField, endField, explicitField);
-				overrides = { start: dates.start, end: dates.end };
-				stats = computeNodeStats(node);
+		// 子先父后。仅当存在可展示直接子行时，才保留无排期的父行。
+		for (const [node, summary] of summaries) {
+			if (!selected.has(node.task)) continue;
+			let hiddenByFilter = 0;
+			let hiddenByDate = 0;
+			for (const child of node.children) {
+				if (visible.has(child.task)) continue;
+				if (!selected.has(child.task)) hiddenByFilter++;
+				else hiddenByDate++;
 			}
-
-			const gantt = this.toGanttChartTask(row.task, startField, endField, undefined, overrides);
+			const keep = node.children.length > hiddenByFilter + hiddenByDate;
+			const gantt = this.toGanttChartTask(node.task, startField, endField, undefined,
+				node.hasChildren ? summary : undefined, keep);
 			if (!gantt) continue;
+			gantt.tid = node.tid ?? undefined;
+			const parent = getParentNode(index, node.task);
+			if (parent) {
+				gantt.parentTask = parent.task;
+				let path = paths.get(parent.task);
+				if (!path) {
+					path = () => getAncestorChain(index, parent).reverse().map(n => n.task.description);
+					paths.set(parent.task, path);
+				}
+				gantt.getAncestorNames = path;
+			}
+			if (node.orphan) gantt.hierarchyIssue = i18n.t('taskCard.parentMissing');
+			else if (node.cyclic) gantt.hierarchyIssue = i18n.t('gantt.cyclicRelation');
+			else if (node.invalidParent) gantt.hierarchyIssue = i18n.t('taskHierarchy.repeatParentRejected');
+			else if (node.duplicateTid || (node.tid && index.duplicateTids.has(node.tid))) {
+				gantt.hierarchyIssue = i18n.t('gantt.duplicateIdentity');
+			}
+			if (node.hasChildren) {
+				gantt.isAggregate = true;
+				gantt.progress = computeNodeStats(node).progress;
+				gantt.childProgress = { done: summary.leafDone, total: summary.leafTotal };
+				gantt.cancelledLeaves = summary.cancelledLeaves;
+				gantt.hiddenByFilter = hiddenByFilter;
+				gantt.hiddenByDate = hiddenByDate;
+				if (summary.earliestLeafStart) gantt.earliestLeafStart = this.formatDate(summary.earliestLeafStart);
+				if (summary.latestLeafEnd) gantt.latestLeafEnd = this.formatDate(summary.latestLeafEnd);
+			}
+			visible.set(node.task, gantt);
+			selected.delete(node.task);
+		}
+		// 虚拟预览和远程任务不在真实关系树中。
+		for (const task of selected) {
+			const gantt = this.toGanttChartTask(task, startField, endField);
+			if (gantt) visible.set(task, gantt);
+		}
 
-			// 重复 id（重复任务的虚拟实例）加后缀，与 toGanttChartTasks 保持一致
+		const seenIds = new Map<string, number>();
+		const result: GanttChartTask[] = [];
+		visitHierarchy(tasks, {
+			parentOf: task => visible.get(task)?.parentTask,
+			isVisible: task => visible.has(task),
+			tidOf: task => visible.get(task)?.tid,
+		}, opts, row => {
+			const gantt = visible.get(row.task)!;
 			const occurrence = (seenIds.get(gantt.id) ?? 0) + 1;
 			seenIds.set(gantt.id, occurrence);
-			if (occurrence > 1) {
-				gantt.id = `${gantt.id}#${occurrence}`;
-			}
-
+			if (occurrence > 1) gantt.id += '#' + occurrence;
 			gantt.level = row.level;
+			gantt.treeLines = row.treeLines;
 			gantt.hasChildren = row.hasChildren;
 			gantt.collapsed = row.collapsed;
-			gantt.tid = row.task.tid ?? node?.tid ?? undefined;
+			gantt.parentHidden = Boolean(gantt.parentTask && !row.parentKey);
+			if (row.parentKey && gantt.parentTask) gantt.parentId = visible.get(gantt.parentTask)?.id;
+			result.push(gantt);
+		});
+		return result;
+	}
 
-			if (isAggregate) {
-				gantt.isAggregate = true;
-				gantt.progress = stats?.progress ?? gantt.progress;
-				gantt.childProgress = {
-					done: stats?.leafDone ?? 0,
-					total: stats?.leafTotal ?? 0,
-				};
+	/** 折叠只投影已排序的可展示行，不重复生成日期和祖先信息。 */
+	static projectExpandedRows(rows: GanttChartTask[], collapsed: ReadonlySet<string>): GanttChartTask[] {
+		if (!collapsed.size) return rows;
+		const result: GanttChartTask[] = [];
+		let hiddenBelow = Infinity;
+		for (const row of rows) {
+			const depth = row.level ?? 0;
+			if (depth > hiddenBelow) continue;
+			if (row.hasChildren && row.tid && collapsed.has(row.tid)) {
+				result.push({ ...row, collapsed: true });
+				hiddenBelow = depth;
+			} else {
+				result.push(row);
+				hiddenBelow = Infinity;
 			}
-
-			idByKey.set(getTaskKey(row.task), gantt.id);
-			converted.push({ gantt, parentKey: row.parentKey });
 		}
-
-		// 第二遍：父行真的渲染时才给子行填 parentId（同帧内视觉连引用）
-		for (const entry of converted) {
-			if (!entry.parentKey) continue;
-			const parentId = idByKey.get(entry.parentKey);
-			if (parentId) entry.gantt.parentId = parentId;
-		}
-
-		return converted.map((entry) => entry.gantt);
+		return result;
 	}
 
 	/**
@@ -302,69 +342,41 @@ export class TaskDataAdapter {
 	}
 
 	/**
-	 * 根据任务状态生成自定义CSS类名
-	 *
-	 * @param task - 任务对象
-	 * @returns CSS类名
-	 */
-	private static getCustomClass(task: GCTask): string {
-		const classes: string[] = [];
-
-		// 完成状态
-		if (task.completed) {
-			classes.push('task-completed');
-		}
-
-		// 取消状态
-		if (task.cancelled) {
-			classes.push('task-cancelled');
-		}
-
-		// 优先级
-		if (task.priority) {
-			classes.push(`priority-${task.priority}`);
-		}
-
-		// 自定义状态
-		if (task.status) {
-			classes.push(`status-${this.sanitizeClassName(task.status)}`);
-		}
-
-		return classes.join(' ');
-	}
-
-	/**
-	 * 清理类名中的特殊字符
-	 *
-	 * @param name - 原始名称
-	 * @returns 清理后的类名
-	 */
-	private static sanitizeClassName(name: string): string {
-		return name.toLowerCase().replace(/[^a-z0-9]/g, '-');
-	}
-
-	/**
 	 * 应用筛选条件到任务列表
 	 *
 	 * @param tasks - 原始任务列表
 	 * @param statusFilter - 状态筛选条件
 	 * @param selectedTags - 选中的标签列表
 	 * @param tagOperator - 标签组合方式 (AND/OR/NOT)
+	 * @param hierarchy - 仅层级甘特提供，平铺模式按任务自身筛选
 	 * @returns 筛选后的任务列表
 	 */
 	static applyFilters(
 		tasks: GCTask[],
 		statusFilter: StatusFilterState,
 		selectedTags: string[] = [],
-		tagOperator: 'AND' | 'OR' | 'NOT' = 'OR'
+		tagOperator: 'AND' | 'OR' | 'NOT' = 'OR',
+		hierarchy?: TaskHierarchyIndex | null
 	): GCTask[] {
 		let filtered = tasks;
 
-		// 状态筛选（支持多选）
-		if (statusFilter.selectedStatuses.length > 0) {
+		const { selectedStatuses } = statusFilter;
+		if (selectedStatuses.length > 0) {
+			const hideDone = hierarchy && !selectedStatuses.includes('done');
 			filtered = filtered.filter(task => {
 				const taskStatus = task.status || TaskDataAdapter.getInferredStatus(task);
-				return statusFilter.selectedStatuses.includes(taskStatus);
+				if (hideDone) {
+					const root = getHierarchyNode(hierarchy, task)?.rootTask;
+					if (root && root !== task) {
+						// 已完成的根项隐藏整组，防止待办子项被提升到顶层。
+						if (root.completed || root.status === 'done') return false;
+						// 已勾选子孙跟随未完成的根项。其余状态和标签仍逐项匹配。
+						if (taskStatus === 'done' && !root.cancelled) {
+							return selectedStatuses.includes(root.status || TaskDataAdapter.getInferredStatus(root));
+						}
+					}
+				}
+				return selectedStatuses.includes(taskStatus);
 			});
 		}
 

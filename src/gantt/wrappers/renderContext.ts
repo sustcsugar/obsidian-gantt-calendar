@@ -54,7 +54,7 @@ export interface IRenderContext {
 	readonly ganttSvg: SVGSVGElement | null;
 
 	// ---- 任务数据 ----
-	readonly tasks: GanttChartTask[];
+	readonly rowIndexById: ReadonlyMap<string, number>;
 
 	// ---- 插件上下文 ----
 	readonly plugin?: {

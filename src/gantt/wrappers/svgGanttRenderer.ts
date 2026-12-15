@@ -13,9 +13,10 @@
  */
 
 import type { GanttChartTask, GanttChartConfig, DateFieldType } from '../types';
-import { TimeGranularity, GRANULARITY_CONFIGS } from '../types';
-import { parseLocalDate, findStartGridUnitIndex as findStartIdx, findEndGridUnitIndex as findEndIdx, getGridUnitX as getX, getDateForUnit as getUnit } from './dateGeometry';
+import { TimeGranularity } from '../types';
+import { calendarDaysBetween, parseLocalDate, findStartGridUnitIndex as findStartIdx, findEndGridUnitIndex as findEndIdx, getGridUnitX as getX, getDateForUnit as getUnit } from './dateGeometry';
 import { createTaskDragController } from './taskDragController';
+import { reconcileGroups, sameRange, visibleRange, type WindowRange } from './viewport';
 import { renderHeader } from './headerRenderer';
 import { renderCorner } from './cornerRenderer';
 import { renderGrid, renderTodayLine } from './gridRenderer';
@@ -26,10 +27,11 @@ import { isTouchNow } from '../../ui/utils/platform';
 import { Logger } from '../../utils/logger';
 import { LinkRenderer } from '../../utils/linkRenderer';
 import { getTodayInTimezone } from '../../dateUtils/timezone';
-import { formatDate } from '../../dateUtils/dateUtilsIndex';
+import { drawBar } from './drawBar';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
 import { i18n } from '../../i18n/i18n';
-import { App } from 'obsidian';
+import { fraction, overruns, progressDescription, rowDetails, scheduleStatus } from './rowDetails';
+import { App, setIcon } from 'obsidian';
 
 /**
  * SVG 元素辅助方法
@@ -67,9 +69,11 @@ export class SvgGanttRenderer {
 	// 尺寸相关
 	private headerHeight = 50;
 	private rowHeight = 40;
+	private chartResize?: ResizeObserver;
 	private columnWidth = 50;
-	private taskNumberColumnWidth = 40;  // 任务序号列宽度
+	private get taskNumberColumnWidth(): number { return this.taskColumnWidth >= 240 ? 32 : 0; }
 	private taskColumnWidth = 240;  // 任务列宽度（包含序号列）
+	private preferredWidth = 240;
 	private resizerWidth = 4;  // 分隔条宽度
 	private padding = 18;
 
@@ -112,6 +116,13 @@ export class SvgGanttRenderer {
 	private barElements = new Map<string, SVGGElement>();
 	private rowIndexById = new Map<string, number>();
 	private currentHighlightRow = -1;
+	private rowLayer?: SVGGElement;
+	private barLayer?: SVGGElement;
+	private columnLayer?: SVGGElement;
+	private rows?: WindowRange;
+	private columns?: WindowRange;
+	private mountedTasks = new Map<string, GanttChartTask>();
+	private viewportFrame?: number;
 
 	// 事件回调
 	private onDateChange?: (task: GanttChartTask, start: Date, end: Date) => void | Promise<void>;
@@ -131,16 +142,18 @@ export class SvgGanttRenderer {
 		this.container = container;
 		this.config = config;
 		this.plugin = plugin;
+		const width = plugin.settings.ganttColumnWidth;
+		if (Number.isFinite(width) && width >= 100) this.preferredWidth = width;
+		this.taskColumnWidth = this.preferredWidth;
 		// _originalTasks 参数保留以保持向后兼容，但不再使用（GanttChartTask 已包含所有必要信息）
 		this.app = app ?? plugin?.app ?? null;
+		this.onDateChange = config.on_date_change;
 		this.startField = startField;
 		this.endField = endField;
 
 		// 从配置读取尺寸
 		this.headerHeight = config.header_height ?? 50;
 		this.columnWidth = config.column_width ?? 50;
-		this.taskNumberColumnWidth = 40;  // 固定序号列宽度
-		this.taskColumnWidth = this.taskNumberColumnWidth + 200;  // 序号列 + 任务内容列
 		this.padding = config.padding ?? 18;
 
 		// 初始化时间颗粒度
@@ -168,6 +181,7 @@ export class SvgGanttRenderer {
 	 */
 	updateConfig(config: Partial<GanttChartConfig>): void {
 		// 更新颗粒度
+		if (config.on_date_change) this.onDateChange = config.on_date_change;
 		if (config.granularity) {
 			this.granularity = config.granularity;
 		}
@@ -195,85 +209,100 @@ export class SvgGanttRenderer {
 	 * 只更新受影响的 DOM 元素，保持滚动位置
 	 */
 	updateTasks(newTasks: GanttChartTask[]): void {
+		if (this.taskDragState.isDragging) this.dragController?.destroy();
 		const oldTasks = this.tasks;
+		const focus = this.captureFocus();
+		const old = this.rowIndexById;
+		const anchor = focus ? old.get(focus.id) : undefined;
+		const chart = this.ganttContainer;
+		const top = chart?.scrollTop ?? 0;
 		this.tasks = newTasks;
-		// 行号索引每轮重建一次（O(N) 次字符串映射），换取后续 O(1) 定位
-		this.rowIndexById = new Map(newTasks.map((t, index) => [t.id, index]));
-
-		// 构建任务ID映射
-		const oldTaskMap = new Map(oldTasks.map(t => [t.id, t]));
-		const newTaskMap = new Map(newTasks.map(t => [t.id, t]));
-
-		// 找出新增、删除、修改的任务
-		const added = newTasks.filter(t => !oldTaskMap.has(t.id));
-		const removed = oldTasks.filter(t => !newTaskMap.has(t.id));
-		const modified = newTasks.filter(t => {
-			const old = oldTaskMap.get(t.id);
-			return old && this.isTaskDifferent(old, t);
-		});
-
-		// 层级派生字段变化（挂父/取消父/子任务完成让徽标变化/折叠箭头翻转）或行序变化：
-		// 行的箭头/徽标/缩进与父子整块排序都要重排，而增量路径只改坐标与文本——升级为全量渲染
-		// （render 已按任务 ID 复用行/条节点，只重算坐标，见 T31b）。
-		const hierarchyChanged = newTasks.some(t => {
-			const old = oldTaskMap.get(t.id);
-			return old && this.isHierarchyDifferent(old, t);
-		});
-		const orderChanged = oldTasks.length === newTasks.length
-			&& oldTasks.some((t, i) => t.id !== newTasks[i].id);
-
-		// 修改后的任务日期若超出当前网格范围（如同步拉回一个远期日期），
-		// 增量路径复用旧 minDate 会把条画到负坐标/画布之外——升级为全量渲染
-		const outOfRange = modified.some(t => this.isTaskOutsideRenderedRange(t));
-
-		// 如果变化太大，执行完整渲染
-		if (added.length + removed.length > 5 || outOfRange || hierarchyChanged || orderChanged) {
-			this.render();
-			return;
+		const reordered = oldTasks.length !== newTasks.length || oldTasks.some((t, i) => t.id !== newTasks[i].id);
+		if (reordered) this.indexRows();
+		const range = this.calculateDateRange();
+		const resize = range.minDate.getTime() !== this.minDate?.getTime() || range.totalUnits !== this.totalUnits;
+		if (resize || reordered) {
+			this.resizeScene(range, oldTasks.length !== newTasks.length, resize);
 		}
-
-		// 执行增量更新
-		this.updateTaskListIncremental(added, removed, modified, newTasks);
-		this.updateGanttAreaIncremental(added, removed, modified, newTasks);
+		if (reordered && anchor !== undefined && focus && chart) {
+			const next = this.rowIndexById.get(focus.id);
+			if (next !== undefined && next !== anchor && anchor * this.rowHeight >= top &&
+				anchor * this.rowHeight < top + chart.clientHeight) {
+				chart.scrollTop = Math.max(0, top + (next - anchor) * this.rowHeight);
+				if (this.taskListContainer) this.taskListContainer.scrollTop = chart.scrollTop;
+			}
+		}
+		this.syncViewport(true, resize);
+		if (!focus) return;
+		if (focus.element === this.container.ownerDocument.activeElement) return;
+		const before = (id: string) => oldTasks[old.get(id) ?? -1];
+		let target: GanttChartTask | undefined = before(focus.id);
+		while (target && !this.rowIndexById.has(target.id)) {
+			target = target.parentId ? before(target.parentId) : undefined;
+		}
+		if (!target) {
+			const index = old.get(focus.id) ?? 0;
+			target = oldTasks.slice(index + 1).find(t => this.rowIndexById.has(t.id))
+				?? oldTasks.slice(0, index).reverse().find(t => this.rowIndexById.has(t.id)) ?? newTasks[0];
+		}
+		if (target) this.focusTask(target.id, target.id === focus.id ? focus.selector : undefined);
 	}
 
-	/**
-	 * 检查任务是否发生变化
-	 */
-	private isTaskDifferent(old: GanttChartTask, current: GanttChartTask): boolean {
-		return old.start !== current.start ||
-			   old.end !== current.end ||
-			   old.leadStart !== current.leadStart ||
-			   old.progress !== current.progress ||
-			   old.completed !== current.completed ||
-			   old.name !== current.name ||
-			   old.custom_class !== current.custom_class;
+	private captureFocus() {
+		const element = this.container.ownerDocument.activeElement;
+		const id = element?.closest('[data-task-row]')?.getAttribute('data-task-row');
+		if (!element || !id || !this.container.contains(element)) return;
+		const selector = element.matches('[aria-expanded]') ? '[aria-expanded]' :
+			element.matches('[aria-haspopup]') ? '[aria-haspopup]' : 'input';
+		return { id, element, selector };
 	}
 
-	/**
-	 * 层级派生字段是否变化：这些字段决定行的折叠箭头、子任务徽标、缩进与父子整块排序，
-	 * 变化时必须重排行结构（与 isTaskDifferent 分开：后者只管坐标/文本可增量更新的字段）。
-	 */
-	private isHierarchyDifferent(old: GanttChartTask, current: GanttChartTask): boolean {
-		return old.level !== current.level ||
-		       old.hasChildren !== current.hasChildren ||
-		       old.isAggregate !== current.isAggregate ||
-		       old.collapsed !== current.collapsed ||
-		       old.tid !== current.tid ||
-		       old.childProgress?.done !== current.childProgress?.done ||
-		       old.childProgress?.total !== current.childProgress?.total;
+	locateTask(id: string): void {
+		const task = this.currentTask(id);
+		const chart = this.ganttContainer;
+		if (!task || !chart || !this.minDate || task.noBarReason) return;
+		const start = this.getGridUnitX(this.findStartGridUnitIndex(parseLocalDate(task.start), this.minDate));
+		const end = this.getGridUnitX(this.findEndGridUnitIndex(parseLocalDate(task.end), this.minDate));
+		const width = chart.clientWidth || 600;
+		chart.scrollLeft = Math.max(0, end - start > width ? start - this.columnWidth : (start + end - width) / 2);
+		if (this.headerContainer) this.headerContainer.scrollLeft = chart.scrollLeft;
+		this.focusTask(id);
+		this.syncViewport();
+		const bar = this.barElements.get(id);
+		if (bar && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+			bar.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 420, iterations: 2 });
+		}
 	}
 
-	/**
-	 * 检查任务（含引导段起点）是否落在当前渲染的日期范围内。
-	 * 增量更新复用既有网格，越界任务必须触发全量重绘重建日期范围。
-	 */
-	private isTaskOutsideRenderedRange(task: GanttChartTask): boolean {
-		if (!this.minDate) return true;
-		const start = SvgGanttRenderer.parseLocalDate(task.leadStart ?? task.start);
-		const end = SvgGanttRenderer.parseLocalDate(task.end);
-		const maxDate = new Date(this.minDate.getTime() + this.totalUnits * (GRANULARITY_CONFIGS[this.granularity]?.milliseconds || 86400000));
-		return start < this.minDate || end > maxDate;
+	focusTask(id: string, selector?: string): void {
+		const index = this.rowIndexById.get(id);
+		const chart = this.ganttContainer;
+		if (index === undefined || !chart) return;
+		const y = index * this.rowHeight;
+		if (y < chart.scrollTop || y + this.rowHeight > chart.scrollTop + (chart.clientHeight || 600)) {
+			chart.scrollTop = Math.max(0, y - (chart.clientHeight || 600) / 2);
+			if (this.taskListContainer) this.taskListContainer.scrollTop = chart.scrollTop;
+			this.syncViewport();
+		}
+		const row = this.rowElements.get(id);
+		if (!row) return;
+		const control = (selector && row.querySelector<HTMLElement>(selector)) || row.querySelector<HTMLElement>('button,input');
+		control?.focus({ preventScroll: true });
+		if (!selector) control?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+	}
+
+	private isTaskDifferent(old: GanttChartTask, task: GanttChartTask): boolean {
+		if (old === task) return false;
+		return old.start !== task.start || old.end !== task.end || old.leadStart !== task.leadStart ||
+			old.progress !== task.progress || old.completed !== task.completed || old.cancelled !== task.cancelled || old.name !== task.name ||
+			old.priority !== task.priority || old.timeLabel !== task.timeLabel ||
+			old.level !== task.level || old.parentId !== task.parentId || old.treeLines?.join() !== task.treeLines?.join() ||
+			old.hasChildren !== task.hasChildren || old.isAggregate !== task.isAggregate || old.collapsed !== task.collapsed ||
+			old.isVirtual !== task.isVirtual || old.noBarReason !== task.noBarReason || old.hierarchyIssue !== task.hierarchyIssue ||
+			old.plannedStart !== task.plannedStart || old.plannedEnd !== task.plannedEnd ||
+			old.startDerived !== task.startDerived || old.endDerived !== task.endDerived ||
+			old.earliestLeafStart !== task.earliestLeafStart || old.latestLeafEnd !== task.latestLeafEnd ||
+			old.childProgress?.done !== task.childProgress?.done || old.childProgress?.total !== task.childProgress?.total;
 	}
 
 	/**
@@ -297,25 +326,25 @@ export class SvgGanttRenderer {
 	 * └────────────┴──────────────────────────────┘
 	 */
 	private render(): void {
-		if (this.taskDragState.isDragging) {
-			this.dragController?.destroy();
-			this.taskDragState.isDragging = false;
-		}
+		this.dragController?.destroy();
 		// 行号索引与本次渲染的任务顺序对齐（复用节点时坐标按新行号算）
-		this.rowIndexById = new Map(this.tasks.map((t, index) => [t.id, index]));
+		this.indexRows();
+		this.rows = this.columns = undefined;
+		this.mountedTasks.clear();
 
 		// Preserve scroll across full re-renders (config change / bulk task change).
 		// First render starts at 0 and GanttView then explicitly scrolls to today.
 		const savedScrollLeft = this.ganttContainer?.scrollLeft ?? 0;
 		const savedScrollTop = this.ganttContainer?.scrollTop ?? 0;
+		const listLeft = this.taskListContainer?.scrollLeft ?? 0;
 
 		// 清空容器
 		this.container.empty();
-		this.rowElements.clear();
-		this.barElements.clear();
+		this.currentHighlightRow = -1;
+
 
 		// 计算日期范围
-		const { minDate, totalUnits, granularity } = this.calculateDateRange();
+		const { minDate, totalUnits } = this.calculateDateRange();
 
 		// 保存日期范围信息（用于滚动到今天）
 		this.minDate = minDate;
@@ -323,13 +352,16 @@ export class SvgGanttRenderer {
 
 		// 计算尺寸
 		const ganttWidth = totalUnits * this.columnWidth + this.padding * 2;
-		const ganttHeight = this.headerHeight + this.tasks.length * this.rowHeight;
+		const ganttHeight = Math.max(1, this.tasks.length * this.rowHeight);
 		const taskListHeight = ganttHeight;
 
 		// 创建单个 Grid 容器
 		this.mainGrid = this.container.createDiv(GanttClasses.elements.mainGrid);
-		// 设置 CSS 变量用于控制任务列宽度
-		setCssProps(this.mainGrid, { '--task-column-width': `${this.taskColumnWidth}px` });
+		this.taskColumnWidth = this.fitWidth(this.preferredWidth);
+		setCssProps(this.mainGrid, {
+			'--task-column-width': String(this.taskColumnWidth) + 'px',
+			'--gc-gantt-row-h': String(this.rowHeight) + 'px',
+		});
 
 		// 1. 左上角空白区域
 		this.cornerContainer = this.mainGrid.createDiv(GanttClasses.elements.corner);
@@ -349,19 +381,20 @@ export class SvgGanttRenderer {
 			this.headerHeight,
 			GanttClasses.elements.headerSvg
 		);
-		this.renderHeader(this.headerSvg, minDate, totalUnits, granularity);
+
 
 		// 3. 左侧任务列表容器（冻结窗格，不随甘特图横向滚动）
 		this.taskListContainer = this.mainGrid.createDiv(GanttClasses.elements.tasklist);
 		// 使用容器实际宽度（受 grid 约束）作为 SVG 宽度
-		const actualTaskListWidth = this.taskListContainer.offsetWidth || this.taskColumnWidth;
+		const actualTaskListWidth = Math.max(180, this.taskListContainer.offsetWidth || this.taskColumnWidth);
 		this.taskListSvg = this.createSvgElement(
 			this.taskListContainer,
 			actualTaskListWidth,
 			taskListHeight,
 			GanttClasses.elements.tasklistSvg
 		);
-		this.renderTaskList(this.taskListSvg);
+		this.rowHighlight.taskList = this.createRowHighlightBand(this.taskListSvg);
+		this.rowLayer = this.makeLayer(this.taskListSvg);
 
 		// 4. 右侧甘特图容器（双向滚动）
 		this.ganttContainer = this.mainGrid.createDiv(GanttClasses.elements.chart);
@@ -374,12 +407,24 @@ export class SvgGanttRenderer {
 		// 初始化拖拽控制器（必须在 renderGanttChart 之前）
 		this.dragController = createTaskDragController(
 			this as unknown as import('./renderContext').IRenderContext,
-			() => this.tasks,
-			this.onDateChange,
+			id => this.currentTask(id),
+			async (task, start, end) => {
+				try {
+					await this.onDateChange?.(task, start, end);
+				} catch (error) {
+					const latest = this.currentTask(task.id);
+					const bar = this.barElements.get(task.id);
+					if (latest && bar) this.updateTaskBarElement(bar, latest);
+					Logger.error('SvgGanttRenderer', 'Error updating task dates:', error);
+				}
+			},
 			(task: GanttChartTask) => this.handleTaskClick(task),
 		);
 
-		this.renderGanttChart(this.ganttSvg, minDate, totalUnits, ganttHeight, granularity);
+		this.rowHighlight.gantt = this.createRowHighlightBand(this.ganttSvg);
+		this.columnLayer = this.makeLayer(this.ganttSvg);
+		this.barLayer = this.makeLayer(this.ganttSvg);
+		addSvgClass(this.barLayer, GanttClasses.elements.tasks);
 
 		// 5. 创建分隔条（覆盖在 Grid 上）
 		this.resizer = this.mainGrid.createDiv(GanttClasses.elements.resizer);
@@ -391,7 +436,11 @@ export class SvgGanttRenderer {
 		if (this.ganttContainer) {
 			this.ganttContainer.scrollLeft = savedScrollLeft;
 			this.ganttContainer.scrollTop = savedScrollTop;
+			this.taskListContainer.scrollLeft = listLeft;
+			this.taskListContainer.scrollTop = this.ganttContainer.scrollTop;
+			this.headerContainer.scrollLeft = this.ganttContainer.scrollLeft;
 		}
+		this.syncViewport(true, true);
 	}
 
 	/**
@@ -399,50 +448,35 @@ export class SvgGanttRenderer {
 	 */
 	private calculateDateRange(): {
 		minDate: Date;
-		maxDate: Date;
 		totalUnits: number;  // 颗粒度单元数（原totalDays）
 		granularity: TimeGranularity
 	} {
-		const config = GRANULARITY_CONFIGS[this.granularity];
 
-		if (this.tasks.length === 0) {
+		// 适配器给出的日期已规范为 YYYY-MM-DD，只需解析两个边界。
+		let earliest = '';
+		let latest = '';
+		for (const task of this.tasks) {
+			if (task.noBarReason || !task.start || !task.end) continue;
+			const start = task.leadStart ?? task.start;
+			if (!earliest || start < earliest) earliest = start;
+			if (task.end > latest) latest = task.end;
+		}
+		if (!earliest) {
 			const today = getTodayInTimezone();
 			const defaultUnits = 30; // 默认30个单元
 			return {
 				minDate: today,
-				maxDate: new Date(today.getTime() + defaultUnits * config.milliseconds),
 				totalUnits: defaultUnits,
 				granularity: this.granularity
 			};
 		}
 
-		const dates = this.tasks.flatMap(t => [
-			SvgGanttRenderer.parseLocalDate(t.start),
-			SvgGanttRenderer.parseLocalDate(t.end),
-			...(t.leadStart ? [SvgGanttRenderer.parseLocalDate(t.leadStart)] : [])
-		]);
-
-		let minDate = new Date(Math.min(...dates.map(d => d.getTime())));
-		let maxDate = new Date(Math.max(...dates.map(d => d.getTime())));
-
-		// 根据颗粒度对齐网格边界
-		minDate = config.gridAligner(minDate);
-		maxDate = config.gridAligner(maxDate);
-
-		// 确保maxDate > minDate（至少1个单元）
-		if (maxDate <= minDate) {
-			maxDate = new Date(minDate.getTime() + config.milliseconds);
-		}
-
-		// 添加边距（前2后2个单元）
+		const first = parseLocalDate(earliest);
+		const span = Math.max(1, calendarDaysBetween(first, parseLocalDate(latest)));
 		const paddingUnits = 2;
-		minDate = new Date(minDate.getTime() - paddingUnits * config.milliseconds);
-		maxDate = new Date(maxDate.getTime() + paddingUnits * config.milliseconds);
-
-		// 计算总单元数
-		const totalUnits = Math.ceil((maxDate.getTime() - minDate.getTime()) / config.milliseconds);
-
-		return { minDate, maxDate, totalUnits, granularity: this.granularity };
+		const minDate = this.getDateForUnit(first, -paddingUnits, this.granularity);
+		const totalUnits = span + 2 * paddingUnits;
+		return { minDate, totalUnits, granularity: this.granularity };
 	}
 
 	/**
@@ -465,11 +499,18 @@ export class SvgGanttRenderer {
 		className: string
 	): SVGSVGElement {
 		const svg = container.createSvg('svg');
+		addSvgClass(svg, className);
+		this.sizeSvg(svg, width, height);
+		return svg;
+	}
+
+	private sizeSvg(svg: SVGSVGElement, width: number, height: number): void {
 		svg.setAttribute('width', String(width));
 		svg.setAttribute('height', String(height));
-		svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-		addSvgClass(svg, className);
-		return svg;
+		// 时间轴不足一屏时，CSS 扩展背景。保留原生像素坐标，防止任务条相对表头居中偏移。
+		if (!svg.classList.contains(GanttClasses.elements.chartSvg)) {
+			svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+		}
 	}
 
 	/**
@@ -482,44 +523,37 @@ export class SvgGanttRenderer {
 		const taskListContainer = this.taskListContainer;
 		const ganttContainer = this.ganttContainer;
 
-		// 使用标志位防止循环触发
-		let isSyncing = false;
+		// 仅图表有可见滚动条，表头、左栏须扣除相同的实际占位（悬浮滚动条为零）。
+		const alignViewports = () => {
+			const right = ganttContainer.offsetWidth - ganttContainer.clientWidth;
+			const bottom = ganttContainer.offsetHeight - ganttContainer.clientHeight;
+			setCssProps(headerContainer, { marginRight: `${right}px` });
+			setCssProps(taskListContainer, { marginBottom: `${bottom}px` });
+		};
+		this.chartResize?.disconnect();
+		alignViewports();
+		if (typeof ResizeObserver !== 'undefined') {
+			this.chartResize = new ResizeObserver(() => {
+				if (!this.isResizing) this.setColumnWidth(this.preferredWidth);
+				alignViewports();
+				this.scheduleViewport();
+			});
+			this.chartResize.observe(ganttContainer);
+		}
 
-		// chart 容器滚动 → 同步到 header 和 tasklist
+		// 按轴比较当前位置，避免忽略同一帧内来自另一侧的真实滚动。
 		ganttContainer.addEventListener('scroll', () => {
-			if (isSyncing) return;
-			isSyncing = true;
-
-			headerContainer.scrollLeft = ganttContainer.scrollLeft;
-			taskListContainer.scrollTop = ganttContainer.scrollTop;
-
-			window.requestAnimationFrame(() => {
-				isSyncing = false;
-			});
+			this.scheduleViewport();
+			if (headerContainer.scrollLeft !== ganttContainer.scrollLeft) headerContainer.scrollLeft = ganttContainer.scrollLeft;
+			if (taskListContainer.scrollTop !== ganttContainer.scrollTop) taskListContainer.scrollTop = ganttContainer.scrollTop;
 		});
-
-		// header 容器滚动 → 同步到 chart
 		headerContainer.addEventListener('scroll', () => {
-			if (isSyncing) return;
-			isSyncing = true;
-
-			ganttContainer.scrollLeft = headerContainer.scrollLeft;
-
-			window.requestAnimationFrame(() => {
-				isSyncing = false;
-			});
+			this.scheduleViewport();
+			if (ganttContainer.scrollLeft !== headerContainer.scrollLeft) ganttContainer.scrollLeft = headerContainer.scrollLeft;
 		});
-
-		// tasklist 容器滚动 → 同步到 chart
 		taskListContainer.addEventListener('scroll', () => {
-			if (isSyncing) return;
-			isSyncing = true;
-
-			ganttContainer.scrollTop = taskListContainer.scrollTop;
-
-			window.requestAnimationFrame(() => {
-				isSyncing = false;
-			});
+			this.scheduleViewport();
+			if (ganttContainer.scrollTop !== taskListContainer.scrollTop) ganttContainer.scrollTop = taskListContainer.scrollTop;
 		});
 	}
 
@@ -527,6 +561,29 @@ export class SvgGanttRenderer {
 	 * 设置分隔条拖动
 	 * 使用 CSS 变量控制宽度，确保所有区域同步变化
 	 */
+	private fitWidth(width: number): number {
+		const available = this.mainGrid?.getBoundingClientRect().width;
+		return Math.max(100, Math.min(Math.round(width), available ? available - this.resizerWidth - 200 : width));
+	}
+
+	private commitWidth(): void {
+		this.preferredWidth = this.taskColumnWidth;
+		this.config.on_column_width?.(this.taskColumnWidth);
+	}
+
+	private setColumnWidth(width: number): void {
+		const next = this.fitWidth(width);
+		if (next === this.taskColumnWidth || !this.mainGrid || !this.cornerSvg || !this.taskListSvg) return;
+		this.taskColumnWidth = next;
+		setCssProps(this.mainGrid, { '--task-column-width': next + 'px' });
+		this.resizer?.setAttribute('aria-valuenow', String(next));
+		const listWidth = Math.max(next, 180);
+		this.sizeSvg(this.cornerSvg, next, this.headerHeight);
+		this.cornerSvg.replaceChildren();
+		this.renderCorner(this.cornerSvg);
+		this.sizeSvg(this.taskListSvg, listWidth, Number(this.taskListSvg.getAttribute('height')));
+	}
+
 	private setupResizer(): void {
 		if (!this.resizer || !this.mainGrid) return;
 
@@ -535,103 +592,62 @@ export class SvgGanttRenderer {
 
 		const resizer = this.resizer;
 		const mainGrid = this.mainGrid;
-
-		// 鼠标按下开始拖动
-		resizer.addEventListener('pointerdown', (e) => {
+		resizer.tabIndex = 0;
+		resizer.setAttribute('role', 'separator');
+		resizer.setAttribute('aria-orientation', 'vertical');
+		resizer.setAttribute('aria-label', i18n.t('gantt.splitter'));
+		resizer.setAttribute('aria-valuemin', '100');
+		resizer.setAttribute('aria-valuenow', String(this.taskColumnWidth));
+		resizer.addEventListener('keydown', e => {
+			if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home') return;
+			e.preventDefault();
+			this.setColumnWidth(e.key === 'Home' ? 240 : this.taskColumnWidth + (e.key === 'ArrowLeft' ? -12 : 12));
+			this.commitWidth();
+		});
+		resizer.addEventListener('dblclick', () => { this.setColumnWidth(240); this.commitWidth(); });
+		resizer.addEventListener('pointerdown', e => {
 			this.isResizing = true;
-			setCssProps(activeDocument.body, { cursor: 'col-resize', userSelect: 'none' });
-
+			setCssProps(this.container.ownerDocument.body, { cursor: 'col-resize', userSelect: 'none' });
 			e.preventDefault();
 		});
-
-		// 鼠标移动调整宽度
-		this.resizeMoveHandler = (e) => {
-			if (!this.isResizing || !mainGrid) return;
-
-			const layoutRect = mainGrid.getBoundingClientRect();
-			const newWidth = e.clientX - layoutRect.left;
-
-			// 限制最小和最大宽度
-			const minWidth = 100;
-			const maxWidth = layoutRect.width - this.resizerWidth - 200;
-
-			if (newWidth >= minWidth && newWidth <= maxWidth) {
-				this.taskColumnWidth = newWidth;
-
-				// 更新 CSS 变量，Grid 中所有区域都会同步变化
-				setCssProps(mainGrid, { '--task-column-width': `${newWidth}px` });
-
-				// 更新 corner SVG 元素
-				if (this.cornerSvg) {
-					this.cornerSvg.setAttribute('width', String(newWidth));
-					const viewBox = this.cornerSvg.getAttribute('viewBox')?.split(' ');
-					if (viewBox && viewBox.length === 4) {
-						viewBox[2] = String(newWidth);
-						this.cornerSvg.setAttribute('viewBox', viewBox.join(' '));
-					}
-					// 更新内部 rect 宽度和分隔线位置
-					const bgRect = this.cornerSvg.querySelector('rect');
-					if (bgRect) {
-						bgRect.setAttribute('width', String(newWidth));
-					}
-					// 更新标题位置和分隔线
-					const texts = this.cornerSvg.querySelectorAll('text');
-					if (texts.length >= 2) {
-						// 任务列标题
-						texts[1].setAttribute('x', String(this.taskNumberColumnWidth + (newWidth - this.taskNumberColumnWidth) / 2));
-					}
-					const dividerLine = this.cornerSvg.querySelector('line[stroke-width="1"]');
-					if (dividerLine) {
-						dividerLine.setAttribute('x1', String(this.taskNumberColumnWidth));
-						dividerLine.setAttribute('x2', String(this.taskNumberColumnWidth));
-					}
-				}
-
-				// tasklist SVG 宽度随拖动同步更新（被 grid 容器裁剪）。
-				// viewBox 必须与 width 同步：只改 width 会让 SVG 内容按比例缩放，
-				// 序号列（x=0~40）会跟着拉伸/移动，与 corner 表头错位
-				if (this.taskListSvg) {
-					this.taskListSvg.setAttribute('width', String(newWidth));
-					const taskListViewBox = this.taskListSvg.getAttribute('viewBox')?.split(' ');
-					if (taskListViewBox && taskListViewBox.length === 4) {
-						taskListViewBox[2] = String(newWidth);
-						this.taskListSvg.setAttribute('viewBox', taskListViewBox.join(' '));
-					}
-				}
-			}
+		this.resizeMoveHandler = e => {
+			if (this.isResizing) this.setColumnWidth(e.clientX - mainGrid.getBoundingClientRect().left);
 		};
 
 		// 鼠标释放结束拖动
 		this.resizeEndHandler = () => {
 			if (this.isResizing) {
 				this.isResizing = false;
-				setCssProps(activeDocument.body, { cursor: '', userSelect: '' });
+				this.commitWidth();
+				setCssProps(this.container.ownerDocument.body, { cursor: '', userSelect: '' });
 			}
 		};
 
-		activeDocument.addEventListener('pointermove', this.resizeMoveHandler);
-		activeDocument.addEventListener('pointerup', this.resizeEndHandler);
+		this.container.ownerDocument.addEventListener('pointermove', this.resizeMoveHandler);
+		this.container.ownerDocument.addEventListener('pointerup', this.resizeEndHandler);
+		this.container.ownerDocument.addEventListener('pointercancel', this.resizeEndHandler);
 	}
 
 	private removeResizeListeners(): void {
 		if (this.resizeMoveHandler) {
-			activeDocument.removeEventListener('pointermove', this.resizeMoveHandler);
+			this.container.ownerDocument.removeEventListener('pointermove', this.resizeMoveHandler);
 			this.resizeMoveHandler = null;
 		}
 		if (this.resizeEndHandler) {
-			activeDocument.removeEventListener('pointerup', this.resizeEndHandler);
+			this.container.ownerDocument.removeEventListener('pointerup', this.resizeEndHandler);
+			this.container.ownerDocument.removeEventListener('pointercancel', this.resizeEndHandler);
 			this.resizeEndHandler = null;
 		}
 		this.isResizing = false;
 	}
 
 	/** 创建一条横跨整行的悬停高亮带（默认隐藏、不吃事件、绘制在内容之下） */
-	private createRowHighlightBand(svg: SVGSVGElement, width: number): SVGRectElement {
+	private createRowHighlightBand(svg: SVGSVGElement): SVGRectElement {
 		const ns = 'http://www.w3.org/2000/svg';
-		const band = activeDocument.createElementNS(ns, 'rect');
+		const band = this.container.ownerDocument.createElementNS(ns, 'rect');
 		band.setAttribute('x', '0');
 		band.setAttribute('y', '0');
-		band.setAttribute('width', String(width));
+		band.setAttribute('width', '100%');
 		band.setAttribute('height', String(this.rowHeight));
 		band.setAttribute('pointer-events', 'none');
 		setCssProps(band as unknown as HTMLElement, { display: 'none' });
@@ -675,19 +691,26 @@ export class SvgGanttRenderer {
 			}
 		};
 
+		const highlightFocus = () => {
+			const focus = this.captureFocus();
+			if (focus) updateHighlight(this.rowIndexById.get(focus.id) ?? -1);
+			else clearHighlight();
+		};
+		this.taskListContainer.addEventListener('focusin', highlightFocus);
+		this.taskListContainer.addEventListener('focusout', clearHighlight);
 		this.taskListContainer.addEventListener('mousemove', (e) => {
 			const rect = this.taskListContainer!.getBoundingClientRect();
 			const offsetY = e.clientY - rect.top + this.taskListContainer!.scrollTop;
 			updateHighlight(Math.floor(offsetY / this.rowHeight));
 		});
-		this.taskListContainer.addEventListener('mouseleave', clearHighlight);
+		this.taskListContainer.addEventListener('mouseleave', highlightFocus);
 
 		this.ganttContainer.addEventListener('mousemove', (e) => {
 			const rect = this.ganttContainer!.getBoundingClientRect();
 			const offsetY = e.clientY - rect.top + this.ganttContainer!.scrollTop;
 			updateHighlight(Math.floor(offsetY / this.rowHeight));
 		});
-		this.ganttContainer.addEventListener('mouseleave', clearHighlight);
+		this.ganttContainer.addEventListener('mouseleave', highlightFocus);
 	}
 
 	/**
@@ -729,25 +752,23 @@ export class SvgGanttRenderer {
 				t.filePath === filePath && t.lineNumber === lineNumber
 			);
 
-			if (!ganttTask || !this.onDateChange || !this.minDate) return;
+			if (!ganttTask || ganttTask.isAggregate || ganttTask.isVirtual || !this.onDateChange || !this.minDate) return;
 
 			// 根据 drop 的 x 坐标计算目标日期
 			const rect = container.getBoundingClientRect();
 			const dropX = e.clientX - rect.left + container.scrollLeft;
-			const unitIndex = Math.max(0, Math.floor((dropX - this.padding) / this.columnWidth));
+			const unitIndex = Math.max(0, Math.floor(dropX / this.columnWidth));
 			const targetDate = this.getDateForUnit(this.minDate, unitIndex, this.granularity);
 
 			// 保持任务原有持续天数
 			const originalStart = SvgGanttRenderer.parseLocalDate(ganttTask.start);
 			const originalEnd = SvgGanttRenderer.parseLocalDate(ganttTask.end);
-			const durationDays = Math.max(1, Math.round(
-				(originalEnd.getTime() - originalStart.getTime()) / 86400000
-			));
-
+			const durationDays = calendarDaysBetween(originalStart, originalEnd);
 			const newStart = targetDate;
-			const newEnd = new Date(targetDate.getTime() + durationDays * 86400000);
+			const newEnd = this.getDateForUnit(targetDate, durationDays, this.granularity);
 
-			void this.onDateChange(ganttTask, newStart, newEnd);
+			void Promise.resolve(this.onDateChange(ganttTask, newStart, newEnd))
+				.catch(error => Logger.error('SvgGanttRenderer', 'Error updating task dates:', error));
 		});
 	}
 
@@ -766,177 +787,126 @@ export class SvgGanttRenderer {
 	/**
 	 * 渲染任务列表（左侧）
 	 */
-	private renderTaskList(svg: SVGSVGElement | null): void {
+	private renderTaskList(svg: SVGGElement, previous: Map<string, GanttChartTask>): void {
 		if (!svg) return;
-
-		const ns = 'http://www.w3.org/2000/svg';
-		const numberWidth = this.taskNumberColumnWidth;
-		// 使用足够大的宽度来显示完整任务描述
-		const contentWidth = 2000;
-
-		// 结构变化时复用同 ID 的旧行：监听器与 foreignObject 内的 HTML 都保留，
-		// 只把整行搬到新行号对应的位置（比重建整行便宜一个量级）
-		const reuse = new Map(this.rowElements);
-		this.rowElements.clear();
-
-		// 底色与底纹都由 svg 的 CSS 背景提供（见 gantt.css），这里不再铺不透明矩形，
-		// 否则会盖住底纹，行分隔线也就看不见了
-
-		// 行悬停高亮带（整块只有一条，悬停时移动）
-		this.rowHighlight.taskList = this.createRowHighlightBand(svg, contentWidth + numberWidth);
-
-		// 绘制任务名称
-		this.tasks.forEach((task, index) => {
-			const y = index * this.rowHeight;
-			const taskNumber = index + 1;
-
-			// 结构重绘时优先复用既有行节点：监听器、foreignObject 里的 HTML 都保留，
-			// 只把整行搬到新行号对应的位置
-			const reused = reuse.get(task.id);
-			if (reused) {
-				reuse.delete(task.id);
-				this.positionRowGroup(reused, index);
-				this.refreshRowContent(reused, index, task);
-				this.rowElements.set(task.id, reused);
-				svg.appendChild(reused);
-				return;
+		const reuse = this.rowElements;
+		this.rowElements = new Map();
+		for (const task of this.mountedTasks.values()) {
+			const index = this.rowIndexById.get(task.id)!;
+			const old = previous.get(task.id);
+			const group = reuse.get(task.id) ?? (svg.ownerDocument.createElementNS(svg.namespaceURI, 'g') as SVGGElement);
+			if (!old || !group.firstElementChild || this.isTaskDifferent(old, task)) {
+				this.paintRow(group, task, index);
+			} else if (group.firstElementChild.getAttribute('y') !== String(index * this.rowHeight)) {
+				const content = group.firstElementChild;
+				content.setAttribute('y', String(index * this.rowHeight));
+				const number = content.firstElementChild?.firstElementChild;
+				if (number) number.textContent = String(index + 1);
 			}
+			this.rowElements.set(task.id, group);
+		}
+		reconcileGroups(svg, reuse, this.rowElements);
+	}
 
-			// Row wrapper with stable data-task-row id: enables incremental
-			// add/remove/update of individual rows by task id.
-			const rowGroup = activeDocument.createElementNS(ns, 'g');
-			rowGroup.setAttribute('data-task-row', task.id);
-			this.rowElements.set(task.id, rowGroup);
+	private paintRow(group: SVGGElement, task: GanttChartTask, index: number): void {
+		const { id, name } = task;
+		const classes = GanttClasses.elements;
+		group.setAttribute('data-task-row', id);
+		const content = group.ownerDocument.createElementNS(group.namespaceURI, 'foreignObject');
+		content.setAttribute('width', '100%');
+		content.setAttribute('height', String(this.rowHeight));
+		content.setAttribute('y', String(index * this.rowHeight));
+		const cell = createDiv(classes.taskContentCell);
+		content.appendChild(cell);
+		group.replaceChildren(content);
 
-			// 直接从 GanttChartTask 获取信息（不需要查找 originalTask）
-			const isCompleted = task.completed || task.progress === 100;
-
-			// === 序号列 ===
-			const numberForeignObj = activeDocument.createElementNS(ns, 'foreignObject');
-			numberForeignObj.setAttribute('x', '0');
-			numberForeignObj.setAttribute('y', String(y));
-			numberForeignObj.setAttribute('width', String(numberWidth));
-			numberForeignObj.setAttribute('height', String(this.rowHeight));
-
-			const numberDiv = createDiv();
-			numberDiv.className = GanttClasses.elements.taskNumberCell;
-			numberDiv.addClass('gc-u-flex', 'gc-u-items-center', 'gc-u-text-muted', 'gc-u-font-medium');
-			setCssProps(numberDiv, { justifyContent: 'center', height: '100%', fontSize: '11px' });
-			numberDiv.textContent = String(taskNumber);
-			numberForeignObj.appendChild(numberDiv);
-			rowGroup.appendChild(numberForeignObj);
-
-			// === 任务内容列 ===
-			const contentForeignObj = activeDocument.createElementNS(ns, 'foreignObject');
-			contentForeignObj.setAttribute('x', String(numberWidth));
-			contentForeignObj.setAttribute('y', String(y));
-			contentForeignObj.setAttribute('width', String(contentWidth));
-			contentForeignObj.setAttribute('height', String(this.rowHeight));
-
-			// 创建 HTML 内容容器
-			const contentDiv = createDiv();
-			contentDiv.className = GanttClasses.elements.taskContentCell;
-			contentDiv.addClass('gc-u-flex', 'gc-u-items-center', 'gc-u-w-full');
-			const level = task.level ?? 0;
-			if (level > 0) contentDiv.addClass(GanttClasses.modifiers.childRow);
-			setCssProps(contentDiv, {
-				height: '100%',
-				fontSize: '12px',
-				color: 'var(--text-normal)',
-				gap: '8px',
-				// 单值简写：上右下左；左侧按层级递进（避免 padding 与 paddingLeft 的覆盖顺序依赖）
-				padding: `0 8px 0 ${8 + level * 16}px`,
-			});
-
-			// === 折叠箭头（所有行都占位，保证父子行内容左缘对齐） ===
-			// 父行多一个箭头 + 间距，若不占位，父行内容会比子行更靠右（层级看起来反而是父更深）。
-			const toggle = createSpan();
-			if (task.hasChildren) {
-				toggle.className = GanttClasses.elements.collapseToggle;
-				toggle.setText(task.collapsed ? '▸' : '▾');
-				toggle.setAttribute('aria-label', task.collapsed ? 'expand' : 'collapse');
-				toggle.addEventListener('click', (e) => {
-					e.stopPropagation();
-					if (task.tid) this.config.on_toggle_collapse?.(task.tid);
-				});
-			} else {
-				toggle.className = GanttClasses.elements.collapsePlaceholder;
-				toggle.setAttribute('aria-hidden', 'true');
-			}
-			contentDiv.appendChild(toggle);
-
-			// === 创建复选框 ===
-			const checkbox = this.createTaskCheckbox(task, isCompleted);
-			contentDiv.appendChild(checkbox);
-
-			// === 创建可点击的文本容器 ===
-			const textContainer = createDiv();
-			textContainer.className = 'gantt-task-list-item__text';
-			textContainer.addClass('gc-u-whitespace-nowrap', 'gc-u-pointer');
-			setCssProps(textContainer, { flex: '1' });
-
-			// 设置点击事件用于跳转（阻止链接点击触发）
-			textContainer.addEventListener('click', (e) => {
-				if ((e.target as HTMLElement).tagName !== 'A') {
-					e.stopPropagation(); // 阻止事件冒泡
-					this.handleTaskListItemClick(task);
-				}
-			});
-
-			// 使用用户设置 showGlobalFilterInTaskText 控制是否显示全局过滤词
-			const gf = (this.plugin?.settings?.globalTaskFilter || '').trim();
-			const displayText = (this.plugin?.settings?.showGlobalFilterInTaskText && gf)
-				? gf + ' ' + task.name
-				: task.name;
-			this.renderTaskDescriptionWithLinks(textContainer, displayText);
-			contentDiv.appendChild(textContainer);
-
-			// === 子任务进度徽标（3/5） ===
-			if (task.hasChildren && task.childProgress && task.childProgress.total > 0) {
-				const badge = createSpan();
-				badge.className = GanttClasses.elements.progressBadge;
-				badge.setText(`${task.childProgress.done}/${task.childProgress.total}`);
-				contentDiv.appendChild(badge);
-			}
-
-			contentForeignObj.appendChild(contentDiv);
-			rowGroup.appendChild(contentForeignObj);
-
-			svg.appendChild(rowGroup);
+		cell.createSpan({ cls: classes.taskNumberCell, text: String(index + 1) });
+		if (task.level) cell.addClass(GanttClasses.modifiers.childRow);
+		if (task.isAggregate) cell.addClass(GanttClasses.modifiers.parentRow);
+		if (task.completed) cell.addClass(GanttClasses.modifiers.doneRow);
+		const guides = task.treeLines ?? [];
+		guides.forEach((continues, depth) => {
+			const guide = cell.createSpan(classes.guide);
+			if (continues) guide.addClass(GanttClasses.modifiers.continues);
+			if (depth === guides.length - 1) guide.addClass(GanttClasses.modifiers.branch);
+			if (!depth && (task.level ?? 0) > 4) guide.setText('…');
+			guide.setAttribute('aria-hidden', 'true');
 		});
-	}
 
-	/**
-	 * 把已存在的行整组搬到新的行号位置。
-	 *
-	 * 行内子元素用的是绝对 y 坐标，所以搬一行要改 5 个属性；
-	 * 相比重建整行（图形 + 2 个 foreignObject + 内部 HTML + 事件）便宜一个量级。
-	 */
-	private positionRowGroup(group: SVGGElement, index: number): void {
-		const top = index * this.rowHeight;
-		const [numberFo, contentFo] = Array.from(group.children);
-		numberFo?.setAttribute('y', String(top));
-		contentFo?.setAttribute('y', String(top));
-	}
-
-	/** 复用行时刷新序号、描述与勾选态（插入/改名都会让它们过期） */
-	private refreshRowContent(group: SVGGElement, index: number, task: GanttChartTask): void {
-		const numberCell = group.querySelector(`.${GanttClasses.elements.taskNumberCell}`);
-		if (numberCell) numberCell.textContent = String(index + 1);
-
-		const textContainer = group.querySelector('.gantt-task-list-item__text');
-		if (textContainer instanceof HTMLElement) {
-			const gf = (this.plugin?.settings?.globalTaskFilter || '').trim();
-			const displayText = (this.plugin?.settings?.showGlobalFilterInTaskText && gf)
-				? gf + ' ' + task.name
-				: task.name;
-			textContainer.empty();
-			this.renderTaskDescriptionWithLinks(textContainer, displayText);
+		if (task.hasChildren) {
+			const toggle = cell.createEl('button', { cls: classes.collapseToggle });
+			toggle.type = 'button';
+			toggle.setAttribute('aria-expanded', String(!task.collapsed));
+			toggle.setAttribute('aria-label', task.collapsed ? i18n.t('gantt.expand', { name }) : i18n.t('gantt.collapse', { name }));
+			setIcon(toggle, task.collapsed ? 'chevron-right' : 'chevron-down');
+			toggle.addEventListener('click', event => {
+				event.stopPropagation();
+				toggle.focus({ preventScroll: true });
+				const tid = this.currentTask(id)?.tid;
+				if (tid) this.config.on_toggle_collapse?.(tid);
+			});
+		} else {
+			cell.createSpan(classes.collapsePlaceholder).setAttribute('aria-hidden', 'true');
 		}
 
-		const checkbox = group.querySelector('input[type="checkbox"]');
-		if (checkbox instanceof HTMLInputElement) {
-			checkbox.checked = task.completed || task.progress === 100;
+		const open = () => {
+			const latest = this.currentTask(id);
+			if (latest) this.handleTaskListItemClick(latest);
+		};
+		if (task.isVirtual) {
+			const preview = cell.createEl('button', { cls: classes.preview });
+			preview.type = 'button';
+			preview.setAttribute('aria-label', `${scheduleStatus(task)} · ${name}`);
+			setIcon(preview, 'repeat');
+			preview.addEventListener('click', open);
+		} else {
+			cell.createEl('label', { cls: classes.checkTarget }).appendChild(this.createTaskCheckbox(task));
+		}
+		const title = cell.createDiv(classes.taskTitle);
+		if (!task.noBarReason && !task.isVirtual) title.setAttribute('aria-label', i18n.t('gantt.locate') + ' · ' + name);
+		const filter = this.plugin.settings.showGlobalFilterInTaskText && this.plugin.settings.globalTaskFilter?.trim();
+		this.renderTaskDescriptionWithLinks(title, filter ? `${filter} ${name}` : name);
+		title.addEventListener('click', e => {
+			e.stopPropagation();
+			if ((e.target as Element).closest('a')) return;
+			const current = this.currentTask(id);
+			this.hidePopup();
+			if (current && !current.noBarReason && !current.isVirtual) this.locateTask(id);
+			else open();
+		});
+		cell.addEventListener('mouseenter', event => {
+			const latest = this.currentTask(id);
+			if (latest && !isTouchNow()) this.showPopup(latest, cell, { x: event.clientX, y: event.clientY });
+		});
+		cell.addEventListener('mouseleave', () => this.hidePopup());
+
+		const info = scheduleStatus(task);
+		const warning = task.hierarchyIssue || overruns(task).join(' ');
+		if (info || warning) {
+			const marker = cell.createSpan({ cls: classes.rowNotice, text: info || '!' });
+			marker.setAttribute('aria-label', [info, warning].filter(Boolean).join(' · '));
+		}
+		if (task.isAggregate) {
+			cell.createSpan({ cls: classes.progressBadge, text: fraction(task) });
+		}
+		if (this.config.on_row_menu && !task.isVirtual) {
+			const menu = cell.createEl('button', { cls: classes.rowMenu });
+			menu.type = 'button';
+			menu.setAttribute('aria-label', i18n.t('gantt.actions', { name }));
+			menu.setAttribute('aria-haspopup', 'menu');
+			if (task.isAggregate) {
+				menu.setAttribute('aria-description', progressDescription(task));
+			}
+			setIcon(menu, 'ellipsis');
+			const showMenu = (e: Event) => {
+				e.preventDefault();
+				e.stopPropagation();
+				this.hidePopup();
+				const latest = this.currentTask(id);
+				if (latest) this.config.on_row_menu?.(latest, menu, rowDetails(latest));
+			};
+			menu.addEventListener('click', showMenu);
+			cell.addEventListener('contextmenu', showMenu);
 		}
 	}
 
@@ -955,55 +925,65 @@ export class SvgGanttRenderer {
 	/**
 	 * 创建任务复选框
 	 */
-	private createTaskCheckbox(
-		ganttTask: GanttChartTask,
-		isCompleted: boolean,
-		/** 聚合父行只读：进度由子任务决定 */
-		readOnly = false
-	): HTMLInputElement {
+	private readonly pending = new Map<string, boolean>();
+
+	private currentTask(id: string): GanttChartTask | undefined {
+		const index = this.rowIndexById.get(id);
+		return index === undefined ? undefined : this.tasks[index];
+	}
+
+	private createTaskCheckbox({ id, name, completed }: GanttChartTask): HTMLInputElement {
 		const checkbox = createEl('input');
 		checkbox.type = 'checkbox';
-		checkbox.checked = isCompleted;
 		checkbox.className = GanttClasses.elements.taskCheckbox;
-		checkbox.addClass('gc-u-pointer');
-		setCssProps(checkbox, { flexShrink: '0', width: '16px', height: '16px', margin: '0', accentColor: 'var(--interactive-accent)' });
-
-		if (readOnly || ganttTask.isAggregate) {
-			checkbox.disabled = true;
-			checkbox.removeClass('gc-u-pointer');
-			checkbox.setAttribute('title', i18n.t('gantt.parentCheckboxHint'));
-			checkbox.addEventListener('click', (e) => e.stopPropagation());
-			return checkbox;
-		}
-
-		// 阻止点击事件冒泡到任务列表项
-		checkbox.addEventListener('click', (e) => {
-			e.stopPropagation();
+		checkbox.setAttribute('aria-label', name);
+		checkbox.checked = this.pending.get(id) ?? !!completed;
+		if (this.pending.has(id)) checkbox.setAttribute('aria-busy', 'true');
+		checkbox.addEventListener('click', event => {
+			event.stopPropagation();
+			if (this.pending.has(id)) event.preventDefault();
 		});
-
-		// 监听复选框变化
-		checkbox.addEventListener('change', (e) => {
-			e.stopPropagation();
-			const newCompletedState = (e.target as HTMLInputElement).checked;
-
-			// 通过 onProgressChange 回调更新任务
-			if (this.onProgressChange) {
-				Promise.resolve(this.onProgressChange(ganttTask, newCompletedState ? 100 : 0)).catch((error) => {
-					Logger.error('SvgGanttRenderer', 'Error updating task completion:', error);
-					// 恢复复选框状态
-					checkbox.checked = isCompleted;
-				});
-			}
+		checkbox.addEventListener('change', event => {
+			event.stopPropagation();
+			void this.toggleComplete(id, checkbox);
 		});
-
 		return checkbox;
+	}
+
+	private async toggleComplete(id: string, checkbox: HTMLInputElement): Promise<void> {
+		const task = this.currentTask(id);
+		if (!task || task.isVirtual || this.pending.has(id)) return;
+		const done = checkbox.checked;
+		this.pending.set(id, done);
+		checkbox.setAttribute('aria-busy', 'true');
+		let saved = false;
+		try {
+			if (this.config.on_toggle_complete) await this.config.on_toggle_complete(task, done);
+			else await this.onProgressChange?.(task, done ? 100 : 0);
+			saved = true;
+		} catch (error) {
+			Logger.error('SvgGanttRenderer', 'Error updating task completion:', error);
+		} finally {
+			this.pending.delete(id);
+			const latest = this.currentTask(id);
+			const input = this.rowElements.get(id)?.querySelector('input');
+			if (input && latest) {
+				input.removeAttribute('aria-busy');
+				input.checked = saved && latest === task ? done : !!latest.completed;
+				input.closest(`.${GanttClasses.elements.taskContentCell}`)?.classList.toggle(GanttClasses.modifiers.doneRow, input.checked);
+			}
+		}
 	}
 
 	/**
 	 * 处理任务列表项点击事件 - 跳转到文件
 	 */
 	private handleTaskListItemClick(task: GanttChartTask): void {
-		if (!task.filePath || !task.lineNumber || !this.app) return;
+		if (this.config.on_click) {
+			this.config.on_click(task);
+			return;
+		}
+		if (!task.filePath || task.lineNumber === undefined || !this.app) return;
 
 		// 使用 openFileInExistingLeaf 跳转到文件
 		void openFileInExistingLeaf(this.app, task.filePath, task.lineNumber);
@@ -1021,44 +1001,83 @@ export class SvgGanttRenderer {
 		renderHeader({
 			svg, minDate, totalUnits, granularity,
 			columnWidth: this.columnWidth,
-			headerHeight: this.headerHeight,
+			headerHeight: this.headerHeight, window: this.columns,
 			padding: this.padding,
 		});
 	}
 
-	/**
-	 * 渲染甘特图主体（网格线 + 任务条）
-	 */
-	private renderGanttChart(
-		svg: SVGSVGElement | null,
-		minDate: Date,
-		totalUnits: number,
-		fullHeight: number,
-		granularity: TimeGranularity
-	): void {
-		if (!svg) return;
-
-		const ns = 'http://www.w3.org/2000/svg';
-		// 移除左侧 padding，只保留右侧 padding
-		const width = totalUnits * this.columnWidth + this.padding;
-		const height = fullHeight - this.headerHeight;
-
-		// 行悬停高亮带（网格底纹由 CSS 画，不再逐行建元素）
-		this.rowHighlight.gantt = this.createRowHighlightBand(svg, width);
-
-		// 绘制网格线（垂直时间线；行底纹与行分隔线由 CSS 承担）
-		this.renderGrid(ns, svg, minDate, totalUnits, width, height, granularity);
-
-		// 绘制今天线
-		renderTodayLine(ns, svg, minDate, totalUnits, height, granularity, this.columnWidth);
-
-		// 绘制任务条
-		this.renderTaskBars(ns, svg, minDate, totalUnits, granularity);
+	private indexRows(): void {
+		this.rowIndexById = new Map();
+		for (let i = 0; i < this.tasks.length; i++) this.rowIndexById.set(this.tasks[i].id, i);
 	}
 
-	/**
-	 * 获取指定单元的日期 - 辅助方法
-	 */
+	private makeLayer(svg: SVGSVGElement): SVGGElement {
+		const group = svg.ownerDocument.createElementNS(svg.namespaceURI, 'g') as SVGGElement;
+		svg.appendChild(group);
+		return group;
+	}
+
+	private resizeScene(range: {minDate: Date; totalUnits: number}, heightChanged: boolean, datesChanged: boolean): void {
+		const old = this.minDate;
+		const chart = this.ganttContainer;
+		if (!chart || !old || !this.ganttSvg || !this.taskListSvg || !this.headerSvg) return;
+		// 日期原点改变时保留用户正在看的日历日期。
+		const left = chart.scrollLeft + calendarDaysBetween(range.minDate, old) * this.columnWidth;
+		this.minDate = range.minDate;
+		this.totalUnits = range.totalUnits;
+		const width = this.totalUnits * this.columnWidth + 2 * this.padding;
+		const height = Math.max(1, this.tasks.length * this.rowHeight);
+		this.sizeSvg(this.ganttSvg, width, height);
+		if (heightChanged) this.sizeSvg(this.taskListSvg, Number(this.taskListSvg.getAttribute('width')), height);
+		if (datesChanged) {
+			this.sizeSvg(this.headerSvg, width, this.headerHeight);
+			chart.scrollLeft = Math.max(0, left);
+			if (this.headerContainer) this.headerContainer.scrollLeft = chart.scrollLeft;
+		}
+		if (heightChanged || datesChanged) this.columns = undefined;
+	}
+
+	private scheduleViewport(): void {
+		if (this.viewportFrame !== undefined) return;
+		const win = this.container.ownerDocument.defaultView;
+		if (!win?.requestAnimationFrame) return this.syncViewport();
+		this.viewportFrame = win.requestAnimationFrame(() => {
+			this.viewportFrame = undefined;
+			this.syncViewport();
+		});
+	}
+
+	private syncViewport(force = false, datesChanged = false): void {
+		const chart = this.ganttContainer;
+		if (!chart || !this.minDate || !this.barLayer || !this.rowLayer || !this.columnLayer || !this.headerSvg) return;
+		const cols = visibleRange(chart.scrollLeft, chart.clientWidth || 1200, this.columnWidth, this.totalUnits);
+		if (!sameRange(this.columns, cols)) {
+			this.columns = cols;
+			this.headerSvg.replaceChildren();
+			this.columnLayer.replaceChildren();
+			this.renderHeader(this.headerSvg, this.minDate, this.totalUnits, this.granularity);
+			const height = Math.max(1, this.tasks.length * this.rowHeight);
+			const ns = 'http://www.w3.org/2000/svg';
+			this.renderGrid(ns, this.columnLayer, this.minDate, this.totalUnits, this.totalUnits * this.columnWidth, height, this.granularity);
+			renderTodayLine(ns, this.columnLayer, this.minDate, this.totalUnits, height, this.granularity, this.columnWidth);
+		}
+		const rows = visibleRange(chart.scrollTop, chart.clientHeight || 600, this.rowHeight, this.tasks.length);
+		if (!force && sameRange(this.rows, rows)) return;
+		if (this.rows && !sameRange(this.rows, rows)) this.hidePopup();
+		this.rows = rows;
+		const next = new Map<string, GanttChartTask>();
+		for (let i = rows.first; i < rows.end; i++) next.set(this.tasks[i].id, this.tasks[i]);
+		// 保留键盘焦点和拖拽中的行，避免 DOM 离窗中断操作。
+		for (const id of [this.captureFocus()?.id, this.taskDragState.isDragging ? this.taskDragState.task?.id : undefined]) {
+			const task = id && this.currentTask(id);
+			if (task && !next.has(task.id)) next.set(task.id, task);
+		}
+		const previous = this.mountedTasks;
+		this.mountedTasks = next;
+		this.renderTaskList(this.rowLayer, previous);
+		this.renderTaskBars(this.barLayer, datesChanged ? new Map<string, GanttChartTask>() : previous);
+	}
+
 	private getDateForUnit(minDate: Date, unitIndex: number, granularity: TimeGranularity): Date {
 		return getUnit(minDate, unitIndex, granularity);
 	}
@@ -1103,7 +1122,7 @@ export class SvgGanttRenderer {
 	 */
 	private renderGrid(
 		ns: string,
-		svg: SVGSVGElement | null,
+		svg: SVGGElement,
 		minDate: Date,
 		totalUnits: number,
 		width: number,
@@ -1112,240 +1131,67 @@ export class SvgGanttRenderer {
 	): void {
 		renderGrid(
 			ns,
-			{ svg, minDate, totalUnits, granularity, columnWidth: this.columnWidth, rowHeight: this.rowHeight,
-			  tasksLength: this.tasks.length, width, height, padding: this.padding },
+			{ svg, minDate, totalUnits, granularity, columnWidth: this.columnWidth,
+			  tasksLength: this.tasks.length, window: this.columns, width, height, padding: this.padding },
 		);
 	}
 
 	/**
 	 * 渲染任务条 - 支持颗粒度（保持原始精度）
 	 */
-	private renderTaskBars(
-		ns: string,
-		svg: SVGSVGElement | null,
-		minDate: Date,
-		totalUnits: number,
-		granularity: TimeGranularity
-	): void {
-		if (!svg) return;
-
-		const tasksGroup = activeDocument.createElementNS(ns, 'g');
-		addSvgClass(tasksGroup, GanttClasses.elements.tasks);
-		// 同上：按 ID 复用旧任务条
-		const reuse = new Map(this.barElements);
-		this.barElements.clear();
-
-		this.tasks.forEach((task, index) => {
-			// 同 ID 复用旧条：只按新行号与新日期改坐标，不重建子元素与事件。
-			// 必须放在计算几何之前，否则会为每个复用任务白造一个 group。
-			const reusedBar = reuse.get(task.id);
-			if (reusedBar) {
-				reuse.delete(task.id);
-				this.barElements.set(task.id, reusedBar);
-				tasksGroup.appendChild(reusedBar);
-				this.updateTaskBarElement(reusedBar, task);
-				return;
+	private renderTaskBars(svg: SVGGElement, previous: Map<string, GanttChartTask>): void {
+		const ns = 'http://www.w3.org/2000/svg';
+		const reuse = this.barElements;
+		this.barElements = new Map();
+		for (const task of this.mountedTasks.values()) {
+			if (task.noBarReason || !task.start || !task.end) continue;
+			const { id } = task;
+			let group = reuse.get(id);
+			if (!group) {
+				group = this.container.ownerDocument.createElementNS(ns, 'g');
+				group.setAttribute('data-task-bar', id);
+				group.addEventListener('click', e => {
+					e.stopPropagation();
+					const latest = this.currentTask(id);
+					if (latest && !this.taskDragState.justFinishedDragging) this.handleTaskClick(latest);
+				});
+				group.addEventListener('mouseenter', e => {
+					const latest = this.currentTask(id);
+					if (latest && !isTouchNow()) this.showPopup(latest, e.currentTarget as Element, { x: e.clientX, y: e.clientY });
+				});
+				group.addEventListener('mouseleave', () => this.hidePopup());
 			}
-
-			const taskStart = SvgGanttRenderer.parseLocalDate(task.start);
-			const taskEnd = SvgGanttRenderer.parseLocalDate(task.end);
-
-			// 使用网格单元索引定位（依赖于网格）
-			const startUnitIndex = this.findStartGridUnitIndex(taskStart, minDate);
-			const endUnitIndex = this.findEndGridUnitIndex(taskEnd, minDate);
-
-			// 计算位置（与网格垂直线使用相同的计算方式）
-			const x = this.getGridUnitX(startUnitIndex);
-			const y = index * this.rowHeight + (this.rowHeight - 24) / 2;
-			const duration = endUnitIndex - startUnitIndex;
-			const barWidth = Math.max(duration * this.columnWidth, 20);  // 不减 8，确保右端对齐网格线
-
-			// 任务条组
-			const barGroup = activeDocument.createElementNS(ns, 'g');
-			addSvgClass(barGroup, GanttClasses.elements.barGroup);
-			if (task.isAggregate) addSvgClass(barGroup, GanttClasses.modifiers.aggregateBar);
-			barGroup.setAttribute('data-task-bar', task.id);
-			this.barElements.set(task.id, barGroup as SVGGElement);
-
-			// Lead-in segment (creation → start): muted, non-interactive context bar.
-			// Only drawn when it has positive width (created strictly before start).
-			let leadBar: SVGRectElement | null = null;
-			if (task.leadStart) {
-				const leadStartDate = SvgGanttRenderer.parseLocalDate(task.leadStart);
-				const leadStartUnitIndex = this.findStartGridUnitIndex(leadStartDate, minDate);
-				const leadX = this.getGridUnitX(leadStartUnitIndex);
-				const leadWidth = Math.max(x - leadX, 0);
-				if (leadWidth > 0) {
-					leadBar = activeDocument.createElementNS(ns, 'rect') as SVGRectElement;
-					leadBar.setAttribute('x', String(leadX));
-					leadBar.setAttribute('y', String(y));
-					leadBar.setAttribute('width', String(leadWidth));
-					leadBar.setAttribute('height', '24');
-					leadBar.setAttribute('rx', '4');
-					leadBar.classList.add(GanttClasses.elements.leadBar);
+			this.barElements.set(id, group);
+			const old = previous.get(id);
+			if (!old || this.isTaskDifferent(old, task)) {
+				this.updateTaskBarElement(group, task);
+			} else {
+				const center = this.rowIndexById.get(id)! * this.rowHeight + this.rowHeight / 2;
+				const dy = center - Number(group.dataset.center);
+				if (dy) {
+					for (const shape of Array.from(group.children)) {
+						shape.setAttribute('y', String(Number(shape.getAttribute('y')) + dy));
+					}
+					group.dataset.center = String(center);
 				}
 			}
+		}
+		reconcileGroups(svg, reuse, this.barElements);
+	}
 
-			// 任务条背景
-			const bar = activeDocument.createElementNS(ns, 'rect');
-			bar.setAttribute('x', String(x));
-			bar.setAttribute('y', String(y));
-			bar.setAttribute('width', String(Math.max(barWidth, 20)));
-			bar.setAttribute('height', '24');
-			bar.setAttribute('rx', '4');
-
-			// 根据状态设置颜色
-			let fillColor = 'var(--interactive-accent)';
-			if (task.progress === 100) {
-				fillColor = 'var(--gc-task-completed, #52c41a)';
-			} else if (task.custom_class) {
-				// 解析自定义类名获取颜色
-				if (task.custom_class.includes('priority-highest')) {
-					fillColor = 'var(--priority-highest-color, #ef4444)';
-				} else if (task.custom_class.includes('priority-high')) {
-					fillColor = 'var(--priority-high-color, #f97316)';
-				} else if (task.custom_class.includes('priority-medium')) {
-					fillColor = 'var(--priority-medium-color, #eab308)';
-				} else if (task.custom_class.includes('priority-low')) {
-					fillColor = 'var(--priority-low-color, #22c55e)';
-				}
-			}
-
-			bar.setAttribute('fill', fillColor);
-			// 底条用浅色，已完成的占比用实色覆盖（原来的写法进度矩形被主条盖住，永远看不见）
-			bar.setAttribute('opacity', '0.35');
-			bar.setAttribute('cursor', 'pointer');
-			bar.classList.add('task-bar');
-
-			// 进度填充：0 < progress <= 100 都画；父任务的聚合进度也走这里
-			let progressElement: SVGRectElement | null = null;
-			if (task.progress > 0) {
-				const progressWidth = Math.max((barWidth * task.progress) / 100, 0);
-				const elem = activeDocument.createElementNS(ns, 'rect') as SVGRectElement;
-				elem.setAttribute('x', String(x));
-				elem.setAttribute('y', String(y));
-				elem.setAttribute('width', String(progressWidth));
-				elem.setAttribute('height', '24');
-				elem.setAttribute('rx', '4');
-				elem.setAttribute('fill', fillColor);
-				elem.setAttribute('opacity', '0.95');
-				elem.setAttribute('pointer-events', 'none');
-				progressElement = elem;
-				elem.classList.add('task-progress', GanttClasses.elements.barProgress);
-			}
-
-			// 条尾时刻标注：任一端点带时刻的任务（与时间画布 timeLabel 同语义）
-			let timeBadge: SVGTextElement | null = null;
-			if (task.timeLabel) {
-				timeBadge = activeDocument.createElementNS(ns, 'text') as SVGTextElement;
-				timeBadge.setAttribute('x', String(x + barWidth + 6));
-				timeBadge.setAttribute('y', String(y + 16));
-				timeBadge.setAttribute('font-size', '9');
-				timeBadge.setAttribute('fill', 'var(--text-muted)');
-				timeBadge.setAttribute('pointer-events', 'none');
-				timeBadge.classList.add(GanttClasses.elements.barTime);
-				timeBadge.textContent = task.timeLabel;
-			}
-
-			// === 添加拖动手柄 ===
-			// 聚合父行只读：拖动父行改日期会与子任务的时间聚合矛盾
-			const HANDLE_HIT_AREA = 12;
-			const HANDLE_VISUAL_SIZE = 4;
-
-			let leftHandle: SVGRectElement | null = null;
-			let leftVisual: SVGRectElement | null = null;
-			let rightHandle: SVGRectElement | null = null;
-			let rightVisual: SVGRectElement | null = null;
-
-			if (!task.isAggregate) {
-				// 左侧手柄 - 修改开始时间
-				leftHandle = activeDocument.createElementNS(ns, 'rect') as SVGRectElement;
-				leftHandle.setAttribute('x', String(x));
-				leftHandle.setAttribute('y', String(y));
-				leftHandle.setAttribute('width', String(HANDLE_HIT_AREA));
-				leftHandle.setAttribute('height', '24');
-				leftHandle.setAttribute('fill', 'transparent');
-				setCssProps(leftHandle as unknown as HTMLElement, { cursor: 'w-resize' });
-				leftHandle.classList.add(GanttClasses.elements.handleLeft);
-
-				// 左侧视觉提示
-				leftVisual = activeDocument.createElementNS(ns, 'rect') as SVGRectElement;
-				leftVisual.setAttribute('x', String(x + 2));
-				leftVisual.setAttribute('y', String(y + 8));
-				leftVisual.setAttribute('width', String(HANDLE_VISUAL_SIZE));
-				leftVisual.setAttribute('height', '8');
-				leftVisual.setAttribute('rx', '1');
-				leftVisual.setAttribute('fill', 'white');
-				leftVisual.setAttribute('opacity', '0.5');
-				setCssProps(leftVisual as unknown as HTMLElement, { pointerEvents: 'none' });
-
-				// 右侧手柄 - 修改结束时间
-				const rightHandleX = x + Math.max(barWidth, 20) - HANDLE_HIT_AREA;
-				rightHandle = activeDocument.createElementNS(ns, 'rect') as SVGRectElement;
-				rightHandle.setAttribute('x', String(rightHandleX));
-				rightHandle.setAttribute('y', String(y));
-				rightHandle.setAttribute('width', String(HANDLE_HIT_AREA));
-				rightHandle.setAttribute('height', '24');
-				rightHandle.setAttribute('fill', 'transparent');
-				setCssProps(rightHandle as unknown as HTMLElement, { cursor: 'e-resize' });
-				rightHandle.classList.add(GanttClasses.elements.handleRight);
-
-				// 右侧视觉提示
-				rightVisual = activeDocument.createElementNS(ns, 'rect') as SVGRectElement;
-				rightVisual.setAttribute('x', String(rightHandleX + HANDLE_HIT_AREA - 2 - HANDLE_VISUAL_SIZE));
-				rightVisual.setAttribute('y', String(y + 8));
-				rightVisual.setAttribute('width', String(HANDLE_VISUAL_SIZE));
-				rightVisual.setAttribute('height', '8');
-				rightVisual.setAttribute('rx', '1');
-				rightVisual.setAttribute('fill', 'white');
-				rightVisual.setAttribute('opacity', '0.5');
-				setCssProps(rightVisual as unknown as HTMLElement, { pointerEvents: 'none' });
-
-				// 设置拖动事件
-				this.setupTaskBarDragging(barGroup as SVGGElement, bar as SVGRectElement, leftHandle, rightHandle, task, minDate);
-			}
-
-			// 添加点击和悬停事件（如果刚结束拖动，不执行点击）
-			bar.addEventListener('click', (e) => {
-				if (this.taskDragState.justFinishedDragging) return;
-				e.stopPropagation(); // 阻止事件冒泡
-				this.handleTaskClick(task);
-			});
-			bar.addEventListener('mouseenter', (event) => {
-				if (isTouchNow()) return;
-				bar.setAttribute('opacity', '0.6');
-				const mouseEvent = event as MouseEvent;
-				this.showPopup(task, bar, { x: mouseEvent.clientX, y: mouseEvent.clientY });
-			});
-			bar.addEventListener('mouseleave', () => {
-				bar.setAttribute('opacity', '0.35');
-				this.hidePopup();
-			});
-
-			// leadBar 悬停事件（黑色引导区域 tooltip）
-			if (leadBar) {
-				const leadBarEl = leadBar;
-				leadBarEl.addEventListener('mouseenter', (event: MouseEvent) => {
-					if (isTouchNow()) return;
-					this.showPopup(task, leadBarEl, { x: event.clientX, y: event.clientY });
-				});
-				leadBarEl.addEventListener('mouseleave', () => {
-					this.hidePopup();
-				});
-				barGroup.appendChild(leadBarEl);
-			}
-			barGroup.appendChild(bar);       // 主任务条（浅色底）
-			if (progressElement) {
-				barGroup.appendChild(progressElement);  // 进度填充（必须后置，否则被主条盖住）
-			}
-			if (leftHandle) barGroup.appendChild(leftHandle);   // 左侧手柄
-			if (leftVisual) barGroup.appendChild(leftVisual);   // 左侧视觉
-			if (rightHandle) barGroup.appendChild(rightHandle);  // 右侧手柄
-			if (rightVisual) barGroup.appendChild(rightVisual);  // 右侧视觉
-			tasksGroup.appendChild(barGroup);
-		});
-
-		svg.appendChild(tasksGroup);
+	private updateTaskBarElement(group: SVGGElement, task: GanttChartTask): void {
+		const min = this.minDate;
+		if (!min) return;
+		const left = this.findStartGridUnitIndex(parseLocalDate(task.start), min);
+		const right = this.findEndGridUnitIndex(parseLocalDate(task.end), min);
+		const x = this.getGridUnitX(left);
+		const width = Math.max((right - left) * this.columnWidth, 20);
+		const center = this.rowIndexById.get(task.id)! * this.rowHeight + this.rowHeight / 2;
+		const leadX = task.leadStart ? this.getGridUnitX(this.findStartGridUnitIndex(parseLocalDate(task.leadStart), min)) : x;
+		group.dataset.center = String(center);
+		group.style.removeProperty('touch-action');
+		const drag = drawBar(group, task, x, center, width, leadX);
+		if (drag) this.dragController?.setupTaskBarDragging(group, task.id, { ...drag, minDate: min });
 	}
 
 	/**
@@ -1354,6 +1200,8 @@ export class SvgGanttRenderer {
 	private handleTaskClick(task: GanttChartTask): void {
 		if (this.config.on_click) {
 			this.config.on_click(task);
+		} else {
+			this.handleTaskListItemClick(task);
 		}
 	}
 
@@ -1366,13 +1214,8 @@ export class SvgGanttRenderer {
 	private showPopup(task: GanttChartTask, targetElement: Element, mousePosition?: MousePosition): void {
 		if (!this.plugin || !task.filePath) return;
 
-		// 从 this.tasks 中获取最新的任务对象（避免使用闭包中的旧对象）
-		// 因为 updateTasks 只更新视觉属性，不更新事件监听器引用的任务对象
-		const latestTask = this.tasks.find(t => t.id === task.id);
-		if (!latestTask) return;
-
 		const tooltipManager = TooltipManager.getInstance(this.plugin);
-		tooltipManager.show(latestTask as unknown as GCTask, targetElement as HTMLElement, mousePosition);
+		tooltipManager.show(task.sourceTask ?? task as unknown as GCTask, targetElement as HTMLElement, mousePosition);
 	}
 
 	/**
@@ -1409,337 +1252,13 @@ export class SvgGanttRenderer {
 	};
 
 	/**
-	 * 设置任务条拖动事件
-	 */
-	private setupTaskBarDragging(
-		barGroup: SVGGElement,
-		bar: SVGRectElement,
-		leftHandle: SVGRectElement,
-		rightHandle: SVGRectElement,
-		task: GanttChartTask,
-		minDate: Date
-	): void {
-		this.dragController?.setupTaskBarDragging(barGroup, bar, leftHandle, rightHandle, task, minDate);
-	}
-
-	/**
-	 * 日期加减天数
-	 */
-	private addDays(date: Date, days: number): Date {
-		return this.dragController?.addDays(date, days) ?? new Date(date);
-	}
-
-	/**
-	 * 增量更新任务列表区域
-	 */
-	private updateTaskListIncremental(
-		added: GanttChartTask[],
-		removed: GanttChartTask[],
-		modified: GanttChartTask[],
-		allTasks: GanttChartTask[]
-	): void {
-		const svg = this.taskListSvg;
-		if (!svg) return;
-
-		// 1. 移除删除的任务
-		removed.forEach(task => {
-			const row = this.rowElements.get(task.id);
-			if (row) row.remove();
-			this.rowElements.delete(task.id);
-		});
-
-		// 2. 只更新被修改的任务（序号与勾选态在增删场景下由下方整表重渲染负责）
-		modified.forEach(task => {
-			const row = this.rowElements.get(task.id);
-			if (row) {
-				// 更新复选框状态
-				const checkbox = row.querySelector('input[type="checkbox"]') as HTMLInputElement;
-				if (checkbox) {
-					const isCompleted = task.completed || task.progress === 100;
-					checkbox.checked = isCompleted;
-				}
-				// 任务名变更时重渲染文本（此前改名后列表显示旧标题直到全量重绘）
-				const textContainer = row.querySelector('.gantt-task-list-item__text');
-				if (textContainer instanceof HTMLElement) {
-					const gf = (this.plugin?.settings?.globalTaskFilter || '').trim();
-					const displayText = (this.plugin?.settings?.showGlobalFilterInTaskText && gf)
-						? gf + ' ' + task.name
-						: task.name;
-					textContainer.empty();
-					this.renderTaskDescriptionWithLinks(textContainer, displayText);
-				}
-			}
-		});
-
-		// 3. 简化处理：如果任务数量变化，重新渲染整个列表
-		if (added.length > 0 || removed.length > 0) {
-			// 重新渲染任务列表
-			while (svg.firstChild) {
-				svg.removeChild(svg.firstChild);
-			}
-			this.renderTaskList(svg);
-			// Keep SVG height in sync with the new row count (old height would clip).
-			const listHeight = this.headerHeight + this.tasks.length * this.rowHeight;
-			svg.setAttribute('height', String(listHeight));
-			if (this.ganttSvg) {
-				this.ganttSvg.setAttribute('height', String(listHeight));
-			}
-		}
-	}
-
-	/**
-	 * 增量更新甘特图区域
-	 */
-	private updateGanttAreaIncremental(
-		added: GanttChartTask[],
-		removed: GanttChartTask[],
-		modified: GanttChartTask[],
-		allTasks: GanttChartTask[]
-	): void {
-		if (!this.ganttSvg) return;
-
-		const tasksGroup = this.ganttSvg.querySelector(`.${GanttClasses.elements.tasks}`) as SVGGElement;
-		if (!tasksGroup) return;
-
-		// 1. 移除删除的任务条
-		removed.forEach(task => {
-			const barGroup = this.barElements.get(task.id);
-			if (barGroup) barGroup.remove();
-			this.barElements.delete(task.id);
-		});
-
-		// 2. 更新现有任务条
-		modified.forEach(task => {
-			const barGroup = this.barElements.get(task.id);
-			if (barGroup) {
-				this.updateTaskBarElement(barGroup, task);
-			}
-		});
-
-		// 3. 添加新任务条（简化处理：重新渲染整个甘特图区域）
-		if (added.length > 0 && this.ganttSvg) {
-			// Preserve scroll across the redraw
-			const savedScrollLeft = this.ganttContainer?.scrollLeft ?? 0;
-			const savedScrollTop = this.ganttContainer?.scrollTop ?? 0;
-
-			// Clear stale layers first: renderGanttChart / renderHeader only append
-			while (this.ganttSvg.firstChild) {
-				this.ganttSvg.removeChild(this.ganttSvg.firstChild);
-			}
-
-			const { minDate, totalUnits, granularity } = this.calculateDateRange();
-			this.minDate = minDate;
-			this.totalUnits = totalUnits;
-			const ganttWidth = totalUnits * this.columnWidth + this.padding * 2;
-			const ganttHeight = this.headerHeight + this.tasks.length * this.rowHeight;
-
-			this.ganttSvg.setAttribute('width', String(ganttWidth));
-			this.ganttSvg.setAttribute('height', String(ganttHeight));
-
-			// Header must be redrawn as well: an extended date range with stale
-			// labels would desync from the grid drawn below it.
-			if (this.headerSvg) {
-				while (this.headerSvg.firstChild) {
-					this.headerSvg.removeChild(this.headerSvg.firstChild);
-				}
-				this.headerSvg.setAttribute('width', String(ganttWidth));
-				this.renderHeader(this.headerSvg, minDate, totalUnits, granularity);
-			}
-
-			this.renderGanttChart(this.ganttSvg, minDate, totalUnits, ganttHeight, granularity);
-
-			if (this.ganttContainer) {
-				this.ganttContainer.scrollLeft = savedScrollLeft;
-				this.ganttContainer.scrollTop = savedScrollTop;
-			}
-		}
-	}
-
-	/**
-	 * 更新单个任务条元素 - 支持颗粒度
-	 */
-	private updateTaskBarElement(barGroup: SVGGElement, task: GanttChartTask): void {
-		// Reuse the currently rendered range: bars must stay aligned with the
-		// visible grid, and this avoids an O(n) range scan per modified task.
-		if (!this.minDate) return;
-		const minDate = this.minDate;
-		const startDate = SvgGanttRenderer.parseLocalDate(task.start);
-		const endDate = SvgGanttRenderer.parseLocalDate(task.end);
-		const rowIndex = this.rowIndexById.get(task.id) ?? 0;
-		const HANDLE_HIT_AREA = 12;
-		const HANDLE_VISUAL_SIZE = 4;
-
-		// 使用网格单元索引定位（依赖于网格）
-		const startUnitIndex = this.findStartGridUnitIndex(startDate, minDate);
-		const endUnitIndex = this.findEndGridUnitIndex(endDate, minDate);
-
-		// 计算位置（与网格垂直线使用相同的计算方式）
-		const x = this.getGridUnitX(startUnitIndex);
-		const y = rowIndex * this.rowHeight + (this.rowHeight - 24) / 2;
-		const duration = endUnitIndex - startUnitIndex;
-		const barWidth = Math.max(duration * this.columnWidth, 20);  // 不减 8，确保右端对齐网格线
-
-		// 更新任务条位置和宽度
-		const bar = barGroup.querySelector('.task-bar') as SVGRectElement;
-		if (bar) {
-			bar.setAttribute('x', String(x));
-			bar.setAttribute('width', String(barWidth));
-			bar.setAttribute('y', String(y));
-
-			// 更新颜色（根据完成状态）
-			const isCompleted = task.completed || task.progress === 100;
-			if (isCompleted) {
-				bar.setAttribute('fill', 'var(--checkbox-done)'); // 完成状态颜色
-			} else {
-				// 根据优先级设置颜色
-				const priorityClass = task.custom_class?.split(' ').find(c => c.startsWith('priority-'));
-				if (priorityClass === 'priority-high') {
-					bar.setAttribute('fill', 'var(--tag-fill-hot)');
-				} else if (priorityClass === 'priority-medium') {
-					bar.setAttribute('fill', 'var(--tag-fill-warm)');
-				} else if (priorityClass === 'priority-low') {
-					bar.setAttribute('fill', 'var(--tag-fill-cool)');
-				} else {
-					bar.setAttribute('fill', 'var(--interactive-accent)');
-				}
-			}
-		}
-
-		// 更新进度填充：0 → 移除；由 0 变正 → 补建（增量路径原本只改已存在的矩形）
-		const progressRect = barGroup.querySelector<SVGRectElement>('.task-progress');
-		if (task.progress > 0) {
-			const progressWidth = Math.max((barWidth * task.progress) / 100, 0);
-			if (progressRect) {
-				progressRect.setAttribute('x', String(x));
-				progressRect.setAttribute('y', String(y));
-				progressRect.setAttribute('width', String(progressWidth));
-			} else if (bar) {
-				const created = activeDocument.createElementNS('http://www.w3.org/2000/svg', 'rect');
-				created.setAttribute('x', String(x));
-				created.setAttribute('y', String(y));
-				created.setAttribute('width', String(progressWidth));
-				created.setAttribute('height', '24');
-				created.setAttribute('rx', '4');
-				created.setAttribute('fill', bar.getAttribute('fill') ?? 'var(--interactive-accent)');
-				created.setAttribute('opacity', '0.95');
-				created.setAttribute('pointer-events', 'none');
-				created.classList.add('task-progress', GanttClasses.elements.barProgress);
-				barGroup.appendChild(created);
-			}
-		} else if (progressRect) {
-			progressRect.remove();
-		}
-
-		// Update lead-in segment (creation → start) geometry.
-		// The bar may need to appear or disappear after a drag (e.g. start
-		// dragged before/after creation), so create/remove it as needed —
-		// not just reposition an existing one.
-		this.applyLeadBar(barGroup, this.resolveLeadStart(task, startDate), x, y);
-
-		// === 更新手柄和小白点位置 ===
-		// 左侧手柄
-		const leftHandle = barGroup.querySelector('.gc-gantt-view__handle-left') as SVGRectElement;
-		if (leftHandle) {
-			leftHandle.setAttribute('x', String(x));
-			leftHandle.setAttribute('y', String(y));
-		}
-
-		// 左侧小白点（使用 style 选择器，因为创建时设置了 pointerEvents）
-		const leftVisual = Array.from(barGroup.querySelectorAll('rect')).find(
-			r => r.style?.pointerEvents === 'none' &&
-				parseFloat(r.getAttribute('x') || '0') < x + barWidth / 2  // 左侧的小白点
-		);
-		if (leftVisual) {
-			leftVisual.setAttribute('x', String(x + 2));
-			leftVisual.setAttribute('y', String(y + 8));
-		}
-
-		// 右侧手柄
-		const rightHandleX = x + barWidth - HANDLE_HIT_AREA;
-		const rightHandle = barGroup.querySelector('.gc-gantt-view__handle-right') as SVGRectElement;
-		if (rightHandle) {
-			rightHandle.setAttribute('x', String(rightHandleX));
-			rightHandle.setAttribute('y', String(y));
-		}
-
-		// 右侧小白点（使用 style 选择器，因为创建时设置了 pointerEvents）
-		const rightVisual = Array.from(barGroup.querySelectorAll('rect')).find(
-			r => r.style?.pointerEvents === 'none' &&
-				parseFloat(r.getAttribute('x') || '0') >= x + barWidth / 2  // 右侧的小白点
-		);
-		if (rightVisual) {
-			rightVisual.setAttribute('x', String(rightHandleX + HANDLE_HIT_AREA - 2 - HANDLE_VISUAL_SIZE));
-			rightVisual.setAttribute('y', String(y + 8));
-		}
-	}
-
-	/**
-	 * Resolve the lead-in segment start for a task at its CURRENT bar start.
-	 * `task.leadStart` is fixed at parse time (undefined when created == start),
-	 * so derive it live from createdDate: the segment exists whenever creation
-	 * strictly precedes the bar start — including mid-drag while the user is
-	 * still pulling the left handle.
-	 */
-	private resolveLeadStart(task: GanttChartTask, barStartDate: Date): string | undefined {
-		if (task.leadStart) return task.leadStart;
-		const created = task.createdDate;
-		if (created && !isNaN(created.getTime()) && created.getTime() < barStartDate.getTime()) {
-			return formatDate(created, 'yyyy-MM-dd');
-		}
-		return undefined;
-	}
-
-	/**
-	 * Create / remove / reposition the lead-in segment (creation → start)
-	 * inside a task bar group. Used by live-drag visuals and incremental
-	 * updates so a drag that makes the segment appear, disappear or resize
-	 * is reflected without a full re-render.
-	 */
-	private applyLeadBar(barGroup: SVGGElement, leadStart: string | undefined, barX: number, y: number): void {
-		if (!this.minDate) return;
-		const leadBar = barGroup.querySelector('.gc-gantt-view__lead-bar');
-
-		if (!leadStart) {
-			leadBar?.remove();
-			return;
-		}
-
-		const leadStartDate = SvgGanttRenderer.parseLocalDate(leadStart);
-		const leadStartUnitIndex = this.findStartGridUnitIndex(leadStartDate, this.minDate);
-		const leadX = this.getGridUnitX(leadStartUnitIndex);
-		const leadWidth = Math.max(barX - leadX, 0);
-		if (leadWidth <= 0) {
-			leadBar?.remove();
-			return;
-		}
-
-		let target = leadBar;
-		if (!target) {
-			target = createSvg('rect');
-			target.setAttribute('height', '24');
-			target.setAttribute('rx', '4');
-			target.classList.add(GanttClasses.elements.leadBar);
-			// 引导条必须位于主条/进度条之下（DOM 顺序即层级）
-			if (barGroup.firstChild) {
-				barGroup.insertBefore(target, barGroup.firstChild);
-			} else {
-				barGroup.appendChild(target);
-			}
-		}
-		target.setAttribute('x', String(leadX));
-		target.setAttribute('y', String(y));
-		target.setAttribute('width', String(leadWidth));
-	}
-
-	/**
 	 * 滚动到今天 - 支持颗粒度
 	 */
 	scrollToToday(): void {
 		if (!this.ganttContainer || !this.minDate) return;
 
 		const today = getTodayInTimezone();
-		const config = GRANULARITY_CONFIGS[this.granularity];
-		const unitsDiff = (today.getTime() - this.minDate.getTime()) / config.milliseconds;
+		const unitsDiff = calendarDaysBetween(this.minDate, today);
 
 		if (unitsDiff >= 0 && unitsDiff <= this.totalUnits) {
 			// 计算今天的 x 坐标
@@ -1802,6 +1321,11 @@ export class SvgGanttRenderer {
 	 * 销毁渲染器
 	 */
 	destroy(): void {
+		if (this.viewportFrame !== undefined) this.container.ownerDocument.defaultView?.cancelAnimationFrame(this.viewportFrame);
+		this.viewportFrame = undefined;
+		this.rowLayer = this.barLayer = this.columnLayer = undefined;
+		this.mountedTasks.clear();
+		this.chartResize?.disconnect();
 		this.hidePopup();
 
 		// Detach document-level listeners: destroying the view during an active
@@ -1809,7 +1333,7 @@ export class SvgGanttRenderer {
 		this.dragController?.destroy();
 		this.dragController = null;
 		this.removeResizeListeners();
-		setCssProps(activeDocument.body, { cursor: '', userSelect: '' });
+		setCssProps(this.container.ownerDocument.body, { cursor: '', userSelect: '' });
 		this.taskDragState.isDragging = false;
 		this.taskDragState.justFinishedDragging = false;
 		this.headerSvg = null;
@@ -1823,6 +1347,10 @@ export class SvgGanttRenderer {
 		this.mainGrid = null;
 		this.resizer = null;
 		this.tasks = [];
+		this.rowElements.clear();
+		this.pending.clear();
+		this.barElements.clear();
+		this.rowIndexById.clear();
 	}
 
 	/**

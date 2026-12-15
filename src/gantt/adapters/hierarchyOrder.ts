@@ -10,9 +10,8 @@
 
 import type { GCTask } from '../../types';
 import {
-	getHierarchyNode,
+	getParentNode,
 	getTaskKey,
-	type HierarchyNode,
 	type TaskHierarchyIndex,
 } from '../../tasks/hierarchy/taskHierarchy';
 
@@ -20,6 +19,7 @@ export interface HierarchyRow {
 	task: GCTask;
 	/** 显示层级，0 = 顶层（父被筛掉时子任务从 0 重新计） */
 	level: number;
+	treeLines: boolean[];
 	/** 父任务在本帧的定位键；顶层为 null */
 	parentKey: string | null;
 	hasChildren: boolean;
@@ -29,15 +29,6 @@ export interface HierarchyRow {
 export interface OrderOptions {
 	/** 已折叠的父任务 tid 集合 */
 	collapsedTids?: ReadonlySet<string>;
-}
-
-/**
- * 与索引的根判定同口径（buildTaskHierarchy 末尾的 isRoot）：
- * 断链 / 重复任务当父 / 重复 tid / 环内代表节点，都不挂在 parentTid 指向的父下。
- * 甘特若另行判定，会出现「甘特嵌套缩进、tooltip 当顶层」的两端矛盾。
- */
-function isDetachedFromParent(node: HierarchyNode): boolean {
-	return node.orphan || node.invalidParent || node.duplicateTid || node.cyclic;
 }
 
 /**
@@ -51,75 +42,66 @@ export function orderTasksWithHierarchy(
 	index: TaskHierarchyIndex,
 	opts: OrderOptions = {}
 ): HierarchyRow[] {
-	const collapsed = opts.collapsedTids ?? new Set<string>();
-
-	// 本帧真正会渲染的任务（父不在其中 = 被筛选/不可渲染）
-	const visibleKeys = new Set<string>();
-	for (const task of sorted) visibleKeys.add(getTaskKey(task));
-
-	// 父键 → 子任务（按 sorted 顺序）
-	const childrenByParent = new Map<string, GCTask[]>();
-	for (const task of sorted) {
-		const node = getHierarchyNode(index, task);
-		if (!node?.parentTid || isDetachedFromParent(node)) continue;
-		const parent = index.byTid.get(node.parentTid);
-		if (!parent) continue;
-		const parentKey = parent.key;
-		if (!visibleKeys.has(parentKey)) continue; // 父不可见 → 该子任务是顶层
-		const list = childrenByParent.get(parentKey);
-		if (list) list.push(task);
-		else childrenByParent.set(parentKey, [task]);
-	}
-
 	const rows: HierarchyRow[] = [];
-	// 按任务对象去重（重复任务的虚拟实例与原任务共享 filePath:lineNumber）
-	const visited = new Set<GCTask>();
-
-	const emit = (task: GCTask, level: number, parentKey: string | null): void => {
-		const key = getTaskKey(task);
-		if (visited.has(task)) return;
-		visited.add(task);
-
-		const node = getHierarchyNode(index, task);
-		const children = childrenByParent.get(key) ?? [];
-		const tid = node?.tid;
-		const isCollapsed = Boolean(tid && collapsed.has(tid) && children.length > 0);
-
-		rows.push({
-			task,
-			level,
-			parentKey,
-			hasChildren: children.length > 0,
-			collapsed: isCollapsed,
-		});
-
-		if (isCollapsed) return;
-		for (const child of children) emit(child, level + 1, key);
-	};
-
-	for (const task of sorted) {
-		if (visited.has(task)) continue;
-
-		const node = getHierarchyNode(index, task);
-		const parent = node?.parentTid && !isDetachedFromParent(node)
-			? index.byTid.get(node.parentTid)
-			: undefined;
-		const parentVisible = Boolean(parent && visibleKeys.has(parent.key));
-
-		// 只有「父渲染在同一帧」的子任务不在此处开始；其余都是本帧顶层
-		if (parentVisible) continue;
-		emit(task, 0, null);
-	}
-
-	// 兜底：环里的节点互相「父可见」，主循环一个都不会开始——按原排序补成顶层，
-	// 保证不丢行；emit 内部用 visited 防环。
-	// 只补 cyclic 节点：折叠未展开的子行同样「未访问」，但必须保持隐藏。
-	for (const task of sorted) {
-		if (visited.has(task)) continue;
-		const node = getHierarchyNode(index, task);
-		if (!node?.cyclic) continue;
-		emit(task, 0, null);
-	}
-
+	const visible = new Set(sorted);
+	visitHierarchy(sorted, {
+		parentOf: task => getParentNode(index, task)?.task,
+		isVisible: task => visible.has(task),
+		tidOf: task => index.byKey.get(getTaskKey(task))?.tid,
+	}, opts, row => rows.push(row));
 	return rows;
+}
+
+interface RowSources {
+	parentOf(task: GCTask): GCTask | undefined;
+	isVisible(task: GCTask): boolean;
+	tidOf(task: GCTask): string | null | undefined;
+}
+
+/** 按任务对象连接同一帧的行。只为有可见子行的父项建桶，避免重复拼接几十万条路径键。 */
+export function visitHierarchy(
+	sorted: readonly GCTask[], sources: RowSources, opts: OrderOptions, emit: (row: HierarchyRow) => void
+): void {
+	const children = new Map<GCTask, GCTask[]>();
+	const roots: GCTask[] = [];
+	for (const task of sorted) {
+		if (!sources.isVisible(task)) continue;
+		const parent = sources.parentOf(task);
+		if (!parent || !sources.isVisible(parent)) {
+			roots.push(task);
+			continue;
+		}
+		const bucket = children.get(parent);
+		if (bucket) bucket.push(task);
+		else children.set(parent, [task]);
+	}
+
+	const visited = new Set<GCTask>();
+	const stack: HierarchyRow[] = [];
+	for (const root of roots) {
+		stack.push({ task: root, level: 0, parentKey: null, treeLines: [], hasChildren: false, collapsed: false });
+		while (stack.length) {
+			const frame = stack.pop()!;
+			if (visited.has(frame.task)) continue;
+			visited.add(frame.task);
+			const bucket = children.get(frame.task);
+			if (!bucket) {
+				emit(frame);
+				continue;
+			}
+			frame.hasChildren = true;
+			const tid = sources.tidOf(frame.task);
+			frame.collapsed = !!tid && !!opts.collapsedTids?.has(tid);
+			emit(frame);
+			if (frame.collapsed) continue;
+			const parentKey = getTaskKey(frame.task);
+			const guides = frame.treeLines.slice(-3);
+			for (let i = bucket.length - 1; i >= 0; i--) {
+				stack.push({
+					task: bucket[i], level: frame.level + 1, parentKey,
+					treeLines: [...guides, i < bucket.length - 1], hasChildren: false, collapsed: false,
+				});
+			}
+		}
+	}
 }

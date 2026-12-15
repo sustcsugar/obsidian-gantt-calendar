@@ -18,6 +18,7 @@ export interface HeaderRenderOptions {
 	columnWidth: number;
 	headerHeight: number;
 	padding: number;
+	window?: import('./viewport').WindowRange;
 }
 
 export function renderHeader(opts: HeaderRenderOptions): void {
@@ -40,7 +41,7 @@ export function renderHeader(opts: HeaderRenderOptions): void {
 	// 绘制时间单元标签
 	const today = getTodayInTimezone();
 
-	for (let i = 0; i < totalUnits; i++) {
+	for (let i = opts.window?.first ?? 0; i < (opts.window?.end ?? totalUnits); i++) {
 		const unitDate = getDateForUnit(minDate, i, granularity);
 		const gridLineX = i * columnWidth;
 		const cellCenterX = gridLineX + columnWidth / 2;

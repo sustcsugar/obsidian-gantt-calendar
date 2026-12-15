@@ -411,6 +411,7 @@ export function ToolbarBar(): JSX.Element {
 								label={i18n.t('toolbar.ganttScroll.scrollRight')}
 								onClick={() => requestGanttScroll('right')}
 							/>
+							<ToolbarBtn icon="search" label={i18n.t('gantt.search')} onClick={() => requestGanttScroll('search')} />
 						</div>
 						{!isPhone && (
 							<>

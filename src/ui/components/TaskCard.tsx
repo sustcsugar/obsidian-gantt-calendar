@@ -26,7 +26,8 @@ import { restoreTask } from '../../contextMenu/commands/restoreTask';
 import { deleteTask } from '../../contextMenu/commands/deleteTask';
 import { setTaskStatus } from '../../contextMenu/commands/setTaskStatus';
 import { setTaskPriority } from '../../contextMenu/commands/setPriority';
-import { clearTaskParent } from '../../contextMenu/commands/clearTaskParent';
+import { Icon } from './Icon';
+import { hierarchyActions } from '../modals/HierarchyActions';
 import { i18n } from '../../i18n/i18n';
 import { Logger } from '../../utils/logger';
 
@@ -159,17 +160,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 							openEditTaskModal(app, task, enabledFormats, refresh, true);
 						},
 					},
-					// 只有存在父子关系时才出现
-					...(task.parentTid
-						? [{
-							key: 'clearParent',
-							title: i18n.t('contextMenu.clearParent'),
-							icon: 'unlink',
-							onClick: () => {
-								void clearTaskParent(app, task, enabledFormats, refresh);
-							},
-						}]
-						: []),
+					...hierarchyActions({ plugin, task, targetDate, refresh }),
 				],
 			},
 			{
@@ -264,7 +255,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 				],
 			},
 		];
-	}, [task, app, plugin.settings.enabledTaskFormats, plugin.settings.taskNotePath, virtual, onRefresh]);
+	}, [task, app, plugin, targetDate, plugin.settings.enableTaskHierarchy, plugin.settings.enabledTaskFormats, plugin.settings.taskNotePath, virtual, onRefresh]);
 
 	// ===== 拖拽（useDragSource 封装） =====
 	const dragProps = useDragSource({
@@ -395,6 +386,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 	) : null;
 
 	// ===== 组装 =====
+	const hasQuickActions = menuSections[0]?.items.some(item => item.key === 'chooseParent');
 	const cardContent = (
 		<div
 			className={classes.join(' ')}
@@ -454,6 +446,20 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 			{timeBadges}
 			{fileLocation}
 			{warning}
+			{hasQuickActions && (disableLongPressMenu || config.viewModifier === 'task' || config.viewModifier === 'sidebar') ? (
+				<button type="button" aria-label={i18n.t('gantt.actions', { name: task.description })}
+					className={TaskCardClasses.elements.relationships} aria-haspopup="menu"
+					onPointerDown={e => e.stopPropagation()}
+					onClick={e => {
+						e.stopPropagation();
+						const rect = e.currentTarget.getBoundingClientRect();
+						e.currentTarget.dispatchEvent(new MouseEvent('contextmenu', {
+							bubbles: true, cancelable: true, clientX: rect.left, clientY: rect.bottom,
+						}));
+					}}>
+					<Icon icon="list-tree" />
+				</button>
+			) : null}
 		</div>
 	);
 

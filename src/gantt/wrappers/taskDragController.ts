@@ -19,7 +19,10 @@ import { parseLocalDate, findStartGridUnitIndex, findEndGridUnitIndex, getGridUn
 import type { IRenderContext, TaskDragState } from './renderContext';
 import type { GanttChartTask } from '../types';
 import { Logger } from '../../utils/logger';
-import { setCssProps } from '../../utils/bem';
+import { GanttClasses, setCssProps } from '../../utils/bem';
+import type { drawBar } from './drawBar';
+
+type DragTarget = NonNullable<ReturnType<typeof drawBar>> & { minDate: Date };
 
 /**
  * 拖拽时更新任务条及其子元素的视觉位置（乐观更新）
@@ -33,12 +36,12 @@ function updateTaskBarVisual(
 ): void {
 	if (!dragState.task) return;
 	// 触屏（粗指针）命中区放大，与渲染器创建侧保持一致
-	const HANDLE_HIT_AREA = window.matchMedia('(hover: none), (pointer: coarse)').matches ? 22 : 12;
+	const HANDLE_HIT_AREA = Number(dragState.rightHandleElement?.getAttribute('width') ?? 12);
 	const HANDLE_VISUAL_SIZE = 4;
 
 	const startUnitIndex = findStartGridUnitIndex(newStart, minDate, { columnWidth: ctx.columnWidth, granularity: ctx.granularity });
 	const endUnitIndex = findEndGridUnitIndex(newEnd, minDate, { columnWidth: ctx.columnWidth, granularity: ctx.granularity });
-	const rowIndex = Math.max(0, ctx.tasks.findIndex(t => t.id === dragState.task?.id));
+	const rowIndex = ctx.rowIndexById.get(dragState.task.id) ?? 0;
 
 	const x = getGridUnitX(startUnitIndex, ctx.columnWidth);
 	const y = rowIndex * ctx.rowHeight + (ctx.rowHeight - 24) / 2;
@@ -77,7 +80,13 @@ function updateTaskBarVisual(
 	// 同步更新引导条（创建 → 开始）
 	const barGroup = barEl?.parentElement as SVGGElement | null;
 	if (barGroup) {
-		const leadBar = barGroup.querySelector('.gc-gantt-view__lead-bar');
+		const progress = barGroup.querySelector(`.${GanttClasses.elements.barProgress}`);
+		if (progress) {
+			progress.setAttribute('x', String(x));
+			progress.setAttribute('width', String(barWidth * dragState.task.progress / 100));
+		}
+		barGroup.querySelector(`.${GanttClasses.elements.barTime}`)?.setAttribute('x', String(x + barWidth + 6));
+		const leadBar = barGroup.querySelector(`.${GanttClasses.elements.leadBar}`);
 		if (leadBar) {
 			const task = dragState.task;
 			let leadStart = task.leadStart;
@@ -119,67 +128,49 @@ function addDays(date: Date, days: number): Date {
  * @param ctx 渲染器共享状态
  * @param onDateChange 拖拽完成回调（task, newStart, newEnd）
  * @param onTaskClick 任务点击回调
- * @param tasks 获取当前任务列表（从 renderer.tasks 延迟读取）
+ * @param getTask 根据稳定 ID 获取当前行
  */
 export function createTaskDragController(
 	ctx: IRenderContext,
-	getTasks: () => GanttChartTask[],
+	getTask: (id: string) => GanttChartTask | undefined,
 	onDateChange?: (task: GanttChartTask, start: Date, end: Date) => void | Promise<void>,
 	onTaskClick?: (task: GanttChartTask) => void,
 ): {
-	setupTaskBarDragging: (barGroup: SVGGElement, bar: SVGRectElement, leftHandle: SVGRectElement, rightHandle: SVGRectElement, task: GanttChartTask, minDate: Date) => void;
-	startDragging: (task: GanttChartTask, dragType: 'move' | 'resize-left' | 'resize-right', startX: number, minDate: Date, bar: SVGRectElement, leftHandle: SVGRectElement | null, rightHandle: SVGRectElement | null) => void;
+	setupTaskBarDragging: (barGroup: SVGGElement, taskId: string, target: DragTarget) => void;
 	handleDragMove: (e: PointerEvent) => void;
 	handleDragEnd: (e: PointerEvent) => void;
 	addDays: (date: Date, days: number) => Date;
 	destroy: () => void;
 } {
 	const state = ctx.taskDragState;
+	const owner = ctx.ganttContainer?.ownerDocument ?? activeDocument;
 
-	function setupTaskBarDragging(
-		barGroup: SVGGElement,
-		bar: SVGRectElement,
-		leftHandle: SVGRectElement,
-		rightHandle: SVGRectElement,
-		task: GanttChartTask,
-		minDate: Date
-	): void {
-		// 触屏：拖动元素禁止浏览器手势接管，pointer 拖动才能生效
+	function setupTaskBarDragging(barGroup: SVGGElement, taskId: string, target: DragTarget): void {
 		setCssProps(barGroup as unknown as HTMLElement, { touchAction: 'none' });
-		leftHandle.addEventListener('pointerdown', (e: PointerEvent) => {
-			e.preventDefault();
-			e.stopPropagation();
-			startDragging(task, 'resize-left', e.clientX, minDate, bar, leftHandle, null);
-		});
-
-		rightHandle.addEventListener('pointerdown', (e: PointerEvent) => {
-			e.preventDefault();
-			e.stopPropagation();
-			startDragging(task, 'resize-right', e.clientX, minDate, bar, null, rightHandle);
-		});
-
-		bar.addEventListener('pointerdown', (e: PointerEvent) => {
-			e.preventDefault();
-			startDragging(task, 'move', e.clientX, minDate, bar, null, null);
-		});
+		const bind = (element: SVGRectElement, type: 'move' | 'resize-left' | 'resize-right') => {
+			element.addEventListener('pointerdown', e => {
+				if (e.button !== 0 || state.isDragging) return;
+				e.preventDefault();
+				if (type !== 'move') e.stopPropagation();
+				startDragging(taskId, type, e.clientX, target);
+			});
+		};
+		bind(target.left, 'resize-left');
+		bind(target.right, 'resize-right');
+		bind(target.bar, 'move');
 	}
 
 	function startDragging(
-		task: GanttChartTask,
+		taskId: string,
 		dragType: 'move' | 'resize-left' | 'resize-right',
 		startX: number,
-		minDate: Date,
-		bar: SVGRectElement,
-		leftHandle: SVGRectElement | null,
-		rightHandle: SVGRectElement | null
+		{ minDate, bar, left: leftHandle, right: rightHandle }: DragTarget
 	): void {
-		const latestTask = getTasks().find(t => t.id === task.id);
+		const latestTask = getTask(taskId);
 		if (!latestTask) {
-			Logger.warn('TaskDragController', `Task ${task.id} not found in current tasks during drag start`);
+			Logger.warn('TaskDragController', `Task ${taskId} not found in current tasks during drag start`);
 			return;
 		}
-
-
 
 		Object.assign(state, {
 			isDragging: true,
@@ -216,119 +207,62 @@ export function createTaskDragController(
 			}) as SVGRectElement || null;
 		}
 
-		setCssProps(activeDocument.body, {
+		setCssProps(owner.body, {
 			cursor: dragType === 'move' ? 'grabbing' : dragType === 'resize-left' ? 'w-resize' : 'e-resize',
 			userSelect: 'none',
 		});
 
-		activeDocument.addEventListener('pointermove', handleDragMove);
-		activeDocument.addEventListener('pointerup', handleDragEnd);
+		owner.addEventListener('pointermove', handleDragMove);
+		owner.addEventListener('pointerup', handleDragEnd);
+		owner.addEventListener('pointercancel', destroy);
+	}
+
+	function dragRange(delta: number): [Date, Date] {
+		const start = state.originalStart!;
+		const end = state.originalEnd!;
+		if (state.dragType === 'resize-left') {
+			const next = addDays(start, delta);
+			return [next > end ? end : next, end];
+		}
+		if (state.dragType === 'resize-right') {
+			const next = addDays(end, delta);
+			return [start, next < start ? start : next];
+		}
+		return [addDays(start, delta), addDays(end, delta)];
 	}
 
 	function handleDragMove(e: PointerEvent): void {
 		if (!state.isDragging) return;
-
 		const deltaX = e.clientX - state.startX;
-
-		if (Math.abs(deltaX) > 3) {
-			state.hasMoved = true;
-		}
-
-		const daysDelta = Math.round(deltaX / ctx.columnWidth);
-		if (daysDelta === 0) return;
-
-		const { dragType, originalStart, originalEnd, taskMinDate } = state;
-		let newStart: Date;
-		let newEnd: Date;
-
-		switch (dragType) {
-			case 'move':
-				newStart = addDays(originalStart!, daysDelta);
-				newEnd = addDays(originalEnd!, daysDelta);
-				break;
-			case 'resize-left':
-				newStart = addDays(originalStart!, daysDelta);
-				newEnd = originalEnd!;
-				if (newStart >= newEnd) {
-					newStart = new Date(newEnd);
-					newStart.setDate(newStart.getDate() - 1);
-				}
-				break;
-			case 'resize-right':
-				newStart = originalStart!;
-				newEnd = addDays(originalEnd!, daysDelta);
-				if (newEnd <= newStart) {
-					newEnd = new Date(newStart);
-					newEnd.setDate(newEnd.getDate() + 1);
-				}
-				break;
-			default:
-				return;
-		}
-
-		updateTaskBarVisual(ctx, newStart, newEnd, taskMinDate!, state);
+		if (Math.abs(deltaX) > 3) state.hasMoved = true;
+		const [start, end] = dragRange(Math.round(deltaX / ctx.columnWidth));
+		updateTaskBarVisual(ctx, start, end, state.taskMinDate!, state);
 	}
 
 	function handleDragEnd(e: PointerEvent): void {
 		if (!state.isDragging) return;
 
-		const { task, dragType, startX, hasMoved } = state;
+		const { task, startX, hasMoved } = state;
 
 		state.isDragging = false;
-		setCssProps(activeDocument.body, { cursor: '', userSelect: '' });
-		activeDocument.removeEventListener('pointermove', handleDragMove);
-		activeDocument.removeEventListener('pointerup', handleDragEnd);
+		setCssProps(owner.body, { cursor: '', userSelect: '' });
+		owner.removeEventListener('pointermove', handleDragMove);
+		owner.removeEventListener('pointerup', handleDragEnd);
+		owner.removeEventListener('pointercancel', destroy);
 
+		state.justFinishedDragging = true;
+		window.setTimeout(() => { state.justFinishedDragging = false; }, 100);
+		if (!task) return;
 		if (!hasMoved) {
-			// 没有移动，视为点击
-			state.justFinishedDragging = true;
-			const dragState = state;
-			window.setTimeout(() => { dragState.justFinishedDragging = false; }, 100);
-			if (task!) onTaskClick?.(task);
+			state.task = null;
+			onTaskClick?.(task);
 			return;
 		}
-
-		// 有移动，设置标志位屏蔽点击事件
-		state.justFinishedDragging = true;
-		const dragStateRef = state;
-		window.setTimeout(() => { dragStateRef.justFinishedDragging = false; }, 100);
-
-		const daysDelta = Math.round((e.clientX - startX) / ctx.columnWidth);
-		if (daysDelta === 0) return;
-
-
-		const os = parseLocalDate(task!.start);
-		const oe = parseLocalDate(task!.end);
-
-		let newStart: Date;
-		let newEnd: Date;
-
-		switch (dragType) {
-			case 'move':
-				newStart = addDays(os, daysDelta);
-				newEnd = addDays(oe, daysDelta);
-				break;
-			case 'resize-left':
-				newStart = addDays(os, daysDelta);
-				newEnd = oe;
-				if (newStart >= newEnd) {
-					newStart = new Date(oe);
-					newStart.setDate(newStart.getDate() - 1);
-				}
-				break;
-			case 'resize-right':
-				newStart = os;
-				newEnd = addDays(oe, daysDelta);
-				if (newEnd <= os) {
-					newEnd = new Date(os);
-					newEnd.setDate(newEnd.getDate() + 1);
-				}
-				break;
-			default:
-				return;
-		}
-
-		if (onDateChange && task!) {
+		const [newStart, newEnd] = dragRange(Math.round((e.clientX - startX) / ctx.columnWidth));
+		updateTaskBarVisual(ctx, newStart, newEnd, state.taskMinDate!, state);
+		state.task = null;
+		if (+newStart === +state.originalStart! && +newEnd === +state.originalEnd!) return;
+		if (onDateChange) {
 			Promise.resolve(onDateChange(task, newStart, newEnd)).catch((error) => {
 				Logger.error('SvgGanttRenderer', 'Error updating task dates:', error);
 			});
@@ -337,12 +271,17 @@ export function createTaskDragController(
 
 	/** 强制结束拖拽并清理监听器（用于 renderer destroy / 重渲染前） */
 	function destroy(): void {
-		activeDocument.removeEventListener('pointermove', handleDragMove);
-		activeDocument.removeEventListener('pointerup', handleDragEnd);
+		if (state.isDragging) {
+			updateTaskBarVisual(ctx, state.originalStart!, state.originalEnd!, state.taskMinDate!, state);
+		}
+		owner.removeEventListener('pointermove', handleDragMove);
+		owner.removeEventListener('pointerup', handleDragEnd);
+		owner.removeEventListener('pointercancel', destroy);
 		state.isDragging = false;
+		state.task = null;
 		state.justFinishedDragging = false;
-		setCssProps(activeDocument.body, { cursor: '', userSelect: '' });
+		setCssProps(owner.body, { cursor: '', userSelect: '' });
 	}
 
-	return { setupTaskBarDragging, startDragging, handleDragMove, handleDragEnd, addDays, destroy };
+	return { setupTaskBarDragging, handleDragMove, handleDragEnd, addDays, destroy };
 }

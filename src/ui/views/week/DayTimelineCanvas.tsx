@@ -547,7 +547,7 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTim
 									{`${formatMinutes(seg.startMin)} – ${formatMinutes(seg.endMin)}`}
 								</span>
 							) : null}
-							<TaskCard task={block.task} config={config} disableLongPressMenu />
+							<TaskCard task={block.task} config={config} targetDate={day} disableLongPressMenu />
 							{!seg.continuesBefore && resizable ? (
 								<div
 									className={`${DayCanvasClasses.elements.handle} ${DayCanvasClasses.modifiers.handleTop}`}

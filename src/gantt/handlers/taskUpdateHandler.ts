@@ -5,154 +5,96 @@
 
 import { App, Notice } from 'obsidian';
 import type { GCTask, IPluginContext } from '../../types';
-import { getTaskDateField } from '../../types';
+import { getTaskDateField, resolveAnchorDateField } from '../../types';
 import type { GanttChartTask, DateFieldType } from '../types';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
-import { Logger } from '../../utils/logger';
+import { refreshAfterSave } from '../../tasks/refreshAfterSave';
+import { TaskConflictError, updateTaskCompletion, updateTaskProperties } from '../../tasks/taskUpdater';
+import { completeRecurringTask } from '../../tasks/recurringTaskCompleter';
 import { i18n } from '../../i18n/i18n';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
 
-/**
- * 任务更新回调函数类型
- */
-export type TaskUpdateCallback = (filePath: string) => void;
+function failureMessage(error: unknown): string {
+	if (error instanceof TaskConflictError) return i18n.t('taskHierarchy.conflict');
+	return error instanceof Error ? error.message : String(error);
+}
 
-/**
- * 任务更新处理器
- *
- * 负责处理从 甘特图 触发的任务更新事件
- * 将更新同步回原始 Markdown 文件
- */
 export class TaskUpdateHandler {
 	constructor(
 		private app: App,
 		private plugin: IPluginContext
 	) {}
 
-	/**
-	 * 任务更新完成后的回调（用于增量更新视图）
-	 */
-	onTaskUpdated?: TaskUpdateCallback;
+	private writableTask(row: GanttChartTask): GCTask {
+		const source = row.sourceTask;
+		if (row.isVirtual || !source?.filePath || source.lineNumber < 1) {
+			throw new Error(i18n.t('gantt.taskInfoIncomplete'));
+		}
+		return source;
+	}
 
-	/**
-	 * 处理日期变更（拖拽任务条）
-	 *
-	 * @param ganttTask - 甘特图 任务对象
-	 * @param newStart - 新的开始日期
-	 * @param newEnd - 新的结束日期
-	 * @param startField - 开始时间字段名
-	 * @param endField - 结束时间字段名
-	 * @param _allTasks - 所有任务列表（保留参数以保持兼容性，但不再使用）
-	 */
 	async handleDateChange(
-		ganttTask: GanttChartTask,
-		newStart: Date,
-		newEnd: Date,
-		startField: DateFieldType,
-		endField: DateFieldType,
-		_allTasks: GCTask[]
+		row: GanttChartTask, start: Date, end: Date,
+		startField: DateFieldType, endField: DateFieldType
 	): Promise<void> {
+		let task: GCTask;
+		let saved: GCTask;
 		try {
-			// 直接从 GanttChartTask 获取任务信息
-			if (!ganttTask.filePath || ganttTask.lineNumber === undefined) {
-				Logger.error('TaskUpdateHandler', 'Missing task information:', ganttTask);
-				new Notice(i18n.t('gantt.taskInfoIncomplete'));
-				return;
+			task = this.writableTask(row);
+			if (row.isAggregate || row.noBarReason || !TaskUpdateHandler.validateDateChange(start, end)) {
+				throw new Error(i18n.t('views.ganttView.invalidDateRange'));
 			}
-
-			// Resolve which source field actually provided the draggable start
-			// (startDate, or createdDate fallback for tasks without a start date)
-			const startSource: DateFieldType = ganttTask.startSourceField ?? startField;
-
-			// 当条形起点来自回退字段（如任务无开始日期、以创建时间充当起点）时，
-			// 拖拽的语义是"为任务补一个真正的开始日期"：写入配置的开始字段，
-			// 而不是修改创建时间。创建时间保持原值，创建→开始自然形成引导段。
-			const writeStartTo: DateFieldType = startSource !== startField ? startField : startSource;
-
-			// Dragging is day-granular: re-apply the original time-of-day so a
-			// timed task (yyyy-MM-dd HH:mm) does not lose its time on write-back.
-			const originalStartDate = getTaskDateField(ganttTask as unknown as GCTask, writeStartTo);
-			const originalEndDate = getTaskDateField(ganttTask as unknown as GCTask, endField);
-			const updates: Record<string, Date> = {
-				[writeStartTo]: this.preserveTimeOfDay(newStart, originalStartDate, ganttTask.datePrecision?.[writeStartTo]),
-				[endField]: this.preserveTimeOfDay(newEnd, originalEndDate, ganttTask.datePrecision?.[endField]),
+			// 只写实际拖动的端点。回退端被拖动时补配置字段，保留创建日。
+			const updates: Partial<Record<DateFieldType, Date>> = {};
+			const move = (field: DateFieldType, sourceField: DateFieldType, value: Date) => {
+				const previous = getTaskDateField(task, sourceField);
+				if (previous?.toDateString() === value.toDateString()) return;
+				updates[field] = value;
 			};
-
-			// 使用 updateTaskProperties
-			const { updateTaskProperties } = await import('../../tasks/taskUpdater');
-
-			// 直接使用 ganttTask（已包含完整任务信息）
-			await updateTaskProperties(
-				this.app,
-				ganttTask as unknown as GCTask,
-				updates,
-				this.plugin.settings.enabledTaskFormats
-			);
-
-			// 显示通知
-			new Notice(i18n.t('gantt.timeUpdated', { start: formatDate(newStart, 'yyyy-MM-dd'), end: formatDate(newEnd, 'yyyy-MM-dd') }));
-
+			move(startField, row.startSourceField ?? startField, start);
+			move(endField, endField, end);
+			if (!Object.keys(updates).length) return;
+			saved = await updateTaskProperties(this.app, task, updates, this.plugin.settings.enabledTaskFormats, latest => {
+				const days = { ...updates };
+				const datePrecision = { ...latest.datePrecision };
+				for (const field of Object.keys(days) as DateFieldType[]) {
+					datePrecision[field] ??= 'day';
+					days[field] = this.preserveTimeOfDay(days[field]!, getTaskDateField(latest, field), datePrecision[field]);
+				}
+				return { updates: { ...days, datePrecision } };
+			});
 		} catch (error) {
-			Logger.error('TaskUpdateHandler', 'Error updating task:', error);
-			new Notice(i18n.t('gantt.updateFailed', { error: (error as Error).message }));
+			new Notice(i18n.t('gantt.updateFailed', { error: failureMessage(error) }));
+			throw error;
+		}
+		if (await refreshAfterSave(this.plugin.taskCache, task.filePath, { before: task, after: saved })) {
+			new Notice(i18n.t('gantt.timeUpdated', { start: formatDate(start, 'yyyy-MM-dd'), end: formatDate(end, 'yyyy-MM-dd') }));
 		}
 	}
 
-	/**
-	 * 处理进度变更
-	 *
-	 * @param ganttTask - 甘特图 任务对象
-	 * @param progress - 新的进度值 (0-100)
-	 * @param _allTasks - 所有任务列表（保留参数以保持兼容性，但不再使用）
-	 */
-	async handleProgressChange(
-		ganttTask: GanttChartTask,
-		progress: number,
-		_allTasks: GCTask[]
-	): Promise<void> {
+	async handleCompletion(row: GanttChartTask, completed: boolean): Promise<void> {
+		let task: GCTask;
+		let saved: GCTask;
 		try {
-			// 直接从 GanttChartTask 获取任务信息
-			if (!ganttTask.filePath || ganttTask.lineNumber === undefined) {
-				Logger.error('TaskUpdateHandler', 'Missing task information:', ganttTask);
-				new Notice(i18n.t('gantt.taskInfoIncomplete'));
-				return;
+			task = this.writableTask(row);
+			const formats = this.plugin.settings.enabledTaskFormats;
+			if (completed && task.repeat) {
+				saved = await completeRecurringTask(this.app, task, formats, resolveAnchorDateField(task) ?? 'dueDate');
+			} else {
+				saved = await updateTaskCompletion(this.app, task, completed, formats);
 			}
-
-			const completed = progress >= 100;
-
-			// 使用 updateTaskCompletion，它会自动更新 completionDate 和 status
-			const { updateTaskCompletion } = await import('../../tasks/taskUpdater');
-			// 直接使用 ganttTask（已包含完整任务信息）
-			await updateTaskCompletion(
-				this.app,
-				ganttTask as unknown as GCTask,
-				completed,
-				this.plugin.settings.enabledTaskFormats
-			);
-
-			new Notice(completed ? i18n.t('gantt.markedComplete') : i18n.t('gantt.markedIncomplete'));
-
 		} catch (error) {
-			Logger.error('TaskUpdateHandler', 'Error updating progress:', error);
-			new Notice(i18n.t('gantt.updateProgressFailed', { error: (error as Error).message }));
+			new Notice(i18n.t('gantt.updateProgressFailed', { error: failureMessage(error) }));
+			throw error;
+		}
+		if (await refreshAfterSave(this.plugin.taskCache, task.filePath, { before: task, after: saved })) {
+			new Notice(completed ? i18n.t('gantt.markedComplete') : i18n.t('gantt.markedIncomplete'));
 		}
 	}
 
-	/**
-	 * 处理任务点击事件
-	 *
-	 * @param ganttTask - 被点击的任务
-	 * @param _allTasks - 所有任务列表（保留参数以保持兼容性，但不再使用）
-	 */
-	handleTaskClick(ganttTask: GanttChartTask, _allTasks: GCTask[]): void {
-		// 直接从 GanttChartTask 获取任务信息
-		if (!ganttTask.filePath || !ganttTask.fileName) {
-			Logger.error('TaskUpdateHandler', 'Missing task information', ganttTask);
-			return;
-		}
-
-		// 使用 openFileInExistingLeaf 避免重复打开标签页
-		void openFileInExistingLeaf(this.app, ganttTask.filePath, ganttTask.lineNumber);
+	handleTaskClick(row: GanttChartTask): void {
+		const source = row.sourceTask ?? row;
+		if (source.filePath) void openFileInExistingLeaf(this.app, source.filePath, source.lineNumber);
 	}
 
 	/**

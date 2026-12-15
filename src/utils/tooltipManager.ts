@@ -125,6 +125,7 @@ export class TooltipManager {
 	}
 
 	private showInternal(task: GCTask, card: HTMLElement): void {
+		if (!card.isConnected) return;
 		const tooltip = this.ensureTooltip();
 		claimExclusiveTooltip(this.coordinatorCancel);
 		this.updateContent(task);
@@ -242,6 +243,7 @@ export class TooltipManager {
 			window.clearTimeout(this.showTimeout);
 			this.showTimeout = null;
 		}
+		if (this.hideTimeout) window.clearTimeout(this.hideTimeout);
 		this.hideTimeout = window.setTimeout(() => {
 			if (this.tooltip) {
 				this.tooltip.removeClass(TooltipClasses.modifiers.visible);

@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { isChineseLanguage } from '../../i18n/i18n';
-import { Notice } from 'obsidian';
+import type { GCTask } from '../../types';
+import { getAncestorChain, getTaskKey } from '../../tasks/hierarchy/taskHierarchy';
+import { searchGantt } from '../modals/HierarchyActions';
+import { openGanttRowMenu } from '../../gantt/ganttRowMenu';
+import { openFileInExistingLeaf } from '../../utils/fileOpener';
 import { sortTasks } from '../../tasks/taskSorter';
-import { GanttClasses, ViewClasses } from '../../utils/bem';
+import { GanttClasses, ToolbarClasses, ViewClasses } from '../../utils/bem';
 import { Logger } from '../../utils/logger';
 import { generateVirtualInstances } from '../../tasks/virtualTaskGenerator';
 import {
@@ -17,7 +21,7 @@ import { i18n } from '../../i18n/i18n';
 import { usePlugin, useApp } from '../pluginContext';
 import { useCalendarStore, selectViewFilter } from '../store/calendarStore';
 
-const GANTT_CONFIG: Omit<GanttChartConfig, 'on_click' | 'on_date_change' | 'on_progress_change'> = {
+const GANTT_CONFIG: GanttChartConfig = {
 	view_mode: 'week',
 	granularity: TimeGranularity.DAY,
 	language: isChineseLanguage() ? 'zh' : 'en',
@@ -35,37 +39,37 @@ export function GanttView(): JSX.Element {
 	const plugin = usePlugin();
 	const app = useApp();
 	const tasks = useCalendarStore((s) => s.tasks);
-	const hierarchy = useCalendarStore((s) => s.hierarchy);
+	const hierarchyIndex = useCalendarStore((s) => s.hierarchy);
 	const collapsedTids = useCalendarStore((s) => s.ganttCollapsedTids);
 	const toggleCollapsed = useCalendarStore((s) => s.toggleGanttCollapsed);
 	const filter = useCalendarStore((s) => selectViewFilter(s, 'gantt'));
 	const ganttScroll = useCalendarStore((s) => s.ganttScroll);
+	const lastScroll = useRef(ganttScroll?.seq);
 	const hierarchyEnabled = plugin.settings.enableTaskHierarchy;
+	const hierarchy = hierarchyEnabled ? hierarchyIndex : null;
 
 	const startField = plugin.settings.ganttStartField;
 	const endField = plugin.settings.ganttEndField;
 
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const engineRef = useRef<GanttChartAdapter | null>(null);
-	const readyRef = useRef(false);
-	const syncedSigRef = useRef('');
+	const emptyRef = useRef<HTMLDivElement | null>(null);
+	const [revealTarget, setRevealTarget] = useState<GCTask | null>(null);
 	const lastGanttRef = useRef<GanttChartTask[]>([]);
 	const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-	const updateHandlerRef = useRef<TaskUpdateHandler | null>(null);
-	if (!updateHandlerRef.current) {
-		updateHandlerRef.current = new TaskUpdateHandler(app, plugin);
-	}
+	const handler = useMemo(() => new TaskUpdateHandler(app, plugin), [app, plugin]);
 
 	const filteredTasks = useMemo(() => {
 		const withAssigned = TaskDataAdapter.applyFilters(
 			tasks,
 			filter.status,
 			filter.tag.selectedTags,
-			filter.tag.operator
+			filter.tag.operator,
+			hierarchy
 		);
 		return sortTasks(withAssigned, filter.sort);
-	}, [tasks, filter]);
+	}, [tasks, filter, hierarchy]);
 
 	// 重复任务：为甘特图生成虚拟实例
 	const tasksWithVirtuals = useMemo(() => {
@@ -80,19 +84,21 @@ export function GanttView(): JSX.Element {
 		return [...filteredTasks, ...virtuals];
 	}, [filteredTasks, startField, plugin.settings.recurringTaskDisplayLimit]);
 
-	const ganttTasks = useMemo(() => {
+	const expandedRows = useMemo(() => {
 		// 关闭父子关系开关时回到改造前的平铺行为（可一键回退）
-		if (!hierarchyEnabled || !hierarchy) {
+		if (!hierarchy) {
 			return TaskDataAdapter.toGanttChartTasks(tasksWithVirtuals, startField, endField);
 		}
 		return TaskDataAdapter.toGanttChartTasksHierarchical(
 			tasksWithVirtuals,
 			startField,
 			endField,
-			hierarchy,
-			{ collapsedTids: new Set(collapsedTids) }
+			hierarchy
 		);
-	}, [tasksWithVirtuals, startField, endField, hierarchy, hierarchyEnabled, collapsedTids]);
+	}, [tasksWithVirtuals, startField, endField, hierarchy]);
+	const ganttTasks = useMemo(() => hierarchyEnabled
+		? TaskDataAdapter.projectExpandedRows(expandedRows, new Set(collapsedTids))
+		: expandedRows, [expandedRows, hierarchyEnabled, collapsedTids]);
 
 	const hasTasks = ganttTasks.length > 0;
 
@@ -100,135 +106,118 @@ export function GanttView(): JSX.Element {
 	tasksRef.current = filteredTasks;
 	const ganttTasksRef = useRef(ganttTasks);
 	ganttTasksRef.current = ganttTasks;
-	const startFieldRef = useRef(startField);
-	startFieldRef.current = startField;
-	const endFieldRef = useRef(endField);
-	endFieldRef.current = endField;
-
-	const handleTaskClick = useCallback((ganttTask: GanttChartTask) => {
-		updateHandlerRef.current?.handleTaskClick(ganttTask, tasksRef.current);
+	const revealTask = useCallback((task: GCTask) => {
+		const state = useCalendarStore.getState();
+		const index = state.hierarchy;
+		const parent = task.parentTid && index?.byTid.get(task.parentTid);
+		if (index && parent) {
+			const ancestors = getAncestorChain(index, parent);
+			state.expandGanttAncestors(new Set(ancestors.flatMap((node) => node.tid ? [node.tid] : [])));
+		}
+		setRevealTarget(task);
 	}, []);
-
-	const handleDateChange = useCallback(async (ganttTask: GanttChartTask, start: Date, end: Date) => {
-		const updateHandler = updateHandlerRef.current;
-		if (!updateHandler) return;
-		if (!TaskUpdateHandler.validateDateChange(start, end)) {
-			new Notice(i18n.t('views.ganttView.invalidDateRange'));
-			return;
-		}
-		try {
-			await updateHandler.handleDateChange(
-				ganttTask,
-				start,
-				end,
-				startFieldRef.current,
-				endFieldRef.current,
-				tasksRef.current
-			);
-			// 只 bump updateSeq 会让甘特先按旧数据重绘、等 50+75ms 事件回流再跳一次；
-			// 直接刷新该文件缓存，一次通知拿到新数据（与其它视图写回路径对齐）。
-			if (ganttTask.filePath) {
-				await plugin.taskCache.refreshFile(ganttTask.filePath);
-			}
-		} catch (error) {
-			Logger.error('GanttView', 'Error handling date change:', error);
-		}
-	}, [plugin]);
-
-	const handleProgressChange = useCallback(async (ganttTask: GanttChartTask, progress: number) => {
-		const updateHandler = updateHandlerRef.current;
-		if (!updateHandler) return;
-		try {
-			await updateHandler.handleProgressChange(ganttTask, progress, tasksRef.current);
-			if (ganttTask.filePath) {
-				await plugin.taskCache.refreshFile(ganttTask.filePath);
-			}
-		} catch (error) {
-			Logger.error('GanttView', 'Error handling progress change:', error);
-		}
-	}, [plugin]);
 
 	const config = useMemo<GanttChartConfig>(() => ({
 		...GANTT_CONFIG,
-		on_click: handleTaskClick,
-		on_date_change: (task, start, end) => { void handleDateChange(task, start, end); },
-		on_progress_change: (task, progress) => { void handleProgressChange(task, progress); },
-		on_toggle_collapse: toggleCollapsed,
-	}), [handleTaskClick, handleDateChange, handleProgressChange, toggleCollapsed]);
+		on_click: (task) => handler.handleTaskClick(task),
+		on_date_change: (task, start, end) => handler.handleDateChange(task, start, end, startField, endField),
+		on_toggle_complete: (task, completed) => handler.handleCompletion(task, completed),
+		on_toggle_collapse: hierarchyEnabled ? toggleCollapsed : undefined,
+		on_column_width: width => useCalendarStore.getState().setGanttColumnWidth(width),
+		on_row_menu: (task, anchor, details) => openGanttRowMenu(plugin, task, anchor, details, revealTask,
+			() => engineRef.current?.locateTask(task.id)),
+	}), [handler, startField, endField, hierarchyEnabled, toggleCollapsed, plugin, revealTask]);
 
-	const destroyEngine = useCallback(() => {
-		engineRef.current?.destroy();
-		engineRef.current = null;
-		readyRef.current = false;
-		syncedSigRef.current = '';
-		lastGanttRef.current = [];
-	}, []);
-
-	const buildEngine = useCallback(() => {
+	const hadTasks = useRef(hasTasks);
+	useEffect(() => {
+		const wasVisible = hadTasks.current;
+		hadTasks.current = hasTasks;
 		const el = containerRef.current;
-		if (!el || engineRef.current) return;
-		const engine = new GanttChartAdapter(
-			el,
-			config,
-			plugin,
-			tasksRef.current,
-			startFieldRef.current,
-			endFieldRef.current
-		);
+		if (!el || !hasTasks) {
+			const root = emptyRef.current;
+			if (wasVisible && root && root.ownerDocument.activeElement === root.ownerDocument.body) {
+				const toolbar = root.closest('[data-calendar-host]')?.querySelector('.' + ToolbarClasses.block);
+				toolbar?.querySelector<HTMLElement>('.' + ToolbarClasses.components.viewSelectorGroup.btnActive)?.focus();
+			}
+			return;
+		}
+		const engine = new GanttChartAdapter(el, config, plugin, tasksRef.current, startField, endField);
 		engineRef.current = engine;
-		readyRef.current = false;
-		void engine.init(ganttTasksRef.current).then(() => {
-			readyRef.current = true;
+		const initial = ganttTasksRef.current;
+		lastGanttRef.current = initial;
+		void engine.init(initial).then(() => {
+			if (engineRef.current !== engine) return;
 			setErrorMsg(null);
-			syncedSigRef.current = tasksSignature(ganttTasksRef.current);
-			lastGanttRef.current = ganttTasksRef.current;
 			engine.scrollToToday();
 		}).catch((error) => {
+			if (engineRef.current !== engine) return;
 			Logger.error('GanttView', 'Error initializing gantt:', error);
 			setErrorMsg((error as Error).message);
 		});
-	}, [config, plugin]);
+		return () => {
+			engineRef.current = null;
+			engine.destroy();
+		};
+	}, [config, plugin, startField, endField, hasTasks]);
 
-	useEffect(() => {
-		if (!hasTasks) return;
-		try {
-			buildEngine();
-		} catch (error) {
-			Logger.error('GanttView', 'Error building gantt engine:', error);
-			setErrorMsg((error as Error).message);
-		}
-		return () => destroyEngine();
-	}, [hasTasks, startField, endField, buildEngine, destroyEngine]);
-
+	// 由渲染器统一判断变更，避免视图层的字段签名吞掉父引用、提示或定位信息。
 	useEffect(() => {
 		const engine = engineRef.current;
-		if (!engine || !readyRef.current || !hasTasks) return;
-		const sig = tasksSignature(ganttTasks);
-		if (sig === syncedSigRef.current) return;
-		syncedSigRef.current = sig;
-		lastGanttRef.current = ganttTasks;
-		// 行序变化不再销毁重建：渲染器按任务 ID 复用行/条节点，只改坐标。
-		// 真正需要重算网格的情况（任务落到渲染范围之外）由 updateTasks 内部升级为全量重绘。
-		//
-		// 兜底：渲染器是命令式代码，抛出的异常会穿过 React effect 把整棵视图树卸载
-		// （用户看到的就是整窗白屏）。这里把异常收在甘特视图内部，显示错误而不是拖垮应用。
+		if (!engine?.ready || ganttTasks === lastGanttRef.current) return;
 		try {
 			engine.updateTasks(ganttTasks);
+			lastGanttRef.current = ganttTasks;
+			setErrorMsg(null);
 		} catch (error) {
 			Logger.error('GanttView', 'Error updating gantt:', error);
 			setErrorMsg((error as Error).message);
 		}
-	}, [ganttTasks, hasTasks, startField, endField, buildEngine, destroyEngine]);
+	}, [ganttTasks]);
+
+	const target = revealTarget && ganttTasks.find((row) => {
+		const source = row.sourceTask;
+		if (!source || row.isVirtual) return false;
+		if (revealTarget.stableId && source.stableId) return revealTarget.stableId === source.stableId;
+		return getTaskKey(source) === getTaskKey(revealTarget) && source.parentTid === revealTarget.parentTid &&
+			source.description === revealTarget.description;
+	});
+	useEffect(() => {
+		if (!revealTarget) return;
+		if (target && engineRef.current?.ready) {
+			if (target.noBarReason) engineRef.current.focusTask(target.id);
+			else engineRef.current.locateTask(target.id);
+			setRevealTarget(null);
+			return;
+		}
+		const timeout = window.setTimeout(() => setRevealTarget(null), 12000);
+		return () => window.clearTimeout(timeout);
+	}, [revealTarget, target]);
+
+	const revealNotice = revealTarget && !target && (
+		<div role="status" className={GanttClasses.elements.emptyHint}>
+			{!TaskDataAdapter.applyFilters([revealTarget], filter.status, filter.tag.selectedTags, filter.tag.operator, hierarchy).length
+				? i18n.t('gantt.createdFiltered') : i18n.t('gantt.createdUnscheduled')}
+			<button type="button" onClick={() => {
+				void openFileInExistingLeaf(app, revealTarget.filePath, revealTarget.lineNumber);
+				setRevealTarget(null);
+			}}>{i18n.t('common.open')}</button>
+		</div>
+	);
 
 	useEffect(() => {
 		const engine = engineRef.current;
-		if (!engine || !readyRef.current || !hasTasks || !ganttScroll) return;
+		if (!engine?.ready || !hasTasks || !ganttScroll || lastScroll.current === ganttScroll.seq) return;
+		lastScroll.current = ganttScroll.seq;
 		switch (ganttScroll.action) {
+			case 'search':
+				searchGantt(expandedRows.flatMap(row => row.sourceTask && !row.isVirtual && !row.noBarReason
+					? [row.sourceTask] : []), revealTask);
+				break;
 			case 'left': engine.scrollToLeft(); break;
 			case 'today': engine.scrollToToday(); break;
 			case 'right': engine.scrollToRight(); break;
 		}
-	}, [ganttScroll, hasTasks]);
+	}, [ganttScroll, hasTasks, expandedRows, revealTask]);
 
 	const emptyReasons = useMemo(() => {
 		const reasons: string[] = [];
@@ -247,7 +236,8 @@ export function GanttView(): JSX.Element {
 	if (!hasTasks) {
 		return (
 			<div className={`${ViewClasses.block} ${ViewClasses.modifiers.gantt}`}>
-				<div className={GanttClasses.elements.emptyState}>
+				<div ref={emptyRef} className={GanttClasses.elements.emptyState}>
+					{revealNotice}
 					<div className={GanttClasses.elements.emptyIcon}>{'📊'}</div>
 					<h3 className={GanttClasses.elements.emptyTitle}>{i18n.t('views.ganttView.emptyTitle')}</h3>
 					{emptyReasons.length > 0 ? (
@@ -263,6 +253,7 @@ export function GanttView(): JSX.Element {
 
 	return (
 		<div className={`${ViewClasses.block} ${ViewClasses.modifiers.gantt}`}>
+			{revealNotice}
 			{errorMsg ? (
 				<div className={GanttClasses.elements.error}>
 					{i18n.t('views.ganttView.renderError')}{errorMsg}
@@ -273,23 +264,4 @@ export function GanttView(): JSX.Element {
 			</div>
 		</div>
 	);
-}
-
-function tasksSignature(tasks: GanttChartTask[]): string {
-	return tasks.map((t) => [
-		t.id,
-		t.start,
-		t.end,
-		t.leadStart || '',
-		t.progress,
-		t.completed,
-		t.name,
-		t.custom_class || '',
-		// 层级字段必须进签名：折叠/展开只改这些，否则不会触发刷新
-		t.level ?? 0,
-		t.isAggregate ? 1 : 0,
-		t.hasChildren ? 1 : 0,
-		t.collapsed ? 1 : 0,
-		t.childProgress ? `${t.childProgress.done}/${t.childProgress.total}` : '',
-	].join('|')).join('\u0001');
 }

@@ -183,6 +183,14 @@ export class GanttChartAdapter {
 		}
 	}
 
+	locateTask(id: string): void {
+		this.renderer?.locateTask(id);
+	}
+
+	focusTask(id: string): void {
+		this.renderer?.focusTask(id);
+	}
+
 	/**
 	 * 销毁实例
 	 */

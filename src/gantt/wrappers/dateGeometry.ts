@@ -6,7 +6,6 @@
  */
 
 import type { TimeGranularity } from '../types';
-import { GRANULARITY_CONFIGS } from '../types';
 
 /**
  * 甘特图几何计算所需的共享尺寸配置
@@ -31,9 +30,16 @@ export function parseLocalDate(dateStr: string): Date {
 /**
  * 单元索引 -> Date
  */
-export function getDateForUnit(minDate: Date, unitIndex: number, granularity: TimeGranularity): Date {
-	const config = GRANULARITY_CONFIGS[granularity];
-	return new Date(minDate.getTime() + unitIndex * config.milliseconds);
+export function getDateForUnit(minDate: Date, unitIndex: number, _granularity: TimeGranularity): Date {
+	const date = new Date(minDate);
+	date.setDate(date.getDate() + unitIndex);
+	return date;
+}
+
+/** 本地日序。仅取年月日，忽略时刻及夏令时导致的 UTC 偏移变化。 */
+export function calendarDaysBetween(from: Date, to: Date): number {
+	const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+	return (day(to) - day(from)) / 86400000;
 }
 
 /**
@@ -52,25 +58,13 @@ export function isMajorGridLine(unitIndex: number, _granularity: TimeGranularity
 	return unitIndex % 7 === 0;
 }
 
-/**
- * 根据开始日期查找对应的网格单元索引（向上取整）
- */
-export function findStartGridUnitIndex(startDate: Date, minDate: Date, config: GanttGeometryConfig): number {
-	const normalized = new Date(startDate);
-	normalized.setHours(0, 0, 0, 0);
-	const offsetUnits = (normalized.getTime() - minDate.getTime()) / GRANULARITY_CONFIGS[config.granularity].milliseconds;
-	return Math.ceil(offsetUnits);
+/** 开始日落在当天网格线，结束日落在下一根网格线（含当天）。 */
+export function findStartGridUnitIndex(startDate: Date, minDate: Date, _config: GanttGeometryConfig): number {
+	return calendarDaysBetween(minDate, startDate);
 }
 
-/**
- * 根据结束日期查找对应的网格单元索引（加一天确保包含结束日当天）
- */
-export function findEndGridUnitIndex(endDate: Date, minDate: Date, config: GanttGeometryConfig): number {
-	const normalized = new Date(endDate);
-	normalized.setHours(0, 0, 0, 0);
-	normalized.setDate(normalized.getDate() + 1);
-	const offsetUnits = (normalized.getTime() - minDate.getTime()) / GRANULARITY_CONFIGS[config.granularity].milliseconds;
-	return Math.ceil(offsetUnits);
+export function findEndGridUnitIndex(endDate: Date, minDate: Date, _config: GanttGeometryConfig): number {
+	return calendarDaysBetween(minDate, endDate) + 1;
 }
 
 /**

@@ -32,6 +32,7 @@ export default class GanttCalendarPlugin extends Plugin {
 	private viewFiltersUnsubscribe: (() => void) | null = null;
 	/** 视图筛选写回防抖句柄，onunload 时冲刷 */
 	private viewFiltersSaveTimer: number | null = null;
+	private preferencesDirty = false;
 	dailyNoteIndex: DailyNoteIndex;
 
 	private settingsManager: SettingsManager;
@@ -57,10 +58,20 @@ export default class GanttCalendarPlugin extends Plugin {
 		// 避免水合触发的首次 set 被当成变更写回）；
 		// 后续筛选变更经订阅防抖写回 data.json
 		useCalendarStore.getState().hydrateViewFilters(this.settings.viewFilters);
+		useCalendarStore.getState().hydrateGanttCollapsed(this.settings.ganttCollapsedTids);
+		useCalendarStore.getState().setGanttColumnWidth(this.settings.ganttColumnWidth);
 		this.viewFiltersUnsubscribe = useCalendarStore.subscribe((state, prev) => {
-			if (state.viewFilters === prev.viewFilters) return;
-			this.settings.viewFilters = state.viewFilters;
-			this.scheduleViewFiltersSave();
+			if (state.viewFilters !== prev.viewFilters || state.ganttCollapsedTids !== prev.ganttCollapsedTids || state.ganttColumnWidth !== prev.ganttColumnWidth) {
+				this.settings.ganttColumnWidth = state.ganttColumnWidth;
+				this.settings.viewFilters = state.viewFilters;
+				this.settings.ganttCollapsedTids = state.ganttCollapsedTids;
+				this.preferencesDirty = true;
+				this.scheduleViewFiltersSave();
+			}
+			if (state.hierarchy !== prev.hierarchy && this.settings.enableTaskHierarchy &&
+				this.taskCache?.getStatus().initialized) {
+				state.pruneGanttCollapsed();
+			}
 		});
 
 		// 应用用户设置的语言（覆盖系统检测）
@@ -121,8 +132,8 @@ export default class GanttCalendarPlugin extends Plugin {
 		if (this.viewFiltersSaveTimer !== null) {
 			window.clearTimeout(this.viewFiltersSaveTimer);
 			this.viewFiltersSaveTimer = null;
-			void this.settingsManager.saveSettings(this.settings);
 		}
+		if (this.preferencesDirty) void this.flushPreferences();
 		this.statusBarPresenter?.cancelScheduledUpdate();
 		this.syncManagerBridge?.destroy();
 		this.dailyNoteIndex?.destroy();
@@ -137,6 +148,9 @@ export default class GanttCalendarPlugin extends Plugin {
 	// ===== 公共方法 =====
 
 	async saveSettings(): Promise<void> {
+		if (this.settings.enableTaskHierarchy && this.taskCache?.getStatus().initialized) {
+			useCalendarStore.getState().pruneGanttCollapsed();
+		}
 		await this.settingsManager.saveSettings(this.settings);
 		if (this.taskCache) {
 			await this.taskCache.updateSettings(
@@ -163,8 +177,21 @@ export default class GanttCalendarPlugin extends Plugin {
 		}
 		this.viewFiltersSaveTimer = window.setTimeout(() => {
 			this.viewFiltersSaveTimer = null;
-			void this.settingsManager.saveSettings(this.settings);
+			void this.flushPreferences();
 		}, VIEW_FILTERS_SAVE_DEBOUNCE_MS);
+	}
+
+	private async flushPreferences(): Promise<void> {
+		const { viewFilters, ganttCollapsedTids, ganttColumnWidth } = this.settings;
+		try {
+			await this.settingsManager.saveSettings(this.settings);
+			if (viewFilters === this.settings.viewFilters && ganttCollapsedTids === this.settings.ganttCollapsedTids && ganttColumnWidth === this.settings.ganttColumnWidth) {
+				this.preferencesDirty = false;
+			}
+		} catch (error) {
+			Logger.error('Main', 'Saving view preferences failed', error);
+			new Notice(i18n.t('gantt.preferenceSaveFailed'));
+		}
 	}
 
 	refreshCalendarViews(): void {

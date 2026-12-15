@@ -61,6 +61,7 @@ export function App(): JSX.Element {
 		<ModalProvider>
 			<TooltipProvider>
 				<div
+					data-calendar-host
 					className={`gantt-calendar-app${isGantt ? ' gantt-root' : ''}`}
 					style={{ overflow: isWaterfall ? 'auto' : undefined, height: '100%' }}
 				>
