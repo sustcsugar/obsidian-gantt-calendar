@@ -24,7 +24,8 @@
 		"check:tools": "node scripts/check-tools.mjs",
 		"test:visual": "node scripts/browser.mjs",
 		"bench:browser": "node scripts/browser.mjs --perf",
-		"vault": "node scripts/vault.mjs"
+		"vault": "node scripts/vault.mjs",
+		"verify": "node scripts/verify.mjs"
 	},
 	"keywords": [],
 	"author": "",

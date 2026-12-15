@@ -4,13 +4,14 @@
 #
 # 流程：
 #   1. 前置检查（工作区干净 / gh 已认证）
-#   2. 构建产物（npm run build）
+#   2. 完整校验与构建（npm run verify）
 #   3. 推送 tag 到远程
 #   4. 创建 GitHub Release 并上传 main.js / manifest.json / styles.css
 #
 # 用法：
 #   ./scripts/release.sh                # 从 manifest.json 读取版本号
 #   ./scripts/release.sh 1.5.23         # 显式指定版本号（需与 manifest.json 一致）
+#   ./scripts/release.sh --verify-only  # 仅本地验证，跳过 Git 和远端
 #   ./scripts/release.sh --dry-run      # Dry run 模式，仅检查不实际发布
 #   ./scripts/release.sh 1.5.23 --dry-run
 #
@@ -21,6 +22,11 @@
 #
 
 set -euo pipefail
+
+if [[ "$#" == 1 && "$1" == "--verify-only" ]]; then
+    cd "$(dirname "$0")/.."
+    exec npm run verify
+fi
 
 # ==================== 参数解析 ====================
 DRY_RUN=false
@@ -144,9 +150,9 @@ if [ "$DRY_RUN" = true ]; then
         fi
     done
 else
-    info "执行构建: npm run build"
-    if ! npm run build; then
-        error "构建失败"
+    info "完整检查与构建 npm run verify"
+    if ! npm run verify; then
+        error "校验或构建失败"
         exit 1
     fi
     success "构建成功"
