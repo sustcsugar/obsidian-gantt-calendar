@@ -1,0 +1,34 @@
+export * from '../__mocks__/obsidian';
+
+export class Menu {
+	el = document.createElement('menu');
+	addItem(build) {
+		const button = document.createElement('button');
+		this.el.append(button);
+		const item = {
+			setTitle(text) {
+				button.textContent = text;
+				return item;
+			},
+			setIcon() {
+				return item;
+			},
+			setDisabled(value) {
+				button.disabled = value;
+				return item;
+			},
+			onClick(handler) {
+				button.onclick = handler;
+				return item;
+			},
+		};
+		build(item);
+	}
+	addSeparator() {}
+	onHide() {}
+	showAtPosition({ x, y }) {
+		this.el.style.cssText = `position:fixed;top:${y}px;left:${x}px;background:var(--background-primary);z-index:20`;
+		document.body.append(this.el);
+	}
+}
+export class TFolder {}

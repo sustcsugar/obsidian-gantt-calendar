@@ -40,3 +40,5 @@ lint-report.txt
 # git worktrees
 .worktrees/
 .zcode/
+
+/artifacts/

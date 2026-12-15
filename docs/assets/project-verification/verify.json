@@ -1,0 +1,42 @@
+{
+  "check:tasks": {
+    "seconds": 0.35,
+    "exit": 0
+  },
+  "check:docs": {
+    "seconds": 0.3,
+    "exit": 0
+  },
+  "lint": {
+    "seconds": 9.53,
+    "exit": 0
+  },
+  "check:rules": {
+    "seconds": 2.7,
+    "exit": 0
+  },
+  "build": {
+    "seconds": 2.72,
+    "exit": 0
+  },
+  "check:tools": {
+    "seconds": 1.88,
+    "exit": 0
+  },
+  "test": {
+    "seconds": 4.96,
+    "exit": 0
+  },
+  "bench:gantt": {
+    "seconds": 3.58,
+    "exit": 0
+  },
+  "test:visual": {
+    "seconds": 4.45,
+    "exit": 0
+  },
+  "bench:browser": {
+    "seconds": 8.35,
+    "exit": 0
+  }
+}
