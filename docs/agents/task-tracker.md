@@ -23,6 +23,36 @@ npm run check:tasks
 - 手改详情后执行 sync。编号登记在自动维护的 ids.txt，禁止删除、改路径、复用或同时分配同一 ID。分支撞号时保留先落地者，给未合入项分配下一个空号并更新引用。详情已保存而索引写入中断时，复查详情、重新 sync、check:tasks。
 - to-spec 把长规格放在 docs/plans 并从详情链接。to-tickets、triage 和 implement-spec 只写本地详情。PR 引用 TSK 编号。GitHub Issues 只作反馈来源，未经明确授权不评论、不改标签、不关闭。对外发布前核对仓库与目标。
 
+## 查询与分诊
+
+```sh
+npm run tasks -- list --priority P0 --area 写回 --status open --verification needs-regression
+npm run tasks -- show T34
+npm run tasks -- search "重读" --all
+npm run tasks -- stats --area 甘特 --json
+```
+
+四项筛选取交集。list、search、stats 默认只看活跃任务，加 `--all` 包含归档。结果先按优先级，再按编号排序。search 搜索文字，current 表示当前正文，history 表示迁移来源。show 可直接打开归档，接受 TSK 编号、旧 L 号和 Aliases 别名。四个命令均支持 `--json`。索引过期、正在写入或存在未恢复操作时查询会报错。
+
+Verification 独立于 Priority 和 Status，更新结论不会自动关闭任务。用 `update` 的 `--verification` 记录结论，在详情注明复核日期、提交或输入摘要、原判断、当前观察、行为证据、剩余步骤和重复关系。不能复现时写清条件和限制。功能提议需写明待决定的问题。
+
+| 结论 | 含义 |
+| --- | --- |
+| unverified | 暂无证据，旧任务缺字段时按此读取 |
+| reproduced | 已复现 |
+| needs-regression | 实现已变或缺少专项回归 |
+| verified | 通过约定验收 |
+| obsolete | 原判断的前提已失效 |
+
+详情头的 Depends-On、Related 和 Duplicate-Of 可由 `--depends-on`、`--related` 和 `--duplicate-of` 写入。前两项用逗号分隔永久编号，主任务只能有一个。传 `none` 清除当前页对应字段。Related 可双向查询，另一页登记的关联须在另一页移除。缺失编号、自引、依赖环和重复链会阻止写入。归档重复项时给出原因，命令会保留证据并在进展中链接主任务。
+
+## 并发与恢复
+
+- 追加进展用 `update --note`，命令在独占写入后读取最新正文。修改标题、状态、关系等字段前，建议先用 show 读取 Version，传入 `--expected-version` 指定预期的详情 SHA-256。也可以用 `--expected-status` 限定前置状态。省略时覆盖型命令会检查排队期间详情是否变化。冲突后先重读，再合并意图。
+- 创建、更新、归档和重开可以传入唯一的 `--operation-id`。同一检出中重试时保留该值和原参数。使用相同标识但变更参数会报冲突。省略标识再次调用会视为新请求。
+- 写入默认等待最多 30 秒，可用 `--timeout` 指定毫秒数。超时后核对持有者、主机、进程和启动时间。确认持有者已退出再执行 `npm run tasks -- sync`。工具仅在同机进程已退出且令牌未变时回收锁。无法确认时保留现场，联系持有者。
+- 操作日志和重试凭据在当前检出的 `artifacts/tracker/`，不要清理或上传。中断后写入命令先恢复已登记的操作。若文件与预期输入和输出都不同，先备份改动，对照报错中的路径和摘要恢复已知版本，再运行 sync 和 `npm run check:tasks`，最后重新合并备份改动。手工编辑应避开运行中的写入命令。
+
 ## 迁移与核对
 
 [映射表](../../scripts/migration-20261215.txt) 数据行依次对应 TSK-001 起的编号。数字指原 TODO 行号，I 指旧内部索引行，I11–I23 分别保留在原 13 页。旧 TODO 179–181 留在 Roadmap。多行归一页表示合并，同一行进入多页表示拆分或共享来源。感叹号表示取消。历史引文记录迁移时的说法，当前决策以详情头和最新进展为准。历史引文不更新。
