@@ -1,0 +1,197 @@
+import {
+	existsSync,
+	readFileSync,
+	readdirSync,
+	renameSync,
+	writeFileSync,
+	linkSync,
+	unlinkSync,
+} from 'node:fs';
+import { parseArgs } from 'node:util';
+import { pathToFileURL } from 'node:url';
+
+export const dir = 'docs/issues/';
+export const read = (file) => readFileSync(file, 'utf8');
+export const idOf = (n) => 'L-' + String(n).padStart(3, '0');
+export const closed = ['done', 'wontfix'];
+const groups = [
+	['进行中', ['in-progress', 'partial']],
+	['待办', ['ready-for-agent', 'ready-for-human', 'open']],
+	['待确认', ['needs-triage', 'needs-info']],
+];
+const active = groups.flatMap(([, states]) => states);
+const field = (body, key) => body.match(new RegExp('^' + key + ': (.+)$', 'm'))?.[1];
+const registry = dir + 'ids.txt';
+export function write(file, content, create = false) {
+	if (!create && existsSync(file) && read(file) === content) return;
+	const temp = file + '.' + process.pid + '.tmp';
+	writeFileSync(temp, content, { flag: 'wx' });
+	if (create) {
+		try {
+			linkSync(temp, file);
+		} finally {
+			unlinkSync(temp);
+		}
+	} else renameSync(temp, file);
+}
+function parse(file, body) {
+	const [, id, title] = body.match(/^# (L-\d+) (.+)$/m) || [];
+	const status = field(body, 'Status'),
+		priority = field(body, 'Priority'),
+		area = field(body, 'Area');
+	const date = field(body, 'Closed');
+	const aliases = field(body, 'Aliases')?.split(', ') ?? [];
+	if (
+		!id ||
+		!file.startsWith(id + '-') ||
+		!/^[a-z0-9-]+\.md$/.test(file.slice(id.length + 1)) ||
+		![...closed, ...active].includes(status) ||
+		!/^(P[012]|unknown)$/.test(priority) ||
+		!area?.trim() ||
+		!title?.trim() ||
+		/[\[\]]/.test(title) ||
+		aliases.some((t) => !/^T\d+(?:\.\d+|[a-z])?$/.test(t)) ||
+		closed.includes(status) !== !!date ||
+		(date &&
+			date !== 'unknown' &&
+			(!/^\d{4}-\d\d-\d\d$/.test(date) ||
+				isNaN(Date.parse(date)) ||
+				new Date(date).toISOString().slice(0, 10) !== date))
+	)
+		throw Error('Invalid task header ' + file);
+	for (const key of ['Status', 'Priority', 'Area', 'Aliases', 'Closed']) {
+		if (body.split('\n').filter((line) => line.startsWith(key + ':')).length > 1)
+			throw Error('Duplicate ' + key + ' ' + id);
+	}
+	return { file, body, id, title, status, priority, area, date, aliases };
+}
+export function inventory() {
+	const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md');
+	const tasks = files
+		.map((file) => parse(file, read(dir + file)))
+		.sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2)));
+	const keys = new Set();
+	for (const [i, t] of tasks.entries()) {
+		if (t.id !== idOf(i + 1)) throw Error('Duplicate or missing ID before ' + t.file);
+		for (const alias of t.aliases) {
+			if (keys.has(alias)) throw Error('Alias conflict ' + alias);
+			keys.add(alias);
+		}
+	}
+	const previous = existsSync(registry) ? read(registry).trim().split('\n') : [];
+	previous.forEach((file, i) => {
+		if (tasks[i]?.file !== file) throw Error('Lost or replaced task ' + file);
+	});
+	return tasks;
+}
+export function sync(check = false) {
+	const tasks = inventory();
+	const lines = [
+		'# 当前任务',
+		'',
+		'[归档](docs/issues/README.md) · [维护流程](docs/agents/issue-tracker.md) · 自动生成，请编辑详情后运行 `npm run tasks -- sync`。',
+	];
+	const history = [
+		'# 任务归档',
+		'',
+		'[当前任务](../../TODO.md) · 原位归档，重开沿用原编号。由详情自动生成。',
+	];
+	const entry = (t, prefix) => `- [${t.id} ${t.title}](${prefix}${t.file}) · ${t.priority} · ${t.status}`;
+	for (const [label, states] of groups) {
+		const rows = tasks
+			.filter((t) => states.includes(t.status))
+			.sort((a, b) => a.priority.localeCompare(b.priority, 'en'));
+		if (rows.length) lines.push('', '## ' + label, '', ...rows.map((t) => entry(t, dir)));
+	}
+	const past = tasks
+		.filter((t) => t.date)
+		.sort((a, b) =>
+			(b.date === 'unknown' ? '' : b.date).localeCompare(a.date === 'unknown' ? '' : a.date, 'en'),
+		);
+	for (const month of new Set(past.map((t) => t.date.slice(0, 7))).values()) {
+		history.push(
+			'',
+			'## ' + (month === 'unknown' ? '日期未详' : month),
+			'',
+			...past.filter((t) => t.date.startsWith(month)).map((t) => entry(t, '')),
+		);
+	}
+	for (const [file, rows] of [
+		[registry, tasks.map((t) => t.file)],
+		['TODO.md', lines],
+		[dir + 'README.md', history],
+	]) {
+		const content = rows.join('\n') + '\n';
+		if (check) {
+			if (!existsSync(file) || read(file) !== content)
+				throw Error('Stale ' + file + ' — npm run tasks -- sync');
+		} else write(file, content);
+	}
+	console.log(`${tasks.length} tasks, ${past.length} archived`);
+}
+function run() {
+	const {
+		values: v,
+		positionals: [cmd, id],
+	} = parseArgs({
+		allowPositionals: true,
+		options: Object.fromEntries(
+			['title', 'slug', 'priority', 'status', 'area', 'note', 'source', 'accept'].map((k) => [
+				k,
+				{ type: 'string' },
+			]),
+		),
+	});
+	if (cmd === 'sync' || cmd === 'check') return sync(cmd === 'check');
+	const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date());
+	const tasks = inventory();
+	if (Object.values(v).some((value) => /[\r\n]/.test(value) || !value.trim()))
+		throw Error('Provide nonempty single-line fields');
+	if (cmd === 'new') {
+		if (id || v.status || !v.title || !/^[a-z0-9-]+$/.test(v.slug || '') || !v.area)
+			throw Error('new --title TITLE --slug SLUG --area AREA');
+		const key = idOf(tasks.length + 1);
+		const file = key + '-' + v.slug + '.md';
+		const body = `# ${key} ${v.title}
+
+Status: needs-triage
+Priority: ${v.priority || 'unknown'}
+Area: ${v.area}
+
+## 目标与来源
+
+${v.note || v.title}
+
+来源 · ${v.source || '待补充'}
+
+## 验收
+
+${v.accept || '待确认验收范围与复现步骤'}
+
+## 进展
+
+- ${date} 登记。
+`;
+		parse(file, body);
+		write(dir + file, body, true);
+		console.log(key);
+	} else {
+		const t = tasks.find((t) => t.id === id);
+		if (!t || !v.note || !['update', 'archive', 'reopen'].includes(cmd))
+			throw Error('update|archive|reopen L-xxx --note TEXT');
+		if (!!t.date !== (cmd === 'reopen')) throw Error('Invalid transition from ' + t.status);
+		const next = v.status || (cmd === 'archive' ? 'done' : cmd === 'reopen' ? 'open' : t.status);
+		if (!(cmd === 'archive' ? closed : active).includes(next)) throw Error('Invalid status ' + next);
+		let body = t.body.replace(/^Status: .+$/m, 'Status: ' + next).replace(/^Closed: .+\n/m, '');
+		if (v.priority) body = body.replace(/^Priority: .+$/m, 'Priority: ' + v.priority);
+		if (v.title) body = body.replace(/^# L-\d+ .+$/m, () => '# ' + id + ' ' + v.title);
+		if (v.area) body = body.replace(/^Area: .+$/m, () => 'Area: ' + v.area);
+		if (cmd === 'archive') body = body.replace(/^Area: .+$/m, '$&\nClosed: ' + date);
+		if (!body.includes('\n## 进展\n')) body = body.trimEnd() + '\n\n## 进展';
+		body = body.trimEnd() + `\n\n- ${date} · ${t.status} → ${next} · ${v.note}\n`;
+		parse(t.file, body);
+		write(dir + t.file, body);
+	}
+	sync();
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run();

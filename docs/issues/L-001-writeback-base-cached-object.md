@@ -3,6 +3,7 @@
 Status: open
 Priority: P0
 Area: 写回
+Aliases: T34
 
 ## 问题
 
@@ -21,5 +22,15 @@ Area: 写回
 
 ## 关联
 
-- TODO T34
+- 旧编号 T34
 - 写回链路 spec
+
+## 迁移来源 · 2026-12-15
+
+> **140** T34 P0 写回基准改重读行 ← L-001：写回前按 `filePath:lineNumber` 重读该行作序列化基准，不再用缓存对象（编辑器里勾成 `[x]` 后 50ms 内拖日期会被改回 `[ ]`）；验收：红测试「缓存落后于文件 → 写回不覆盖」
+>
+> **I11** \| L-001 \| [写回基准用缓存对象，编辑器里的完成态被覆盖](L-001-writeback-base-cached-object.md) \| open \| P0 \| 写回 \| TODO T34, 写回链路 spec \|
+
+## 进展
+
+- 2026-12-15 · open → open · 历史定位需重测。taskUpdater.ts 已在文件锁中经 latestTaskInFile 重读再序列化。保留完成态与日期竞态两项专项复验。

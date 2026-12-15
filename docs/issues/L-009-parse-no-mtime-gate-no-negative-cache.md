@@ -3,6 +3,7 @@
 Status: open
 Priority: P2
 Area: 数据层
+Aliases: T37
 
 ## 问题
 
@@ -19,5 +20,11 @@ Area: 数据层
 
 ## 关联
 
-- TODO T37
-- TODO T33
+- 旧编号 T37
+- 旧编号 T33
+
+## 迁移来源 · 2026-12-15
+
+> **143** T37 P2 解析门闩与负缓存 ← L-009：解析入口比对 mtime/size 跳过重复解析；无任务文件写入空缓存（负缓存）
+>
+> **I19** \| L-009 \| [解析入口无 mtime 门闩，无任务文件没有负缓存](L-009-parse-no-mtime-gate-no-negative-cache.md) \| open \| P2 \| 数据层 \| TODO T37 \|

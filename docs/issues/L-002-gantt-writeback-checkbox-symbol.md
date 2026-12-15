@@ -3,6 +3,7 @@
 Status: open
 Priority: P0
 Area: 写回
+Aliases: T35
 
 ## 问题
 
@@ -19,5 +20,15 @@ Area: 写回
 
 ## 关联
 
-- TODO T35
+- 旧编号 T35
 - L-001
+
+## 迁移来源 · 2026-12-15
+
+> **141** T35 P0 甘特写回补 `checkboxSymbol` ← L-002：`taskDataAdapter` 把 `checkboxSymbol` 带到甘特任务，自定义状态（如 `[a]`）拖拽后不被抹成 `[ ]`；与 T23 剩余项（`settings.taskStatuses` 进解析链）可同批
+>
+> **I12** \| L-002 \| [甘特写回丢失 checkboxSymbol，自定义状态被抹平](L-002-gantt-writeback-checkbox-symbol.md) \| open \| P0 \| 写回 \| TODO T35, L-001 \|
+
+## 进展
+
+- 2026-12-15 · open → open · 适配器当前已传递 checkboxSymbol 和 sourceTask。保留直接拖动自定义状态任务的往返复验，避免与 L-065 的状态映射混淆。

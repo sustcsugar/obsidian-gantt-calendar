@@ -3,6 +3,7 @@
 Status: open
 Priority: P2
 Area: 视图
+Aliases: T41
 
 ## 问题
 
@@ -19,4 +20,10 @@ Area: 视图
 
 ## 关联
 
-- TODO T32
+- 旧编号 T32
+
+## 迁移来源 · 2026-12-15
+
+> **146** T41 P2 月模型按周行重扫 ← L-008：`buildMonthTimelineModel` 先按周分桶再建模，去掉 W×N
+>
+> **I18** \| L-008 \| [月模型每个周行重扫全部任务，W×N](L-008-month-model-per-week-rescan.md) \| open \| P2 \| 视图 \| TODO T41 \|

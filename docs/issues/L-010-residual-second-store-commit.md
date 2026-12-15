@@ -3,6 +3,7 @@
 Status: open
 Priority: P2
 Area: 写回
+Aliases: T42
 
 ## 问题
 
@@ -21,3 +22,9 @@ Area: 写回
 
 - L-001
 - perf-100x 报告 §2.3
+
+## 迁移来源 · 2026-12-15
+
+> **147** T42 P2 命令/表单路径残留空转刷新 ← L-010：右键命令与表单保存后的 `onRefresh`/`onSuccess` 不再触发只有 `updateSeq++` 的刷新
+>
+> **I20** \| L-010 \| [命令与表单路径仍残留一次多余提交](L-010-residual-second-store-commit.md) \| open \| P2 \| 写回 \| TODO T42, L-001, perf-100x 报告 §2.3 \|

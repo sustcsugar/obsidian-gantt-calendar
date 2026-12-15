@@ -3,6 +3,7 @@
 Status: open
 Priority: P1
 Area: 写回
+Aliases: T36
 
 ## 问题
 
@@ -19,4 +20,10 @@ Area: 写回
 
 ## 关联
 
-- TODO T36
+- 旧编号 T36
+
+## 迁移来源 · 2026-12-15
+
+> **142** T36 P1 撤销 `content→description` 反演 ← L-003：撤销时 `updates.content = oldTask.content` 把整行正文当描述，标签与日期重复追加；改为按原行整体恢复或只回滚变更字段
+>
+> **I13** \| L-003 \| [撤销把原文当描述写回，标签与日期重复](L-003-undo-content-as-description.md) \| open \| P1 \| 写回 \| TODO T36 \|

@@ -3,6 +3,7 @@
 Status: open
 Priority: P1
 Area: 视图
+Aliases: T21b
 
 ## 问题
 
@@ -19,4 +20,12 @@ Area: 视图
 
 ## 关联
 
-- TODO T21b
+- 旧编号 T21b
+
+## 迁移来源 · 2026-12-15
+
+T21a 已稳定回调。本项单独验收拖拽预览的提交次数。
+
+> **133** T21a P0 `TaskCard` memo 击穿（2026-12-13）：`hideTooltip` 改 `useCallback` 并传给周视图时间块/全天条；**剩余** T21b：拖拽落点状态移出 React state（改 ref + 直改样式）
+>
+> **I17** \| L-007 \| [拖拽落点预览放在 React state，每跨一个吸附点整网格重渲](L-007-drag-preview-in-react-state.md) \| open \| P1 \| 视图 \| TODO T21b \|

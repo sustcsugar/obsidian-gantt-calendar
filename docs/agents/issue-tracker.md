@@ -1,50 +1,28 @@
-# Issue tracker（双轨）
+# 任务流程
 
-本仓库有意并行两套 issue：
+[当前任务](../../TODO.md) 只列可行动事项。[归档](../issues/README.md) 按关闭年月检索。两份索引都从 [详情目录](../issues/) 生成。每项有一个永久编号和文件路径，归档与重开均不移动文件。旧 T 号见 Aliases，#n 专指外部 GitHub 反馈。产品方向留在双语 Roadmap。
 
-| 轨道 | 位置 | 装什么 | 谁写 |
-|---|---|---|---|
-| 外部 | GitHub Issues（`sustcsugar/obsidian-gantt-calendar`） | 用户提的 issue、外部反馈 | 用户 / 维护者回复；skill 只读，除非明确要求发布 |
-| 内部 | `docs/issues/`（本仓库） | 开发过程中自己发现的问题、性能债、重构项 | `to-spec` / `to-tickets` / 实现过程中随手记 |
+## 操作
 
-两套**不做同步、不做镜像**。唯一的合法搬运是：用户 issue 内部立项时，本地建一条并在正文写 `Came from: #43`，GitHub 那条保持原样。
+执行前搜索标题、旧编号和外部编号，复用已有记录。以下示例中的 L-100 须替换成 new 输出的编号。
 
-## 内部轨道（`docs/issues/`）
+```sh
+npm run tasks -- new --title "复核窄窗日期" --slug narrow-date --area 甘特 --priority P1 --source "#43" --accept "拖动后日期与表头对齐"
+npm run tasks -- update L-100 --status in-progress --note "已复现，下一步补滚动测试"
+npm run tasks -- archive L-100 --status done --note "记录通过的命令、结果和报告链接"
+npm run tasks -- reopen L-100 --note "提供回归条件和新的验收步骤"
+npm run tasks -- sync
+npm run check:tasks
+```
 
-- 一个 issue 一个文件：`docs/issues/L-001-<slug>.md`，编号从 `001` 起，不复用。
-- 索引：`docs/issues/README.md`，一行一条，列 ID / 标题 / 状态 / 领域 / 优先级 / 关联。
-- 编号前缀 `L-` 是为了不和 GitHub 的全局 `#n` 撞号。引用时写 `L-003`；引用线上写 `#43`。
-- 文件头三行固定：`Status:` / `Priority:` / `Area:`。状态词沿用 `triage-labels.md` 的五个角色（`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`），加两个本地专用：`open`（已确认，待排期）、`done`。
-- 正文四节：`## 问题`、`## 证据`、`## 验收`、`## 关联`。证据必须能复现（命令、文件行号、实测数字），验收必须可判定。
-- 评论追加到文件末尾 `## Comments`，不新建文件。
-- 关于 `TODO.md`：`TODO.md` 仍然是**会话进度与排序**的唯一入口；issue 文件是**可交付的单元**（能被指派、能有验收）。一条事项只有在"证据 + 验收"写得出时才该开 issue，其余留在 TODO。`TODO.md` 里引用时写 `L-00x`。
+- 新任务初始 needs-triage。补目标、来源、范围和验收条件。缺陷写环境、最小复现、期望、实际及证据。复杂任务链接规格、依赖和报告。一个反馈可拆成多个可独立验收的目标。相同目标的进展追加到原页。
+- 文件标题为 `# L-xxx 标题`。保留 Status、Priority、Area，优先级 P0/P1/P2 或 unknown。旧别名用逗号加空格分隔。记录真实日期、结论、下一步及已有提交。不要把用户的个人路径、凭证、笔记写进证据。
+- [分诊标签](triage-labels.md)给出角色。open 表示确认待排期，in-progress 正在处理，partial 已交付一部分且列明剩余。needs-info 等待补充。ready-for-agent 和 ready-for-human 表明执行人类型。完成后用 archive 写 done，取消用 wontfix 并说明依据。Closed 按上海日期生成，历史日期不详写 unknown。重开保留原结论和历史，移除当前关闭日期。
+- 手改详情后执行 sync。编号登记在自动维护的 ids.txt，禁止删除、改路径、复用或同时分配同一 ID。分支撞号时保留先落地者，给未合入项分配下一个空号并更新引用。详情已保存而索引写入中断时，复查详情、重新 sync、check:tasks。
+- to-spec 把长规格放在 docs/plans 并从详情链接。to-tickets、triage 和 implement-spec 只写本地详情。PR 引用 L 编号。GitHub Issues 只作反馈来源，未经明确授权不评论、不改标签、不关闭。对外发布前核对仓库与目标。
 
-### Obsidian 注意事项
+## 迁移与核对
 
-仓库位于 vault 的 `.obsidian/` 内，整个目录不被 Obsidian 索引，所以 `docs/issues/` 里的 `- [ ]` 不会变成插件里的任务。
-**若将来把仓库移出 `.obsidian/`**，这些文件会进入 vault 扫描范围，届时必须避免行首任务复选框语法（改用表格或普通列表），否则会污染用户日历。
+[映射表](../../scripts/migration-20261215.txt) 数据行依次对应 L-001 起的编号。数字指原 TODO 行号，I 指旧内部索引行，I11–I23 分别保留在原 13 页。旧 TODO 179–181 留在 Roadmap。多行归一页表示合并，同一行进入多页表示拆分或共享来源。感叹号表示取消。历史引文记录迁移时的说法，当前决策以详情头和最新进展为准。历史引文不更新。
 
-## 外部轨道（GitHub）
-
-需要 `gh` CLI 且已认证。**当前这台机器未安装 `gh`**，外部轨道只可读不可写：
-
-- 读：`gh issue list --state open --json number,title,body,labels,comments`
-- 发布：`gh issue create --title "..." --body "..."` + `--label ready-for-agent`
-- 标签：`needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`（缺失时 `gh label create`）
-
-`gh` 不可用时的降级：不要假装发布成功。把内容写进 `docs/issues/` 并在标题注明 `[待同步 GitHub]`，等 `gh` 可用后再搬运。
-
-## 各 skill 的写入目标
-
-| Skill | 写哪里 |
-|---|---|
-| `to-spec` | 内部轨道：`docs/issues/L-00x-<slug>.md` 或 `docs/plans/`（长 spec）；外部只在明确要求时 |
-| `to-tickets` | 内部轨道 |
-| `triage` | 外部轨道（用户 issue 的标签与回复）；`gh` 不可用时只产出分析，不改标签 |
-| `implement-spec` | 读内部轨道；完成后把 issue 改成 `Status: done` 并补 `## 结果` |
-| `pr` | 只写 PR 描述，不发 issue |
-
-## 发布前检查
-
-- 外部：`gh repo view --json nameWithOwner` 确认是 `sustcsugar/obsidian-gantt-calendar`，不是 fork 的父仓库。
-- 内部：新编号 = 现有最大编号 + 1，并同时在 `README.md` 加行。
+`npm run tasks:migrate` 在迁移前副本只读预览，核对摘要与文件名后加 `-- --apply`。只接受已对账的输入，源有变化须先更新映射并复核。写详情阶段中断直接重跑，同名不同内容会停止。指纹表写完后索引中断用 `npm run tasks:migrate -- --apply --resume`。已完成的仓库重跑只核对，不覆盖后来的记录。源文散列、逐行对账与冲突处理见[交付报告](../report-project-2026-12-15.md)。
