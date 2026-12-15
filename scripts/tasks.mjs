@@ -1,14 +1,6 @@
 import { createHash } from 'node:crypto';
 import { withLock, completed, commit, safePath } from './transaction.mjs';
-import {
-	existsSync,
-	readFileSync,
-	readdirSync,
-	renameSync,
-	writeFileSync,
-	linkSync,
-	unlinkSync,
-} from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
@@ -44,18 +36,6 @@ function applyFields(body, options) {
 }
 const version = (body) => createHash('sha256').update(body).digest('hex');
 const registry = dir + 'ids.txt';
-export function write(file, content, create = false) {
-	if (!create && existsSync(file) && read(file) === content) return;
-	const temp = file + '.' + process.pid + '.tmp';
-	writeFileSync(temp, content, { flag: 'wx' });
-	if (create) {
-		try {
-			linkSync(temp, file);
-		} finally {
-			unlinkSync(temp);
-		}
-	} else renameSync(temp, file);
-}
 export function parse(file, body) {
 	const [, id, title] = body.match(/^# (TSK-\d+) (.+)$/m) || [];
 	const status = field(body, 'Status'),
@@ -212,10 +192,6 @@ function changes(tasks) {
 		before: existsSync(file) ? read(file) : null,
 		after,
 	}));
-}
-export function sync(check = false) {
-	if (!check) commit(changes(inventory()));
-	console.log(checkIndexes(inventory()));
 }
 const filters = ['priority', 'area', 'status', 'verification'];
 function searchMatches(body, text) {

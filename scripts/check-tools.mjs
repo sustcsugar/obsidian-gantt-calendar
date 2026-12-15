@@ -79,3 +79,4 @@ try {
 }
 
 await import('./check-tracker.mjs');
+await import('./check-migration.mjs');
