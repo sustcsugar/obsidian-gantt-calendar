@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { fixtureGit, withForeignGit } from './fixture-git.mjs';
 import assert from 'node:assert/strict';
 import {
 	mkdtempSync,
@@ -11,16 +12,12 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 
 function repo(t) {
 	const cwd = mkdtempSync(join(tmpdir(), 'docs-test-'));
 	t.after(() => rmSync(cwd, { recursive: true, force: true }));
-	const git = (...args) =>
-		execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args], {
-			cwd,
-			encoding: 'utf8',
-		});
+	const { git, env: gitEnv } = fixtureGit(cwd);
 	const write = (file, body) => {
 		mkdirSync(dirname(join(cwd, file)), { recursive: true });
 		writeFileSync(join(cwd, file), body);
@@ -33,16 +30,24 @@ function repo(t) {
 	const run = (script, ...args) => {
 		const result = spawnSync(process.execPath, [join(import.meta.dirname, script + '.mjs'), ...args], {
 			cwd,
+			env: gitEnv,
 			encoding: 'utf8',
 		});
 		return { status: result.status, out: result.stdout + result.stderr };
 	};
-	git('init', '-q');
 	write('package.json', '{"scripts":{"tasks":"node scripts/tasks.mjs"}}');
 	write('.gitignore', '/artifacts/\n/node_modules/\n');
 	save();
-	return { cwd, git, write, read, save, run };
+	return { cwd, gitEnv, git, write, read, save, run };
 }
+
+test('fixture git and CLI ignore inherited repository and index settings', (t) => {
+	withForeignGit(() => {
+		const fixture = repo(t);
+		assert.equal(fixture.git('status', '--porcelain'), '');
+		assert.equal(fixture.run('check-moves').status, 0);
+	});
+});
 
 test('audit locates missing archived images and new fragments, skips samples and private files', (t) => {
 	const { write, run } = repo(t);
@@ -240,7 +245,7 @@ test('archive rejects stale backlinks, repository escape, symlinks and occupied 
 test('killed archive recovers once when retried', { timeout: 15000 }, async (t) => {
 	const { fork } = await import('node:child_process');
 	const { once } = await import('node:events');
-	const { run, write, read, cwd } = archiveRepo(t);
+	const { run, write, read, cwd, gitEnv } = archiveRepo(t);
 	write(source, report(mapped));
 	const args = ['archive', source];
 	const { digest } = JSON.parse(run('docs', ...args).out);
@@ -248,7 +253,7 @@ test('killed archive recovers once when retried', { timeout: 15000 }, async (t) 
 	const child = fork(join(import.meta.dirname, 'docs.mjs'), args, {
 		cwd,
 		stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
-		env: { ...process.env, TRACKER_PAUSE_AFTER: target },
+		env: { ...gitEnv, TRACKER_PAUSE_AFTER: target },
 	});
 	t.after(() => child.kill('SIGKILL'));
 	const exit = once(child, 'exit');
@@ -256,6 +261,15 @@ test('killed archive recovers once when retried', { timeout: 15000 }, async (t) 
 	child.kill('SIGKILL');
 	await exit;
 	assert.equal(run('docs', 'check').status, 1);
+	const incoming = read('docs/README.md');
+	write('docs/a.png', 'edited');
+	assert.match(run('docs', ...args).out, /Conflict at docs\/a.png/);
+	assert.equal(read('docs/a.png'), 'edited');
+	rmSync(join(cwd, 'docs/a.png'));
+	assert.match(run('tasks', 'sync').out, /Conflict at docs\/a.png/);
+	assert.equal(read('docs/README.md'), incoming);
+	assert.equal(read(source), report(mapped));
+	write('docs/a.png', 'img');
 	assert.equal(run('docs', ...args).status, 0);
 	const after = read('docs/README.md');
 	assert.equal(run('docs', ...args).status, 0);
@@ -394,4 +408,37 @@ test('project navigation connects current work, write safeguards and dated histo
 	const { documents } = JSON.parse(fixed.out);
 	assert.equal(documents.find((d) => d.file === 'docs/archive/README.md').status, 'current');
 	assert.equal(documents.find((d) => d.file === history).type, 'report');
+});
+
+test('archive accounts for unchecked items in numbered, quoted and spaced lists', (t) => {
+	const { run, write } = archiveRepo(t);
+	for (const prefix of ['1. ', '> - ', '-   ']) {
+		write(source, report().replace('- [ ] 触屏', prefix + '[ ]  触屏'));
+		const result = run('docs', 'archive', source);
+		assert.equal(result.status, 1, result.out);
+		assert.match(result.out, /unclassified gap 触屏/);
+	}
+	write(source, report(mapped).replace('- [ ] 触屏', '> 1. [ ] 触屏') + '\n```\n- [ ] 示例\n```\n');
+	assert.equal(run('docs', 'archive', source).status, 0);
+});
+
+test('a move protects referenced attachments regardless of extension and staging', (t) => {
+	const { cwd, git, write, save, run } = repo(t);
+	write('docs/report.md', '[数据](a.csv)\n[包][zip]\n[CI](../.github/workflows/check.yml)\n\n[zip]: ../files/a.zip');
+	write('.github/workflows/check.yml', 'name: original');
+	write('docs/a.csv', '1,2');
+	write('files/a.zip', Buffer.from([255, 15]));
+	save();
+	renameSync(join(cwd, 'docs/report.md'), join(cwd, 'docs/new.md'));
+	write('.github/workflows/check.yml', 'name: updated');
+	assert.equal(run('check-moves').status, 0);
+	write('docs/a.csv', '1,3');
+	git('add', 'docs');
+	write('files/a.zip', Buffer.from([255, 16]));
+	const staged = run('check-moves', '--staged');
+	assert.equal(staged.status, 1, staged.out);
+	assert.match(staged.out, /changed attachment docs\/a.csv/);
+	assert.doesNotMatch(staged.out, /changed attachment files\/a.zip/);
+	write('docs/a.csv', '1,2');
+	assert.match(run('check-moves').out, /changed attachment files\/a.zip/);
 });

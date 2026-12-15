@@ -29,7 +29,7 @@ gaps:
 ---
 ```
 
-type 可用 guide、plan、spec、report、research 或 validation。日期用 YYYY-MM-DD 或 unknown。规格至少关联一项任务。每条未解决工作都列入 gaps。正文里未勾选的清单项须与 item 逐字对应。task 须在 tasks 内，重复任务指向主项。放弃用 drop，暂缓用 defer，均填写 reason。没有遗留项写 `gaps: []`。人工复核正文中没有列成清单的建议。
+type 可用 guide、plan、spec、report、research 或 validation。日期用 YYYY-MM-DD 或 unknown。规格至少关联一项任务。每条未解决工作都列入 gaps。正文里未勾选的清单项须与 item 逐字对应，包括有序列表、嵌套列表和引用里的清单。task 须在 tasks 内，重复任务指向主项。放弃用 drop，暂缓用 defer，均填写 reason。没有遗留项写 `gaps: []`。人工复核正文中没有列成清单的建议。
 
 ## 变更状态和归档
 
@@ -37,10 +37,10 @@ type 可用 guide、plan、spec、report、research 或 validation。日期用 Y
 
 1. 在 docs 下选择 HEAD 中已有的技术稿，旧稿先补齐字段。流程文档、索引、任务和已归档文件不作归档源。运行 `npm run docs -- archive "docs/plans/测试 方案.md"`，默认保留文件名移入 docs/archive，可加 `--to "docs/archive/2026/测试 方案.md"`。
 2. 以上命令默认预览。复核源摘要、目标、入链、出链、共享资源和逐行差异。共享附件保留原位。归档会更新[归档导航](../archive/README.md)和实际链接目标，保留标题、代码及独立历史原文。索引过期时按任务流程同步。
-3. 在原命令后加 `--apply --expect DIGEST`，替换为预览返回的 digest。源、附件或关联改动有变化须重新预览。归档和任务共用事务。中断后用同一命令重试，冲突时保留编辑，按报错核对输入和目标。重复应用同一操作仅返回原结果。
+3. 在原命令后加 `--apply --expect DIGEST`，替换为预览返回的 digest。源、附件或关联改动有变化须重新预览。归档和任务共用事务。中断后用同一命令重试，恢复时仍会复核共享附件。附件缺失或摘要变化时先保留编辑，按报错核对输入和目标。重复应用同一操作仅返回原结果。
 
 ## 核对待提交内容
 
-`npm run check:moves` 将 HEAD 与工作区比较，含未跟踪目标。`npm run check:moves -- --staged` 只检查暂存树。两者都可追加 `--base REV` 改变基准，均不暂存。检查 Markdown、docs 下文件及图片等附件，缺失、断链、未说明删除、目标冲突和附件字节变化都会拦截移动。
+`npm run check:moves` 将 HEAD 与工作区比较，含未跟踪目标。`npm run check:moves -- --staged` 只检查暂存树。两者都可追加 `--base REV` 改变基准，均不暂存。迁移前后按实际引用核对附件，包括 CSV、ZIP 等文件。源码、构建配置和任务登记簿的引用按项目文件处理。检查 Markdown、docs 下文件及图片等附件，缺失、断链、未说明删除、目标冲突和附件字节变化都会拦截移动。
 
 纯移动按字节匹配。归档自动生成 docs/moves 下的 JSON。手工移动且编辑时，先准备目标，再用 `node scripts/check-moves.mjs --preview OLD NEW` 打印清单，多组路径可重复该选项。逐项复核原摘要、目标摘要和增删行，确认后保存为 docs/moves 下独立 JSON，同源和目标一起提交。检查器自动读取相对基准新增或修改的清单，也可用 `--manifest docs/moves/NAME.json` 指定。目标有修改时须重新复核。旧路径改作新导航时，可保留已经改写的源文件。

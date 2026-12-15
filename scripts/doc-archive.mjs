@@ -1,43 +1,13 @@
+import { exclusion } from './exclusion.mjs';
 import { posix as path } from 'node:path';
 import { lstatSync } from 'node:fs';
 import { diffLines } from 'diff';
 import { parseDocument } from 'yaml';
-import { destinationRanges, markdown, exclusion } from './documents.mjs';
+import { markdown, projected, retarget, urlPath } from './documents.mjs';
 import { historyIndex, inspect } from './doc-rules.mjs';
 import { checkMoves, digest, gitTree, moveRecord } from './check-moves.mjs';
 import { commit } from './transaction.mjs';
 import { planIndexes } from './tasks.mjs';
-
-const urlPath = (file) =>
-	file
-		.split('/')
-		.map((part) => encodeURIComponent(part).replaceAll('(', '%28').replaceAll(')', '%29'))
-		.join('/');
-
-function retarget(doc, source, target) {
-	const moving = doc.file === source;
-	const links = doc.links.filter((link) => moving || link.target === source);
-	if (!links.length) return doc.text;
-	const ranges = destinationRanges(doc.prose);
-	const edits = [];
-	for (const link of links) {
-		const { start, end } = link.position;
-		const range = ranges.findLast((r) => start.offset <= r.start && r.end <= end.offset);
-		if (!range) throw Error('Missing link destination in ' + doc.file);
-		const from = path.dirname(moving ? target : doc.file);
-		const to = link.target === source ? target : link.target;
-		const relative = path.relative(from, to) || '.';
-		if (moving && link.target !== source && path.dirname(source) === from) continue;
-		const raw = doc.text.slice(range.start, range.end);
-		if (/^[#?]/.test(raw)) continue;
-		const suffix = raw.slice(raw.split(/[?#]/, 1)[0].length);
-		edits.push({ ...range, url: urlPath(relative) + suffix });
-	}
-	let text = doc.text;
-	for (const { start, end, url } of edits.sort((a, b) => b.start - a.start))
-		text = text.slice(0, start) + url + text.slice(end);
-	return text;
-}
 
 function checkNewPath(file) {
 	if (
@@ -54,15 +24,6 @@ function checkNewPath(file) {
 		const stat = lstatSync(part, { throwIfNoEntry: false });
 		if (stat && (part === file || !stat.isDirectory())) throw Error('Unsafe or existing target ' + part);
 	}
-}
-
-function projected(tree, changes) {
-	const files = new Set(tree.files);
-	for (const [file, value] of changes) {
-		if (value === null) files.delete(file);
-		else files.add(file);
-	}
-	return { files, read: (file) => (changes.has(file) ? Buffer.from(changes.get(file)) : tree.read(file)) };
 }
 
 function replaceFields(text, header, values) {
@@ -129,8 +90,9 @@ export function archive({ docs, tree, doc, id, input }) {
 	const shared = resources.filter((file) =>
 		[...docs.values()].some((d) => d !== doc && d.links.some((link) => link.target === file)),
 	);
+	const moves = new Map([[source, target]]);
 	for (const d of docs.values()) {
-		const body = retarget(d, source, target);
+		const body = retarget(d, moves);
 		if (d === doc) {
 			const updated = replaceFields(body, doc.header, { status: 'archived' });
 			if (updated === body) throw Error('Missing status');

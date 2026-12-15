@@ -4,36 +4,9 @@ import { posix as path } from 'node:path';
 import GithubSlugger from 'github-slugger';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { toString } from 'mdast-util-to-string';
+import { exclusion } from './exclusion.mjs';
 
-const ignored = {
-	'.git': 'git',
-	node_modules: 'dependencies',
-	dist: 'build',
-	build: 'build',
-	coverage: 'build',
-	artifacts: 'tool',
-	'.cache': 'tool',
-	'.worktrees': 'tool',
-	'.zcode': 'tool',
-	'.codex': 'tool',
-	'.claude': 'tool',
-	'.idea': 'tool',
-	'.obsidian': 'personal',
-	'.env': 'personal',
-	'data.json': 'personal',
-	vault: 'personal',
-	notes: 'personal',
-	private: 'personal',
-	'.vscode': 'personal',
-};
 export const markdown = (file) => /\.(?:md|markdown)$/i.test(file);
-export function exclusion(file) {
-	for (const part of file.toLowerCase().split('/')) {
-		if (Object.hasOwn(ignored, part)) return ignored[part];
-		if (/^\.(?:env|netrc|npmrc)|secret|credential|private[-_]key|\.(?:key|pem)$/.test(part))
-			return 'personal';
-	}
-}
 
 export function worktree() {
 	const files = new Set(),
@@ -68,12 +41,19 @@ function destination(file, url) {
 	}
 }
 
-function parse(file, text) {
+export function parseDocument(file, text) {
 	const slugger = new GithubSlugger(),
 		headings = new Set(),
 		links = [];
-	const samples = [];
+	const samples = [],
+		unchecked = [];
 	function visit(node) {
+		if (node.type === 'listItem' && node.children[0]?.type === 'paragraph') {
+			const { start, end } = node.children[0].position;
+			const line = text.slice(start.offset, end.offset).split('\n', 1)[0].trimEnd();
+			const match = /^\[[ \t]\](?:[ \t]+|$)(.*)/.exec(line);
+			if (match) unchecked.push(match[1].trim());
+		}
 		if (node.type === 'code') samples.push(node.position);
 		if (node.type === 'heading') headings.add(slugger.slug(toString(node)));
 		if (node.url) {
@@ -92,7 +72,7 @@ function parse(file, text) {
 			prose.slice(start.offset, end.offset).replace(/[^\r\n]/g, ' ') +
 			prose.slice(end.offset);
 	}
-	return { file, text, links, headings, prose, header: header?.index === 0 ? header[1] : undefined };
+	return { file, text, links, headings, prose, unchecked, header: header?.index === 0 ? header[1] : undefined };
 }
 
 export function audit(tree) {
@@ -102,7 +82,7 @@ export function audit(tree) {
 		warnings = [];
 	for (const file of tree.files) {
 		for (let dir = path.dirname(file); !paths.has(dir); dir = path.dirname(dir)) paths.add(dir);
-		if (markdown(file)) docs.set(file, parse(file, tree.read(file).toString()));
+		if (markdown(file)) docs.set(file, parseDocument(file, tree.read(file).toString()));
 	}
 	for (const { file, links } of docs.values()) {
 		if (
@@ -145,4 +125,44 @@ export function destinationRanges(text) {
 			ranges.push({ start: start.offset, end: end.offset });
 	}
 	return ranges;
+}
+
+export const urlPath = (file) =>
+	file
+		.split('/')
+		.map((part) => encodeURIComponent(part).replaceAll('(', '%28').replaceAll(')', '%29'))
+		.join('/');
+
+export function retarget(doc, moves) {
+	const from = path.dirname(moves.get(doc.file) ?? doc.file);
+	const relocating = from !== path.dirname(doc.file);
+	const links = doc.links.filter((link) => relocating || moves.has(link.target));
+	if (!links.length) return doc.text;
+	const ranges = destinationRanges(doc.prose);
+	const edits = [];
+	for (const link of links) {
+		const { start, end } = link.position;
+		const range = ranges.findLast((r) => start.offset <= r.start && r.end <= end.offset);
+		if (!range) throw Error('Missing link destination in ' + doc.file);
+		const to = moves.get(link.target) ?? link.target;
+		const relative = path.relative(from, to) || '.';
+		const raw = doc.text.slice(range.start, range.end);
+		if (/^[#?]/.test(raw)) continue;
+		const pathname = raw.split(/[?#]/, 1)[0];
+		const suffix = raw.slice(pathname.length);
+		edits.push({ ...range, url: urlPath(relative) + (pathname.endsWith('/') ? '/' : '') + suffix });
+	}
+	let text = doc.text;
+	for (const { start, end, url } of edits.sort((a, b) => b.start - a.start))
+		text = text.slice(0, start) + url + text.slice(end);
+	return text;
+}
+
+export function projected(tree, changes) {
+	const files = new Set(tree.files);
+	for (const [file, value] of changes) {
+		if (value === null) files.delete(file);
+		else files.add(file);
+	}
+	return { files, read: (file) => (changes.has(file) ? Buffer.from(changes.get(file)) : tree.read(file)) };
 }

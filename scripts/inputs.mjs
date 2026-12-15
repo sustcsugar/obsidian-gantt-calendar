@@ -1,3 +1,4 @@
+import { exclusion } from './exclusion.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, readlinkSync } from 'node:fs';
@@ -8,15 +9,9 @@ function git(...args) {
 	});
 }
 const paths = (...args) => git(...args).split('\0').filter(Boolean);
-const ignored = new Set([
-	'node_modules', 'dist', 'build', 'coverage', 'artifacts', '.cache', '.worktrees', '.zcode',
-	'.codex', '.claude', '.obsidian', '.vscode', '.idea', '.npmrc', 'data.json', 'vault', 'notes', 'private',
-]);
 function include(path) {
-	if (path === 'main.js' || path === 'styles.css') return false;
-	return !path.toLowerCase().split('/').some((part) =>
-		ignored.has(part) || /^(?:\.env|\.netrc)|secret|credential|private[-_]key|\.(?:key|pem|tmp|log|bak|map)$/.test(part),
-	);
+	return !exclusion(path) && path !== 'main.js' && path !== 'styles.css'
+		&& !/\.(?:tmp|log|bak|map)(?:\/|$)/i.test(path);
 }
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 

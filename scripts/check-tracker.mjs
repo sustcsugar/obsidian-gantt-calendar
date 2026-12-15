@@ -128,7 +128,10 @@ try {
 	const details = read(samplePath).replace('Area: QA', 'Area: QA\nAliases: T77.1');
 	writeFileSync(
 		join(cwd, samplePath),
-		details + '\n## 迁移来源 · 2026-12-15\n\n> **1** historical-only\n',
+		details +
+			'\n## 历史问题\n\n50ms 内又在日历\n\n## 历史证据\n\n旧代码行\n' +
+			'\n## 复核前进展\n\n旧进度\n\n## 进展\n\n新进度\n' +
+			'\n## 迁移来源 · 2026-12-15\n\n> **1** historical-only\n',
 	);
 	await run('sync');
 	assert.equal((await query('show', 'T77.1')).id, sample);
@@ -139,6 +142,9 @@ try {
 	assert.deepEqual((await query('search', 'historical-only'))[0].matches, ['history']);
 	assert.deepEqual((await query('search', 'record'))[0].matches, ['current']);
 	await run('archive', sample, '--note', 'ready');
+	for (const term of ['50ms 内又在日历', '旧代码行', '旧进度'])
+		assert.deepEqual((await query('search', term, '--all'))[0].matches, ['history']);
+	assert.deepEqual((await query('search', '新进度', '--all'))[0].matches, ['current']);
 	assert(!(await query('list')).some((t) => t.id === sample));
 	assert((await query('list', '--all')).some((t) => t.id === sample));
 	assert.equal((await query('show', 'T77.1')).status, 'done');
