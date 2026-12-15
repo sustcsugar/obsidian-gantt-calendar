@@ -1,6 +1,6 @@
 # TSK-125 完善任务并发保护、文档归档与验证证据
 
-Status: in-progress
+Status: partial
 Priority: P0
 Area: 工程
 Related: TSK-119,TSK-124
@@ -32,3 +32,5 @@ Related: TSK-119,TSK-124
 - 2026-12-15 · in-progress → in-progress · 03、04、07 · 77a197a 的 `npm run check:docs` 检查 201 份文档，13 项测试通过，涵盖断链定位、归档恢复、暂存遗漏和附件变更。05 · `node scripts/check-migration.mjs` 和 `npm run check:tasks` 通过，覆盖首次归并、旧目录升级、中断与篡改，核对 149 个来源行及 164 条映射。
 
 - 2026-12-15 · in-progress → in-progress · 08、11 · 77a197a 的 `npm run check:verify` 通过 12 项，含范围选择、输入变化、失败中断及只读领域概况。06、09 待合入导航与协作指引后验收。12 仅完成本地运行标识与证据机制测试，`gh run list` 无运行记录，待下载成功与失败产物并核对三档样本和脱敏诊断。Ubuntu 校准见 [TSK-124](TSK-124-linux-budgets.md)。本轮桌面与触屏未运行。
+
+- 2026-12-15 · in-progress → partial · 06、09 · 93ce194 的 `npm run check:docs` 核验 203 份文档、15 项测试通过，覆盖现行规则、规格、任务与历史快照的双向导航。`npm run check:moves -- --base cacf5e4` 核对时间线迁移通过，`npm run check:rules` 拦截 BEM、正则及 React DOM 三类违规样例。12 仍缺真实 GitHub Actions 成功和失败运行的可下载产物，保留 partial。

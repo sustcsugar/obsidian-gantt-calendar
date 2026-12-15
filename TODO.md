@@ -5,7 +5,7 @@
 ## 进行中
 
 - [TSK-061 核实日周月单次排序与等价性](docs/tasks/TSK-061-sort.md) · P0 · partial · needs-regression
-- [TSK-125 完善任务并发保护、文档归档与验证证据](docs/tasks/TSK-125-engineering-governance.md) · P0 · in-progress · unverified
+- [TSK-125 完善任务并发保护、文档归档与验证证据](docs/tasks/TSK-125-engineering-governance.md) · P0 · partial · unverified
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
 - [TSK-015 跨文件三级关系与性能验收](docs/tasks/TSK-015-hierarchy-qa.md) · unknown · in-progress · needs-regression
 - [TSK-016 复核父子关系访问器与写入契约](docs/tasks/TSK-016-hierarchy-audit.md) · unknown · partial · needs-regression
