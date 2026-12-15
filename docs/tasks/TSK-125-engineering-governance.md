@@ -34,3 +34,5 @@ Related: TSK-119,TSK-124
 - 2026-12-15 · in-progress → in-progress · 08、11 · 77a197a 的 `npm run check:verify` 通过 12 项，含范围选择、输入变化、失败中断及只读领域概况。06、09 待合入导航与协作指引后验收。12 仅完成本地运行标识与证据机制测试，`gh run list` 无运行记录，待下载成功与失败产物并核对三档样本和脱敏诊断。Ubuntu 校准见 [TSK-124](TSK-124-linux-budgets.md)。本轮桌面与触屏未运行。
 
 - 2026-12-15 · in-progress → partial · 06、09 · 93ce194 的 `npm run check:docs` 核验 203 份文档、15 项测试通过，覆盖现行规则、规格、任务与历史快照的双向导航。`npm run check:moves -- --base cacf5e4` 核对时间线迁移通过，`npm run check:rules` 拦截 BEM、正则及 React DOM 三类违规样例。12 仍缺真实 GitHub Actions 成功和失败运行的可下载产物，保留 partial。
+
+- 2026-12-16 · partial → partial · 复核修正 · 93b7ca7 处理七项问题，覆盖测试仓库隔离、旧目录入链与迁移清单、归档未勾选项、共享附件恢复、按引用核对附件、敏感输入排除及历史搜索。7f2f32b 隔离副本升级时曾报 125 项错误，修正后工作区及暂存树的迁移检查均为 0 项错误。含归档搜索旧问题中的 50ms 时间窗原句仅命中 TSK-001 的 history。合入 f739478 后，`npm run check:docs` 的 18 项测试、`npm run check:verify` 的 13 项测试通过。12 仍待实测远端成功和失败产物，保留 partial。
