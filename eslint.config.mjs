@@ -1,3 +1,4 @@
+import { project } from "./scripts/project-rules.mjs";
 import obsidian from "eslint-plugin-obsidianmd";
 
 // 本地复现 Obsidian 社区插件提交时官方 Review Bot 跑的校验
@@ -31,6 +32,12 @@ export default [
 		],
 	},
 	...obsidian.configs.recommended,
+	{
+		files: ["main.ts", "src/**/*.{ts,tsx}"],
+		ignores: ["**/__tests__/**", "**/*.test.ts", "**/*.test.tsx"],
+		plugins: { project: { rules: { conventions: project } } },
+		rules: { "project/conventions": "error" },
+	},
 	{
 		// 类型信息:供 recommended 里的类型相关规则(no-deprecated 等)在 .ts 上使用
 		languageOptions: {

@@ -1,0 +1,276 @@
+{
+  "main.ts": {
+    "bem 'gc-status-bar-icon'": 1
+  },
+  "src/contextMenu/commands/createNoteFromTask.ts": {
+    "regex /\\[\\[([^\\]|]+)(?:\\|[^\\]]+)?\\]\\]/": 1,
+    "regex /\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g": 2,
+    "regex /(https?:\\/\\/[^\\s)]+)/g": 2,
+    "regex /\\[\\[([^\\]|]+)(?:\\|[^\\]]+)?\\]\\]/g": 1,
+    "regex /\\s{2,}/g": 2,
+    "regex /[\\\\/:*?\"<>|]/g": 1,
+    "regex /\\s+/g": 1
+  },
+  "src/data-layer/sources/caldav/CalDAVClient.ts": {
+    "regex /\"/g": 1,
+    "regex /UID:([^\\r\\n]+)/i": 3,
+    "regex /BEGIN:VEVENT/i": 1,
+    "regex /[-:]/g": 1,
+    "regex /\\/$/": 1
+  },
+  "src/data-layer/sources/caldav/transformers/ICSTaskTransformer.ts": {
+    "regex /[-:]/g": 2,
+    "regex /\\r\\n|\\n|\\r/": 1,
+    "regex /\\\\/g": 1,
+    "regex /;/g": 1,
+    "regex /,/g": 1,
+    "regex /\\n/g": 1,
+    "regex /\\r/g": 1,
+    "regex /UID:([^\\r\\n]+)/i": 1
+  },
+  "src/data-layer/sync/taskMatcher.ts": {
+    "regex /\\s+/g": 1,
+    "regex /[^\\w\\u4e00-\\u9fa5]/g": 1
+  },
+  "src/dateUtils/timezone.ts": {
+    "regex /^(\\d{4})-(\\d{2})-(\\d{2})$/": 1
+  },
+  "src/gantt/adapters/taskDataAdapter.ts": {
+    "regex /\\.md$/": 1,
+    "regex /[^a-zA-Z0-9_-]/g": 1
+  },
+  "src/gantt/wrappers/dateGeometry.ts": {
+    "regex /^(\\d{4})-(\\d{2})-(\\d{2})/": 1
+  },
+  "src/i18n/i18n.ts": {
+    "regex /\\{\\{(\\w+)\\}\\}/g": 1
+  },
+  "src/settings/builders/CalendarSettingsBuilder.ts": {
+    "regex /\\/$/": 1
+  },
+  "src/settings/builders/SyncSettingsBuilder.ts": {
+    "regex /Error code[：:]\\s*(\\d+)/i": 1,
+    "regex /错误码[：:]\\s*(\\d+)/": 1,
+    "regex /code[：:]\\s*(\\d+)/i": 1
+  },
+  "src/settings/builders/TaskSettingsBuilder.ts": {
+    "regex /\\/$/": 1
+  },
+  "src/settings/utils/color.ts": {
+    "regex /^rgb\\((\\d+),\\s*(\\d+),\\s*(\\d+)\\)$/": 1
+  },
+  "src/tasks/recurrenceCalculator.ts": {
+    "regex /\\s*when\\s+done\\s*$/": 1,
+    "regex /^every\\s+(\\d+)\\s*days?$/": 1,
+    "regex /^every\\s+(\\d+)\\s*weeks?\\s+on\\s+(.+)$/": 1,
+    "regex /^every\\s+week\\s+on\\s+(.+)$/": 1,
+    "regex /^every\\s+(\\d+)\\s*weeks?$/": 1,
+    "regex /^every\\s+(\\d+)\\s*months?\\s+on\\s+the\\s+last$/": 1,
+    "regex /^every\\s+(\\d+)\\s*months?\\s+on\\s+the\\s+(\\d+)(?:st|nd|rd|th)?$/": 1,
+    "regex /^every\\s+month\\s+on\\s+the\\s+(\\d+)(?:st|nd|rd|th)?$/": 1,
+    "regex /^every\\s+(\\d+)\\s*months?$/": 1,
+    "regex /^every\\s+(\\d+)\\s*years?$/": 1
+  },
+  "src/tasks/taskParser/step2.ts": {
+    "regex new RegExp(`^\\\\s*${escapedFilter}\\\\s*`)": 1
+  },
+  "src/tasks/taskParser/step4.ts": {
+    "regex /^every\\s+day\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+days?\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+week\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+weeks?\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+week\\s+on\\s+.+\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+weeks?\\s+on\\s+.+\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+month\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+months?\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+month\\s+on\\s+.+\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+months?\\s+on\\s+.+\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+year\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+years?\\s*(when\\s+done)?$/": 1,
+    "regex /\\s*when\\s+done\\s*$/": 1,
+    "regex /^(every\\s+)(day|days|week|weeks|month|months|year|years|weekday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)/i": 1
+  },
+  "src/tasks/taskParser/utils.ts": {
+    "regex /\\s{2,}/g": 2,
+    "regex /[.*+?^${}()|[\\]\\\\]/g": 1,
+    "regex /\\s+/g": 1
+  },
+  "src/tasks/taskSerializer.ts": {
+    "regex /[🔺⏫🔼🔽⏬]/gu": 1,
+    "regex /[➕🛫⏳📅❌✅]\\s*\\d{4}-\\d{2}-\\d{2}/gu": 1,
+    "regex /\\[(priority|created|start|scheduled|due|cancelled|completion)::\\s*[^\\]]+\\]/gi": 1,
+    "regex /%%.+?%%/g": 1,
+    "regex /#[一-龥a-zA-Z0-9_]+/g": 1,
+    "regex /\\s+/g": 1
+  },
+  "src/tasks/taskStatus.ts": {
+    "regex /^\\S$/": 1
+  },
+  "src/tasks/taskUpdater.ts": {
+    "regex /\\[([a-zA-Z_][\\w-]*)::\\s*[^\\]]*\\]/g": 1,
+    "regex new RegExp(RegularExpressions.DescriptionExtraction.matchTicktick)": 1,
+    "regex /\\[(priority|created|start|scheduled|due|cancelled|completion)::\\s*[^\\]]+\\]/": 1,
+    "regex /([➕🛫⏳📅❌✅])\\s*\\d{4}-\\d{2}-\\d{2}/u": 1
+  },
+  "src/ui/App.tsx": {
+    "bem 'gc-is-phone'": 2
+  },
+  "src/ui/components/ContextMenu.tsx": {
+    "dom document.addEventListener": 2,
+    "dom document.removeEventListener": 2
+  },
+  "src/ui/components/DateTimePicker.tsx": {
+    "regex /^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})$/": 1,
+    "regex /^(\\d{1,2})[-/.](\\d{1,2})$/": 1,
+    "dom document.body.appendChild": 1,
+    "dom document.addEventListener": 2,
+    "dom document.removeEventListener": 2,
+    "dom window.addEventListener": 2,
+    "dom window.removeEventListener": 2,
+    "regex /^周/": 1,
+    "bem } gc-date-time-picker__input--native`": 1
+  },
+  "src/ui/components/DropdownMenu.tsx": {
+    "dom document.addEventListener": 2,
+    "dom document.removeEventListener": 2
+  },
+  "src/ui/components/MobileNavDock.tsx": {
+    "dom document.addEventListener": 2,
+    "dom document.removeEventListener": 2,
+    "bem \"gc-nav-dock__fab\"": 1,
+    "bem } gc-nav-dock__sheet`": 1,
+    "bem \"gc-nav-dock__sheet-header\"": 1
+  },
+  "src/ui/components/Modal.tsx": {
+    "bem 'gc-kb-open'": 3
+  },
+  "src/ui/modals/RepeatSection.tsx": {
+    "bem \"gc-u-flex-between gc-u-pointer gc-u-p-sm\"": 1,
+    "bem \"gc-u-flex-center gc-u-gap-sm\"": 1,
+    "bem \"gc-u-transition\"": 1,
+    "bem \"gc-u-text-sm gc-u-text-muted\"": 1,
+    "bem 'gc-u-p-xs'": 1,
+    "bem 'gc-u-text-sm'": 2,
+    "bem 'gc-u-text-muted'": 1,
+    "bem } gc-u-flex-center gc-u-flex-wrap`": 1,
+    "bem } gc-u-items-center gc-u-gap-xs`": 2,
+    "bem 'gc-u-pointer'": 1,
+    "bem } gc-u-flex-center gc-u-gap-sm`": 1,
+    "bem } gc-u-flex-center`": 1,
+    "bem } gc-u-font-medium`": 1,
+    "bem } gc-u-text-muted`": 1,
+    "bem } gc-u-text-sm`": 1
+  },
+  "src/ui/modals/TagSelector.tsx": {
+    "regex /^#/": 1
+  },
+  "src/ui/modals/TaskFormModal.tsx": {
+    "regex /[\\r\\n]+/g": 2,
+    "bem \"gc-u-flex gc-u-items-center\"": 1
+  },
+  "src/ui/modals/modalHost.ts": {
+    "bem 'gc-modal-host'": 1
+  },
+  "src/ui/sidebar/DailyTimelinePanel.tsx": {
+    "dom document.addEventListener": 1,
+    "dom window.addEventListener": 1,
+    "dom document.removeEventListener": 1,
+    "dom window.removeEventListener": 1
+  },
+  "src/ui/sidebar/TaskListPanel.tsx": {
+    "bem \"gc-u-pointer\"": 5
+  },
+  "src/ui/views/DayView.tsx": {
+    "dom notesTitleRef.current.textContent": 1,
+    "dom btnEl.setAttribute": 2,
+    "bem \"gc-view gc-view--day\"": 2
+  },
+  "src/ui/views/MonthView.tsx": {
+    "dom el.addEventListener": 1,
+    "dom el.removeEventListener": 1,
+    "bem \"gc-view gc-view--month\"": 2,
+    "bem \"gc-month-anim\"": 1,
+    "bem } gc-month-view__weekday--empty`": 1,
+    "bem '.gc-task-card'": 1
+  },
+  "src/ui/views/WeekView.tsx": {
+    "bem \"gc-view gc-view--week\"": 1
+  },
+  "src/ui/views/YearView.tsx": {
+    "bem \"gc-view gc-view--year\"": 1
+  },
+  "src/ui/views/week/DayTimelineCanvas.tsx": {
+    "dom label.textContent": 1,
+    "dom document.removeEventListener": 4,
+    "dom document.addEventListener": 2
+  },
+  "src/ui/views/week/WeekTimelineGrid.tsx": {
+    "dom label.textContent": 1,
+    "dom document.removeEventListener": 4,
+    "dom document.addEventListener": 2
+  },
+  "src/ui/views/week/useCanvasTouchDrag.ts": {
+    "bem 'gc-canvas-drag-chip'": 1
+  },
+  "src/utils/bem.ts": {
+    "regex /([A-Z])/g": 1
+  },
+  "src/utils/dailyNoteHelper.ts": {
+    "regex /\\.md$/": 1,
+    "regex /{{\\s*(date|time)\\s*(([+-]\\d+)([yqmwdhs]))?\\s*(:.+?)?}}/gi": 1,
+    "regex /{{\\s*date\\s*}}/gi": 1,
+    "regex /{{\\s*time\\s*}}/gi": 1,
+    "regex /{{\\s*title\\s*}}/gi": 1,
+    "regex /{{\\s*yesterday\\s*}}/gi": 1,
+    "regex /{{\\s*tomorrow\\s*}}/gi": 1,
+    "regex /^#+\\s*/": 1,
+    "regex new RegExp(`^#{1,6}\\\\s+${cleanHeading.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}`, 'i')": 1,
+    "regex /[.*+?^${}()|[\\]\\\\]/g": 1,
+    "regex /^#{1,2}\\s/": 1
+  },
+  "src/utils/dailyNoteSettingsBridge.ts": {
+    "regex /YYYY/g": 1,
+    "regex /DD/g": 1,
+    "regex /yyyy/g": 1,
+    "regex /dd/g": 1
+  },
+  "src/utils/linkRenderer.ts": {
+    "bem 'gc-link gc-link--obsidian'": 1,
+    "bem 'gc-link gc-link--markdown'": 1,
+    "bem 'gc-link gc-link--url'": 1
+  },
+  "src/utils/repeatRules.ts": {
+    "regex /\\s*when\\s+done\\s*$/": 1,
+    "regex /^every\\s+(\\d+)\\s*(days|day)$/": 1,
+    "regex /^every\\s+(\\d+)\\s*weeks?\\s+on\\s+(.+)$/": 1,
+    "regex /^every\\s+week\\s+on\\s+(.+)$/": 1,
+    "regex /^every\\s+(\\d+)\\s*(weeks|week)$/": 1,
+    "regex /^every\\s+(\\d+)\\s*months?\\s+on\\s+the\\s+(\\d+)(?:st|nd|rd|th)?$/": 1,
+    "regex /^every\\s+month\\s+on\\s+the\\s+(\\d+)(?:st|nd|rd|th)?$/": 1,
+    "regex /^every\\s+(\\d+)\\s*months?\\s+on\\s+the\\s+last$/": 1,
+    "regex /^every\\s+month\\s+on\\s+the\\s+last$/": 1,
+    "regex /^every\\s+(\\d+)\\s*(months|month)$/": 1,
+    "regex /^every\\s+(\\d+)\\s*(years|year)$/": 1,
+    "regex /^every\\s+day\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+weekday\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+weekend\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+days?\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+week\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+weeks?\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+week\\s+on\\s+.+\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+weeks?\\s+on\\s+.+\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+month\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+months?\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+month\\s+on\\s+.+\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+months?\\s+on\\s+.+\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+year\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\d+\\s+years?\\s*(when\\s+done)?$/": 1,
+    "regex /^every\\s+\\w+\\s+on\\s+.+\\s*(when\\s+done)?$/": 1
+  },
+  "src/utils/taskFilter.ts": {
+    "regex /\\\\/g": 2
+  },
+  "src/utils/tooltipManager.ts": {
+    "bem 'gc-u-hidden'": 3
+  }
+}
