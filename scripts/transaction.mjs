@@ -107,7 +107,7 @@ const digest = (data) => (data === null ? null : createHash('sha256').update(dat
 const inputHash = (input) => digest(JSON.stringify(input));
 let held;
 
-function safePath(file, internal = false) {
+export function safePath(file, internal = false) {
 	const parts = file.split('/');
 	if (
 		parts.some((p) => !p || p === '.' || p === '..' || /^\.git$/i.test(p) || /[:\\\0]/.test(p)) ||

@@ -2,7 +2,15 @@ import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFile, fork } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	mkdtempSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+	symlinkSync,
+	renameSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -99,6 +107,66 @@ try {
 	assert.match(read('TODO.md'), /TSK-002 .* · needs-regression/);
 	await assert.rejects(edit(sample, '--verification', 'passed'), /Invalid/);
 	await run('check');
+	const query = async (...args) => JSON.parse(await run(...args, '--json'));
+	const filters = [
+		'--area',
+		'QA',
+		'--verification',
+		'needs-regression',
+		'--priority',
+		'P0',
+		'--status',
+		'needs-triage',
+	];
+	assert.deepEqual(
+		(await query('list', ...filters)).map((t) => t.id),
+		[sample],
+	);
+	assert.equal((await query('stats', ...filters)).total, 1);
+	assert.equal((await query('list', '--all'))[0].id, sample);
+	const samplePath = 'docs/tasks/' + read('docs/tasks/ids.txt').split('\n')[1];
+	const details = read(samplePath).replace('Area: QA', 'Area: QA\nAliases: T77.1');
+	writeFileSync(
+		join(cwd, samplePath),
+		details + '\n## 迁移来源 · 2026-12-15\n\n> **1** historical-only\n',
+	);
+	await run('sync');
+	assert.equal((await query('show', 'T77.1')).id, sample);
+	assert.equal(
+		(await query('show', sample)).version,
+		createHash('sha256').update(read(samplePath)).digest('hex'),
+	);
+	assert.deepEqual((await query('search', 'historical-only'))[0].matches, ['history']);
+	assert.deepEqual((await query('search', 'record'))[0].matches, ['current']);
+	await run('archive', sample, '--note', 'ready');
+	assert(!(await query('list')).some((t) => t.id === sample));
+	assert((await query('list', '--all')).some((t) => t.id === sample));
+	assert.equal((await query('show', 'T77.1')).status, 'done');
+	await run('reopen', sample, '--note', 'reassess');
+	console.log('Combined queries, alias and historical search passed');
+	const peer = 'TSK-003',
+		main = 'TSK-004';
+	await edit(sample, '--depends-on', peer, '--related', main);
+	assert.deepEqual((await query('show', main)).related, [sample]);
+	await edit(main, '--related', sample);
+	await assert.rejects(edit(sample, '--related', sample), /self/i);
+	await assert.rejects(edit(sample, '--related', 'TSK-543'), /missing/i);
+	await assert.rejects(edit(peer, '--depends-on', sample), /cycle/i);
+	assert.deepEqual((await query('show', peer)).dependsOn, []);
+	await run('archive', peer, '--duplicate-of', main, '--note', 'same case');
+	assert.equal((await query('show', peer)).duplicateOf, main);
+	assert((await query('show', peer)).body.includes('](TSK-004-'));
+	await assert.rejects(edit(main, '--duplicate-of', sample), /chain/i);
+	await assert.rejects(edit(sample, '--duplicate-of', peer), /chain/i);
+	await edit(sample, '--depends-on', 'none');
+	assert.deepEqual((await query('show', sample)).dependsOn, []);
+	await run('check');
+	console.log('Relationship and cycle checks passed');
+	const linked = join(cwd, samplePath);
+	renameSync(linked, join(cwd, 'private-note.md'));
+	symlinkSync(join(cwd, 'private-note.md'), linked);
+	await assert.rejects(run('show', sample), /unsafe/i);
+	await assert.rejects(edit(sample, '--title', 'overwrite'), /unsafe/i);
 } finally {
 	rmSync(cwd, { recursive: true, force: true });
 }

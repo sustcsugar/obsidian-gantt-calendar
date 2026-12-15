@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { withLock, completed, commit } from './transaction.mjs';
+import { withLock, completed, commit, safePath } from './transaction.mjs';
 import {
 	existsSync,
 	readFileSync,
@@ -13,7 +13,14 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
 export const dir = 'docs/tasks/';
-export const read = (file) => readFileSync(file, 'utf8');
+export function read(file) {
+	safePath(file);
+	return readFileSync(file, 'utf8');
+}
+function taskFiles() {
+	safePath(registry);
+	return readdirSync(dir);
+}
 export const idOf = (n) => 'TSK-' + String(n).padStart(3, '0');
 export const closed = ['done', 'wontfix'];
 const groups = [
@@ -24,12 +31,13 @@ const groups = [
 const active = groups.flatMap(([, states]) => states);
 const field = (body, key) => body.match(new RegExp('^' + key + ': (.+)$', 'm'))?.[1];
 const conclusions = ['unverified', 'reproduced', 'needs-regression', 'verified', 'obsolete'];
-const metadata = ['Verification'];
+const metadata = ['Verification', 'Related', 'Depends-On', 'Duplicate-Of'];
 function applyFields(body, options) {
 	for (const key of metadata) {
 		const value = options[key.toLowerCase()];
 		if (value === undefined) continue;
 		body = body.replace(new RegExp('^' + key + ': .*\\n', 'm'), '');
+		if (value === 'none' && key !== 'Verification') continue;
 		body = body.replace(/^Area: .+$/m, (line) => line + '\n' + key + ': ' + value);
 	}
 	return body;
@@ -54,6 +62,9 @@ export function parse(file, body) {
 		priority = field(body, 'Priority'),
 		area = field(body, 'Area');
 	const date = field(body, 'Closed');
+	const related = field(body, 'Related')?.split(/,\s*/) ?? [];
+	const dependsOn = field(body, 'Depends-On')?.split(/,\s*/) ?? [];
+	const duplicateOf = field(body, 'Duplicate-Of');
 	const verification = field(body, 'Verification') ?? 'unverified';
 	const aliases = field(body, 'Aliases')?.split(', ') ?? [];
 	if (
@@ -80,10 +91,50 @@ export function parse(file, body) {
 		if (entries.length && !field(body, key)?.trim()) throw Error('Invalid ' + key + ' ' + id);
 		if (entries.length > 1) throw Error('Duplicate ' + key + ' ' + id);
 	}
-	return { file, body, id, title, status, priority, area, date, aliases, verification };
+	return {
+		file,
+		body,
+		id,
+		title,
+		status,
+		priority,
+		area,
+		date,
+		aliases,
+		verification,
+		related,
+		dependsOn,
+		duplicateOf,
+	};
+}
+function validateRelations(tasks) {
+	const byId = new Map(tasks.map((t) => [t.id, t]));
+	for (const t of tasks) {
+		for (const id of [...t.dependsOn, ...t.related, ...(t.duplicateOf ? [t.duplicateOf] : [])]) {
+			if (id === t.id) throw Error('Self-reference ' + id);
+			if (!byId.has(id)) throw Error('Missing task ' + id + ' from ' + t.id);
+		}
+		if (t.duplicateOf && byId.get(t.duplicateOf).duplicateOf)
+			throw Error('Duplicate chain from ' + t.id);
+		for (const id of t.related) {
+			const peer = byId.get(id);
+			if (!peer.related.includes(t.id)) peer.related.push(t.id);
+		}
+	}
+	const visiting = new Set(),
+		done = new Set();
+	function visit(id) {
+		if (done.has(id)) return;
+		if (visiting.has(id)) throw Error('Dependency cycle at ' + id);
+		visiting.add(id);
+		byId.get(id).dependsOn.forEach(visit);
+		visiting.delete(id);
+		done.add(id);
+	}
+	for (const t of tasks) visit(t.id);
 }
 function detailsOnDisk() {
-	const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md');
+	const files = taskFiles().filter((f) => f.endsWith('.md') && f !== 'README.md');
 	return new Map(files.map((file) => [file, read(dir + file)]));
 }
 export function inventory(details = detailsOnDisk(), validateRegistry = true) {
@@ -98,6 +149,7 @@ export function inventory(details = detailsOnDisk(), validateRegistry = true) {
 			keys.add(alias);
 		}
 	}
+	validateRelations(tasks);
 	const previous = validateRegistry && existsSync(registry) ? read(registry).trim().split('\n') : [];
 	previous.forEach((file, i) => {
 		if (tasks[i]?.file !== file) throw Error('Lost or replaced task ' + file);
@@ -147,7 +199,7 @@ function indexes(tasks) {
 		].map(([file, rows]) => [file, rows.join('\n') + '\n']),
 	);
 }
-function checkIndexes(tasks) {
+export function checkIndexes(tasks) {
 	for (const [file, content] of indexes(tasks)) {
 		if (!existsSync(file) || read(file) !== content)
 			throw Error('Stale ' + file + ' — npm run tasks -- sync');
@@ -165,30 +217,103 @@ export function sync(check = false) {
 	if (!check) commit(changes(inventory()));
 	console.log(checkIndexes(inventory()));
 }
+const filters = ['priority', 'area', 'status', 'verification'];
+function searchMatches(body, text) {
+	const hits = new Set();
+	let section = 'current';
+	for (const line of body.split('\n')) {
+		if (/^## /.test(line)) section = /^## 迁移来源/.test(line) ? 'history' : 'current';
+		if (line.toLowerCase().includes(text.toLowerCase())) hits.add(section);
+	}
+	return [...hits];
+}
+
+function query(cmd, term, options) {
+	const tasks = inventory();
+	checkIndexes(tasks);
+	if ((cmd === 'show' || cmd === 'search') !== Boolean(term?.trim()))
+		throw Error(cmd + ' requires a task number or search string');
+	const rows = tasks
+		.filter((t) =>
+			cmd === 'show'
+				? t.id === term || t.aliases.includes(term) || t.id.replace(/^TSK-/, 'L-') === term
+				: options.all || !t.date,
+		)
+		.filter((t) => filters.every((key) => !options[key] || t[key] === options[key]))
+		.sort((a, b) => a.priority.localeCompare(b.priority, 'en'));
+	if (cmd === 'show') {
+		const task = rows[0];
+		if (!task) throw Error('Task not found: ' + term);
+		const revision = version(task.body);
+		return options.json
+			? JSON.stringify({ ...task, version: revision })
+			: task.body +
+					'\nVersion: ' +
+					revision +
+					'\nRelated (both directions): ' +
+					task.related.join(', ');
+	}
+	if (cmd === 'stats') {
+		const stats = { total: rows.length };
+		for (const key of filters) {
+			const counts = Object.create(null);
+			for (const task of rows) counts[task[key]] = (counts[task[key]] ?? 0) + 1;
+			stats[key] = counts;
+		}
+		return JSON.stringify(stats, null, options.json ? 0 : 2);
+	}
+	const matches = [];
+	for (const { body, ...summary } of rows) {
+		if (cmd === 'search') {
+			summary.matches = searchMatches(body, term);
+			if (!summary.matches.length) continue;
+		}
+		matches.push(summary);
+	}
+	if (options.json) return JSON.stringify(matches);
+	return matches
+		.map((t) =>
+			[t.id, t.priority, t.area, t.status, t.verification, t.title, t.matches?.join('+')]
+				.filter(Boolean)
+				.join(' · '),
+		)
+		.join('\n');
+}
 function run() {
 	const {
 		values: v,
-		positionals: [cmd, id],
+		positionals: [cmd, id, ...rest],
 	} = parseArgs({
 		allowPositionals: true,
-		options: Object.fromEntries(
-			[
-				'title',
-				'slug',
-				'priority',
-				'status',
-				'area',
-				'note',
-				'source',
-				'accept',
-				...metadata.map((key) => key.toLowerCase()),
-				'operation-id',
-				'timeout',
-				'expected-version',
-				'expected-status',
-			].map((k) => [k, { type: 'string' }]),
-		),
+		options: {
+			all: { type: 'boolean' },
+			json: { type: 'boolean' },
+			...Object.fromEntries(
+				[
+					'title',
+					'slug',
+					'priority',
+					'status',
+					'area',
+					'note',
+					'source',
+					'accept',
+					...metadata.map((key) => key.toLowerCase()),
+					'operation-id',
+					'timeout',
+					'expected-version',
+					'expected-status',
+				].map((k) => [k, { type: 'string' }]),
+			),
+		},
 	});
+	if (rest.length) throw Error('Unexpected positional arguments');
+	if (['list', 'search', 'show', 'stats'].includes(cmd)) {
+		const result = withLock(() => query(cmd, id, v), { readOnly: true });
+		console.log(result);
+		return;
+	}
+	if (v.json || v.all) throw Error('--json and --all are query options');
 	const timeout = Number(v.timeout ?? 30000);
 	delete v.timeout;
 	const op = v['operation-id'];
@@ -206,7 +331,7 @@ function run() {
 			cmd === 'reopen' ||
 			(cmd === 'update' && Object.keys(v).some((k) => k !== 'note')))
 	) {
-		const file = readdirSync(dir).find((name) => name.startsWith(id + '-') && name.endsWith('.md'));
+		const file = taskFiles().find((name) => name.startsWith(id + '-') && name.endsWith('.md'));
 		if (file) expected = version(read(dir + file));
 	}
 	const result = withLock(
@@ -290,6 +415,12 @@ ${v.accept || '待确认验收范围与复现步骤'}
 				if (!body.includes('\n## 进展\n')) body = body.trimEnd() + '\n\n## 进展';
 				body = body.trimEnd() + `\n\n- ${date} · ${t.status} → ${next} · ${v.note}\n`;
 				body = applyFields(body, v);
+				const duplicate = field(body, 'Duplicate-Of');
+				if (cmd === 'archive' && duplicate) {
+					const main = tasks.find((t) => t.id === duplicate);
+					if (!main) throw Error('Missing task ' + duplicate);
+					body = body.trimEnd() + ' · 主任务 [' + main.id + '](' + main.file + ')\n';
+				}
 				parse(t.file, body);
 				details.set(t.file, body);
 				change = { file: dir + t.file, before: t.body, after: body };
