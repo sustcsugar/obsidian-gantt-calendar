@@ -1,5 +1,5 @@
 import type { GCTask } from '../../../types';
-import { buildTaskHierarchy } from '../../../tasks/hierarchy/taskHierarchy';
+import { buildTaskHierarchy, getHierarchyNode } from '../../../tasks/hierarchy/taskHierarchy';
 import { orderTasksWithHierarchy } from '../hierarchyOrder';
 
 let lineCounter = 0;
@@ -114,5 +114,18 @@ describe('orderTasksWithHierarchy', () => {
 
 		const rows = orderTasksWithHierarchy([a, b], index);
 		expect(rows).toHaveLength(2);
+	});
+	it('重复任务当父（invalidParent）：子任务当顶层，父行不画折叠箭头', () => {
+		// D16：重复任务不能当父。索引层已把子节点标成 invalidParent 并当根处理，
+		// 甘特行序必须同口径——否则甘特把子行嵌套缩进、tooltip 却显示为顶层，两端矛盾
+		const parent = parentTask('pppp1111', { repeat: 'every week' });
+		const child = childTask('pppp1111');
+		const index = buildTaskHierarchy([parent, child]);
+		expect(getHierarchyNode(index, child)?.invalidParent).toBe(true);
+
+		const rows = orderTasksWithHierarchy([parent, child], index);
+		expect(rows.map((r) => r.task)).toEqual([parent, child]);
+		expect(rows.map((r) => r.level)).toEqual([0, 0]);
+		expect(rows.every((r) => r.parentKey === null && !r.hasChildren)).toBe(true);
 	});
 });

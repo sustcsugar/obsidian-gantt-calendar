@@ -8,9 +8,11 @@ import {
 	collectKnownTids,
 	ensureTaskTid,
 	isHierarchyEligible,
+	listParentCandidates,
 	notifyHierarchyError,
 	wouldCreateCycle,
 } from '../taskHierarchyUpdater';
+import { buildTaskHierarchy } from '../hierarchy/taskHierarchy';
 
 jest.mock('../taskUpdater', () => ({
 	updateTaskProperties: jest.fn().mockResolvedValue(undefined),
@@ -201,5 +203,59 @@ describe('HierarchyWriteError', () => {
 
 	it('notifyHierarchyError 不抛异常', () => {
 		expect(() => notifyHierarchyError(new HierarchyWriteError('self'))).not.toThrow();
+	});
+});
+
+describe('listParentCandidates', () => {
+	function family() {
+		return {
+			grand: makeTask({ lineNumber: 1, tid: 'gggg1111' }),
+			parent: makeTask({ lineNumber: 2, tid: 'pppp1111', parentTid: 'gggg1111' }),
+			sibling: makeTask({ lineNumber: 3, tid: 'bbbb1111', parentTid: 'pppp1111' }),
+			self: makeTask({ lineNumber: 4, tid: 'ssss1111', parentTid: 'pppp1111' }),
+			child: makeTask({ lineNumber: 5, tid: 'cccc1111', parentTid: 'ssss1111' }),
+			grandchild: makeTask({ lineNumber: 6, tid: 'cccc2222', parentTid: 'cccc1111' }),
+			tidlessChild: makeTask({ lineNumber: 7, parentTid: 'ssss1111' }),
+			unrelated: makeTask({ lineNumber: 8 }),
+		};
+	}
+
+	it('排除自身与全部子孙（含没有 tid 的子孙），祖先仍可当父', () => {
+		// spec §6.1：排除「自身、自身子孙」——把任务挂到祖父下是合法上移，不能把祖先也排掉
+		const f = family();
+		const all = Object.values(f);
+		const index = buildTaskHierarchy(all);
+
+		const candidates = listParentCandidates(all, f.self, index);
+		const keys = candidates.map((t) => `${t.filePath}:${t.lineNumber}`);
+		const keyOf = (t: GCTask) => `${t.filePath}:${t.lineNumber}`;
+
+		expect(keys).toContain(keyOf(f.grand));
+		expect(keys).toContain(keyOf(f.parent));
+		expect(keys).toContain(keyOf(f.sibling));
+		expect(keys).toContain(keyOf(f.unrelated));
+		expect(keys).not.toContain(keyOf(f.self));
+		expect(keys).not.toContain(keyOf(f.child));
+		expect(keys).not.toContain(keyOf(f.grandchild));
+		expect(keys).not.toContain(keyOf(f.tidlessChild));
+	});
+
+	it('重复任务与远程任务不当候选', () => {
+		const f = family();
+		const recurring = makeTask({ lineNumber: 9, repeat: 'every day' });
+		const remote = makeTask({ lineNumber: 0, filePath: '' });
+		const all = [...Object.values(f), recurring, remote];
+		const index = buildTaskHierarchy(all);
+
+		const candidates = listParentCandidates(all, f.self, index);
+		expect(candidates).not.toContain(recurring);
+		expect(candidates).not.toContain(remote);
+	});
+
+	it('没有索引时只排除自身/重复/远程（子孙由保存时 wouldCreateCycle 兜底）', () => {
+		const f = family();
+		const candidates = listParentCandidates(Object.values(f), f.self, null);
+		expect(candidates).not.toContain(f.self);
+		expect(candidates).toContain(f.child);
 	});
 });

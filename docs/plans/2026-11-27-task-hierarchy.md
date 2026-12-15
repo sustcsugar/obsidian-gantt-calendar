@@ -3,7 +3,7 @@
 > 日期：2026-11-27
 > 状态：**已实施**（P0–P4，分支 `dev/task-hierarchy`）；13 项决策全部经用户确认
 > 范围：数据层 + 悬浮提示面板 + 甘特图聚合；**不含**外部同步、导入导出、任务视图、拖拽建关系
-> 验证：549 个 Jest 用例全过（新增 108）、tsc 通过、eslint 0 error、`npm run build` 成功；Obsidian 内手验待做
+> 验证：585 个 Jest 用例全过（2026-12-15 rebase 到 master 后）、tsc 通过、eslint 0 error（6 warning）、`npm run build` 成功；Obsidian 内手验待做
 
 ## 实施记录（与方案的差异）
 
@@ -11,9 +11,14 @@
 2. **创建模式的父子写入**：新建任务没有稳定身份，用「目标文件 + 描述 + 最大行号」定位刚追加的那一行再写 `parent`；定位失败仅提示，不影响任务创建本身。
 3. **折叠 = 过滤行**：符合 §7.3 的约束；副作用是折叠切换会触发引擎全量重建（§7.4 已认账）。
 4. **父行只读的落地**：checkbox `disabled` + `title` 提示；聚合行不创建左右拖拽手柄。
-5. **进度填充**：底条改浅色（opacity 0.35）、进度矩形改实色后置追加，两端（全量/增量）都补了「由 0 变正时创 build 矩形」的分支。
-6. **总开关**：`enableTaskHierarchy` 同时控制甘特分组与 tooltip 父子区块；关闭时甘特走原 `toGanttChartTasks`，画面与改造前一致。
-7. **左列缩进对齐（2026-11-27 手验修复）**：折叠箭头只画在父行时，父行内容被「箭头 14px + 间距 8px」右推 22px，而子行只多 16px，导致父行看起来比子行更深。改为**每行都预留 14px 箭头槽位**（叶子行为 `collapse-toggle--placeholder`，`visibility: hidden`），层级缩进统一 16px/级：父行内容左缘 = 8 + 14 + 8 = 30px，一级子行 = 8 + 16 + 14 + 8 = 46px。padding 也改为单值简写 `0 8px 0 {8 + level*16}px`，去掉 `padding`/`paddingLeft` 的覆盖顺序依赖。
+5. **进度填充**：底条改浅色（opacity 0.35）、进度矩形改实色后置追加，两端（全量/增量）都补了「由 0 变正时创建矩形」的分支。**2026-12-15 用户确认接受为新视觉**：该变更全局生效、**不随 `enableTaskHierarchy` 回退**——原实现里进度矩形被主条盖住永远看不见，这是缺陷修复而非层级功能的一部分；`tests/ganttRenderer.render.test.ts`「进度填充」用例锁定该语义。
+6. **总开关**：`enableTaskHierarchy` 同时控制甘特分组与 tooltip 父子区块；关闭时甘特走原 `toGanttChartTasks`，分组/缩进/箭头/徽标与改造前一致（任务条底色与进度填充是全局视觉变更，见第 5 条，不随开关回退）。
+7. **rebase 到 master 后的修正（2026-12-15，code review 两轴审查）**：
+   - 甘特增量 diff 吞掉层级字段：`svgGanttRenderer.updateTasks` 只按 7 个字段判「修改」，挂父/取消父只改元数据时 added/removed/modified 全空、甘特不重排（视图层 `tasksSignature` 已含层级字段，渲染器层漏了）。新增 `isHierarchyDifferent`（level/hasChildren/isAggregate/collapsed/tid/childProgress）与行序变化检测，命中即 `render()`；用例「只改层级派生字段也必须重排行结构」。
+   - 候选选择器排除方向（§6.1）：原实现用祖先链排除了**祖先**、放行了**子孙**，与方案相反。改为纯函数 `listParentCandidates`（`taskHierarchyUpdater.ts`）按定位键排除自身与全部子孙（含没有 tid 的子孙），祖先可当父；表单不再内联一份规则。用例 3 条。
+   - 重复任务当父（§3.4/D16）：`hierarchyOrder` 建父子挂接时不看 `invalidParent`，甘特把子行嵌套在重复父下、tooltip 却当顶层。改为与索引根判定同口径（`isDetachedFromParent`：orphan / invalidParent / duplicateTid / cyclic）。用例 1 条。
+   - 解冲突：`GanttView.tsx` 删无引用 `refreshTasks`；`styles.css` 按 `src/styles/main.css` 重新生成；master 12-13 的「完成态无进度矩形」断言改为锁第 5 条新语义。
+8. **左列缩进对齐（2026-11-27 手验修复）**：折叠箭头只画在父行时，父行内容被「箭头 14px + 间距 8px」右推 22px，而子行只多 16px，导致父行看起来比子行更深。改为**每行都预留 14px 箭头槽位**（叶子行为 `collapse-toggle--placeholder`，`visibility: hidden`），层级缩进统一 16px/级：父行内容左缘 = 8 + 14 + 8 = 30px，一级子行 = 8 + 16 + 14 + 8 = 46px。padding 也改为单值简写 `0 8px 0 {8 + level*16}px`，去掉 `padding`/`paddingLeft` 的覆盖顺序依赖。
 
 ---
 
@@ -642,7 +647,7 @@ zh 959 叶 / en 957 叶（已知差异 2 键）。新增键务必两边同加；
 - 父行在子行之上，子行缩进；折叠后子行消失、父行保留、下方行 y 正确上移。
 - 父条 = 最早开始 ~ 最晚结束；父条内部进度填充可见（0<progress<100 时肉眼可辨）。
 - 左列父行显示 `3/5`；父行 checkbox 置灰且点击无效。
-- 关闭 `enableTaskHierarchy` 后，画面与改动前逐像素一致（截图比对）。
+- 关闭 `enableTaskHierarchy` 后，画面与改动前逐像素一致（截图比对；任务条底色/进度填充除外——全局视觉变更，用户 2026-12-15 确认接受，见实施记录第 5 条）。
 - 跨文件父子在甘特里成块显示。
 - 父被筛掉时子任务提为顶层（不消失）。
 - 增量路径：仅改描述时仍走局部更新，不全量重绘。

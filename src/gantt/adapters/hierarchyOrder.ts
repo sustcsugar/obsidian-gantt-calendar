@@ -12,6 +12,7 @@ import type { GCTask } from '../../types';
 import {
 	getHierarchyNode,
 	getTaskKey,
+	type HierarchyNode,
 	type TaskHierarchyIndex,
 } from '../../tasks/hierarchy/taskHierarchy';
 
@@ -28,6 +29,15 @@ export interface HierarchyRow {
 export interface OrderOptions {
 	/** 已折叠的父任务 tid 集合 */
 	collapsedTids?: ReadonlySet<string>;
+}
+
+/**
+ * 与索引的根判定同口径（buildTaskHierarchy 末尾的 isRoot）：
+ * 断链 / 重复任务当父 / 重复 tid / 环内代表节点，都不挂在 parentTid 指向的父下。
+ * 甘特若另行判定，会出现「甘特嵌套缩进、tooltip 当顶层」的两端矛盾。
+ */
+function isDetachedFromParent(node: HierarchyNode): boolean {
+	return node.orphan || node.invalidParent || node.duplicateTid || node.cyclic;
 }
 
 /**
@@ -51,7 +61,7 @@ export function orderTasksWithHierarchy(
 	const childrenByParent = new Map<string, GCTask[]>();
 	for (const task of sorted) {
 		const node = getHierarchyNode(index, task);
-		if (!node?.parentTid) continue;
+		if (!node?.parentTid || isDetachedFromParent(node)) continue;
 		const parent = index.byTid.get(node.parentTid);
 		if (!parent) continue;
 		const parentKey = parent.key;
@@ -91,7 +101,9 @@ export function orderTasksWithHierarchy(
 		if (visited.has(task)) continue;
 
 		const node = getHierarchyNode(index, task);
-		const parent = node?.parentTid ? index.byTid.get(node.parentTid) : undefined;
+		const parent = node?.parentTid && !isDetachedFromParent(node)
+			? index.byTid.get(node.parentTid)
+			: undefined;
 		const parentVisible = Boolean(parent && visibleKeys.has(parent.key));
 
 		// 只有「父渲染在同一帧」的子任务不在此处开始；其余都是本帧顶层

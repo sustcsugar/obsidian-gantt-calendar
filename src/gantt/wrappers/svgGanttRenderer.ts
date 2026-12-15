@@ -212,12 +212,22 @@ export class SvgGanttRenderer {
 			return old && this.isTaskDifferent(old, t);
 		});
 
+		// 层级派生字段变化（挂父/取消父/子任务完成让徽标变化/折叠箭头翻转）或行序变化：
+		// 行的箭头/徽标/缩进与父子整块排序都要重排，而增量路径只改坐标与文本——升级为全量渲染
+		// （render 已按任务 ID 复用行/条节点，只重算坐标，见 T31b）。
+		const hierarchyChanged = newTasks.some(t => {
+			const old = oldTaskMap.get(t.id);
+			return old && this.isHierarchyDifferent(old, t);
+		});
+		const orderChanged = oldTasks.length === newTasks.length
+			&& oldTasks.some((t, i) => t.id !== newTasks[i].id);
+
 		// 修改后的任务日期若超出当前网格范围（如同步拉回一个远期日期），
 		// 增量路径复用旧 minDate 会把条画到负坐标/画布之外——升级为全量渲染
 		const outOfRange = modified.some(t => this.isTaskOutsideRenderedRange(t));
 
 		// 如果变化太大，执行完整渲染
-		if (added.length + removed.length > 5 || outOfRange) {
+		if (added.length + removed.length > 5 || outOfRange || hierarchyChanged || orderChanged) {
 			this.render();
 			return;
 		}
@@ -238,6 +248,20 @@ export class SvgGanttRenderer {
 			   old.completed !== current.completed ||
 			   old.name !== current.name ||
 			   old.custom_class !== current.custom_class;
+	}
+
+	/**
+	 * 层级派生字段是否变化：这些字段决定行的折叠箭头、子任务徽标、缩进与父子整块排序，
+	 * 变化时必须重排行结构（与 isTaskDifferent 分开：后者只管坐标/文本可增量更新的字段）。
+	 */
+	private isHierarchyDifferent(old: GanttChartTask, current: GanttChartTask): boolean {
+		return old.level !== current.level ||
+		       old.hasChildren !== current.hasChildren ||
+		       old.isAggregate !== current.isAggregate ||
+		       old.collapsed !== current.collapsed ||
+		       old.tid !== current.tid ||
+		       old.childProgress?.done !== current.childProgress?.done ||
+		       old.childProgress?.total !== current.childProgress?.total;
 	}
 
 	/**

@@ -211,6 +211,21 @@ export function getChildNodes(index: TaskHierarchyIndex | null | undefined, task
 	return node.children;
 }
 
+/** 自身的全部子孙节点（不含自身）。选父时必须排除：把儿孙选成父会成环；祖先则可以 */
+export function getDescendantNodes(node: HierarchyNode): HierarchyNode[] {
+	const out: HierarchyNode[] = [];
+	const seen = new Set<HierarchyNode>();
+	const stack = [...node.children];
+	while (stack.length > 0) {
+		const current = stack.pop() as HierarchyNode;
+		if (seen.has(current)) continue;
+		seen.add(current);
+		out.push(current);
+		stack.push(...current.children);
+	}
+	return out;
+}
+
 /** 祖先链（自身 → 根），用于防环与面包屑 */
 export function getAncestorChain(index: TaskHierarchyIndex, node: HierarchyNode): HierarchyNode[] {
 	const chain: HierarchyNode[] = [];

@@ -11,6 +11,7 @@
  */
 
 import { mountGantt, makeGanttTasks, barX } from './harness/ganttHarness';
+import { GanttClasses } from '../src/utils/bem';
 
 describe('甘特渲染装置', () => {
 	it('N 条任务渲染出 N 行任务列表与 N 条 bar', () => {
@@ -166,5 +167,37 @@ describe('甘特渲染装置', () => {
 		expect(container.isConnected).toBe(true);
 		mounted.dispose();
 		expect(container.isConnected).toBe(false);
+	});
+	it('只改层级派生字段（挂父/取消父）也必须重排行结构，不能被增量 diff 吞掉', () => {
+		// 用「父任务选择器」给已有任务挂父级时只改元数据：start/end/progress/name 等都不变。
+		// 视图层 tasksSignature 已含层级字段会调用 updateTasks，但渲染器若只按 7 个字段 diff，
+		// added/removed/modified 全空 → 缩进/箭头/徽标停留在旧状态。
+		const tasks = makeGanttTasks(2);
+		const mounted = mountGantt(tasks);
+		try {
+			const toggleOf = (id: string) =>
+				mounted.container.querySelector(`[data-task-row="${id}"] .${GanttClasses.elements.collapseToggle}`);
+			const childCellOf = (id: string) =>
+				mounted.container.querySelector(`[data-task-row="${id}"] .${GanttClasses.modifiers.childRow}`);
+			expect(toggleOf('s-t1')).toBeNull();
+			expect(childCellOf('s-t2')).toBeNull();
+
+			const linked = tasks.map((t) =>
+				t.id === 's-t1'
+					? { ...t, hasChildren: true, childProgress: { done: 0, total: 1 } }
+					: { ...t, level: 1 }
+			);
+			mounted.renderer.updateTasks(linked);
+
+			expect(toggleOf('s-t1')).not.toBeNull();
+			expect(childCellOf('s-t2')).not.toBeNull();
+
+			// 取消父子关系：层级字段回到平铺，行结构必须跟着回去
+			mounted.renderer.updateTasks(tasks.map((t) => ({ ...t, level: 0 })));
+			expect(toggleOf('s-t1')).toBeNull();
+			expect(childCellOf('s-t2')).toBeNull();
+		} finally {
+			mounted.dispose();
+		}
 	});
 });

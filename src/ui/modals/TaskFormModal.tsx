@@ -16,12 +16,13 @@ import { ParentTaskSelector } from './ParentTaskSelector';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { openReactModal } from './modalHost';
 import { useCalendarStore } from '../store/calendarStore';
-import { getAncestorChain, getHierarchyNode, getTaskKey } from '../../tasks/hierarchy/taskHierarchy';
+import { getTaskKey } from '../../tasks/hierarchy/taskHierarchy';
 import { removeMetadataField, setMetadataField } from '../../tasks/taskMetadata';
 import {
 	collectKnownTids,
 	ensureTaskTid,
 	isHierarchyEligible,
+	listParentCandidates,
 	notifyHierarchyError,
 	resolveTaskTid,
 	setParentByTid,
@@ -392,30 +393,11 @@ export function TaskFormModal({
 		return allTasksForTags.find((candidate) => resolveTaskTid(candidate) === task.parentTid) ?? null;
 	}, [parentSelection, mode, task, allTasksForTags]);
 
-	const parentCandidates = useMemo(() => {
-		const selfKey = task ? getTaskKey(task) : null;
-		const selfTid = task ? resolveTaskTid(task) : undefined;
-		const forbidden = new Set<string>();
-
-		if (hierarchy && task) {
-			const node = getHierarchyNode(hierarchy, task);
-			if (node) {
-				for (const ancestor of getAncestorChain(hierarchy, node)) {
-					if (ancestor.tid) forbidden.add(ancestor.tid);
-				}
-			}
-		}
-
-		return allTasksForTags.filter((candidate) => {
-			if (!isHierarchyEligible(candidate)) return false;
-			if (candidate.repeat) return false; // 重复任务不能当父
-			if (selfKey && getTaskKey(candidate) === selfKey) return false;
-			const tid = resolveTaskTid(candidate);
-			if (!tid) return true; // 尚未分配 tid，仍可当父（保存时懒写入）
-			if (tid === selfTid) return false;
-			return !forbidden.has(tid); // 自身与祖先不能当父
-		});
-	}, [allTasksForTags, task, hierarchy]);
+	// 排除自身与全部子孙（防环）；祖先可以当父。规则只有一份，见 listParentCandidates
+	const parentCandidates = useMemo(
+		() => listParentCandidates(allTasksForTags, task, hierarchy),
+		[allTasksForTags, task, hierarchy]
+	);
 
 	const selectedParentKey = currentParent ? getTaskKey(currentParent) : null;
 

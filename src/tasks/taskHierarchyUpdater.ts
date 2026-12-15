@@ -20,6 +20,12 @@ import {
 	removeMetadataField,
 	setMetadataField,
 } from './taskMetadata';
+import {
+	getDescendantNodes,
+	getHierarchyNode,
+	getTaskKey,
+	type TaskHierarchyIndex,
+} from './hierarchy/taskHierarchy';
 
 export type HierarchyErrorCode = 'self' | 'cycle' | 'repeat-parent' | 'ineligible' | 'parent-missing' | 'write-failed';
 
@@ -97,6 +103,39 @@ export function collectKnownTids(tasks: readonly GCTask[]): Set<string> {
 		if (tid) tids.add(tid);
 	}
 	return tids;
+}
+
+/**
+ * 父任务候选（spec §6.1）：排除自身、自身全部子孙（把儿孙选成父会成环）、重复任务、不合格任务。
+ * 祖先**可以**当父——把任务挂到祖父下是合法上移。子孙按定位键排除，没有 tid 的子孙也不会漏。
+ * 没有索引时不排除子孙（保存时 wouldCreateCycle 兜底）。
+ */
+export function listParentCandidates(
+	allTasks: readonly GCTask[],
+	self: GCTask | null | undefined,
+	hierarchy: TaskHierarchyIndex | null | undefined
+): GCTask[] {
+	const selfKey = self ? getTaskKey(self) : null;
+	const selfTid = self ? resolveTaskTid(self) : undefined;
+	const forbiddenKeys = new Set<string>();
+
+	if (hierarchy && self) {
+		const node = getHierarchyNode(hierarchy, self);
+		if (node) {
+			for (const descendant of getDescendantNodes(node)) forbiddenKeys.add(descendant.key);
+		}
+	}
+
+	return allTasks.filter((candidate) => {
+		if (!isHierarchyEligible(candidate)) return false;
+		if (candidate.repeat) return false; // 重复任务不能当父
+		const key = getTaskKey(candidate);
+		if (selfKey && key === selfKey) return false;
+		if (forbiddenKeys.has(key)) return false;
+		const tid = resolveTaskTid(candidate);
+		if (!tid) return true; // 尚未分配 tid，仍可当父（保存时懒写入）
+		return tid !== selfTid; // tid 与自身重复的后来者也不能当父
+	});
 }
 
 /**
