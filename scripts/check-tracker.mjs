@@ -27,6 +27,25 @@ async function race(start) {
 	return results.map((r) => r.value);
 }
 
+// Inject only into the isolated CLI child, leaving the real filesystem and writer checks in place.
+async function withWriterReadFailure(count, ...args) {
+	const preload = `
+		import fs from 'node:fs';
+		import { syncBuiltinESMExports } from 'node:module';
+		const read = fs.readdirSync;
+		let remaining = ${count};
+		fs.readdirSync = (path, ...options) => {
+			if (path === 'artifacts/tracker/writer' && remaining-- > 0) {
+				throw Object.assign(new Error('writer scandir EPERM'), { code: 'EPERM' });
+			}
+			return read(path, ...options);
+		};
+		syncBuiltinESMExports();
+	`;
+	const url = 'data:text/javascript,' + encodeURIComponent(preload);
+	return promisify(execFile)(process.execPath, ['--import', url, cli, ...args], { cwd });
+}
+
 async function interrupt(args, path) {
 	const child = fork(cli, args, {
 		cwd,
@@ -41,6 +60,7 @@ async function interrupt(args, path) {
 				throw Error('No interruption point');
 			}),
 		]);
+		await assert.rejects(withWriterReadFailure(100, 'sync', '--timeout', '100'), /writer scandir EPERM/);
 		await assert.rejects(run('sync', '--timeout', '50'), /timeout.*sync/i);
 		await assert.rejects(run('check'), /busy/i);
 	} finally {
@@ -61,6 +81,9 @@ try {
 	for (let i = 0; i < 20; i++) assert.equal(read(page).split('parallel-' + i + '!').length, 2);
 	await run('check');
 	console.log('20 concurrent creates and 20 appends passed');
+	await withWriterReadFailure(1, 'update', first, '--note', 'retry-writer-read!');
+	assert.equal(read(page).split('retry-writer-read!').length, 2);
+	await run('check');
 	const retry = [...create('recover'), '--operation-id', 'recover-1'];
 	await interrupt(retry, 'docs/tasks/TSK-021-recover.md');
 	await assert.rejects(run('check'), /sync/);
@@ -168,11 +191,15 @@ try {
 	assert.deepEqual((await query('show', sample)).dependsOn, []);
 	await run('check');
 	console.log('Relationship and cycle checks passed');
-	const linked = join(cwd, samplePath);
-	renameSync(linked, join(cwd, 'private-note.md'));
-	symlinkSync(join(cwd, 'private-note.md'), linked);
+	const saved = read(samplePath);
+	// Unprivileged Windows accounts can create directory junctions but not file symlinks.
+	const linked = join(cwd, process.platform === 'win32' ? 'docs/tasks' : samplePath);
+	const privatePath = join(cwd, 'private-target');
+	renameSync(linked, privatePath);
+	symlinkSync(privatePath, linked, process.platform === 'win32' ? 'junction' : 'file');
 	await assert.rejects(run('show', sample), /unsafe/i);
 	await assert.rejects(edit(sample, '--title', 'overwrite'), /unsafe/i);
+	assert.equal(read(samplePath), saved);
 } finally {
 	rmSync(cwd, { recursive: true, force: true });
 }

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import { fixtureGit, withForeignGit } from './fixture-git.mjs';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { fork, spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -125,21 +126,43 @@ test('failure preserves completed steps without treating pending work as passed'
 	assert.deepEqual(result.rerun, ['docs']);
 });
 
-test('terminating a running verification leaves a readable partial report', async (t) => {
+async function stopVerification(t, force) {
 	const p = project(t, { 'check:docs': 'node -e "console.log(12345678);setTimeout(()=>{},1200)"' });
-	const child = spawn(process.execPath, [resolve('scripts/verify.mjs'), '--scope', 'docs'], {
+	const relay = process.platform === 'win32' && !force;
+	// Windows child.kill() always terminates the process. Deliver the console interrupt
+	// event inside the fixture so the real verifier can finish writing its report.
+	if (relay) {
+		p.write('artifacts/interrupt.cjs', "process.once('message', () => process.emit('SIGINT')); process.channel.unref()");
+	}
+	const child = fork(resolve('scripts/verify.mjs'), ['--scope', 'docs'], {
+		execArgv: relay ? ['--require', './artifacts/interrupt.cjs'] : [],
+		stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
 		cwd: p.cwd, env: { ...p.gitEnv, CI: '', GITHUB_ACTIONS: '' },
 	});
-	child.stdout.on('data', (data) => {
-		if (data.toString().trim() === '12345678') child.kill('SIGTERM');
+	createInterface({ input: child.stdout }).on('line', (line) => {
+		if (line.trim() !== '12345678') return;
+		if (relay) child.send('interrupt');
+		else child.kill(force ? 'SIGKILL' : 'SIGTERM');
 	});
 	const code = await new Promise((resolve) => child.once('close', resolve));
 	assert.notEqual(code, 0);
 	const report = JSON.parse(p.read('artifacts/verify.json'));
-	assert.equal(report.status, 'interrupted');
 	assert.equal(report.steps['check:tasks'].status, 'passed');
-	assert.equal(report.steps['check:docs'].status, 'interrupted');
 	assert.equal(report.steps['check:moves'].status, 'pending');
+	return { code, report };
+}
+
+test('interrupting a running verification records the interrupted step', async (t) => {
+	const { code, report } = await stopVerification(t, false);
+	assert.equal(code, process.platform === 'win32' ? 130 : 143);
+	assert.equal(report.status, 'interrupted');
+	assert.equal(report.steps['check:docs'].status, 'interrupted');
+});
+
+test('force killing a running verification leaves only an incomplete report', async (t) => {
+	const { report } = await stopVerification(t, true);
+	assert.equal(report.status, 'running');
+	assert.equal(report.steps['check:docs'].status, 'running');
 });
 
 test('context summarizes three project areas read-only and distinguishes stale inputs from private data', (t) => {

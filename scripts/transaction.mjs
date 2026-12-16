@@ -28,7 +28,7 @@ function ensureDir(path) {
 	if (!lstatSync(path).isDirectory()) throw Error('Unsafe directory ' + path);
 }
 
-function owner() {
+function owner(retries = 3) {
 	try {
 		if (!lstatSync(lock).isDirectory()) return;
 		const [token] = readdirSync(lock);
@@ -36,6 +36,12 @@ function owner() {
 		const value = JSON.parse(readFileSync(join(lock, token), 'utf8'));
 		if (value.token === token) return value;
 	} catch (error) {
+		// Windows may deny scandir briefly while another writer releases the directory.
+		// Read the entire identity again. Never treat a permission error as an absent owner.
+		if (error.code === 'EPERM' && retries > 0) {
+			pause(10);
+			return owner(retries - 1);
+		}
 		if (error.code !== 'ENOENT') throw error;
 	}
 }

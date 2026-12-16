@@ -9,6 +9,7 @@ import {
 	readFileSync,
 	renameSync,
 	symlinkSync,
+	unlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -47,6 +48,25 @@ test('fixture git and CLI ignore inherited repository and index settings', (t) =
 		assert.equal(fixture.git('status', '--porcelain'), '');
 		assert.equal(fixture.run('check-moves').status, 0);
 	});
+});
+
+test('temporary Git repos ignore caller configuration even with spaces and Unicode in the path', (t) => {
+	const cwd = mkdtempSync(join(tmpdir(), 'Git 验证 '));
+	t.after(() => rmSync(cwd, { recursive: true, force: true }));
+	const previous = process.env.GIT_CONFIG_GLOBAL;
+	try {
+		process.env.GIT_CONFIG_GLOBAL = join(cwd, 'caller.config');
+		writeFileSync(process.env.GIT_CONFIG_GLOBAL, '[fixture]\n\tforeign = yes\n');
+		const { git } = fixtureGit(cwd);
+		assert.equal(git('config', '--default', 'no', '--get', 'fixture.foreign'), 'no');
+		mkdirSync(join(cwd, '.git/hooks'), { recursive: true });
+		writeFileSync(join(cwd, '.git/hooks/pre-commit'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+		git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'test');
+		assert.equal(git('log', '-1', '--format=%s'), 'test');
+	} finally {
+		if (previous === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+		else process.env.GIT_CONFIG_GLOBAL = previous;
+	}
 });
 
 test('audit locates missing archived images and new fragments, skips samples and private files', (t) => {
@@ -233,9 +253,9 @@ test('archive rejects stale backlinks, repository escape, symlinks and occupied 
 	write('docs/README.md', read('docs/README.md') + '\nadditional');
 	assert.match(apply().out, /Stale/);
 	assert.match(apply('--to', 'docs/archive/../../outside.md').out, /Unsafe/);
-	symlinkSync(cwd, join(cwd, 'docs/archive'));
+	symlinkSync(cwd, join(cwd, 'docs/archive'), 'junction');
 	assert.match(apply().out, /Unsafe/);
-	rmSync(join(cwd, 'docs/archive'));
+	unlinkSync(join(cwd, 'docs/archive'));
 	write(target, 'occupied');
 	assert.match(apply().out, /existing/);
 	assert.equal(read(target), 'occupied');

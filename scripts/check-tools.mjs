@@ -1,4 +1,5 @@
-import { mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { mkdtempSync, copyFileSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { cp } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -20,7 +21,9 @@ const tasks = (...args) => invoke('tasks', args);
 const vault = (args, ok = true) => invoke('vault', args, ok, process.cwd());
 let root;
 try {
-	cpSync('docs/tasks', file('docs/tasks'), { recursive: true });
+	// Native recursive cpSync can terminate Node 24.12 on Windows across drives.
+	await cp('docs/tasks', file('docs/tasks'), { recursive: true });
+	assert.equal(read(file('docs/tasks/ids.txt')), read('docs/tasks/ids.txt'));
 	tasks('sync');
 	const index = () => read(file('TODO.md'));
 	const old = index();
@@ -37,7 +40,7 @@ try {
 	assert(index().includes(key) && read(path).includes('tested') && read(path).includes('again'));
 	const reopened = index();
 	const dup = path.replace('synthetic.md', 'dup.md');
-	cpSync(path, dup);
+	copyFileSync(path, dup);
 	invoke('tasks', ['sync'], false);
 	rmSync(dup);
 	for (let i = 1; i <= 100; i++) {

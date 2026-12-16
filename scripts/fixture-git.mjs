@@ -2,15 +2,18 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { devNull } from 'node:os';
 import { realpathSync } from 'node:fs';
+import { join } from 'node:path';
 
 export function fixtureGit(cwd) {
 	const env = Object.fromEntries(
 		Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)),
 	);
-	env.GIT_CONFIG_GLOBAL = devNull;
+	// Git for Windows cannot open Node's device path. These paths are private to the empty fixture.
+	env.GIT_CONFIG_GLOBAL = join(cwd, '.git', 'disabled-global-config');
 	env.GIT_CONFIG_NOSYSTEM = '1';
+	const hooks = join(cwd, '.git', 'disabled-hooks');
 	const git = (...args) =>
-		execFileSync('git', ['-c', 'core.hooksPath=' + devNull, '-c', 'commit.gpgsign=false', ...args], {
+		execFileSync('git', ['-c', 'core.hooksPath=' + hooks, '-c', 'commit.gpgsign=false', ...args], {
 			cwd,
 			env,
 			encoding: 'utf8',

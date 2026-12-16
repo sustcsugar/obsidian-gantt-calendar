@@ -2,6 +2,8 @@
 
 从干净检出运行 `npm ci` 和 `npm run verify`。准备 Chrome 或设置 CHROME_PATH。只做本地发布前验证时运行 `bash scripts/release.sh --verify-only`。在 artifacts/verify.json 查看每步退出码与用时。执行 build 后单跑浏览器测试，保证加载的 styles.css 来自当前源文件。
 
+Windows Git Bash 使用 Windows 版 Node.js、Git 和 Chrome，直接执行上述命令即可。任务并发测试在隔离子进程中注入写锁目录读取失败。瞬时 EPERM 可重试，持续拒绝必须中止，不能绕过持有者校验。临时仓库隔离全局 Git 配置与钩子，链接保护用目录联接验证，无需管理员权限。中断测试在 Windows 子进程内触发 SIGINT 事件，另用强制终止验证未完成的报告不会被视为通过。全量通过后运行 `node scripts/check-evidence.mjs` 核对本次提交、运行环境和九组性能样本。
+
 | 层次 | 命令 | 判断 |
 |---|---|---|
 | 契约与视图 | `npm test -- --runInBand tests/calendarHierarchy.test.ts` | 首次挂载使用默认状态，另组显式清空。点击、DOM、内存文件写回、重扫和过滤恢复。侧栏任务列表独立过滤 |
