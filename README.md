@@ -238,6 +238,14 @@ The checkbox character drives the status. Built-in statuses:
 
 Custom statuses can be added in **Settings → Gantt Calendar → Tasks → Task status**, each with its own symbol, colours, and description.
 
+Configured checkbox symbols are used during scans, filtering and edits. `[x]` and `[X]` both mean completed. Undoing a first postponement or cancellation removes the date that operation added. Deleting or restoring a task uses the latest note content. If the target is ambiguous, the operation stops.
+
+Undoing a cancellation or its reversal preserves unrelated edits and restores the original checkbox symbol and time. Undo stops if the checkbox was edited again or the lines next to a deleted task have changed. It will not insert a task into note properties or a code block.
+
+Undo restores the original text if the line has not changed since the operation. Removing the time from a date counts as an edit. If a deleted task has already been restored with the same `tid` or Feishu GUID, undo stops to prevent duplication.
+
+When moving or resizing a time block, cancelling the gesture or returning a resize handle to its starting point leaves the note unchanged.
+
 ### Recurring tasks
 
 ```markdown
@@ -256,6 +264,8 @@ Custom statuses can be added in **Settings → Gantt Calendar → Tasks → Task
 | `every year on 01-01` | Yearly on Jan 1 |
 | `every weekday` | Every Mon–Fri |
 | `when done` | Next date is computed from the completion date instead of the scheduled date |
+
+If the requested day is missing in the next month, the occurrence falls on that month's last day. For example, January 31 advances to February 28 or 29. Use `every month on the last` to stay on month ends.
 
 The plugin renders **virtual instances** of recurring tasks across Year / Month / Week / Day / Task / Gantt views. How many future instances are shown is set by **Settings → Gantt Calendar → Tasks → Recurring instance count** (`0` disables them).
 
@@ -422,7 +432,15 @@ Right-click any task for:
 7. Choose **Sync direction** (`bidirectional` / `import-only` / `export-only`), **Conflict resolution**, and optionally an **Auto sync interval** (minutes; `0` disables it).
 8. Run `Gantt Calendar: Feishu Task Bidirectional Sync`, or press **Sync now** in settings.
 
-Use **Test sync** to push/pull only the 5 tasks with the nearest due dates — a safe way to verify the connection before a full run.
+**Test sync** writes real tasks. It uses the selected direction and takes up to five unsynced tasks with due dates per enabled direction, latest dates first. Import-only never pushes tasks. Export-only keeps the association in the sync state file and leaves note text unchanged.
+
+A two-way test can write up to 10 real tasks, five in each direction. If a creation request times out or returns a server error, the next full sync checks the outgoing title, dates and task identity. Unconfirmed items pause with a conflict. Check the remote tasks before proceeding. Recovery excludes GUIDs that existed before creation and distinguishes all-day tasks from tasks timed at midnight. Writing a recovered GUID counts as one pull. Older pending records without pre-creation identity information remain in conflict for review. If adding a created task to a list fails, use the GUID in the error to find the task and add it manually.
+
+Close any open code fence at the end of the target note before importing.
+
+When both sides change, `newest-win` compares the Feishu update time with the note's modification time. Edits elsewhere in the same note can affect this comparison. Sync leaves the conflict unresolved if either time is missing, tied or no later than the previous sync.
+
+Matching uses the GUID first. An export-only association checks the note path, title and any existing `tid`, so moving a line within a note is supported. Renaming or moving the note or renaming the task can break that association. A new title match requires a unique exact title on both sides. Resolve duplicate titles if sync reports an ambiguous match. If a linked task disappears on one side, its association is retained to avoid automatically recreating it or deleting its counterpart.
 </details>
 
 ---

@@ -1,10 +1,11 @@
 # TSK-003 修复描述修改后无法撤销的问题
 
-Status: open
+Status: done
 Priority: P1
 Area: 写回
+Verification: verified
+Closed: 2026-12-16
 Aliases: T36
-Verification: reproduced
 Related: TSK-001, TSK-119
 
 ## 基线复核 · 2026-12-15
@@ -38,3 +39,16 @@ Related: TSK-001, TSK-119
 > **142** T36 P1 撤销 `content→description` 反演 ← TSK-003：撤销时 `updates.content = oldTask.content` 把整行正文当描述，标签与日期重复追加；改为按原行整体恢复或只回滚变更字段
 >
 > **I13** \| TSK-003 \| [撤销把原文当描述写回，标签与日期重复](TSK-003-undo-content-as-description.md) \| open \| P1 \| 写回 \| TODO T36 \|
+
+## 审查跟进 · 2026-12-16
+
+Windows，Node 24.12.0，59c2f26 合成案例。验证带标签改名、外部再次改名及无关字段保留。
+
+## 进展
+
+- 2026-12-16 · in-progress → done · Windows 59c2f26 工作区，自动化验收。taskUndo.test.ts 改名后逐字恢复标题、标签和日期，覆盖有无 tid 两种情况。再次改名拒写。 桌面宿主和触屏未实测。
+
+## 代码审查复验 · 2026-12-16
+
+- Windows，59c2f26 工作区，合成笔记与内存服务。重开。S04、F13 以标签后置的原文改名再撤销，要求整行逐字节还原。
+- 2026-12-16 · done · 自动化先复现再修复，Windows Node 24，10 套件 190 项通过。taskUndo.test.ts 覆盖标签后置、额外空格、数字列表、改名后再编辑和冲突保护。更新成功后保留实际写入前后行，原文未再变动时精确还原。未实测桌面宿主、触屏和真实飞书。

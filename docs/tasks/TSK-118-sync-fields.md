@@ -1,9 +1,10 @@
 # TSK-118 核对飞书指纹与清空字段的双向语义
 
-Status: needs-triage
-Priority: unknown
+Status: done
+Priority: P0
 Area: 同步
-Verification: needs-regression
+Verification: verified
+Closed: 2026-12-16
 Related: TSK-056, TSK-117
 
 ## 基线复核 · 2026-12-15
@@ -28,3 +29,10 @@ Related: TSK-056, TSK-117
 ## 进展
 
 - 2026-12-15 登记。
+
+- 2026-12-16 · needs-triage → done · Windows 59c2f26 工作区，自动化验收。feishuSync.test.ts 覆盖只改标签不外发、完成与恢复待办、双向清空日期及重启后零重复操作。标签属于本地字段。未连接真实飞书。 桌面宿主和触屏未实测。
+
+## 代码审查复验 · 2026-12-16
+
+- Windows，59c2f26 工作区，合成笔记与内存服务。重开。F02、S08 创建期间外部修改日期不能被下轮拉回，集中生成记录并以实际出站内容为基线。
+- 2026-12-16 · done · 自动化先复现再修复，Windows Node 24，10 套件 190 项通过。feishuSync.test.ts 模拟 17 日创建等待期间改到 22 日，统一生成记录时区分出站内容和写回位置，第二轮推送 22 日，第三轮零更新。未实测桌面宿主、触屏和真实飞书。

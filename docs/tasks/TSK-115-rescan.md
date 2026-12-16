@@ -1,9 +1,10 @@
 # TSK-115 补测重复重扫、初扫缺索引与增量差异
 
-Status: needs-triage
-Priority: unknown
+Status: done
+Priority: P1
 Area: 数据层
-Verification: needs-regression
+Verification: verified
+Closed: 2026-12-16
 Related: TSK-004, TSK-005, TSK-009, TSK-071
 
 ## 基线复核 · 2026-12-15
@@ -28,3 +29,20 @@ Related: TSK-004, TSK-005, TSK-009, TSK-071
 ## 进展
 
 - 2026-12-15 登记。
+
+## 审查跟进 · 2026-12-16
+
+Windows，Node 24.12.0，59c2f26 合成案例。同一数据源删除 B 后再初始化仍返回 B。
+
+- 2026-12-16 · in-progress → done · Windows 59c2f26 工作区，自动化验收。incrementalMatchesRescan.prop.test.ts 对照 4 个种子共 96 步，比较除 stableId 外的任务字段。验证迟到索引、重复重扫删除和一次加载通知。独立任务插入标题后保留身份并可删除，连续任务事件量另见 TSK-005。 桌面宿主和触屏未实测。
+
+## 代码审查复验 · 2026-12-16
+
+- Windows，59c2f26 工作区，合成笔记与内存服务。重开。S03、F08、F09、F10 慢重扫与增量交错、重扫失败重试和首扫中索引就绪均须与最新笔记一致。
+- 2026-12-16 · done · 自动化先复现再修复，Windows Node 24，10 套件 190 项通过。incrementalMatchesRescan.prop.test.ts 注入慢读、读失败和扫描期间的索引事件，核实增量优先、失败重试清理和迟到索引补扫。未实测桌面宿主、触屏和真实飞书。
+
+## 第二轮代码审查 · 2026-12-16
+
+- Windows · 59c2f26 工作区，合成笔记。重开。P1 S3、规格 5、6、7、14。慢增量晚于新扫描返回、筛选切换失败重试、首扫重命名及非空旧索引漏项。最终与新仓库一致。
+
+- 2026-12-16 · in-progress → done · 第二轮先补测试复现再修复。独立仓库对照覆盖双向慢读、失败重试、改名和过期索引。持续变化时拒绝发布，稳定后重新读取。 Windows Node 24，Jest 10 套件 202 项通过。桌面、触屏及真实飞书未实测。

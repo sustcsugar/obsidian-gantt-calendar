@@ -1,10 +1,11 @@
 # TSK-056 同步特征测试与口径修复
 
-Status: open
-Priority: unknown
+Status: done
+Priority: P1
 Area: 同步
+Verification: verified
+Closed: 2026-12-16
 Aliases: T15
-Verification: needs-regression
 Related: TSK-057, TSK-066, TSK-116, TSK-117, TSK-118
 
 ## 基线复核 · 2026-12-15
@@ -21,3 +22,18 @@ Related: TSK-057, TSK-066, TSK-116, TSK-117, TSK-118
 ## 迁移来源 · 2026-12-15
 
 > **125** T15 同步系统特征测试 + 口径 bug 修复
+
+## 进展
+
+- 2026-12-16 · open → done · Windows 59c2f26 工作区，自动化验收。feishuSync.test.ts 真实引擎配模拟接口。核对双向新增、远端完成清空日期及两轮零重复写入，核实推拉计数及原文。仅使用合成任务。 桌面宿主和触屏未实测。
+
+## 代码审查复验 · 2026-12-16
+
+- Windows，59c2f26 工作区，合成笔记与内存服务。重开。F06 目标笔记有未闭合围栏时，两次导入均不得追加到代码内或产生重复 GUID。
+- 2026-12-16 · done · 自动化先复现再修复，Windows Node 24，10 套件 190 项通过。feishuSync.test.ts 在原子变换中检查追加位置，未闭合围栏时连续两轮拒绝写入且笔记原文不变。未实测桌面宿主、触屏和真实飞书。
+
+## 第二轮代码审查 · 2026-12-16
+
+- Windows · 59c2f26 工作区，合成笔记。重开。P1 规格 4、9。停止后恢复仍写 GUID，空索引重复导入。检查中断并记录恢复写入，按最新正文去重。
+
+- 2026-12-16 · in-progress → done · 第二轮先补测试复现再修复。中断恢复无笔记写入，成功恢复计入拉取。空索引和并发追加按最新正文拒绝重复 GUID。 Windows Node 24，Jest 10 套件 202 项通过。桌面、触屏及真实飞书未实测。

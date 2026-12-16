@@ -4,6 +4,20 @@
 
 ## 2026-12
 
+- [TSK-003 修复描述修改后无法撤销的问题](TSK-003-undo-content-as-description.md) · P1 · done · verified
+- [TSK-004 避免增量修改误纳代码块中的任务](TSK-004-modify-path-scans-code-fences.md) · P1 · done · verified
+- [TSK-056 同步特征测试与口径修复](TSK-056-sync-tests.md) · P1 · done · verified
+- [TSK-065 接入自定义状态映射](TSK-065-custom-status.md) · P0 · done · verified
+- [TSK-066 同步方向、原子写入和删除墓碑](TSK-066-sync-safety.md) · P0 · done · verified
+- [TSK-115 补测重复重扫、初扫缺索引与增量差异](TSK-115-rescan.md) · P1 · done · verified
+- [TSK-116 核实飞书限流、重试幂等与重入保护](TSK-116-sync-retry.md) · P0 · done · verified
+- [TSK-117 复核同名任务匹配和冲突时钟](TSK-117-sync-match.md) · P0 · done · verified
+- [TSK-118 核对飞书指纹与清空字段的双向语义](TSK-118-sync-fields.md) · P0 · done · verified
+- [TSK-119 保护删除撤销时的外部编辑并复核整文件写回](TSK-119-write-coverage.md) · P0 · done · verified
+- [TSK-133 修复 Windows Git Bash 全量验证](TSK-133-windows-verify.md) · P1 · done · verified
+- [TSK-134 修复月末周期跳月和远期查询漏算](TSK-134-recurrence-window.md) · P1 · done · verified
+- [TSK-135 撤销首次设置的日期和状态时清除新增字段](TSK-135-undo-new-fields.md) · P1 · done · verified
+- [TSK-136 补强单元测试断言与跨时区回归](TSK-136-test-contracts.md) · P1 · done · verified
 - [TSK-001 验证缓存滞后时写回保留文件的完成态和日期](TSK-001-writeback-base-cached-object.md) · P0 · done · verified
 - [TSK-002 验证甘特拖动和重扫保留自定义复选框符号](TSK-002-gantt-writeback-checkbox-symbol.md) · P0 · done · verified
 - [TSK-006 甘特全量渲染没有窗口化，节点与监听器数量与任务数线性增长](TSK-006-gantt-full-render-no-windowing.md) · P1 · done · unverified

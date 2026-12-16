@@ -1,9 +1,10 @@
 # TSK-116 核实飞书限流、重试幂等与重入保护
 
-Status: needs-triage
-Priority: unknown
+Status: done
+Priority: P0
 Area: 同步
-Verification: needs-regression
+Verification: verified
+Closed: 2026-12-16
 Related: TSK-056, TSK-066, TSK-117
 
 ## 基线复核 · 2026-12-15
@@ -28,3 +29,16 @@ Related: TSK-056, TSK-066, TSK-117
 ## 进展
 
 - 2026-12-15 登记。
+
+- 2026-12-16 · needs-triage → done · Windows 59c2f26 工作区，自动化验收。feishuSync.test.ts 通过模拟分页与 429、创建成功后超时或 503、两入口并发和重启重试。按库互斥，不在响应丢失时直接重发创建，下一轮唯一标题匹配。未连接真实飞书。 桌面宿主和触屏未实测。
+
+## 代码审查复验 · 2026-12-16
+
+- Windows，59c2f26 工作区，合成笔记与内存服务。重开。S01、F03、F04 真实 Provider 在 503 后重复 POST。用模拟 HTTP 校验 429、503、超时及链接标题归一化后的唯一性与恢复。
+- 2026-12-16 · done · 自动化先复现再修复，Windows Node 24，10 套件 190 项通过。feishuProviderRetry.test.ts 实际 Provider 搭配模拟 requestUrl 复现 503 发出三次 POST，修复后 429 和 503 均仅一次。feishuSync.test.ts 覆盖明确拒绝后下一轮重试、链接恢复、归一化碰撞和不确定项隔离。未实测桌面宿主、触屏和真实飞书。
+
+## 第二轮代码审查 · 2026-12-16
+
+- Windows · 59c2f26 工作区，合成笔记。重开。P0 S2、规格 2。创建成功超时后同 tid 改名会重复创建，需暂停同身份。P2 规格 12。区分创建与加入清单的 POST 重试，报告最终失败。
+
+- 2026-12-16 · in-progress → done · 第二轮先补测试复现再修复。同 tid 改名隔离，清单 503 仅重试加入清单，持续失败和业务错误均返回已创建 GUID。 Windows Node 24，Jest 10 套件 202 项通过。桌面、触屏及真实飞书未实测。

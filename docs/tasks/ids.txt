@@ -130,3 +130,8 @@ TSK-129-verification-cost.md
 TSK-130-worktree-lifecycle.md
 TSK-131-push-preflight.md
 TSK-132-ci-run-policy.md
+TSK-133-windows-verify.md
+TSK-134-recurrence-window.md
+TSK-135-undo-new-fields.md
+TSK-136-test-contracts.md
+TSK-137-timeline-pointer.md
