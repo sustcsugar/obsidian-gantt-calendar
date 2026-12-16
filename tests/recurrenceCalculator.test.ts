@@ -150,24 +150,16 @@ describe('周期任务计算器', () => {
 			expect(next).toEqual(d(2024, 2, 15));
 		});
 
-		it('RC-04a: monthly on the last: 月末最后一天', () => {
+		it.each(['every month', 'every month on the last', 'every month on the 31st'])('TSK-134 月末不能跳过二月 %s', text => {
+			const rule = parseRepeatRule(text)!;
+			expect(getNextOccurrence(rule, d(2024, 1, 31))).toEqual(d(2024, 2, 29));
+			expect(getNextOccurrence(rule, d(2025, 1, 31))).toEqual(d(2025, 2, 28));
+		});
+
+		it('RC-04a 显式月末跨短月仍锚定月末', () => {
 			const rule = parseRepeatRule('every month on the last')!;
-			// 从 Jan 28 开始，避免 setMonth 溢出问题
-			const next = getNextOccurrence(rule, d(2024, 1, 28));
-			expect(next).toEqual(d(2024, 2, 29)); // 2024 闰年 2 月末
-		});
-
-		it('RC-03c: monthly: 15日 → 次月15日', () => {
-			const rule = parseRepeatRule('every month')!;
-			const next = getNextOccurrence(rule, d(2024, 1, 15));
-			expect(next).toEqual(d(2024, 2, 15));
-		});
-
-		it('RC-03d: monthly: 31日 → 次月（JS Date setMonth 溢出）', () => {
-			const rule = parseRepeatRule('every month')!;
-			const next = getNextOccurrence(rule, d(2024, 1, 31));
-			// JS Date setMonth 溢出: Jan 31 + setMonth(1) → Mar 溢出
-			expect(next.getTime()).toBeGreaterThan(d(2024, 1, 31).getTime());
+			expect(getOccurrencesInRange(rule, d(2024, 1, 31), d(2024, 2, 1), d(2024, 4, 30)))
+				.toEqual([d(2024, 2, 29), d(2024, 3, 31), d(2024, 4, 30)]);
 		});
 
 		it('RC-05b: yearly: 加 1 年', () => {
@@ -239,8 +231,7 @@ describe('周期任务计算器', () => {
 				d(2024, 1, 31),
 			);
 			// 2024年1月的周一: 1, 8, 15, 22, 29
-			expect(results.length).toBeGreaterThan(0);
-			results.forEach(r => expect(r.getDay()).toBe(1));
+			expect(results).toEqual([8, 15, 22, 29].map(day => d(2024, 1, day)));
 		});
 
 		it('RC-09c: 空范围返回空数组', () => {
@@ -263,7 +254,15 @@ describe('周期任务计算器', () => {
 				d(2024, 12, 31),
 				5,
 			);
-			expect(results.length).toBeLessThanOrEqual(5);
+			expect(results).toEqual([2, 3, 4, 5, 6].map(day => d(2024, 1, day)));
+		});
+
+		it('TSK-134 窗口之前的推进不占结果上限，零步长不能循环', () => {
+			const rule = parseRepeatRule('every day')!;
+			const range = [d(2024, 1, 1), d(2024, 5, 1), d(2024, 5, 3)] as const;
+			expect(getOccurrencesInRange(rule, ...range)).toEqual([1, 2, 3].map(day => d(2024, 5, day)));
+			expect(getOccurrencesInRange(rule, ...range, 1)).toEqual([d(2024, 5, 1)]);
+			expect(getOccurrencesInRange({ ...rule, interval: 0 }, ...range)).toEqual([]);
 		});
 	});
 });

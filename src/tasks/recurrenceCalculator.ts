@@ -221,22 +221,12 @@ export function getNextOccurrence(rule: ParsedRecurrenceRule, fromDate: Date): D
         }
 
         case 'monthly': {
-            const originalDay = result.getDate();
-
-            if (rule.monthDay === 'last') {
-                // 月末：前进 interval 个月，取最后一天
-                result.setMonth(result.getMonth() + rule.interval);
-                result.setDate(getLastDayOfMonth(result.getFullYear(), result.getMonth()));
-            } else if (rule.monthDay !== undefined) {
-                // 指定日期：前进 interval 个月，clamp 到有效日期
-                const targetDay = rule.monthDay as number;
-                result.setMonth(result.getMonth() + rule.interval);
-                result.setDate(clampDay(result.getFullYear(), result.getMonth(), targetDay));
-            } else {
-                // 不指定日期：前进 interval 个月，保持日期不变（clamp）
-                result.setMonth(result.getMonth() + rule.interval);
-                result.setDate(clampDay(result.getFullYear(), result.getMonth(), originalDay));
-            }
+            // 先落到目标月 1 日，避免 1 月 31 日直接溢出到 3 月。
+            const day = typeof rule.monthDay === 'number' ? rule.monthDay : result.getDate();
+            result.setMonth(result.getMonth() + rule.interval, 1);
+            result.setDate(rule.monthDay === 'last'
+                ? getLastDayOfMonth(result.getFullYear(), result.getMonth())
+                : clampDay(result.getFullYear(), result.getMonth(), day));
             break;
         }
 
@@ -271,19 +261,12 @@ export function getOccurrencesInRange(
     const rangeEndNorm = normalizeDate(rangeEnd);
 
     let current = normalizeDate(baseDate);
-    // 从 baseDate 的下一次开始（不包含 baseDate 本身）
-    current = getNextOccurrence(rule, current);
-
-    let count = 0;
-    while (count < maxCount) {
-        if (current.getTime() > rangeEndNorm.getTime()) break;
-
-        if (current.getTime() >= rangeStartNorm.getTime()) {
-            results.push(new Date(current));
-        }
-
-        current = getNextOccurrence(rule, current);
-        count++;
+    // 上限只约束窗口内返回的条目。无效规则或越过日期上界时立即停止。
+    while (results.length < maxCount && current < rangeEndNorm) {
+        const next = getNextOccurrence(rule, current);
+        if (!(next > current) || next > rangeEndNorm) break;
+        if (next >= rangeStartNorm) results.push(next);
+        current = next;
     }
 
     return results;
