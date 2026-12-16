@@ -123,3 +123,10 @@ TSK-122-task-prefix.md
 TSK-123-archive-reports.md
 TSK-124-linux-budgets.md
 TSK-125-engineering-governance.md
+TSK-126-migration-base.md
+TSK-127-git-delivery-tests.md
+TSK-128-agent-integration.md
+TSK-129-verification-cost.md
+TSK-130-worktree-lifecycle.md
+TSK-131-push-preflight.md
+TSK-132-ci-run-policy.md

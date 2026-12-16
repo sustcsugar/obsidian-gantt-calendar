@@ -15,6 +15,9 @@
 
 - [TSK-065 接入自定义状态映射](docs/tasks/TSK-065-custom-status.md) · P0 · open · reproduced
 - [TSK-066 同步方向、原子写入和删除墓碑](docs/tasks/TSK-066-sync-safety.md) · P0 · open · needs-regression
+- [TSK-126 修复跨版本文档迁移基线](docs/tasks/TSK-126-migration-base.md) · P0 · ready-for-agent · reproduced
+- [TSK-127 建立隔离 Git 交付集成测试](docs/tasks/TSK-127-git-delivery-tests.md) · P0 · ready-for-agent · unverified
+- [TSK-128 建立多代理协作与集成规范](docs/tasks/TSK-128-agent-integration.md) · P0 · ready-for-agent · unverified
 - [TSK-003 修复描述修改后无法撤销的问题](docs/tasks/TSK-003-undo-content-as-description.md) · P1 · open · reproduced
 - [TSK-004 避免增量修改误纳代码块中的任务](docs/tasks/TSK-004-modify-path-scans-code-fences.md) · P1 · open · reproduced
 - [TSK-005 减少任务块上方插行产生的更新事件](docs/tasks/TSK-005-line-drift-event-storm.md) · P1 · open · reproduced
@@ -25,6 +28,10 @@
 - [TSK-075 标签与甘特条对比度](docs/tasks/TSK-075-contrast.md) · P1 · open · needs-regression
 - [TSK-076 遵循减少动态效果偏好](docs/tasks/TSK-076-motion.md) · P1 · open · needs-regression
 - [TSK-077 清理无引用 token 与样式](docs/tasks/TSK-077-unused-css.md) · P1 · open · needs-regression
+- [TSK-129 重构分层验证与执行成本](docs/tasks/TSK-129-verification-cost.md) · P1 · ready-for-agent · unverified
+- [TSK-130 建立工作树生命周期管理机制](docs/tasks/TSK-130-worktree-lifecycle.md) · P1 · ready-for-agent · unverified
+- [TSK-131 建立统一 Push 前预检](docs/tasks/TSK-131-push-preflight.md) · P1 · ready-for-agent · unverified
+- [TSK-132 优化 GitHub Actions 运行治理](docs/tasks/TSK-132-ci-run-policy.md) · P1 · ready-for-agent · unverified
 - [TSK-008 量测月模型逐周遍历成本并验证分桶收益](docs/tasks/TSK-008-month-model-per-week-rescan.md) · P2 · open · needs-regression
 - [TSK-009 减少重复修改读取并核验空文件扫描成本](docs/tasks/TSK-009-parse-no-mtime-gate-no-negative-cache.md) · P2 · open · reproduced
 - [TSK-010 核实命令和表单保存的实际提交次数](docs/tasks/TSK-010-residual-second-store-commit.md) · P2 · open · needs-regression
