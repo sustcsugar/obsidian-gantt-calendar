@@ -8,7 +8,7 @@ import { WeekViewClasses, setCssProps } from '../../../utils/bem';
  * - mousedown 捕获（stopPropagation，避免触发卡片 HTML5 拖源）
  * - pointermove 以 15 分钟吸附（Alt = 5 分钟），钳制在本列 [00:00, 24:00]
  * - 预览走乐观 DOM 更新（block 的 top/height + 时刻标签 + 悬浮气泡），不触发 React 重渲染
- * - pointerup 提交；未产生时间变化不写回，提交失败由调用方用 blockEl 还原样式
+ * - pointerup 提交；未产生时间变化不写回，提交失败时还原预览和时间标签
  *
  * 监听器闭包存于 ref，add/remove 始终匹配同一引用，无泄漏。
  */
@@ -19,8 +19,7 @@ export interface BlockResizeCommit {
 		edge: 'top' | 'bottom',
 		newStartMin: number,
 		newEndMin: number,
-		blockEl: HTMLElement,
-	): void;
+	): Promise<boolean>;
 }
 
 interface ActiveResize {
@@ -38,6 +37,8 @@ interface ActiveResize {
 interface DragHandlers {
 	move: (e: PointerEvent) => void;
 	end: (e: PointerEvent) => void;
+	cancel: (e: PointerEvent) => void;
+	restore: () => void;
 }
 
 /**
@@ -82,13 +83,16 @@ export function useBlockResize(onCommit: BlockResizeCommit) {
 	const activeRef = useRef<ActiveResize | null>(null);
 	const handlersRef = useRef<DragHandlers | null>(null);
 	const commitRef = useRef(onCommit);
+	const pending = useRef(new WeakSet<HTMLElement>());
 	commitRef.current = onCommit;
 
-	const detach = useCallback(() => {
+	const detach = useCallback((commit = false) => {
 		const handlers = handlersRef.current;
 		if (handlers) {
 			document.removeEventListener('pointermove', handlers.move);
 			document.removeEventListener('pointerup', handlers.end);
+			document.removeEventListener('pointercancel', handlers.cancel);
+			if (!commit) handlers.restore();
 			handlersRef.current = null;
 		}
 		if (activeRef.current) {
@@ -111,7 +115,7 @@ export function useBlockResize(onCommit: BlockResizeCommit) {
 		columnEl: HTMLElement,
 		blockEl: HTMLElement,
 	): boolean => {
-		if (e.button !== 0) return false;
+		if (e.button !== 0 || e.isPrimary === false || pending.current.has(blockEl)) return false;
 		e.preventDefault();
 		e.stopPropagation();
 		detach(); // 防御：上一次手势未正常收尾时先解绑
@@ -133,7 +137,26 @@ export function useBlockResize(onCommit: BlockResizeCommit) {
 		};
 		activeRef.current = active;
 
+		const { pointerId, clientY: initialY } = e;
+		const { top, height } = blockEl.style;
+		const label = blockEl.querySelector(`.${WeekViewClasses.elements.timeBlockTime}`);
+		const originalLabel = label?.textContent;
+		const restore = () => {
+			blockEl.style.top = top;
+			blockEl.style.height = height;
+			if (label) label.textContent = originalLabel ?? '';
+		};
 		const move = (ev: PointerEvent) => {
+			if (ev.pointerId !== pointerId) return;
+			// 先识别返回原像素，再吸附网格，避免改写 10:05 等非整刻时间。
+			if (Math.abs(ev.clientY - initialY) < 1) {
+				active.newStartMin = active.seg.startMin;
+				active.newEndMin = active.seg.endMin;
+				active.changed = false;
+				restore();
+				active.tipEl.textContent = '';
+				return;
+			}
 			const rect = active.columnEl.getBoundingClientRect();
 			const minutes = snapMinutes(pxToMinutes(ev.clientY - rect.top), ev.altKey);
 
@@ -145,30 +168,44 @@ export function useBlockResize(onCommit: BlockResizeCommit) {
 				active.newEndMin = Math.min(24 * 60, Math.max(minutes, active.seg.startMin + MIN_DURATION_MIN));
 			}
 
-			if (active.newStartMin === active.seg.startMin && active.newEndMin === active.seg.endMin) return;
-			active.changed = true;
+			active.changed = active.newStartMin !== active.seg.startMin || active.newEndMin !== active.seg.endMin;
+			if (!active.changed) {
+				restore();
+				active.tipEl.textContent = '';
+				return;
+			}
 
 			// 乐观 DOM 预览
 			active.blockEl.style.top = `${minutesToPx(active.newStartMin)}px`;
 			active.blockEl.style.height = `${minutesToPx(active.newEndMin - active.newStartMin)}px`;
-			const label = active.blockEl.querySelector(`.${WeekViewClasses.elements.timeBlockTime}`);
 			if (label) label.textContent = `${formatMinutes(active.newStartMin)} – ${formatMinutes(active.newEndMin)}`;
 			active.tipEl.style.left = `${ev.clientX + 12}px`;
 			active.tipEl.style.top = `${ev.clientY - 28}px`;
 			active.tipEl.textContent = `${formatMinutes(active.newStartMin)} – ${formatMinutes(active.newEndMin)}`;
 		};
 
-		const end = () => {
+		const end = (ev: PointerEvent) => {
+			if (ev.pointerId !== pointerId) return;
 			const finished = activeRef.current;
-			detach();
+			detach(finished?.changed);
 			if (!finished || !finished.changed) return; // 未产生时间变化：样式未被改写，无需提交
-			commitRef.current(finished.block, finished.seg, finished.edge, finished.newStartMin, finished.newEndMin, finished.blockEl);
+			pending.current.add(blockEl);
+			const settle = (ok: boolean) => {
+				pending.current.delete(blockEl);
+				if (!ok) restore();
+			};
+			void commitRef.current(finished.block, finished.seg, finished.edge, finished.newStartMin, finished.newEndMin)
+				.then(settle, () => settle(false));
 		};
 
-		handlersRef.current = { move, end };
+		const cancel = (ev: PointerEvent) => {
+			if (ev.pointerId === pointerId) detach();
+		};
+		handlersRef.current = { move, end, cancel, restore };
 		setCssProps(document.body, { cursor: 'ns-resize', userSelect: 'none' });
 		document.addEventListener('pointermove', move);
 		document.addEventListener('pointerup', end);
+		document.addEventListener('pointercancel', cancel);
 		return true;
 	}, [detach]);
 

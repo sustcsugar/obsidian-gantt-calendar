@@ -196,8 +196,7 @@ export function WeekTimelineGrid({
 		edge: 'top' | 'bottom',
 		newStartMin: number,
 		newEndMin: number,
-		blockEl: HTMLElement,
-	): void => {
+	): Promise<boolean> => {
 		const day = dayDate(seg.dayIndex);
 		const updates: Partial<Record<DateFieldType, Date>> = {};
 		let precision: Partial<Record<DateFieldType, 'day' | 'time'>> = {};
@@ -221,14 +220,7 @@ export function WeekTimelineGrid({
 			precision = { [endField]: 'time' };
 		}
 
-		void (async () => {
-			const ok = await persistTaskUpdate(block.task, updates, precision, 'views.dayView.updateTimeFailed');
-			if (!ok) {
-				// 写回失败：还原乐观样式
-				blockEl.style.top = `${minutesToPx(seg.startMin)}px`;
-				blockEl.style.height = `${minutesToPx(seg.endMin - seg.startMin)}px`;
-			}
-		})();
+		return persistTaskUpdate(block.task, updates, precision, 'views.dayView.updateTimeFailed');
 	}, [dayDate, atMinutes, startField, endField, persistTaskUpdate]);
 
 	const beginResize = useBlockResize(commitResize);

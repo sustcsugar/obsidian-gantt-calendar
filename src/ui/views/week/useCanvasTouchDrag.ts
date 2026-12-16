@@ -22,6 +22,7 @@ export interface CanvasTouchDragDeps {
 }
 
 interface PressState {
+	pointerId: number;
 	timer: number;
 	x: number;
 	y: number;
@@ -60,7 +61,7 @@ export function useCanvasTouchDrag(deps: CanvasTouchDragDeps) {
 	// document 级处理器（经 ref 引用保持稳定）
 	const onPointerMove = useCallback((ev: PointerEvent) => {
 		const p = pressRef.current;
-		if (!p) return;
+		if (!p || ev.pointerId !== p.pointerId) return;
 		if (!p.dragging) {
 			// 未武装完成时的位移：超过阈值视为滚动，取消长按
 			if (Math.abs(ev.clientX - p.x) > ARM_SLOP_PX || Math.abs(ev.clientY - p.y) > ARM_SLOP_PX) cleanup();
@@ -81,6 +82,11 @@ export function useCanvasTouchDrag(deps: CanvasTouchDragDeps) {
 		}
 		const dayIndex = Number(hit.dataset.dayIdx);
 		if (Number.isNaN(dayIndex)) { p.landing = null; return; }
+		if (hit === p.blockEl.closest(depsRef.current.columnSelector) && Math.abs(ev.clientY - p.y) < 1) {
+			p.landing = null;
+			depsRef.current.setPreview(null);
+			return;
+		}
 		const rect = hit.getBoundingClientRect();
 		const topMin = snapMinutes(pxToMinutes(ev.clientY - p.offsetPx - rect.top), false);
 		p.landing = { dayIndex, topMin };
@@ -89,8 +95,8 @@ export function useCanvasTouchDrag(deps: CanvasTouchDragDeps) {
 
 	const onPointerUp = useCallback((ev: PointerEvent) => {
 		const p = pressRef.current;
+		if (!p || ev.pointerId !== p.pointerId) return;
 		cleanup();
-		if (!p) return;
 		if (p.dragging && p.moved && p.landing) {
 			depsRef.current.onCommit(p.task, p.landing.dayIndex, p.landing.topMin);
 			return;
@@ -101,17 +107,20 @@ export function useCanvasTouchDrag(deps: CanvasTouchDragDeps) {
 		}
 	}, [cleanup]);
 
-	const onPointerCancel = useCallback(() => cleanup(), [cleanup]);
+	const onPointerCancel = useCallback((ev: PointerEvent) => {
+		if (pressRef.current?.pointerId === ev.pointerId) cleanup();
+	}, [cleanup]);
 
 	/**
 	 * 块容器 onPointerDown 调用（仅触屏接管；返回 true 表示已记录按压）。
 	 * 与 resize 手柄互斥（手柄 stopPropagation 在先），与 HTML5 拖拽互斥（触屏不触发 dragstart）
 	 */
 	const beginBlockTouchPress = useCallback((e: ReactPointerEvent, block: TimeBlock, blockEl: HTMLElement): void => {
-		if (e.pointerType === 'mouse') return; // 桌面走 HTML5 拖拽/右键
+		if (e.pointerType === 'mouse' || e.isPrimary === false) return; // 桌面走 HTML5 拖拽/右键
 		cleanup(); // 防御：上一按压未收尾
 		const rect = blockEl.getBoundingClientRect();
 		const press: PressState = {
+			pointerId: e.pointerId,
 			timer: 0,
 			x: e.clientX,
 			y: e.clientY,

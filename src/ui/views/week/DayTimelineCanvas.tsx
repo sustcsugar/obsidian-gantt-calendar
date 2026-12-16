@@ -132,12 +132,11 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTim
 	// ===== resize 提交（WYSIWYG，与周视图同规则） =====
 	const commitResize = useCallback((
 		block: TimeBlock,
-		seg: TimeBlockSegment,
+		_seg: TimeBlockSegment,
 		edge: 'top' | 'bottom',
 		newStartMin: number,
 		newEndMin: number,
-		blockEl: HTMLElement,
-	): void => {
+	): Promise<boolean> => {
 		const updates: Partial<Record<DateFieldType, Date>> = {};
 		let precision: Partial<Record<DateFieldType, 'day' | 'time'>> = {};
 
@@ -158,13 +157,7 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTim
 			precision = { [endField]: 'time' };
 		}
 
-		void (async () => {
-			const ok = await persistTaskUpdate(block.task, updates, precision, 'views.dayView.updateTimeFailed');
-			if (!ok) {
-				blockEl.style.top = `${minutesToPx(seg.startMin)}px`;
-				blockEl.style.height = `${minutesToPx(seg.endMin - seg.startMin)}px`;
-			}
-		})();
+		return persistTaskUpdate(block.task, updates, precision, 'views.dayView.updateTimeFailed');
 	}, [atMinutes, startField, endField, persistTaskUpdate]);
 
 	const beginResize = useBlockResize(commitResize);
