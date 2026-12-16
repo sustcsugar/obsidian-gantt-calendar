@@ -10,6 +10,7 @@ import { FeishuUserApi } from '../../data-layer/sources/api/providers/feishu/Fei
 import { FeishuTaskApi } from '../../data-layer/sources/api/providers/feishu/FeishuTaskApi';
 import type { FeishuTaskList } from '../../data-layer/sources/api/providers/feishu/FeishuTypes';
 import { FeishuProvider, ConfigUpdateData } from '../../data-layer/sources/api/providers/FeishuProvider';
+import { syncConfirmation, syncOptions, TEST_SYNC_LIMIT } from '../../data-layer/feishu-sync/syncOptions';
 import { FeishuTaskSync } from '../../data-layer/feishu-sync/FeishuTaskSync';
 import { SyncStateManager } from '../../data-layer/feishu-sync/syncState';
 import { Logger } from '../../utils/logger';
@@ -148,7 +149,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 							const confirmed = await showConfirmDialog(
 								this.plugin.app,
 								i18n.t('settings.sync.syncNow.confirmTitle'),
-							i18n.t('settings.sync.syncNow.confirmMessage'),
+								syncConfirmation(this.getSyncConfiguration().syncDirection, false),
 								{ confirmText: i18n.t('settings.sync.syncNow.confirmText'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
 							);
 							if (!confirmed) return;
@@ -162,7 +163,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 							const confirmed = await showConfirmDialog(
 								this.plugin.app,
 								i18n.t('settings.sync.testSync.confirmTitle'),
-							i18n.t('settings.sync.testSync.confirmMessage'),
+								syncConfirmation(this.getSyncConfiguration().syncDirection, true),
 								{ confirmText: i18n.t('settings.sync.testSync.confirmText'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
 							);
 							if (!confirmed) return;
@@ -1043,19 +1044,10 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			}
 
 			const stateManager = new SyncStateManager(this.plugin.app);
-			const syncEngine = new FeishuTaskSync(this.plugin.app, provider, stateManager, {
-				conflictStrategy: syncConfig.conflictResolution as 'newest-win' | 'local-win' | 'remote-win' || 'newest-win',
-				targetFile: syncConfig.feishuSyncTargetFile || 'gantt-calendar-feishu-sync.md',
-				enabledFormats: (this.plugin.settings.enabledTaskFormats as ('tasks' | 'dataview')[]) || ['tasks', 'dataview'],
-				globalFilter: this.plugin.settings.globalTaskFilter,
-				pushFilter: syncConfig.pushFilter,
-				tasklistGuid,
-				creatorOpenId: apiConfig.userOpenId,
-				creatorUserId: apiConfig.userId,
-				abortSignal: controller.signal,
-			});
+			const syncEngine = new FeishuTaskSync(this.plugin.app, provider, stateManager,
+				syncOptions(this.plugin.settings, syncConfig, controller.signal));
 
-			const result = await syncEngine.testSync(5);
+			const result = await syncEngine.testSync(TEST_SYNC_LIMIT);
 
 			const parts: string[] = [];
 			if (result.pushed > 0) parts.push(result.pushed + ' ' + i18n.t('modals.syncResult.pushed'));

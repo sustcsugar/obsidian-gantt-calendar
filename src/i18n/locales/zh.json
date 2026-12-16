@@ -487,20 +487,20 @@
       },
       "manualSync": {
         "name": "手动同步",
-        "description": "立即执行一次同步操作。「测试同步」仅同步截止时间最新的 5 条真实任务，用于调试。"
+        "description": "测试同步会写入真实任务。每个启用的方向最多 5 条。"
       },
       "syncNow": {
         "button": "立即同步",
         "confirmTitle": "立即同步",
-        "confirmMessage": "即将执行全量双向同步：\n\n• Obsidian → 飞书：推送所有未同步的本地任务\n• 飞书 → Obsidian：拉取所有未同步的远程任务\n• 已同步的任务将根据变更情况进行更新\n• 冲突任务将按照当前冲突策略处理\n\n请确保已正确配置同步参数。",
+        "confirmMessage": "执行完整同步（{{direction}}）？将按当前方向创建或更新任务，双向冲突按所选策略处理。",
         "confirmText": "开始同步",
         "cancelText": "取消"
       },
       "testSync": {
         "button": "测试同步",
-        "tooltip": "双向同步截止时间最新的 5 条真实任务，用于调试",
+        "tooltip": "按当前方向测试同步，每个方向最多 5 条真实任务",
         "confirmTitle": "测试同步",
-        "confirmMessage": "即将执行测试同步（限 5 条任务）：\n\n• 仅同步截止时间最新的 5 条真实任务\n• 双向同步：Obsidian ↔ 飞书\n• 不会影响已同步的任务\n\n确定继续？",
+        "confirmMessage": "测试同步（{{direction}}）将写入真实任务。每个启用方向按截止日从晚到早选取最多 {{limit}} 条未同步任务，共最多 {{total}} 条。是否继续？",
         "confirmText": "开始测试",
         "cancelText": "取消",
         "complete": "测试同步完成: {{summary}}",

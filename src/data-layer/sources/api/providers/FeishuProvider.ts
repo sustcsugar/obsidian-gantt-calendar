@@ -362,7 +362,7 @@ export class FeishuProvider extends APIDataSource {
         if (response.code !== 0 || !response.data?.task?.guid) {
             const errMsg = response.msg || 'Unknown error';
             Logger.error('FeishuProvider', `Create task failed: code=${response.code}, msg=${errMsg}`);
-            throw new Error(`创建飞书任务失败: ${errMsg} (code: ${response.code})`);
+            throw Object.assign(new Error(`创建飞书任务失败: ${errMsg} (code: ${response.code})`), { creationRejected: response.code !== 0 });
         }
 
         const guid = response.data.task.guid;
@@ -374,8 +374,7 @@ export class FeishuProvider extends APIDataSource {
                 await this.addTaskToTasklist(guid, tasklistGuid);
                 Logger.info('FeishuProvider', `Task ${guid} added to tasklist ${tasklistGuid}`);
             } catch (error) {
-                // 加入清单失败不影响主流程，记录警告即可
-                Logger.warn('FeishuProvider', `Failed to add task ${guid} to tasklist ${tasklistGuid}`, error);
+                throw new Error(`飞书任务 ${guid} 已创建，加入清单失败，请核对清单。 ${String(error)}`);
             }
         }
 
@@ -399,13 +398,14 @@ export class FeishuProvider extends APIDataSource {
      * 将任务加入指定清单
      */
     private async addTaskToTasklist(taskGuid: string, tasklistGuid: string): Promise<void> {
-        await this.callAPI<FeishuTaskCreateResponse>(
+        const response = await this.callAPI<FeishuTaskCreateResponse>(
             `/open-apis/task/v2/tasks/${taskGuid}/add_tasklist`,
             'POST',
             {
                 tasklist_guid: tasklistGuid,
             }
         );
+        if (response.code !== 0) throw new Error(response.msg || String(response.code));
     }
 
     /**
@@ -573,7 +573,9 @@ export class FeishuProvider extends APIDataSource {
         await this.ensureAccessToken();
 
         const url = `https://open.feishu.cn${path}`;
-        const maxRetries = 2;
+        // 创建请求可能已经落库。禁止自动重发建单请求，由同步层核对结果。
+        const creating = method === 'POST' && path === '/open-apis/task/v2/tasks';
+        const maxRetries = creating ? 0 : 2;
 
         for (let attempt = 0; attempt <= maxRetries; attempt++) {
             const response = await requestUrl({
@@ -608,6 +610,9 @@ export class FeishuProvider extends APIDataSource {
                     feishuMsg,
                     requestBody: body,
                 });
+                if (creating && response.status < 500 && response.status !== 408) {
+                    throw Object.assign(new Error(errMsg), { creationRejected: true });
+                }
                 throw new Error(errMsg);
             }
 

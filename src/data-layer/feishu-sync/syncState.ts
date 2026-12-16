@@ -11,6 +11,19 @@ const STATE_FILE = '.feishu-sync-state.json';
 
 /** 单条同步记录 */
 export interface SyncRecord {
+    /** 仅导出时笔记没有 GUID，需同时核对上次导出的位置和标题。 */
+    exportedTitle?: string;
+    exportedTid?: string;
+    missingLocal?: boolean;
+    /** 未确认的 POST 使用独立键，保留实际出站字段供重启核对。 */
+    pending?: {
+        summary: string;
+        start?: string;
+        due?: string;
+        startAllDay?: boolean;
+        dueAllDay?: boolean;
+        existingGuids?: string[];
+    };
     /** 最后同步时间 (ISO 8601) */
     lastSyncAt: string;
     /** Obsidian 任务标识 (文件路径:行号) */
@@ -48,29 +61,36 @@ export class SyncStateManager {
 
     /** 从磁盘加载状态 */
     async load(): Promise<void> {
-        try {
-            if (await this.app.vault.adapter.exists(this.statePath)) {
-                const raw = await this.app.vault.adapter.read(this.statePath);
-                this.data = JSON.parse(raw) as SyncStateData;
-            } else {
-                this.data = {};
-            }
-            this.loaded = true;
-        } catch {
-            this.data = {};
-            this.loaded = true;
-        }
+        const { adapter } = this.app.vault;
+        const path = this.statePath;
+        const backup = path + '.bak';
+        this.loaded = false;
+        // 在轮换和提交之间退出时，先恢复上次成功的状态。
+        if (!await adapter.exists(path) && await adapter.exists(backup)) await adapter.rename(backup, path);
+        const data: unknown = await adapter.exists(path) ? JSON.parse(await adapter.read(path)) : {};
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid sync state');
+        this.data = data as SyncStateData;
+        this.loaded = true;
     }
 
-    /** 将状态写入磁盘 */
+    /** 先写临时文件，保留上一版直到新文件就位。错误交给同步入口报告。 */
     async save(): Promise<void> {
         if (!this.loaded) return;
+        const { adapter } = this.app.vault;
+        const path = this.statePath;
+        const temp = path + '.tmp';
+        const backup = path + '.bak';
+        await adapter.write(temp, JSON.stringify(this.data, null, 2));
+        if (await adapter.exists(backup)) await adapter.remove(backup);
+        const previous = await adapter.exists(path);
+        if (previous) await adapter.rename(path, backup);
         try {
-            const raw = JSON.stringify(this.data, null, 2);
-            await this.app.vault.adapter.write(this.statePath, raw);
-        } catch {
-            // 静默失败，下次加载时会重置
+            await adapter.rename(temp, path);
+        } catch (error) {
+            if (previous && !await adapter.exists(path)) await adapter.rename(backup, path);
+            throw error;
         }
+        if (previous) await adapter.remove(backup);
     }
 
     /** 获取指定 GUID 的同步记录 */

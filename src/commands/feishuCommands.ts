@@ -5,6 +5,7 @@
 import { Notice } from 'obsidian';
 import type GanttCalendarPlugin from '../../main';
 import { FeishuProvider } from '../data-layer/sources/api/providers/FeishuProvider';
+import { syncOptions } from '../data-layer/feishu-sync/syncOptions';
 import { FeishuTaskSync } from '../data-layer/feishu-sync/FeishuTaskSync';
 import { SyncStateManager } from '../data-layer/feishu-sync/syncState';
 import { DEFAULT_PUSH_FILTER } from '../utils/taskFilter';
@@ -117,15 +118,7 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 
 		const stateManager = new SyncStateManager(plugin.app);
 		const syncEngine = new FeishuTaskSync(plugin.app, provider, stateManager, {
-			conflictStrategy: syncConfig.conflictResolution as 'newest-win' | 'local-win' | 'remote-win' || 'newest-win',
-			targetFile: syncConfig.feishuSyncTargetFile || 'gantt-calendar-feishu-sync.md',
-			enabledFormats: (plugin.settings.enabledTaskFormats as ('tasks' | 'dataview')[]) || ['tasks', 'dataview'],
-			globalFilter: plugin.settings.globalTaskFilter,
-			pushFilter: syncConfig.pushFilter,
-			tasklistGuid: apiConfig.tasklistGuid,
-			creatorOpenId: apiConfig.userOpenId,
-			creatorUserId: apiConfig.userId,
-			abortSignal: controller.signal,
+			...syncOptions(plugin.settings, syncConfig, controller.signal),
 			onProgress: (msg: string) => {
 				const container = progressNotice.messageEl;
 				container.empty();

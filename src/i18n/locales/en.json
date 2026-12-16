@@ -487,20 +487,20 @@
       },
       "manualSync": {
         "name": "Manual Sync",
-        "description": "Perform a sync operation immediately. 'Test Sync' only syncs the 5 most recent tasks for debugging."
+        "description": "Test Sync writes real tasks, up to 5 in each enabled direction."
       },
       "syncNow": {
         "button": "Sync Now",
         "confirmTitle": "Sync Now",
-        "confirmMessage": "About to perform a full bidirectional sync:\n\n• Obsidian → Feishu: Push all unsynchronized local tasks\n• Feishu → Obsidian: Pull all unsynchronized remote tasks\n• Synced tasks will be updated based on changes\n• Conflicting tasks will be handled according to the current conflict strategy\n\nPlease ensure sync parameters are properly configured.",
+        "confirmMessage": "Run a full sync ({{direction}})? Tasks will be created or updated in the selected direction. Two-way conflicts follow your configured strategy.",
         "confirmText": "Start Sync",
         "cancelText": "Cancel"
       },
       "testSync": {
         "button": "Test Sync",
-        "tooltip": "Bidirectionally sync the 5 most recent tasks for debugging",
+        "tooltip": "Test the selected direction with up to 5 real tasks per direction",
         "confirmTitle": "Test Sync",
-        "confirmMessage": "About to perform test sync (limited to 5 tasks):\n\n• Only syncs the 5 most recent tasks\n• Bidirectional: Obsidian ↔ Feishu\n• Will not affect already synced tasks\n\nProceed?",
+        "confirmMessage": "Test Sync ({{direction}}) writes real tasks. Each enabled direction selects up to {{limit}} unsynced tasks with the latest due dates, {{total}} tasks maximum in total. Continue?",
         "confirmText": "Start Test",
         "cancelText": "Cancel",
         "complete": "Test sync complete: {{summary}}",
