@@ -31,6 +31,7 @@ describe('P1：首扫完成后不整视图重挂', () => {
 	});
 
 	afterEach(() => {
+		jest.useRealTimers();
 		jest.restoreAllMocks();
 	});
 
@@ -44,13 +45,17 @@ describe('P1：首扫完成后不整视图重挂', () => {
 		const asAny = plugin as unknown as Record<string, unknown>;
 		asAny.viewManager = { refreshAllViews };
 		asAny.settings = { globalTaskFilter: '', enabledTaskFormats: ['tasks'] };
-		asAny.taskCache = { initialize: jest.fn(() => Promise.resolve()) };
+		jest.useFakeTimers();
+		const initialize = jest.fn(async () => {});
+		asAny.taskCache = { initialize };
 
 		(asAny.scheduleTaskCacheInit as () => void)();
+		expect(initialize).not.toHaveBeenCalled();
 		layoutCallbacks.forEach(cb => cb());
 
-		// 等 setTimeout(0) + initialize().then() 链结算
-		await new Promise(resolve => setTimeout(resolve, 20));
+		await jest.runAllTimersAsync();
+		expect(initialize).toHaveBeenCalledTimes(1);
+		expect(initialize).toHaveBeenCalledWith('', ['tasks']);
 
 		expect(refreshAllViews).not.toHaveBeenCalled();
 		expect(useCalendarStore.getState().settingsVersion).toBe(0);

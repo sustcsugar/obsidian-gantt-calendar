@@ -86,7 +86,7 @@ describe('甘特渲染装置', () => {
 		}
 	});
 
-	it('改一条任务的代价与任务总数无关（不做逐任务全文档查询）', () => {
+	it('单任务更新的 querySelector 次数在 100 行和 400 行一致且低于预算', () => {
 		const measure = (n: number): number => {
 			const tasks = makeGanttTasks(n);
 			const mounted = mountGantt(tasks);
@@ -105,8 +105,6 @@ describe('甘特渲染装置', () => {
 
 		const small = measure(100);
 		const large = measure(400);
-		// 现状是 3N 次查询（100 行 308 次、400 行 1208 次）；
-		// 有索引后应与 N 无关
 		expect(large).toBe(small);
 		expect(large).toBeLessThan(20);
 	});

@@ -6,14 +6,10 @@ import { App } from 'obsidian';
 // 模拟 App（serializeTask 需要读插件设置）
 const appWithPlugins = {} as App;
 
-function roundTrip(line: string, format: TaskFormatType = 'tasks'): string | null {
+function roundTrip(line: string, format: TaskFormatType = 'tasks'): string {
     const parsed = parseSingleTaskLine(line, 'notes/p.md', 'p.md', 1, [format]);
-    if (!parsed) return null;
-    const serialized = serializeTask(appWithPlugins, parsed, {}, format);
-    // serializeTask 输出：[复选框] [全局过滤] [标签] [描述] [元数据] ...
-    // 移除复选框 [ ] 和全局过滤器（假设无全局过滤器），保留核心内容
-    const withoutCheckbox = serialized.replace(/^\[\s*[\w!x/-]\]\s*/, '');
-    return withoutCheckbox;
+    if (!parsed) throw new Error('Expected a task line');
+    return serializeTask(appWithPlugins, parsed, {}, format);
 }
 
 describe('taskSerializer round-trip', () => {
@@ -65,6 +61,7 @@ describe('taskSerializer round-trip', () => {
         const line = '- [!] 紧急任务 🔺 📅 2026-08-25';
         const result = roundTrip(line, 'tasks');
         expect(result).toContain('🔺');
+        expect(result).toContain('[!]');
     });
 
     // ===== Dataview 格式 =====
@@ -100,6 +97,10 @@ describe('taskSerializer round-trip', () => {
         const line = '- [ ] 任务 %%[guid:: abc123]%% %%[custom:: val]%% [due:: 2026-08-25]';
         const result = roundTrip(line, 'dataview');
         expect(result).toContain('[due:: 2026-08-25]');
+        for (const field of ['%%[guid:: abc123]%%', '%%[custom:: val]%%']) {
+            expect(result.split(field)).toHaveLength(2);
+        }
+        expect(roundTrip('- ' + result, 'dataview')).toBe(result);
     });
 
     // ===== 边界情况 =====
@@ -109,7 +110,7 @@ describe('taskSerializer round-trip', () => {
         const parsed = parseSingleTaskLine(line, 'notes/p.md', 'p.md', 1, ['tasks']);
         expect(parsed).not.toBeNull();
         const serialized = serializeTask(appWithPlugins, parsed!, {}, 'tasks');
-        // 验证序列化包含预期字段
+        expect(roundTrip('- ' + serialized, 'tasks')).toBe(serialized);
         expect(serialized).toContain('稳定任务');
         expect(serialized).toContain('⏫');
         expect(serialized).toContain('🛫 2026-08-20');

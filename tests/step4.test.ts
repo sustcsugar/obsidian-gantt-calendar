@@ -129,37 +129,37 @@ describe('Step4: 任务属性解析', () => {
 	describe('parseTasksDates', () => {
 		it('TP-21: ➕ → createdDate', () => {
 			const { dates } = parseTasksDates('任务 ➕ 2024-01-15');
-			expect(dates.createdDate).toBeInstanceOf(Date);
-			expect(dates.createdDate!.getFullYear()).toBe(2024);
+			expect(dates.createdDate).toEqual(new Date(2024, 0, 15));
 		});
 
 		it('TP-22: 🛫 → startDate', () => {
 			const { dates } = parseTasksDates('任务 🛫 2024-01-15');
-			expect(dates.startDate).toBeInstanceOf(Date);
+			expect(dates.startDate).toEqual(new Date(2024, 0, 15));
 		});
 
 		it('TP-23: ⏳ → scheduledDate', () => {
 			const { dates } = parseTasksDates('任务 ⏳ 2024-01-15');
-			expect(dates.scheduledDate).toBeInstanceOf(Date);
+			expect(dates.scheduledDate).toEqual(new Date(2024, 0, 15));
 		});
 
 		it('TP-24: 📅 → dueDate', () => {
 			const { dates } = parseTasksDates('任务 📅 2024-01-15');
-			expect(dates.dueDate).toBeInstanceOf(Date);
+			expect(dates.dueDate).toEqual(new Date(2024, 0, 15));
 		});
 
 		it('TP-25: ❌ → cancelledDate', () => {
 			const { dates } = parseTasksDates('任务 ❌ 2024-01-15');
-			expect(dates.cancelledDate).toBeInstanceOf(Date);
+			expect(dates.cancelledDate).toEqual(new Date(2024, 0, 15));
 		});
 
 		it('TP-26: ✅ → completionDate', () => {
 			const { dates } = parseTasksDates('任务 ✅ 2024-01-15');
-			expect(dates.completionDate).toBeInstanceOf(Date);
+			expect(dates.completionDate).toEqual(new Date(2024, 0, 15));
 		});
 
 		it('TP-27: 含时间的日期精度', () => {
-			const { precisions } = parseTasksDates('任务 📅 2024-01-15 14:30');
+			const { dates, precisions } = parseTasksDates('任务 📅 2024-01-15 14:30');
+			expect(dates.dueDate).toEqual(new Date(2024, 0, 15, 14, 30));
 			expect(precisions.dueDate).toBe('time');
 		});
 
@@ -170,8 +170,8 @@ describe('Step4: 任务属性解析', () => {
 
 		it('TP-27b: 多日期字段同时解析', () => {
 			const { dates } = parseTasksDates('任务 ➕ 2024-01-10 📅 2024-01-15');
-			expect(dates.createdDate).toBeInstanceOf(Date);
-			expect(dates.dueDate).toBeInstanceOf(Date);
+			expect(dates.createdDate).toEqual(new Date(2024, 0, 10));
+			expect(dates.dueDate).toEqual(new Date(2024, 0, 15));
 		});
 	});
 
@@ -179,8 +179,8 @@ describe('Step4: 任务属性解析', () => {
 		it('TP-19e: 完整属性解析', () => {
 			const attrs = parseTasksAttributes('任务 ⏫ ➕ 2024-01-10 📅 2024-01-15');
 			expect(attrs.priority).toBe('high');
-			expect(attrs.dates.createdDate).toBeInstanceOf(Date);
-			expect(attrs.dates.dueDate).toBeInstanceOf(Date);
+			expect(attrs.dates.createdDate).toEqual(new Date(2024, 0, 10));
+			expect(attrs.dates.dueDate).toEqual(new Date(2024, 0, 15));
 			expect(attrs.hasCancelledDate).toBe(false);
 		});
 
@@ -209,23 +209,24 @@ describe('Step4: 任务属性解析', () => {
 	describe('parseDataviewDates', () => {
 		it('TP-21a: 解析 [created:: date]', () => {
 			const { dates } = parseDataviewDates('任务 [created:: 2024-01-10]');
-			expect(dates.createdDate).toBeInstanceOf(Date);
+			expect(dates.createdDate).toEqual(new Date(2024, 0, 10));
 		});
 
 		it('TP-24a: 解析 [due:: date]', () => {
 			const { dates } = parseDataviewDates('任务 [due:: 2024-01-15]');
-			expect(dates.dueDate).toBeInstanceOf(Date);
+			expect(dates.dueDate).toEqual(new Date(2024, 0, 15));
 		});
 
 		it('TP-27c: 含时间精度', () => {
-			const { precisions } = parseDataviewDates('任务 [due:: 2024-01-15 14:30]');
+			const { dates, precisions } = parseDataviewDates('任务 [due:: 2024-01-15 14:30]');
+			expect(dates.dueDate).toEqual(new Date(2024, 0, 15, 14, 30));
 			expect(precisions.dueDate).toBe('time');
 		});
 
 		it('TP-27d: 多日期字段', () => {
 			const { dates } = parseDataviewDates('任务 [created:: 2024-01-10] [due:: 2024-01-15]');
-			expect(dates.createdDate).toBeInstanceOf(Date);
-			expect(dates.dueDate).toBeInstanceOf(Date);
+			expect(dates.createdDate).toEqual(new Date(2024, 0, 10));
+			expect(dates.dueDate).toEqual(new Date(2024, 0, 15));
 		});
 	});
 
@@ -233,8 +234,8 @@ describe('Step4: 任务属性解析', () => {
 		it('TP-20a3: 完整属性解析', () => {
 			const attrs = parseDataviewAttributes('任务 [priority:: high] [created:: 2024-01-10] [due:: 2024-01-15]');
 			expect(attrs.priority).toBe('high');
-			expect(attrs.dates.createdDate).toBeInstanceOf(Date);
-			expect(attrs.dates.dueDate).toBeInstanceOf(Date);
+			expect(attrs.dates.createdDate).toEqual(new Date(2024, 0, 10));
+			expect(attrs.dates.dueDate).toEqual(new Date(2024, 0, 15));
 		});
 	});
 
@@ -243,26 +244,26 @@ describe('Step4: 任务属性解析', () => {
 		it('TP-19g: Tasks 格式统一接口', () => {
 			const attrs = parseTaskAttributes('任务 ⏫ 📅 2024-01-15', 'tasks');
 			expect(attrs.priority).toBe('high');
-			expect(attrs.dates.dueDate).toBeInstanceOf(Date);
+			expect(attrs.dates.dueDate).toEqual(new Date(2024, 0, 15));
 		});
 
 		it('TP-20a: Dataview 格式统一接口', () => {
 			const attrs = parseTaskAttributes('任务 [priority:: high] [due:: 2024-01-15]', 'dataview');
 			expect(attrs.priority).toBe('high');
-			expect(attrs.dates.dueDate).toBeInstanceOf(Date);
+			expect(attrs.dates.dueDate).toEqual(new Date(2024, 0, 15));
 		});
 	});
 
 	describe('parseDateField', () => {
 		it('TP-24b: Tasks 格式 dueDate', () => {
 			const d = parseDateField('任务 📅 2024-01-15', 'dueDate', 'tasks');
-			expect(d).toBeInstanceOf(Date);
+			expect(d).toEqual(new Date(2024, 0, 15));
 			expect(d!.getFullYear()).toBe(2024);
 		});
 
 		it('TP-24c: Dataview 格式 dueDate', () => {
 			const d = parseDateField('任务 [due:: 2024-01-15]', 'dueDate', 'dataview');
-			expect(d).toBeInstanceOf(Date);
+			expect(d).toEqual(new Date(2024, 0, 15));
 		});
 
 		it('TP-24d: 无匹配返回 undefined', () => {

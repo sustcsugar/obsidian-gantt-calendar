@@ -101,7 +101,7 @@ describe('飞书字段映射', () => {
 		});
 
 		it('FS-21h: 含 dueDate 时映射 due 字段', () => {
-			const task = makeGCTask({ dueDate: new Date('2024-06-15') });
+			const task = makeGCTask({ dueDate: new Date(2024, 5, 15) });
 			const payload = toFeishuTaskPayload(task);
 			expect(payload.due).toBeDefined();
 			expect(payload.due!.timestamp).toBe(String(new Date(2024, 5, 15).getTime()));
@@ -109,9 +109,9 @@ describe('飞书字段映射', () => {
 		});
 
 		it('FS-21i: 含 startDate 时映射 start 字段', () => {
-			const task = makeGCTask({ startDate: new Date('2024-06-10') });
+			const task = makeGCTask({ startDate: new Date(2024, 5, 10) });
 			const payload = toFeishuTaskPayload(task);
-			expect(payload.start).toBeDefined();
+			expect(payload.start).toEqual({ timestamp: String(new Date(2024, 5, 10).getTime()), is_all_day: true });
 		});
 
 		it('FS-20i: 高优先级映射', () => {
