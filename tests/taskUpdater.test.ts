@@ -142,15 +142,11 @@ describe('updateTaskProperties - 写回安全', () => {
 		expect(result).toContain('📅 2026-08-25');
 	});
 
-	it('+ 与数字列表标记的任务可以更新（此前直接抛错）', async () => {
-		const files = { 'notes/p.md': '+ [ ] 加号任务 📅 2026-08-25' };
-		const app = makeApp(files);
-		const task = makeTask('+ [ ] 加号任务 📅 2026-08-25');
-
-		await updateTaskProperties(app, task, { dueDate: new Date(2026, 8, 3) }, ['tasks', 'dataview']);
-
-		expect(files['notes/p.md']).toMatch(/^\+ \[ \]/);
-		expect(files['notes/p.md']).toContain('📅 2026-09-03');
+	it.each(['+', '  12.', '  12)'])('保留列表标记和缩进 %s', async marker => {
+		const line = marker + ' [ ] 任务 📅 2026-08-25';
+		const files = { 'notes/p.md': line };
+		await updateTaskProperties(makeApp(files), makeTask(line), { dueDate: new Date(2026, 8, 3) }, ['tasks', 'dataview']);
+		expect(files['notes/p.md']).toBe(marker + ' [ ] 任务 📅 2026-09-03');
 	});
 });
 

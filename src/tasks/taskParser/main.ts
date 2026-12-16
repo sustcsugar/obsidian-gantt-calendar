@@ -8,9 +8,24 @@
  * @module tasks/taskParser/main
  */
 
+import type { TaskStatus } from '../taskStatus';
 import { TFile, ListItemCache } from 'obsidian';
 import type { GCTask } from '../../types';
 import type { TaskFormatType } from '../taskSerializerSymbols';
+
+interface ParseOptions {
+    enabledFormats: TaskFormatType[];
+    globalTaskFilter?: string;
+    statuses?: TaskStatus[];
+}
+
+// Keep positional callers compatible while passing one configuration between entry points.
+type ParserArgs = [ParseOptions] | [enabledFormats?: TaskFormatType[], globalTaskFilter?: string, statuses?: TaskStatus[]];
+
+function parserOptions([options, globalTaskFilter, statuses]: ParserArgs): ParseOptions {
+    if (options && !Array.isArray(options)) return options;
+    return { enabledFormats: options ?? ['tasks', 'dataview'], globalTaskFilter, statuses };
+}
 
 /**
  * 任务解析所需的文件元信息（结构子类型）。
@@ -25,7 +40,7 @@ export interface TaskFileRef {
 }
 
 // 导入各步骤的解析函数
-import { parseTaskLine } from './step1';
+import { parseTaskLine, taskBodyLines } from './step1';
 import { passesGlobalFilter, removeGlobalFilter } from './step2';
 import { detectFormat } from './step3';
 import { parseCheckboxStatus, parseTaskAttributes } from './step4';
@@ -63,26 +78,19 @@ import { extractTaskDescription, extractTags, extractTicktick, findMetadataValue
 export function parseTasksFromListItems(
     file: TaskFileRef,
     lines: string[],
-    listItems: ListItemCache[],
-    enabledFormats: TaskFormatType[],
-    globalTaskFilter?: string
+    listItems: ListItemCache[] | undefined,
+    ...args: ParserArgs
 ): GCTask[] {
     const tasks: GCTask[] = [];
 
-    for (const item of listItems) {
-        const lineNumber = item.position.start.line;
-        const line = lines[lineNumber];
-        if (!line) continue;
-
-        const task = parseSingleTaskLine(line, file.path, file.basename, lineNumber + 1, enabledFormats, globalTaskFilter);
-        if (!task) continue;
-        tasks.push(task);
+    const options = parserOptions(args);
+    const indexed = listItems && new Set(listItems.map(item => item.position.start.line));
+    for (const i of taskBodyLines(lines)) {
+        if (indexed && !indexed.has(i)) continue;
+        const task = parseSingleTaskLine(lines[i], file.path, file.basename, i + 1, options);
+        if (task) tasks.push(task);
     }
-
-    // 按行号排序返回
-    const sortedTasks = tasks.sort((a, b) => a.lineNumber - b.lineNumber);
-
-    return sortedTasks;
+    return tasks;
 }
 
 /**
@@ -108,11 +116,10 @@ export function parseTasksFromFile(
     file: TFile,
     fileContent: string,
     listItems: ListItemCache[],
-    enabledFormats: TaskFormatType[],
-    globalTaskFilter?: string
+    ...args: ParserArgs
 ): GCTask[] {
     const lines = fileContent.split('\n');
-    return parseTasksFromListItems(file, lines, listItems, enabledFormats, globalTaskFilter);
+    return parseTasksFromListItems(file, lines, listItems, parserOptions(args));
 }
 
 /**
@@ -147,8 +154,7 @@ export function parseTasksFromLines(
     fileName: string,
     lines: string[],
     listItems: ListItemCache[],
-    enabledFormats: TaskFormatType[],
-    globalTaskFilter?: string
+    ...args: ParserArgs
 ): GCTask[] {
     // 离线解析场景：仅需 path/basename 元信息，无需真实 TFile。
     // 通过 TaskFileRef 结构类型直接传字面量，避免 `as unknown as TFile` 断言
@@ -158,7 +164,7 @@ export function parseTasksFromLines(
         basename: fileName,
     };
 
-    return parseTasksFromListItems(fileRef, lines, listItems, enabledFormats, globalTaskFilter);
+    return parseTasksFromListItems(fileRef, lines, listItems, parserOptions(args));
 }
 
 /**
@@ -191,9 +197,9 @@ export function parseSingleTaskLine(
     filePath?: string,
     fileName?: string,
     lineNumber?: number,
-    enabledFormats: TaskFormatType[] = ['tasks', 'dataview'],
-    globalTaskFilter?: string
+    ...args: ParserArgs
 ): GCTask | null {
+    const { enabledFormats, globalTaskFilter, statuses } = parserOptions(args);
     const taskMatch = parseTaskLine(line);
     if (!taskMatch) return null;
 
@@ -204,7 +210,7 @@ export function parseSingleTaskLine(
     }
 
     const contentWithoutFilter = removeGlobalFilter(rawContent, globalTaskFilter);
-    const { completed, cancelled, status } = parseCheckboxStatus(checkboxStatus);
+    const { completed, cancelled, status } = parseCheckboxStatus(checkboxStatus, statuses);
 
     // 隐藏元数据中的日期、标签和周期只是字段值，不参与正文格式识别。
     const { metadataFields, contentWithoutTicktick } = extractTicktick(contentWithoutFilter);

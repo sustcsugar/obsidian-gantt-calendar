@@ -277,7 +277,7 @@ export class TaskStore {
 	 */
 	async updateSettings(globalTaskFilter: string, enabledFormats?: string[]): Promise<void> {
 		const trimmedFilter = (globalTaskFilter || '').trim();
-		const needsReinit =
+		const needsReinit = this.markdownSource.hasStatusChanges() ||
 			this.globalTaskFilter !== trimmedFilter ||
 			JSON.stringify(this.enabledFormats) !== JSON.stringify(enabledFormats);
 

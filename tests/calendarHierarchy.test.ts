@@ -729,8 +729,23 @@ describe('显式清空筛选后逐视图操作', () => {
 			parsedStatus = task.status;
 		});
 
-		test.failing('已配置的 a 应映射到 review', () => {
+		test('已配置的 a 应映射到 review，改期重扫和配置更新后仍按设置筛选', async () => {
 			expect(parsedStatus).toBe('review');
+			await filterStatus('todo');
+			expect(document.body.textContent).not.toContain('复核');
+			await filterStatus('todo');
+			await act(async () => {
+				const [task] = cache.getTasksByFilePath(work);
+				const updated = await updateTaskProperties(host.app, task, { dueDate: new Date(2026, 11, 18) }, ['tasks']);
+				expect(updated.status).toBe('review');
+				await jest.advanceTimersByTimeAsync(200);
+				await cache.initialize('');
+			});
+			expect(host.notes[work]).toBe('- [a] 复核 📅 2026-12-18');
+			expect(cache.getTasksByFilePath(work)[0].status).toBe('review');
+			plugin.settings.taskStatuses = DEFAULT_SETTINGS.taskStatuses;
+			await act(async () => { await cache.updateSettings('', ['tasks', 'dataview']); });
+			expect(cache.getTasksByFilePath(work)[0].status).toBe('todo');
 		});
 	});
 

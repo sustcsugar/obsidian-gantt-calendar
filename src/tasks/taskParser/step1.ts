@@ -10,6 +10,73 @@
 
 import { RegularExpressions } from '../../utils/RegularExpressions';
 
+/** 返回可包含任务的正文行号。修改事件发生时宿主的列表索引可能仍是旧版。 */
+export function* taskBodyLines(lines: readonly string[]): Generator<number> {
+    let start = 0;
+    if (lines[0]?.trim() === '---') {
+        const end = lines.findIndex((line, i) => i > 0 && (line.trimEnd() === '---' || line.trimEnd() === '...'));
+        if (end > 0) start = end + 1;
+    }
+    let fence = '';
+    let fenceDepth = 0;
+    let fenceIndent = 0;
+    const listIndents: number[] = [];
+    for (let i = start; i < lines.length; i++) {
+        let text = lines[i];
+        let depth = 0;
+        let indent = 0;
+        let code = false;
+        // Consume containers in document order, including a quote inside a list item.
+        while (true) {
+            const trimmed = text.trimStart();
+            indent += text.slice(0, text.length - trimmed.length).split('\t').join('    ').length;
+            text = trimmed;
+            if (!text) break;
+            if (fence && depth === fenceDepth) {
+                if (indent >= fenceIndent) break;
+                fence = '';
+            }
+            if (text.startsWith('>')) {
+                text = text.slice(text.startsWith('> ') ? 2 : 1);
+                depth++;
+                indent = 0;
+                continue;
+            }
+            if (depth < fenceDepth) fence = '';
+            if (indent < listIndents[depth]) listIndents[depth] = 0;
+            if (indent >= (listIndents[depth] ?? 0) + 4) {
+                code = true;
+                break;
+            }
+            const prefix = text.match(RegularExpressions.listPrefix)?.[0];
+            if (!prefix) break;
+            indent += prefix.length;
+            listIndents[depth] = indent;
+            text = text.slice(prefix.length);
+        }
+        if (code || !text) continue;
+        listIndents.length = depth + 1;
+        if (fence && indent >= fenceIndent + 4) continue;
+        const marker = text[0];
+        if (text.startsWith('~~~') || text.startsWith('```')) {
+            let length = 3;
+            while (text[length] === marker) length++;
+            const suffix = text.slice(length);
+            if (fence) {
+                if (text.startsWith(fence) && !suffix.trim()) fence = '';
+                continue;
+            }
+            if (marker !== '`' || !suffix.includes('`')) {
+                fenceDepth = depth;
+                fenceIndent = listIndents[depth] ?? 0;
+                fence = text.slice(0, length);
+                continue;
+            }
+        }
+        if (!fence) yield i;
+    }
+}
+
 // ==================== 类型定义 ====================
 
 /**

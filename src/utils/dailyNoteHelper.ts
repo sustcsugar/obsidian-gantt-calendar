@@ -295,7 +295,7 @@ async function insertTaskToFile(
 			const format = formats.includes('dataview') ? 'dataview' : 'tasks';
 			const body = serializeTask(app, task, data, format);
 			const line = `- ${body}`;
-			const created = parseSingleTaskLine(line, file.path, file.name, index + 1, ['tasks', 'dataview'], settings.globalTaskFilter);
+			const created = parseSingleTaskLine(line, file.path, file.name, index + 1, ['tasks', 'dataview'], settings.globalTaskFilter, settings.taskStatuses);
 			if (!created || created.parentTid !== parentTid) throw new TaskConflictError('Invalid task');
 			receipt.pending = {
 				task: created, line, count: lines.filter(existing => existing === line).length,

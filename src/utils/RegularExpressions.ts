@@ -30,6 +30,7 @@ export class RegularExpressions {
      * 匹配 - * + 无序列表标记，或数字列表标记（如 1. 或 1)）
      * 匹配示例：-, *, +, 1., 1)
      */
+    public static readonly listPrefix = /^(?:[-*+]|[0-9]+[.)])[ \t]+/;
     public static readonly listMarkerRegex = /([-*+]|[0-9]+[.)])/;
 
     /**

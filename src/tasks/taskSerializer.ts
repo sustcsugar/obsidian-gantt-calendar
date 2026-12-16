@@ -1,7 +1,7 @@
 import { App } from 'obsidian';
 import { GCTask, MetadataField } from '../types';
 import { formatDate } from '../dateUtils/dateUtilsIndex';
-import { TaskStatusType, DEFAULT_TASK_STATUSES } from './taskStatus';
+import { TaskStatusType, ALL_BUILTIN_STATUSES } from './taskStatus';
 import { removeMetadataField, setMetadataField } from './taskMetadata';
 import type { DateFieldType } from '../settings/types';
 
@@ -18,6 +18,7 @@ type DatePrecisionMap = Partial<Record<DateFieldType, 'day' | 'time'>>;
  * 任务更新参数
  */
 export interface TaskUpdates {
+	checkboxSymbol?: string;
 	completed?: boolean;
 	cancelled?: boolean;  // 取消状态，使用 [-] 复选框
 	status?: TaskStatusType;  // 任务状态类型
@@ -168,7 +169,7 @@ export function serializeTask(
 	const ganttPlugin = appWithPlugins.plugins?.getPlugin?.('gantt-calendar');
 	const pluginSettings: SerializerPluginSettings = ganttPlugin?.settings ?? {};
 	const globalFilter = (pluginSettings.globalTaskFilter || '').trim();
-	const taskStatuses: Array<{ key: TaskStatusType; symbol: string }> = pluginSettings.taskStatuses || DEFAULT_TASK_STATUSES;
+	const taskStatuses: Array<{ key: TaskStatusType; symbol: string }> = pluginSettings.taskStatuses ?? ALL_BUILTIN_STATUSES;
 
 	// 3. 构建任务行的各个部分
 	const parts: string[] = [];
@@ -176,7 +177,8 @@ export function serializeTask(
 	// 复选框
 	let checkboxSymbol = ' ';
 	if (merged.status) {
-		const statusConfig = taskStatuses.find((s: { key: TaskStatusType; symbol: string }) => s.key === merged.status);
+		const statusConfig = taskStatuses.find((s: { key: TaskStatusType; symbol: string }) => s.key === merged.status)
+			?? ALL_BUILTIN_STATUSES.find(s => s.key === merged.status);
 		if (statusConfig) {
 			checkboxSymbol = statusConfig.symbol;
 		}
@@ -188,13 +190,13 @@ export function serializeTask(
 		}
 	}
 
-	// 解析器仅识别内置符号。非状态操作沿用原始字符（含设置里已配置的自定义状态），
+	// 非状态操作沿用原始字符（含设置里已配置的自定义状态），
 	// 大写完成符号 [X] 按项目约定归一为 [x]。
 	if (updates.status === undefined && task.checkboxSymbol) {
 		checkboxSymbol = task.checkboxSymbol === 'X' ? 'x' : task.checkboxSymbol;
 	}
 
-	parts.push(`[${checkboxSymbol}]`);
+	parts.push(`[${updates.checkboxSymbol ?? checkboxSymbol}]`);
 
 	// 全局过滤器
 	if (globalFilter) {

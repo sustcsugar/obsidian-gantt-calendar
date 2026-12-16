@@ -6,8 +6,6 @@ import {
 	DEFAULT_TASK_STATUSES,
 	PRESET_CUSTOM_STATUSES,
 	ALL_BUILTIN_STATUSES,
-	STATUS_SYMBOL_EXCLUDED,
-	RESERVED_SYMBOLS,
 	MACARON_COLORS,
 	getStatusBySymbol,
 	getStatusByKey,
@@ -131,7 +129,7 @@ describe('任务状态', () => {
 		});
 
 		it('TS-11: 保留符号不允许自定义', () => {
-			RESERVED_SYMBOLS.forEach(symbol => {
+			[' ', 'x', 'X'].forEach(symbol => {
 				expect(validateStatusSymbol(symbol).valid).toBe(false);
 			});
 		});
@@ -148,7 +146,7 @@ describe('任务状态', () => {
 		});
 
 		it('TS-13: 禁止的符号列表', () => {
-			STATUS_SYMBOL_EXCLUDED.forEach(symbol => {
+			['[', ']'].forEach(symbol => {
 				expect(validateStatusSymbol(symbol).valid).toBe(false);
 			});
 		});

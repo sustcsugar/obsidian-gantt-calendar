@@ -8,7 +8,7 @@
  *   对同一个文件内容，边走增量得到的任务集
  *   == 用全新数据源重扫一次得到的任务集
  *
- * 比的是 (描述, 行号) 的多重集——同内容多任务也能区分。
+ * 对比路径、行号和全部业务字段，排除会话内生成的 stableId。
  */
 
 import { MarkdownDataSource } from '../src/data-layer/MarkdownDataSource';
@@ -27,7 +27,7 @@ const CONFIG: DataSourceConfig = {
 	enabledFormats: ['tasks', 'dataview'],
 };
 
-function makeApp(files: Record<string, string>) {
+function makeApp(files: Record<string, string>, indices?: number[]) {
 	const fileOf = (path: string) => {
 		const f = new TFile() as TFile & { extension: string; stat: { mtime: number; ctime: number; size: number } };
 		f.path = path;
@@ -35,44 +35,121 @@ function makeApp(files: Record<string, string>) {
 		f.stat = { mtime: Date.now(), ctime: Date.now(), size: 100 };
 		return f;
 	};
+	const entries = Object.keys(files).map(fileOf);
+	let rename = (_file: TFile, _oldPath: string) => {};
+	let publish = (_file: TFile) => {};
 	return {
 		vault: {
-			getAbstractFileByPath: (path: string) => fileOf(path),
-			getMarkdownFiles: () => [],
+			getAbstractFileByPath: (path: string) => entries.find(f => f.path === path),
+			getMarkdownFiles: () => entries,
 			read: async (f: { path: string }) => files[f.path],
-			on: () => ({}),
+			on: (event: string, callback: typeof rename) => { if (event === 'rename') rename = callback; return {}; },
+			rename: (path: string) => {
+				const file = entries[0];
+				const old = file.path;
+				file.path = path;
+				files[path] = files[old];
+				delete files[old];
+				rename(file, old);
+			},
 			offref: () => {},
 		},
-		metadataCache: { on: () => ({}) },
-	} as never;
+		metadataCache: {
+			ready: () => publish(entries[0]),
+			on: (_event: string, handler: (file: TFile) => void) => { publish = handler; return {}; },
+			offref: jest.fn(),
+			getFileCache: (file: TFile) => ({
+				listItems: (indices ?? files[file.path].split('\n').map((_, i) => i))
+					.map(line => ({ position: { start: { line } } })),
+			}),
+		},
+	};
 }
 
-interface Pipeline {
-	render: (filePath: string) => Promise<void>;
-	getAll: () => GCTask[];
-}
-
-/** 一条完整的「数据源 → 仓库」增量流水线 */
-function buildPipeline(files: Record<string, string>, filePath: string): Pipeline {
-	const repo = new TaskRepository(new EventBus());
-	const source = new MarkdownDataSource(makeApp(files), new EventBus(), CONFIG);
+function buildPipeline(files: Record<string, string>, indices?: number[]) {
+	const bus = new EventBus();
+	const repo = new TaskRepository(bus);
+	const app = makeApp(files, indices);
+	const source = new MarkdownDataSource(app as never, bus, CONFIG);
 	repo.registerDataSource(source);
 	return {
-		render: (p) => source.processFileModification(p),
+		bus, app,
+		initialize: () => source.initialize(CONFIG),
+		render: (path: string) => source.processFileModification(path),
 		getAll: () => repo.getAllTasks(),
 	};
 }
 
-/** 全新流水线，对当前内容做一次「全量重扫」 */
-async function fullRescan(files: Record<string, string>, filePath: string): Promise<string[]> {
-	const fresh = buildPipeline(files, filePath);
-	await fresh.render(filePath);
+async function fullRescan(files: Record<string, string>): Promise<string[]> {
+	const fresh = buildPipeline(files);
+	await fresh.initialize();
 	return signature(fresh.getAll());
 }
 
 function signature(tasks: GCTask[]): string[] {
-	return tasks.map((t) => `${t.description}@${t.lineNumber}`).sort();
+	return tasks.map(task => JSON.stringify({ ...task, stableId: undefined })).sort();
 }
+
+it.each([
+	['~~~md', '~~~'], ['```md', '```'], ['````md', '```'], ['---', '---'],
+])('TSK-004 增量与宿主索引一致 %s', async (open, close) => {
+	const text = [open, '- [ ] example', close, '- [ ] real'].join('\r\n');
+	const closed = open !== '````md';
+	const p = buildPipeline({ 'p.md': text }, closed ? [3] : []);
+	const expected = closed ? ['real'] : [];
+	await p.initialize();
+	expect(p.getAll().map(t => t.description)).toEqual(expected);
+	await p.render('p.md');
+	expect(p.getAll().map(t => t.description)).toEqual(expected);
+});
+
+it('TSK-115 迟到索引、重复重扫及删除后，每轮只发布一次加载结果', async () => {
+	const indices: number[] = [];
+	const files = { 'p.md': '- [ ] A\n- [ ] B' };
+	const p = buildPipeline(files, indices);
+	const loaded = jest.fn();
+	p.bus.on('tasks:loaded', loaded);
+	const file = p.app.vault.getMarkdownFiles()[0];
+	const rounds = [[], ['A', 'B'], ['A', 'B'], ['A'], []];
+	for (const [round, expected] of rounds.entries()) {
+		indices.splice(0, indices.length, ...expected.map((_, i) => i));
+		if (round >= 3) {
+			files['p.md'] = expected.map(name => '- [ ] ' + name).join('\n');
+			file.stat.mtime++;
+		}
+		await p.initialize();
+		expect(p.getAll().map(t => t.description)).toEqual(expected);
+		expect(loaded).toHaveBeenCalledTimes(round + 1);
+	}
+});
+
+it('TSK-115 迟到的列表索引在无再次编辑时也可补齐首次扫描', async () => {
+	const indices: number[] = [];
+	const p = buildPipeline({ 'a.md': '- [ ] Late' }, indices);
+	await p.initialize();
+	expect(p.getAll()).toEqual([]);
+	const created = jest.fn();
+	p.bus.on('task:created', created);
+	indices.push(0);
+	p.app.metadataCache.ready();
+	await new Promise(resolve => setImmediate(resolve));
+	expect(created).toHaveBeenCalledTimes(1);
+	expect(p.getAll()).toMatchObject([{ description: 'Late', lineNumber: 1 }]);
+});
+
+it('TSK-115 标题插入时迁移行号键，保留身份，删行后无残留', async () => {
+	const files = { 'p.md': '- [ ] A' };
+	const p = buildPipeline(files);
+	await p.initialize();
+	const id = p.getAll()[0].stableId;
+	expect(id).toBeTruthy();
+	files['p.md'] = '# Heading\n- [ ] A';
+	await p.render('p.md');
+	expect(p.getAll()).toMatchObject([{ stableId: id, lineNumber: 2 }]);
+	files['p.md'] = '# Heading';
+	await p.render('p.md');
+	expect(p.getAll()).toEqual([]);
+});
 
 /** 固定种子的线性同余随机数：失败可复现 */
 function seeded(seed: number): () => number {
@@ -93,7 +170,7 @@ describe('增量 == 全量重扫（属性测试）', () => {
 			const random = seeded(seed);
 			let lines: string[] = ['- [ ] 任务种子 📅 2026-08-10'];
 			const files: Record<string, string> = { [FILE]: lines.join('\n') };
-			const pipeline = buildPipeline(files, FILE);
+			const pipeline = buildPipeline(files);
 			await pipeline.render(FILE);
 
 			let counter = 0;
@@ -136,7 +213,7 @@ describe('增量 == 全量重扫（属性测试）', () => {
 				await pipeline.render(FILE);
 
 				const incremental = signature(pipeline.getAll());
-				const full = await fullRescan(files, FILE);
+				const full = await fullRescan(files);
 				// 失败时带上步号与当时的文件内容，便于复现
 				if (JSON.stringify(incremental) !== JSON.stringify(full)) {
 					throw new Error(
@@ -157,13 +234,141 @@ it('主动刷新读取失败时保留旧任务，重试只发布已保存行', a
 		},
 	};
 	let line = '- [ ] 待处理 📅 2026-12-17';
-	const pipeline = buildPipeline(files, 'a.md');
+	const pipeline = buildPipeline(files);
 	await pipeline.render('a.md');
 	line = '- [x] 已完成 📅 2026-12-17';
 	reject = true;
 	await expect(pipeline.render('a.md')).rejects.toThrow('read failed');
-	expect(signature(pipeline.getAll())).toEqual(['待处理@1']);
+	expect(pipeline.getAll()).toMatchObject([{ description: '待处理', lineNumber: 1 }]);
 	reject = false;
 	await pipeline.render('a.md');
-	expect(signature(pipeline.getAll())).toEqual(['已完成@1']);
+	expect(pipeline.getAll()).toMatchObject([{ description: '已完成', lineNumber: 1 }]);
+});
+
+it('F08 慢重扫不得回退已发布的增量任务', async () => {
+	const files = { 'p.md': '- [ ] A', 'slow.md': '- [ ] B' };
+	const p = buildPipeline(files);
+	await p.initialize();
+	for (const file of p.app.vault.getMarkdownFiles()) file.stat.mtime++;
+	let release!: (value: string) => void;
+	const wait = new Promise<string>(resolve => { release = resolve; });
+	p.app.vault.read = async file => file.path === 'slow.md' ? wait : files['p.md'];
+	const scan = p.initialize();
+	await new Promise(resolve => setImmediate(resolve));
+	files['p.md'] += '\n- [ ] New';
+	await p.render('p.md');
+	release(files['slow.md']);
+	await scan;
+	expect(signature(p.getAll())).toEqual(await fullRescan(files));
+});
+
+it('F09 文件消失后另一文件读取失败，重试必须能清除旧任务', async () => {
+	const files = { 'p.md': '- [ ] A', 'other.md': '- [ ] B' };
+	const p = buildPipeline(files);
+	await p.initialize();
+	const entries = p.app.vault.getMarkdownFiles();
+	entries.shift();
+	entries[0].stat.mtime++;
+	jest.spyOn(p.app.vault, 'read').mockRejectedValueOnce(new Error('read failed'));
+	await expect(p.initialize()).rejects.toThrow('read failed');
+	await p.initialize();
+	expect(signature(p.getAll())).toEqual(await fullRescan({ 'other.md': files['other.md'] }));
+});
+
+it('F10 首扫开始后、完成前的索引就绪事件不能漏掉', async () => {
+	const indices: number[] = [];
+	const p = buildPipeline({ 'p.md': '- [ ] Late' }, indices);
+	const scan = p.initialize();
+	indices.push(0);
+	p.app.metadataCache.ready();
+	await scan;
+	expect(p.getAll()).toMatchObject([{ description: 'Late' }]);
+});
+
+it.each([
+	['- > ~~~\n  > - [ ] sample\n  > ~~~\n- [ ] real', 3],
+	['    ~~~\n    - [ ] sample\n    ~~~\n- [ ] real', 3],
+	['- list\n  ~~~\n  - [ ] sample\n\n- [ ] real', 4],
+	['> ~~~\n> - [ ] sample\n> ~~~\n- [ ] real', 3],
+	['    ~~~\n\n- [ ] real', 2],
+	['- list\n    ~~~\n    - [ ] sample\n    ~~~\n- [ ] real', 4],
+])('S05 F12 增量与首扫区分引用和缩进 %s', async (text, index) => {
+	const p = buildPipeline({ 'p.md': text }, [index]);
+	await p.initialize();
+	await p.render('p.md');
+	expect(p.getAll()).toMatchObject([{ description: 'real' }]);
+});
+
+it('TSK-115 慢增量晚于重扫返回，不得缓存旧内容与新 mtime', async () => {
+	const files = { 'p.md': '- [ ] A' };
+	const p = buildPipeline(files);
+	await p.initialize();
+	let release!: (text: string) => void;
+	jest.spyOn(p.app.vault, 'read').mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+	const slow = p.render('p.md');
+	files['p.md'] = '- [ ] New';
+	p.app.vault.getMarkdownFiles()[0].stat.mtime++;
+	await p.initialize();
+	release('- [ ] Old');
+	await slow;
+	await p.initialize();
+	expect(signature(p.getAll())).toEqual(await fullRescan(files));
+});
+
+it('TSK-115 失败的增量不应阻止同时完成的重扫发布', async () => {
+	const files = { 'p.md': '- [ ] Old' };
+	const p = buildPipeline(files);
+	await p.initialize();
+	files['p.md'] = '- [ ] New';
+	p.app.vault.getMarkdownFiles()[0].stat.mtime++;
+	let release!: (text: string) => void;
+	jest.spyOn(p.app.vault, 'read').mockImplementationOnce(() => new Promise(resolve => { release = resolve; }))
+		.mockRejectedValueOnce(new Error('busy'));
+	const scan = p.initialize();
+	await expect(p.render('p.md')).rejects.toThrow('busy');
+	release(files['p.md']);
+	await scan;
+	expect(signature(p.getAll())).toEqual(await fullRescan(files));
+});
+
+it('TSK-115 首扫中改名与索引事件交错，新路径在本轮生效', async () => {
+	const files = { 'p.md': '- [ ] A' };
+	const p = buildPipeline(files);
+	let release!: (text: string) => void;
+	jest.spyOn(p.app.vault, 'read').mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+	const scan = p.initialize();
+	p.app.vault.rename('new.md');
+	p.app.metadataCache.ready();
+	release('- [ ] A');
+	await scan;
+	expect(signature(p.getAll())).toEqual(await fullRescan(files));
+});
+
+it('TSK-115 非空旧索引指向标题，索引更新与同 mtime 重扫均能得到新任务', async () => {
+	const files = { 'p.md': '# Heading\n- [ ] New' };
+	const indices = [0];
+	const p = buildPipeline(files, indices);
+	await p.initialize();
+	indices[0] = 1;
+	p.app.metadataCache.ready();
+	await new Promise(resolve => setImmediate(resolve));
+	await p.initialize();
+	expect(signature(p.getAll())).toEqual(await fullRescan(files));
+});
+
+it('TSK-115 读取期间文件持续变化时拒绝发布，稳定后允许重试', async () => {
+	const files = { 'p.md': '- [ ] A' };
+	const p = buildPipeline(files);
+	await p.initialize();
+	const file = p.app.vault.getMarkdownFiles()[0];
+	let count = 0;
+	p.app.vault.read = async () => {
+		if (++count < 6) file.stat.mtime++;
+		return '- [ ] B';
+	};
+	await expect(p.render('p.md')).rejects.toThrow('p.md');
+	expect(p.getAll()).toMatchObject([{ description: 'A' }]);
+	count = 6;
+	await p.render('p.md');
+	expect(p.getAll()).toMatchObject([{ description: 'B' }]);
 });

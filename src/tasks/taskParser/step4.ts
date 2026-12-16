@@ -16,7 +16,7 @@ import {
     parsePriorityFromEmoji,
     parsePriorityFromDataview,
 } from '../taskSerializerSymbols';
-import { TaskStatusType, parseStatusFromCheckbox } from '../taskStatus';
+import { TaskStatusType, type TaskStatus, parseStatusFromCheckbox } from '../taskStatus';
 import { createDate } from '../../dateUtils/timezone';
 import { TASKS_FORMAT_CONFIG, DATAVIEW_FORMAT_CONFIG } from '../taskSerializerSymbols';
 
@@ -105,14 +105,14 @@ export interface ParsedTaskAttributes {
  * parseCheckboxStatus('/')  // { completed: false, cancelled: false, status: 'in_progress', originalStatus: '/' }
  * ```
  */
-export function parseCheckboxStatus(status: string): CheckboxStatus {
+export function parseCheckboxStatus(status: string, statuses?: TaskStatus[]): CheckboxStatus {
     const normalized = status.toLowerCase();
 
     let completed = false;
     let cancelled = false;
 
     // 使用 taskStatus 中的状态映射
-    const taskStatus = parseStatusFromCheckbox(status);
+    const taskStatus = parseStatusFromCheckbox(status, statuses);
 
     // 判断完成状态
     if (normalized === 'x' || taskStatus === 'done') {
@@ -120,7 +120,7 @@ export function parseCheckboxStatus(status: string): CheckboxStatus {
     }
 
     // 判断取消状态（注意：是 [-] 不是 [/]）
-    if (normalized === '-' || taskStatus === 'canceled') {
+    if (taskStatus === 'canceled') {
         cancelled = true;
     }
 

@@ -1,6 +1,8 @@
 import { App, TFile } from 'obsidian';
 import { GCTask } from '../types';
 import { serializeTask, TaskUpdates } from './taskSerializer';
+import { configuredStatuses } from './taskStatus';
+import { taskBodyLines } from './taskParser/step1';
 import { parseSingleTaskLine } from './taskParser/main';
 import { RegularExpressions } from '../utils/RegularExpressions';
 import { isVirtualTask } from './virtualTaskGenerator';
@@ -96,7 +98,7 @@ export async function readLatestTask(app: App, task: GCTask): Promise<GCTask> {
 export function locateTaskLine(lines: readonly string[], task: GCTask, globalFilter: string, cache?: PluginTaskCache | null): number {
 	if (isVirtualTask(task) || task.lineNumber <= 0) return -1;
 	const candidates: GCTask[] = [];
-	for (let i = 0; i < lines.length; i++) {
+	for (const i of taskBodyLines(lines)) {
 		const parsed = parseSingleTaskLine(lines[i], task.filePath, task.fileName, i + 1, ['tasks', 'dataview'], globalFilter);
 		if (!parsed) continue;
 		const matches = task.tid ? parsed.tid === task.tid
@@ -169,6 +171,8 @@ export async function processTaskFile<T>(
 			if (app.vault.process) await app.vault.process(file, transform);
 			else {
 				const before = await app.vault.read(file);
+				// 旧接口不具备原子性。发现读取期间已有外部编辑时放弃写回。
+				if (await app.vault.read(file) !== before) throw new TaskConflictError('File changed before save');
 				const after = transform(before);
 				if (before !== after) await app.vault.modify(file, after);
 			}
@@ -190,7 +194,7 @@ export function latestTaskInFile(app: App, task: GCTask, lines: readonly string[
 	const filter = getGlobalTaskFilter(app);
 	const index = locateTaskLine(lines, task, filter, getPluginTaskCache(app));
 	if (index < 0) throw new TaskConflictError(`Task not found in file or ambiguous: ${task.filePath}:${task.lineNumber}`);
-	return parseSingleTaskLine(lines[index], task.filePath, task.fileName, index + 1, ['tasks', 'dataview'], filter)!;
+	return parseSingleTaskLine(lines[index], task.filePath, task.fileName, index + 1, ['tasks', 'dataview'], filter, configuredStatuses(app))!;
 }
 
 /**
@@ -250,6 +254,24 @@ export async function updateTaskDateField(
 	await updateTaskProperties(app, task, updates, enabledFormats);
 }
 
+/** 仅在对应操作存活期间保留实际写入前后行，不附加到缓存任务或持久化数据。 */
+export interface PropertyWrite {
+	task: GCTask;
+	before: GCTask;
+	after: GCTask;
+	original: string;
+	written: string;
+}
+
+const propertyWrites = new WeakMap<TaskUpdates, PropertyWrite>();
+
+export function takePropertyWrite(task: GCTask, updates: TaskUpdates): PropertyWrite | undefined {
+	const write = propertyWrites.get(updates);
+	if (write?.task !== task) return undefined;
+	propertyWrites.delete(updates);
+	return write;
+}
+
 /**
  * 批量更新任务属性（优先级、完成状态、各日期字段）
  * 未提供的字段不做更改；传入 null 的日期字段表示清除该字段。
@@ -259,11 +281,12 @@ export async function updateTaskProperties(
 	task: GCTask,
 	updates: TaskUpdates,
 	enabledFormats: string[],
-	prepare?: (latest: GCTask) => { updates: TaskUpdates; nextOccurrence?: TaskUpdates } | null
+	prepare?: (latest: GCTask) => { updates: TaskUpdates; nextOccurrence?: TaskUpdates; undo?: PropertyWrite } | null
 ): Promise<GCTask> {
 	const file = app.vault.getAbstractFileByPath(task.filePath);
 	if (!(file instanceof TFile)) throw new TaskConflictError(`File not found: ${task.filePath}`);
-	return processTaskFile(app, file, lines => {
+	let receipt: PropertyWrite | undefined;
+	const saved = await processTaskFile(app, file, lines => {
 		const latest = latestTaskInFile(app, task, lines);
 		const change = prepare ? prepare(latest) : { updates };
 		if (!change) return { ...latest, stableId: task.stableId };
@@ -282,10 +305,19 @@ export async function updateTaskProperties(
 			const extra = extractUnrecognizedTokens(line).filter(token => !body.includes(token));
 			return [`${marker[1]}${marker[2]} ${body}`, ...extra].join(' ') + (line.endsWith('\r') ? '\r' : '');
 		};
-		lines[index] = serialize(change.updates);
+		const undo = change.undo;
+		// 仅在实际写入的行仍完全匹配时还原原文，否则只回退目标字段。
+		if (undo && line === undo.written && undo.before.filePath === file.path) {
+			lines[index] = undo.original;
+		} else {
+			lines[index] = serialize(change.updates);
+		}
 		if (change.nextOccurrence) lines.splice(index + 1, 0, serialize(change.nextOccurrence));
-		const updated = parseSingleTaskLine(lines[index], task.filePath, task.fileName, index + 1, ['tasks', 'dataview'], getGlobalTaskFilter(app));
+		const updated = parseSingleTaskLine(lines[index], task.filePath, task.fileName, index + 1, ['tasks', 'dataview'], getGlobalTaskFilter(app), configuredStatuses(app));
 		if (!updated) throw new TaskConflictError('Invalid task after update');
+		if (!prepare) receipt = { task, before: latest, after: updated, original: line, written: lines[index] };
 		return { ...updated, stableId: task.stableId };
 	});
+	if (receipt) propertyWrites.set(updates, receipt);
+	return saved;
 }

@@ -8,6 +8,7 @@
  * @module tasks/taskStatus
  */
 
+import type { App } from 'obsidian';
 import { i18n } from '../i18n/i18n';
 
 // ==================== 类型定义 ====================
@@ -232,6 +233,11 @@ export const ALL_BUILTIN_STATUSES: TaskStatus[] = [
     ...PRESET_CUSTOM_STATUSES,
 ];
 
+export function configuredStatuses(app: App): TaskStatus[] | undefined {
+    const host = app as App & { plugins?: { getPlugin?: (id: string) => { settings?: { taskStatuses?: TaskStatus[] } } | null } };
+    return host.plugins?.getPlugin?.('gantt-calendar')?.settings?.taskStatuses;
+}
+
 // ==================== 马卡龙配色 ====================
 
 /**
@@ -362,7 +368,7 @@ export function validateStatusSymbol(
     }
 
     // 自定义状态不能使用保留符号
-    if (isCustom && RESERVED_SYMBOLS.includes(symbol)) {
+    if (isCustom && RESERVED_SYMBOLS.includes(symbol.toLowerCase())) {
         return { valid: false, error: i18n.t('taskStatus.validation.symbolReserved', { symbol }) };
     }
 
@@ -461,9 +467,11 @@ export function parseStatusFromCheckbox(
 ): string {
     // 大小写不敏感：`[X]` 是模板与其他插件最常见的写法。严格相等会把它当成
     // 未知符号回落成 todo，之后任意属性编辑都会把已完成任务写成 `[ ]`。
+    if (checkboxStatus === ' ') return 'todo';
+    if (checkboxStatus.toLowerCase() === 'x') return 'done';
     const status = statuses.find(s => s.symbol === checkboxStatus)
-        || statuses.find(s => s.symbol.toLowerCase() === checkboxStatus.toLowerCase());
-    return status?.key || 'todo';
+        ?? statuses.find(s => s.symbol.toLowerCase() === checkboxStatus.toLowerCase());
+    return status?.key ?? ALL_BUILTIN_STATUSES.find(s => s.symbol === checkboxStatus.toLowerCase())?.key ?? 'todo';
 }
 
 /**
