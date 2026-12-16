@@ -23,7 +23,8 @@ export async function setTaskStatus(
 	onRefresh: () => void
 ): Promise<void> {
 	try {
-		await updateTaskProperties(app, task, { status }, enabledFormats);
+		const updates = { status };
+		await updateTaskProperties(app, task, updates, enabledFormats);
 		await refreshTaskView(app, task.filePath);
 
 		const statusInfo = getStatusByKey(status);
@@ -31,7 +32,7 @@ export async function setTaskStatus(
 		taskUndo.registerProperty({
 			app,
 			oldTask: task,
-			updates: { status },
+			updates,
 			enabledFormats,
 			onRefresh,
 		}, i18n.t('contextMenu.commands.statusUpdated', { label }));

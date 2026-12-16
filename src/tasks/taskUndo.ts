@@ -1,8 +1,10 @@
 import { App, Notice, TFile } from 'obsidian';
+import { taskBodyLines } from './taskParser/step1';
+import { parseSingleTaskLine } from './taskParser/main';
 import type { GCTask } from '../types';
 import type { TaskUpdates } from './taskSerializer';
 import { HierarchyWriteError, setParentByTid } from './taskHierarchyUpdater';
-import { TaskConflictError, getPluginTaskCache, refreshTaskView, updateTaskProperties, withFileLock } from './taskUpdater';
+import { type PropertyWrite, takePropertyWrite, TaskConflictError, getPluginTaskCache, refreshTaskView, updateTaskProperties, processTaskFile } from './taskUpdater';
 import { Logger } from '../utils/logger';
 import { i18n } from '../i18n/i18n';
 
@@ -36,6 +38,7 @@ type TaskUndoSnapshot =
 	| (RelationshipSnapshot & { type: 'relationship' })
 	| {
 		type: 'properties';
+		write?: PropertyWrite;
 		app: App;
 		oldTask: GCTask;
 		updates: TaskUpdates;
@@ -48,6 +51,9 @@ type TaskUndoSnapshot =
 		filePath: string;
 		lineIndex: number;
 		line: string;
+		remainingCopies?: number;
+		hadOtherLines?: boolean;
+		neighbors?: { before?: string; after?: string };
 		onRefresh: () => void;
 	};
 
@@ -72,10 +78,12 @@ export class TaskUndoService {
 		enabledFormats: string[];
 		onRefresh: () => void;
 	}, successMessage: string): void {
+		const write = takePropertyWrite(input.oldTask, input.updates);
 		this.snapshot = {
 			type: 'properties',
+			write,
 			app: input.app,
-			oldTask: { ...input.oldTask },
+			oldTask: { ...(write?.before ?? input.oldTask) },
 			updates: input.updates,
 			enabledFormats: input.enabledFormats,
 			onRefresh: input.onRefresh,
@@ -88,20 +96,10 @@ export class TaskUndoService {
 		this.showUndoNotice(successMessage);
 	}
 
-	registerDeletedLine(input: {
-		app: App;
-		filePath: string;
-		lineIndex: number;
-		line: string;
-		onRefresh: () => void;
-	}, successMessage: string): void {
+	registerDeletedLine(input: Omit<Extract<TaskUndoSnapshot, { type: 'delete' }>, 'type'>, successMessage: string): void {
 		this.snapshot = {
 			type: 'delete',
-			app: input.app,
-			filePath: input.filePath,
-			lineIndex: input.lineIndex,
-			line: input.line,
-			onRefresh: input.onRefresh,
+			...input,
 		};
 		this.showUndoNotice(successMessage);
 	}
@@ -136,16 +134,51 @@ export class TaskUndoService {
 	}
 
 	private async undoProperties(snapshot: Extract<TaskUndoSnapshot, { type: 'properties' }>): Promise<void> {
-		const { app, oldTask, updates, enabledFormats, onRefresh } = snapshot;
-		const inverseUpdates = {} as TaskUpdates;
-		const inverseRecord = inverseUpdates as Record<string, unknown>;
-		const oldRecord = oldTask as unknown as Record<string, unknown>;
-
-		for (const key of Object.keys(updates)) {
-			inverseRecord[key] = oldRecord[key];
-		}
-
-		await updateTaskProperties(app, oldTask, inverseUpdates, enabledFormats);
+		const { app, oldTask, updates, enabledFormats, onRefresh, write } = snapshot;
+		// 改名后无标识的任务要用新描述定位。即使有 tid，也不能覆盖第二次改名。
+		const target = write?.after ?? (updates.content === undefined ? oldTask : { ...oldTask, description: updates.content });
+		await updateTaskProperties(app, target, {}, enabledFormats, latest => {
+			if (target.tid !== latest.tid || target.feishuGuid !== latest.feishuGuid) {
+				throw new TaskConflictError('Task identity changed again');
+			}
+			const inverse: TaskUpdates = {};
+			for (const key of Object.keys(updates) as (keyof TaskUpdates)[]) {
+				if (updates[key] === undefined) continue;
+				if (key === 'content') {
+					if (latest.description !== target.description ||
+						(!oldTask.tid && !oldTask.feishuGuid && latest.lineNumber !== oldTask.lineNumber)) {
+						throw new TaskConflictError('Task renamed again');
+					}
+					inverse.content = oldTask.description;
+				} else if (key === 'createdDate' || key === 'startDate' || key === 'scheduledDate' ||
+					key === 'dueDate' || key === 'completionDate' || key === 'cancelledDate') {
+					const expected = write ? write.after[key] : updates[key];
+					if (write && write.after.datePrecision?.[key] !== latest.datePrecision?.[key]) {
+						throw new TaskConflictError('Task date precision changed again');
+					}
+					const actual = latest[key];
+					if (expected ? !actual || expected.toDateString() !== actual.toDateString() ||
+						(latest.datePrecision?.[key] === 'time' && (expected.getHours() !== actual.getHours() ||
+							expected.getMinutes() !== actual.getMinutes())) : actual) {
+						throw new TaskConflictError('Task date changed again');
+					}
+					inverse[key] = oldTask[key] ?? null;
+					if (oldTask.datePrecision?.[key]) {
+						inverse.datePrecision = { ...inverse.datePrecision, [key]: oldTask.datePrecision[key] };
+					}
+				} else {
+					if (key === 'priority' && latest.priority !== updates.priority) throw new TaskConflictError('Task priority changed again');
+					if (key === 'status') {
+						if (latest.status !== updates.status || (write && latest.checkboxSymbol !== write.after.checkboxSymbol)) {
+							throw new TaskConflictError('Task status changed again');
+						}
+						inverse.checkboxSymbol = oldTask.checkboxSymbol;
+					}
+					Object.assign(inverse, { [key]: oldTask[key] });
+				}
+			}
+			return { updates: inverse, undo: write };
+		});
 		await refreshTaskView(app, oldTask.filePath);
 		onRefresh();
 	}
@@ -157,12 +190,31 @@ export class TaskUndoService {
 			throw new Error(`Cannot undo deleted task: file not found: ${filePath}`);
 		}
 
-		await withFileLock(filePath, async () => {
-			const content = await app.vault.read(file);
-			const lines = content.split('\n');
+		await processTaskFile(app, file, lines => {
+			const deleted = parseSingleTaskLine(line, filePath);
+			if (deleted?.tid || deleted?.feishuGuid) {
+				for (const index of taskBodyLines(lines)) {
+					const current = parseSingleTaskLine(lines[index], filePath);
+					if ((deleted.tid && current?.tid === deleted.tid) ||
+						(deleted.feishuGuid && current?.feishuGuid === deleted.feishuGuid)) {
+						throw new TaskConflictError('Deleted task already restored');
+					}
+				}
+			}
+			if (lines.filter(existing => existing === line).length !== (snapshot.remainingCopies ?? 0)) {
+				throw new TaskConflictError('Deleted line count changed');
+			}
+			if (!snapshot.hadOtherLines && lines.length === 1 && lines[0] === '') lines.length = 0;
 			const insertIndex = Math.max(0, Math.min(lineIndex, lines.length));
+			const context = snapshot.neighbors;
+			if (context && (lines[insertIndex - 1] !== context.before || lines[insertIndex] !== context.after)) {
+				throw new TaskConflictError('Deleted task location changed');
+			}
 			lines.splice(insertIndex, 0, line);
-			await app.vault.modify(file, lines.join('\n'));
+			for (const index of taskBodyLines(lines)) {
+				if (index === insertIndex) return;
+			}
+			throw new TaskConflictError('Cannot restore a task outside the note body');
 		});
 
 		await refreshTaskView(app, filePath);

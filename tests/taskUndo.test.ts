@@ -1,7 +1,10 @@
 import { TFile } from 'obsidian';
 import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 import { updateTaskProperties } from '../src/tasks/taskUpdater';
-import { TaskUndoService } from '../src/tasks/taskUndo';
+import { postponeTask } from '../src/contextMenu/commands/postponeTask';
+import { restoreTask } from '../src/contextMenu/commands/restoreTask';
+import { cancelTask } from '../src/contextMenu/commands/cancelTask';
+import { taskUndo, TaskUndoService } from '../src/tasks/taskUndo';
 import { assignParent, listParentCandidates } from '../src/tasks/taskHierarchyUpdater';
 import { buildTaskHierarchy } from '../src/tasks/hierarchy/taskHierarchy';
 import { i18n } from '../src/i18n/i18n';
@@ -129,6 +132,55 @@ describe('TaskUndoService', () => {
 		await expect(assignParent(app, task, parent, [task, parent], ['tasks'])).rejects.toMatchObject({ code: 'cycle' });
 		expect(writes).toHaveLength(0);
 	});
+	it.each(['延期', '取消'])('TSK-135 首次%s后撤销不留日期', async action => {
+		const original = '- [ ] 写报告 🛫 2026-12-10';
+		const task = makeTask(original);
+		const files = { [task.filePath]: original };
+		const { app } = makeApp(files);
+		if (action === '延期') await postponeTask(app, task, 1, ['tasks'], jest.fn());
+		else await cancelTask(app, task, ['tasks'], jest.fn());
+		expect(files[task.filePath]).toContain(action === '延期' ? '📅' : '❌');
+		if (action === '取消') expect(files[task.filePath]).toContain('[-]');
+		expect(await taskUndo.undo()).toBe(true);
+		expect(files[task.filePath]).toBe(original);
+	});
+
+	it.each([
+		{ startDate: new Date(2026, 11, 10) },
+		{ completionDate: new Date(2026, 11, 10), completed: true, status: 'done' as const },
+	])('TSK-135 新增字段撤销保留后来修改的截止日 %o', async updates => {
+		const oldTask = makeTask('- [ ] 写报告 📅 2026-12-15');
+		const files = { [oldTask.filePath]: '- [ ] 写报告 📅 2026-12-15' };
+		const { app } = makeApp(files);
+		const { service } = makeService();
+		await updateTaskProperties(app, oldTask, updates, ['tasks']);
+		service.registerProperty({ app, oldTask, updates, enabledFormats: ['tasks'], onRefresh: jest.fn() }, 'changed');
+		files[oldTask.filePath] = files[oldTask.filePath].replace('12-15', '12-18');
+		expect(await service.undo()).toBe(true);
+		expect(files[oldTask.filePath]).toBe('- [ ] 写报告 📅 2026-12-18');
+	});
+
+	it.each(['', ' %%[tid:: A]%%'])('TSK-003 撤销改名逐字恢复，外部再次改名则拒绝 %s', async id => {
+		const original = '- [ ] #工作 旧标题' + id + ' 📅 2026-12-13';
+		const oldTask = makeTask(original);
+		const files = { [oldTask.filePath]: original };
+		const { app } = makeApp(files);
+		const { service } = makeService();
+		const updates = { content: '新标题' };
+		const rename = async () => {
+			await updateTaskProperties(app, oldTask, updates, ['tasks']);
+			service.registerProperty({ app, oldTask, updates, enabledFormats: ['tasks'], onRefresh: jest.fn() }, 'changed');
+		};
+		await rename();
+		expect(await service.undo()).toBe(true);
+		expect(files[oldTask.filePath]).toBe(original);
+		await rename();
+		const external = original.replace('旧标题', '其他标题');
+		files[oldTask.filePath] = external;
+		expect(await service.undo()).toBe(false);
+		expect(files[oldTask.filePath]).toBe(external);
+	});
+
 	it('撤销属性更新时恢复旧字段值并刷新视图', async () => {
 		const original = '- [ ] 目标任务 📅 2026-08-01';
 		const files = { 'notes/p.md': original };
@@ -163,6 +215,28 @@ describe('TaskUndoService', () => {
 		expect(notices[1].message).toBe(i18n.t('contextMenu.commands.undoSuccess'));
 	});
 
+	it('TSK-135 外部再次延期后，撤销拒绝覆盖新截止日', async () => {
+		const original = '- [ ] Review 📅 2026-12-15';
+		const oldTask = makeTask(original);
+		const files = { [oldTask.filePath]: original };
+		const { app } = makeApp(files);
+		await postponeTask(app, oldTask, 1, ['tasks'], jest.fn());
+		const external = original.replace('12-15', '12-18');
+		files[oldTask.filePath] = external;
+		expect(await taskUndo.undo()).toBe(false);
+		expect(files[oldTask.filePath]).toBe(external);
+	});
+
+	it('TSK-119 用户已手动恢复时不能再插入一份', async () => {
+		const line = '- [ ] Review';
+		const files = { 'notes/p.md': line };
+		const { app, writes } = makeApp(files);
+		const { service } = makeService();
+		service.registerDeletedLine({ app, filePath: 'notes/p.md', lineIndex: 0, line, onRefresh: jest.fn() }, 'deleted');
+		expect(await service.undo()).toBe(false);
+		expect(writes).toEqual([]);
+	});
+
 	it('撤销删除时按原 0-based 行索引插回原行', async () => {
 		const original = '- [ ] 目标任务 📅 2026-08-25';
 		const files = {
@@ -185,6 +259,40 @@ describe('TaskUndoService', () => {
 
 		expect(files['notes/p.md']).toBe(`# 标题\n${original}\n- [ ] 另一个任务 📅 2026-08-30`);
 		expect(onRefresh).toHaveBeenCalledTimes(1);
+	});
+
+	it('TSK-119 撤销删除保留并发编辑，拒写时不刷新', async () => {
+		const files = { 'notes/p.md': 'first' };
+		const { app } = makeApp(files);
+		const { service } = makeService();
+		const onRefresh = jest.fn();
+		const snapshot = { app, filePath: 'notes/p.md', lineIndex: 0, line: '- [ ] restore', onRefresh };
+		app.vault.process = async (_, edit) => {
+			files['notes/p.md'] += '\nexternal';
+			return files['notes/p.md'] = edit(files['notes/p.md']);
+		};
+		service.registerDeletedLine(snapshot, 'deleted');
+		expect(await service.undo()).toBe(true);
+		expect(files['notes/p.md']).toBe('- [ ] restore\nfirst\nexternal');
+		app.vault.process = async () => { throw new Error('read only'); };
+		service.registerDeletedLine({ ...snapshot, line: '- [ ] second' }, 'deleted');
+		expect(await service.undo()).toBe(false);
+		expect(onRefresh).toHaveBeenCalledTimes(1);
+		expect(files['notes/p.md']).toBe('- [ ] restore\nfirst\nexternal');
+	});
+
+	it('TSK-119 兼容接口读后文件被改动时拒绝覆盖', async () => {
+		const files = { 'notes/p.md': 'first' };
+		const { app, writes } = makeApp(files);
+		const { service } = makeService();
+		jest.spyOn(app.vault, 'read').mockImplementationOnce(async () => {
+			files['notes/p.md'] += '\nexternal';
+			return 'first';
+		});
+		service.registerDeletedLine({ app, filePath: 'notes/p.md', lineIndex: 0, line: '- [ ] restore', onRefresh: jest.fn() }, 'deleted');
+		expect(await service.undo()).toBe(false);
+		expect(writes).toEqual([]);
+		expect(files['notes/p.md']).toBe('first\nexternal');
 	});
 
 	it('删除撤销的行索引越界时钳制到文件末尾', async () => {
@@ -237,6 +345,9 @@ describe('TaskUndoService', () => {
 			onRefresh,
 		}, '删除完成');
 
+		notices[0].button?.onclick?.();
+		await flushAsync();
+		expect(files['notes/p.md']).toBe('# 标题');
 		notices[1].button?.onclick?.();
 		await flushAsync();
 
@@ -249,4 +360,59 @@ describe('TaskUndoService', () => {
 		await flushAsync();
 		expect(writes).toHaveLength(writeCountAfterFirstUndo);
 	});
+});
+
+it('F15 外部去掉截止时间，延期撤销须拒写', async () => {
+	const original = '- [ ] Review 📅 2026-12-17 14:30';
+	const task = makeTask(original);
+	const files = { [task.filePath]: original };
+	const { app } = makeApp(files);
+	await postponeTask(app, task, 1, ['tasks'], jest.fn());
+	expect(files[task.filePath]).toContain('2026-12-18 14:30');
+	const external = '- [ ] Review 📅 2026-12-18';
+	files[task.filePath] = external;
+	expect(await taskUndo.undo()).toBe(false);
+	expect(files[task.filePath]).toBe(external);
+});
+
+it.each(['- [ ] Old #work 📅 2026-12-17', '  3. [ ]  Old   #work', '- [z] Old'])('S04 F13 逐字恢复 %s', async original => {
+	const task = makeTask(original);
+	const files = { [task.filePath]: original };
+	const { app } = makeApp(files);
+	if (original.includes('[z]')) {
+		await cancelTask(app, task, ['tasks'], jest.fn());
+	} else {
+		const updates = { content: 'New' };
+		await updateTaskProperties(app, task, updates, ['tasks']);
+		taskUndo.registerProperty({ app, oldTask: task, updates, enabledFormats: ['tasks'], onRefresh: jest.fn() }, 'rename');
+	}
+	expect(files[task.filePath]).not.toBe(original);
+	expect(await taskUndo.undo()).toBe(true);
+	expect(files[task.filePath]).toBe(original);
+});
+
+it('TSK-135 取消后外部改期，撤销仅恢复原复选框和取消字段', async () => {
+	const original = '- [z] A 📅 2026-12-17';
+	const task = makeTask(original);
+	const files = { [task.filePath]: original };
+	const { app } = makeApp(files);
+	await cancelTask(app, task, ['tasks'], jest.fn());
+	expect(files[task.filePath]).toContain('[-]');
+	files[task.filePath] = files[task.filePath].replace('12-17', '12-22');
+	expect(await taskUndo.undo()).toBe(true);
+	expect(files[task.filePath]).toBe('- [z] A 📅 2026-12-22');
+});
+
+it.each(['rename', 'symbol'])('TSK-135 恢复取消后外部修改 %s，保护新符号或还原具体时间', async kind => {
+	const original = '- [-] Old %%[tid:: A]%% ❌ 2026-12-16 14:30';
+	const task = makeTask(original);
+	const files = { [task.filePath]: original };
+	const { app } = makeApp(files);
+	await restoreTask(app, task, ['tasks'], jest.fn());
+	const updated = files[task.filePath];
+	expect(updated).not.toContain('14:30');
+	const external = kind === 'rename' ? updated.replace('Old', 'New') : updated.replace('[ ]', '[z]');
+	files[task.filePath] = external;
+	expect(await taskUndo.undo()).toBe(kind === 'rename');
+	expect(files[task.filePath]).toBe(kind === 'rename' ? original.replace('Old', 'New') : external);
 });

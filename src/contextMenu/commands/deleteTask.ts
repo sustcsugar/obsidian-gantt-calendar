@@ -1,6 +1,6 @@
 import { App, Notice, TFile } from 'obsidian';
 import type { GCTask } from '../../types';
-import { refreshTaskView, withFileLock, getGlobalTaskFilter, getPluginTaskCache, locateTaskLine } from '../../tasks/taskUpdater';
+import { refreshTaskView, processTaskFile, TaskConflictError, getGlobalTaskFilter, getPluginTaskCache, locateTaskLine } from '../../tasks/taskUpdater';
 import { taskUndo } from '../../tasks/taskUndo';
 import { Logger } from '../../utils/logger';
 import { i18n } from '../../i18n/i18n';
@@ -38,34 +38,26 @@ export async function deleteTask(
 		);
 		if (!confirmed) return;
 
-		await withFileLock(task.filePath, async () => {
-			// 锁内重读，防止确认期间或并发操作后基于旧内容删行
-			const content = await app.vault.read(file);
-			const lines = content.split('\n');
-			const taskLineIndex = locateTaskLine(lines, task, getGlobalTaskFilter(app), getPluginTaskCache(app));
-
-			if (taskLineIndex === -1) {
-				new Notice(i18n.t('contextMenu.commands.deleteTask.taskNotFound'));
-				return;
-			}
-
-			// 删除任务所在行，不保留空行；先保存原文用于撤销
-			const deletedLine = lines[taskLineIndex];
-			lines.splice(taskLineIndex, 1);
-			await app.vault.modify(file, lines.join('\n'));
-
-			// 删除行走的是行号删改，立即重建缓存，避免下方任务行号错位视图停留 1~2s
-			await refreshTaskView(app, task.filePath);
-			taskUndo.registerDeletedLine({
-				app,
-				filePath: task.filePath,
-				lineIndex: taskLineIndex,
-				line: deletedLine,
-				onRefresh,
-			}, i18n.t('contextMenu.commands.deleted'));
-			onRefresh();
+		const deleted = await processTaskFile(app, file, lines => {
+			const lineIndex = locateTaskLine(lines, task, getGlobalTaskFilter(app), getPluginTaskCache(app));
+			if (lineIndex < 0) throw new TaskConflictError('Missing or ambiguous task');
+			const [line] = lines.splice(lineIndex, 1);
+			return {
+				lineIndex, line,
+				neighbors: { before: lines[lineIndex - 1], after: lines[lineIndex] },
+				remainingCopies: lines.filter(existing => existing === line).length,
+				hadOtherLines: lines.length > 0,
+			};
 		});
+		await refreshTaskView(app, task.filePath);
+		taskUndo.registerDeletedLine({ app, filePath: task.filePath, ...deleted, onRefresh },
+			i18n.t('contextMenu.commands.deleted'));
+		onRefresh();
 	} catch (error) {
+		if (error instanceof TaskConflictError) {
+			new Notice(i18n.t('contextMenu.commands.deleteTask.taskNotFound'));
+			return;
+		}
 		Logger.error('deleteTask', 'Failed to delete task:', error);
 		new Notice(i18n.t('contextMenu.commands.deleteFailed'));
 	}
