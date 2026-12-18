@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
-import { Platform } from 'obsidian';
+import { endpoint, ordinal, parseClock, pickDate, replaceDate, timed, type Selection } from './taskDateRange';
+import { TimeWheel } from './TimeWheel';
 import { DateTimePickerClasses, setCssProps } from '../../utils/bem';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { i18n } from '../../i18n/i18n';
@@ -10,7 +11,8 @@ export interface DateTimePickerProps {
 	/** 当前值（null = 未设置） */
 	value: Date | null;
 	/** 值变化回调（清除时传 null） */
-	onChange: (d: Date | null) => void;
+	selection: Selection;
+	onChange: (draft: Selection) => void;
 	/** 未设置时的占位文本 */
 	placeholder?: string;
 }
@@ -66,22 +68,7 @@ function relativeLabel(d: Date, now: Date): string | null {
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** 移动端：自造面板在触屏上（60 行滚动列选分钟）体验差，改用原生 datetime-local 轮盘 */
-const USE_NATIVE_PICKER = Platform.isMobile;
-
-/** Date → datetime-local 输入值（本地时区，无时区后缀） */
-function toLocalInputValue(d: Date): string {
-	return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-}
-
-/**
- * 日期时间选择器（Ant Design showTime 面板复刻）
- *
- * 面板 = 左侧日历（‹‹‹›››切年切月 + 月份网格）+ 右侧时/分滚动列
- * + 底部「此刻」与「确定」。面板内选择写入草稿值，确定才提交并关闭；
- * 「此刻」立即写入当前时间并关闭。触发器输入框可直接键入日期（多分隔符容错）。
- */
-export function DateTimePicker({ value, onChange, placeholder }: DateTimePickerProps): JSX.Element {
+export function DateTimePicker({ selection, value, onChange, placeholder }: DateTimePickerProps): JSX.Element {
 	const rootRef = useRef<HTMLDivElement | null>(null);
 	const popoverRef = useRef<HTMLDivElement | null>(null);
 	// portal 挂载容器：带 block 类，使 `.gc-date-time-picker .gc-date-time-picker__xxx`
@@ -96,8 +83,6 @@ export function DateTimePicker({ value, onChange, placeholder }: DateTimePickerP
 	const [open, setOpen] = useState(false);
 	const [viewYear, setViewYear] = useState(() => new Date().getFullYear());
 	const [viewMonth, setViewMonth] = useState(() => new Date().getMonth() + 1);
-	/** 面板草稿值：确定才提交到 onChange */
-	const [draft, setDraft] = useState<Date | null>(null);
 	const [inputText, setInputText] = useState<string | null>(null);
 	const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
@@ -137,7 +122,7 @@ export function DateTimePicker({ value, onChange, placeholder }: DateTimePickerP
 		if (top + ph > window.innerHeight - 8 && trigger.top - ph > 8) top = trigger.top - ph - 4;
 		let left = trigger.left;
 		if (left + pw > window.innerWidth - 8) left = trigger.right - pw;
-		setPos({ top, left: Math.max(8, left) });
+		setPos({ top: Math.max(8, Math.min(top, window.innerHeight - ph - 8)), left: Math.max(8, left) });
 	}, []);
 
 	useLayoutEffect(() => {
@@ -156,76 +141,71 @@ export function DateTimePicker({ value, onChange, placeholder }: DateTimePickerP
 		};
 	}, [open, updatePos]);
 
-	// 时/分滚动列：打开与选择后把选中项滚到列中部
-	useEffect(() => {
-		if (!open || !popoverRef.current) return;
-		popoverRef.current.querySelectorAll<HTMLElement>('[data-selected="true"]').forEach(el => {
-			const wrap = el.parentElement;
-			if (wrap) wrap.scrollTop = el.offsetTop - wrap.clientHeight / 2 + el.clientHeight / 2;
-		});
-	}, [open, draft, viewMonth, viewYear]);
-
-	const openPanel = useCallback(() => {
-		const base = value ?? new Date();
-		setDraft(value);
-		setViewYear(base.getFullYear());
-		setViewMonth(base.getMonth() + 1);
+	const [draft, setDraft] = useState(selection);
+	const [hover, setHover] = useState<Date | null>(null);
+	const [clock, setClock] = useState<string | null>(null);
+	const { field, dates } = draft;
+	const current = dates[field];
+	const shared = endpoint(field) || field === 'scheduledDate';
+	const preview = hover && endpoint(field) && draft.phase !== 'first' ? pickDate(draft, hover) : draft;
+	const { startDate: start, dueDate: due } = preview.dates;
+	const invalid = clock !== null && parseClock(clock) === null;
+	const reversed = dates.startDate && dates.dueDate && (timed(draft, 'startDate') && timed(draft, 'dueDate')
+		? dates.startDate > dates.dueDate : ordinal(dates.startDate) > ordinal(dates.dueDate));
+	const goTo = (date: Date) => {
+		setViewYear(date.getFullYear());
+		setViewMonth(date.getMonth() + 1);
+	};
+	const show = (next: Selection) => {
+		setHover(null);
+		setClock(null);
+		setDraft(next);
+	};
+	const selectDay = (date: Date) => {
+		if (invalid) return;
+		show(pickDate(draft, date));
+		goTo(date);
+	};
+	const atTime = (minutes: number) => {
+		const d = new Date(current ?? new Date());
+		d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+		return replaceDate(draft, d, true);
+	};
+	const openPanel = () => {
+		show(selection);
+		goTo(value ?? new Date());
 		setOpen(true);
-	}, [value]);
-
-	const toggle = useCallback(() => {
-		if (open) setOpen(false);
-		else openPanel();
-	}, [open, openPanel]);
-
-	const commit = useCallback((d: Date | null) => {
-		onChange(d);
-		if (d) setDraft(d);
-	}, [onChange]);
-
-	const confirm = useCallback(() => {
+	};
+	const confirm = () => {
+		if (invalid || reversed) return;
 		onChange(draft);
 		setOpen(false);
-	}, [draft, onChange]);
-
-	const setNow = useCallback(() => {
-		commit(new Date());
-		setOpen(false);
-	}, [commit]);
-
-	/** 选中日期：保留面板草稿中的时间部分，面板保持打开（等确定） */
-	const selectDay = useCallback((day: Date) => {
-		setDraft(prev => new Date(day.getFullYear(), day.getMonth(), day.getDate(), prev?.getHours() ?? 0, prev?.getMinutes() ?? 0));
-	}, []);
-
-	/** 设置时间单位（时/分列点击）：无草稿日期时以今天为底 */
-	const setTimeUnit = useCallback((unit: 'h' | 'm', v: number) => {
-		setDraft(prev => {
-			const base = prev ?? new Date();
-			const next = new Date(base);
-			if (unit === 'h') next.setHours(v, 0, 0, 0);
-			else next.setMinutes(v, 0, 0);
-			return next;
-		});
-	}, []);
-
-	const applyDateText = useCallback(() => {
+	};
+	const applyDateText = () => {
 		if (inputText === null) return;
 		const parsed = parseDateText(inputText, new Date());
 		if (parsed) {
-			const base = value ?? new Date();
-			onChange(new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), base.getHours(), base.getMinutes()));
+			const next = pickDate(selection, parsed);
+			onChange(next);
+			show(next);
+			goTo(parsed);
 		}
 		setInputText(null);
-	}, [inputText, value, onChange]);
-
-	const clear = useCallback(() => {
-		onChange(null);
-		setDraft(null);
-		setInputText(null);
-		setOpen(false);
-	}, [onChange]);
-
+	};
+	const dateLabel = (s: Selection, key: string, short = false) => {
+		const date = s.dates[key];
+		if (!date) return short ? '—' : '';
+		const label = short ? formatDate(date, 'MM/dd') : relativeLabel(date, now) ?? formatDate(date, 'yyyy-MM-dd');
+		return timed(s, key) ? label + ' ' + formatDate(date, 'HH:mm') : label;
+	};
+	const controls = DateTimePickerClasses.elements;
+	const quick = [i18n.t('modals.dateTimePicker.relToday'), i18n.t('modals.dateTimePicker.relTomorrow'),
+		i18n.t('modals.dateTimePicker.relDayAfterTomorrow'), '+7'];
+	const tabs = [
+		['startDate', i18n.t('modals.dateTimePicker.start')],
+		['dueDate', i18n.t('modals.dateTimePicker.due')],
+		['scheduledDate', i18n.t('modals.dateTimePicker.plan')],
+	] as const;
 	const days = useMemo(() => buildMonthGrid(viewYear, viewMonth), [viewYear, viewMonth]);
 	const today = useMemo(() => new Date(), []);
 	const weekdayNames = i18n.t('sidebar.dailyTimeline.weekdays') as unknown as string[];
@@ -235,65 +215,17 @@ export function DateTimePicker({ value, onChange, placeholder }: DateTimePickerP
 		[weekdayNames]
 	);
 	const monthLabel = i18n.t('modals.dateTimePicker.monthFormat', { year: viewYear, month: viewMonth });
-	const hours = useMemo(() => Array.from({ length: 24 }, (_, i) => i), []);
-	const minutes = useMemo(() => Array.from({ length: 60 }, (_, i) => i), []);
-
-	const displayText = useMemo(() => {
-		if (inputText !== null) return inputText;
-		if (!value) return placeholder ?? '';
-		const rel = relativeLabel(value, now);
-		const time = formatDate(value, 'HH:mm');
-		if (rel && time === '00:00') return rel;
-		return rel ? `${rel} ${time}` : formatDate(value, 'yyyy-MM-dd HH:mm');
-	}, [inputText, value, placeholder, now]);
-
-	const renderTimeColumn = (unit: 'h' | 'm', values: number[], current: number | null) => (
-		<div className={DateTimePickerClasses.elements.timeColumn}>
-			{values.map(v => {
-				const selected = current === v;
-				return (
-					<button
-						key={v}
-						className={[DateTimePickerClasses.elements.timeCell, selected ? DateTimePickerClasses.modifiers.timeCellSelected : ''].filter(Boolean).join(' ')}
-						data-selected={String(selected)}
-						tabIndex={-1}
-						onClick={() => setTimeUnit(unit, v)}
-					>
-						{pad2(v)}
-					</button>
-				);
-			})}
-		</div>
-	);
-
 	return (
 		<div className={DateTimePickerClasses.block} ref={rootRef}>
 			<div className={DateTimePickerClasses.elements.trigger}>
-				{USE_NATIVE_PICKER ? (
-					/* 移动端：原生 datetime-local（系统轮盘），16px 字号避免 iOS 聚焦自动放大 */
-					<input
-						className={`${DateTimePickerClasses.elements.input} gc-date-time-picker__input--native`}
-						type="datetime-local"
-						value={value ? toLocalInputValue(value) : ''}
-						onChange={(e) => {
-							const v = e.target.value;
-							if (!v) {
-								onChange(null);
-								return;
-							}
-							const d = new Date(v);
-							if (!isNaN(d.getTime())) onChange(d);
-						}}
-					/>
-				) : (
-					<input
+				<input
 						className={DateTimePickerClasses.elements.input}
 						type="text"
-						value={displayText}
+						value={inputText ?? dateLabel(selection, selection.field)}
 						placeholder={placeholder ?? ''}
 						spellCheck={false}
 						onChange={(e) => setInputText(e.target.value)}
-						onFocus={() => { if (open) return; openPanel(); }}
+						onClick={() => { if (!open) openPanel(); }}
 						onBlur={() => applyDateText()}
 						onKeyDown={(e) => {
 							if (e.key === 'Enter') {
@@ -302,32 +234,30 @@ export function DateTimePicker({ value, onChange, placeholder }: DateTimePickerP
 							}
 						}}
 					/>
-				)}
 				{value ? (
 					<button
 						className={DateTimePickerClasses.elements.triggerClear}
 						aria-label={i18n.t('common.clear')}
 						onClick={(e) => {
 							e.stopPropagation();
-							clear();
+							onChange(replaceDate(selection, null, false));
+							setOpen(false);
 						}}
 					>
 						<Icon icon="x" />
 					</button>
 				) : null}
-				{!USE_NATIVE_PICKER ? (
 					<button
 						className={[DateTimePickerClasses.elements.triggerIcon, open ? 'is-open' : ''].join(' ')}
 						aria-expanded={open}
 						tabIndex={-1}
-						onClick={toggle}
+						onClick={() => open ? setOpen(false) : openPanel()}
 					>
 						<Icon icon="calendar" />
 					</button>
-				) : null}
 			</div>
 
-			{open && !USE_NATIVE_PICKER ? createPortal(
+			{open ? createPortal(
 				<div
 					className={DateTimePickerClasses.elements.popover}
 					role="dialog"
@@ -340,6 +270,28 @@ export function DateTimePicker({ value, onChange, placeholder }: DateTimePickerP
 						zIndex: 1000,
 					}}
 				>
+					<div className={controls.footer}>
+						<button className={controls.nowButton} onClick={() => setOpen(false)}>{i18n.t('common.cancel')}</button>
+						<strong>{i18n.t('modals.dateTimePicker.title')}</strong>
+						<button className={controls.okButton} disabled={!!reversed || invalid} onClick={confirm}>{i18n.t('modals.dateTimePicker.ok')}</button>
+					</div>
+					{shared && <div className={controls.tabs}>
+						{tabs.map(([key, label]) => <button key={key} aria-pressed={field === key} disabled={invalid}
+							onClick={() => {
+								show({ ...draft, field: key, phase: 'first' });
+								goTo(dates[key] ?? current ?? today);
+							}}>
+							{label}<small>{dateLabel(draft, key, true)}</small>
+						</button>)}
+					</div>}
+					<div className={controls.shortcuts}>
+						{quick.map((name, i) => {
+							const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + [0,1,2,7][i]);
+							return <button key={name} onClick={() => selectDay(date)}
+								onPointerMove={e => { if (e.pointerType === 'mouse') setHover(date); }}
+								onPointerLeave={() => setHover(null)}>{name}</button>;
+						})}
+					</div>
 					<div className={DateTimePickerClasses.elements.body}>
 						{/* 左侧：日历 */}
 						<div className={DateTimePickerClasses.elements.calendar}>
@@ -376,13 +328,17 @@ export function DateTimePicker({ value, onChange, placeholder }: DateTimePickerP
 										DateTimePickerClasses.elements.dayCell,
 										...(otherMonth ? [DateTimePickerClasses.modifiers.dayOtherMonth] : []),
 										...(isSameDay(day, today) ? [DateTimePickerClasses.modifiers.dayToday] : []),
-										...(isSameDay(draft, day) ? [DateTimePickerClasses.modifiers.daySelected] : []),
+										...((endpoint(field) ? isSameDay(start, day) || isSameDay(due, day) : isSameDay(current, day)) ? [DateTimePickerClasses.modifiers.daySelected] : []),
 									].filter(Boolean).join(' ');
 									return (
 										<button
 											key={day.getTime()}
 											className={classes}
 											tabIndex={-1}
+											aria-label={formatDate(day, 'yyyy-MM-dd')}
+											data-between={endpoint(field) && start && due && ordinal(start) < ordinal(day) && ordinal(day) < ordinal(due) || undefined}
+											onPointerMove={e => { if (e.pointerType === 'mouse') setHover(day); }}
+											onPointerLeave={() => setHover(null)}
 											onClick={() => selectDay(day)}
 										>
 											{day.getDate()}
@@ -390,22 +346,52 @@ export function DateTimePicker({ value, onChange, placeholder }: DateTimePickerP
 									);
 								})}
 							</div>
+							<div className={controls.shortcuts}>
+								<small>{current ? formatDate(current, 'yyyy-MM-dd') : '—'}</small>
+								<button onClick={() => show({ ...replaceDate(draft, null, false), phase: 'first' })}>{i18n.t('modals.dateTimePicker.clearDate')}</button>
+							</div>
 						</div>
-
-						{/* 右侧：时/分滚动列 */}
-						<div className={DateTimePickerClasses.elements.timePanel}>
-							{renderTimeColumn('h', hours, draft?.getHours() ?? null)}
-							{renderTimeColumn('m', minutes, draft?.getMinutes() ?? null)}
+						<div className={controls.dial}>
+							<input aria-label={i18n.t('modals.dateTimePicker.timePlaceholder')} inputMode="numeric"
+								placeholder={i18n.t('modals.dateTimePicker.allDay')} aria-invalid={invalid}
+								value={clock ?? (current && timed(draft) ? formatDate(current, 'HH:mm') : '')}
+								onFocus={e => e.currentTarget.select()}
+								onChange={e => {
+									const text = e.target.value;
+									setClock(text);
+									const mins = parseClock(text);
+									if (mins !== null) setDraft(atTime(mins));
+								}}
+								onKeyDown={e => { if (e.key === 'Enter' && !invalid) setClock(null); }}
+								onBlur={() => { if (!invalid) setClock(null); }} />
+							{current && timed(draft) ? <div key={field} className={controls.timePanel}>
+								<TimeWheel unit="h" value={current.getHours()} onPick={h => show(atTime(h * 60 + current.getMinutes()))} />
+								<TimeWheel unit="m" value={current.getMinutes()} onPick={m => show(atTime(current.getHours() * 60 + m))} />
+							</div> : <div className={controls.quickTimes}>
+								{[9,12,14,18,20].map(h => <button key={h} onClick={() => show(atTime(h * 60))}>{pad2(h)}:00</button>)}
+								<button onClick={() => show(atTime(540))}>{i18n.t('modals.dateTimePicker.custom')}</button>
+							</div>}
+							<button onClick={() => show(current && timed(draft) ? replaceDate(draft, startOfDay(current), false) : atTime(540))}>
+								{timed(draft) ? i18n.t('modals.dateTimePicker.clearTime') : i18n.t('modals.dateTimePicker.addTime')}
+							</button>
 						</div>
 					</div>
-
-					<div className={DateTimePickerClasses.elements.footer}>
-						<button className={DateTimePickerClasses.elements.nowButton} onClick={setNow}>
-							{i18n.t('modals.dateTimePicker.now')}
-						</button>
-						<button className={DateTimePickerClasses.elements.okButton} onClick={confirm}>
-							{i18n.t('modals.dateTimePicker.ok')}
-						</button>
+					<div role="status">
+						{invalid ? i18n.t('modals.dateTimePicker.invalid') : reversed ? i18n.t('modals.editTask.errorStartDueOrder')
+							: endpoint(field) && (start && due && ordinal(start) <= ordinal(due)
+								? i18n.t('modals.dateTimePicker.range', { start: formatDate(start, 'MM/dd'), end: formatDate(due, 'MM/dd'), count: ordinal(due) - ordinal(start) + 1 })
+								: i18n.t('modals.dateTimePicker.hint'))}
+					</div>
+					<div className={controls.shortcuts}>
+						<button onClick={() => show(replaceDate(draft, new Date(), true))}>{i18n.t('modals.dateTimePicker.now')}</button>
+						{endpoint(field) && dates.startDate && timed(draft, 'startDate') && <>
+							<button aria-pressed={draft.locked} onClick={() => setDraft({ ...draft, locked: !draft.locked })}>{i18n.t('modals.dateTimePicker.lock')}</button>
+							{[30,60,90].map(n => <button key={n} onClick={() => {
+								const end = new Date(+dates.startDate! + n * 60000);
+								show(replaceDate({ ...draft, field: 'dueDate', phase: 'adjust' }, end, true));
+								goTo(end);
+							}}>+{n}m</button>)}
+						</>}
 					</div>
 				</div>,
 				containerEl

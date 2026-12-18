@@ -102,6 +102,13 @@
 /* 面板：左日历 + 右时间列 */
 .gc-date-time-picker .gc-date-time-picker__popover {
 	position: fixed;
+	width: min(378px, calc(100vw - 16px));
+	height: min(462px, calc(100dvh - 16px));
+	box-sizing: border-box;
+	overflow: auto;
+	overscroll-behavior: contain;
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
 	padding: 8px;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--gc-radius-md, 10px);
@@ -231,10 +238,13 @@
 .gc-date-time-picker .gc-date-time-picker__time-column {
 	position: relative;
 	flex: 1;
-	height: 100%;
-	max-height: 232px;
+	height: 175px;
+	box-sizing: border-box;
+	padding-block: 75px;
+	overscroll-behavior: contain;
+	scroll-snap-type: y mandatory;
 	overflow-y: auto;
-	scrollbar-width: thin;
+	scrollbar-width: none;
 	border-radius: 5px;
 	background: var(--background-secondary);
 }
@@ -250,6 +260,8 @@
 
 .gc-date-time-picker .gc-date-time-picker__time-cell {
 	display: block;
+	height: 25px;
+	scroll-snap-align: center;
 	width: 100%;
 	padding: 2px 0;
 	border: none;
@@ -278,9 +290,9 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 6px;
-	margin-top: 8px;
-	padding-top: 8px;
-	border-top: 1px solid var(--background-modifier-border);
+	margin-bottom: 6px;
+	padding-bottom: 6px;
+	border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .gc-date-time-picker .gc-date-time-picker__now-button {
@@ -312,21 +324,98 @@
 	opacity: 0.88;
 }
 
-/* 手机端：面板上下堆叠（日历上、时分下），宽度贴合视口 */
-@media (max-width: 520px) {
+.gc-date-time-picker .gc-date-time-picker__tabs,
+.gc-date-time-picker .gc-date-time-picker__shortcuts {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+	margin-block: 6px;
+}
+
+.gc-date-time-picker .gc-date-time-picker__tabs button,
+.gc-date-time-picker .gc-date-time-picker__shortcuts button,
+.gc-date-time-picker .gc-date-time-picker__dial > button,
+.gc-date-time-picker .gc-date-time-picker__quick-times button {
+	flex: 1;
+	height: auto;
+	min-height: 26px;
+	padding: 3px;
+	font-size: inherit;
+}
+
+.gc-date-time-picker .gc-date-time-picker__calendar .gc-date-time-picker__shortcuts button {
+	flex: none;
+}
+
+.gc-date-time-picker .gc-date-time-picker__tabs button {
+	display: grid;
+	gap: 2px;
+	justify-items: center;
+}
+
+.gc-date-time-picker .gc-date-time-picker__popover button[aria-pressed="true"],
+.gc-date-time-picker .gc-date-time-picker__day-cell[data-between] {
+	color: var(--text-accent);
+	background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+}
+
+.gc-date-time-picker .gc-date-time-picker__day-cell:hover {
+	outline: 1px solid var(--interactive-accent);
+}
+
+.gc-date-time-picker .gc-date-time-picker__dial {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	gap: 5px;
+}
+
+.gc-date-time-picker .gc-date-time-picker__dial input {
+	width: 100%;
+	height: 30px;
+	text-align: center;
+}
+
+.gc-date-time-picker .gc-date-time-picker__quick-times {
+	display: grid;
+	height: 175px;
+	gap: 3px;
+}
+
+.gc-date-time-picker .gc-date-time-picker__dial > button {
+	flex: none;
+}
+
+.gc-date-time-picker .gc-date-time-picker__time-panel {
+	width: 100%;
+	box-sizing: border-box;
+	padding-left: 4px;
+}
+
+.gc-date-time-picker .gc-date-time-picker__popover [role="status"] {
+	min-height: 1.5em;
+	color: var(--text-muted);
+}
+
+@media (max-width: 390px), (pointer: coarse) {
 	.gc-date-time-picker .gc-date-time-picker__body {
 		flex-direction: column;
-		gap: 8px;
+		gap: 4px;
 	}
 
 	.gc-date-time-picker .gc-date-time-picker__calendar {
 		width: 100%;
 	}
-}
 
-/* 移动端原生 datetime-local 输入（DateTimePicker USE_NATIVE_PICKER 分支）：
-   16px 字号规避 iOS WebView 聚焦自动放大；加高触控目标 */
-.gc-date-time-picker .gc-date-time-picker__input--native {
-	font-size: 16px;
-	min-height: 32px;
+	.gc-date-time-picker .gc-date-time-picker__quick-times {
+		grid-template-columns: repeat(3, 1fr);
+		height: auto;
+	}
+
+	.gc-date-time-picker .gc-date-time-picker__day-cell,
+	.gc-date-time-picker .gc-date-time-picker__quick-times button {
+		min-height: 36px;
+	}
 }

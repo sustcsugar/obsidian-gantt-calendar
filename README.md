@@ -121,6 +121,8 @@ Re-run the same channel you installed with. For a manual install, overwrite the 
 
 ## Quick Start
 
+In the task form, select a start or due date, then pick a second day to create a range in either order. Further clicks move the nearest endpoint. Select a tab to edit a specific endpoint. Scheduled stays independent. The time wheels use five-minute steps and you can type an exact time such as 14:37. Confirm to apply the dates to the form, or press Esc to discard the picker draft.
+
 ### 1. Open the view
 
 Three equivalent entry points:

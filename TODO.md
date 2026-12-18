@@ -6,6 +6,7 @@
 
 - [TSK-061 核实日周月单次排序与等价性](docs/tasks/TSK-061-sort.md) · P0 · partial · needs-regression
 - [TSK-125 完善任务并发保护、文档归档与验证证据](docs/tasks/TSK-125-engineering-governance.md) · P0 · partial · unverified
+- [TSK-138 创建和编辑任务共用紧凑日期时间与连续选区](docs/tasks/TSK-138-task-date-range.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
 - [TSK-015 跨文件三级关系与性能验收](docs/tasks/TSK-015-hierarchy-qa.md) · unknown · in-progress · needs-regression

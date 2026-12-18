@@ -135,3 +135,4 @@ TSK-134-recurrence-window.md
 TSK-135-undo-new-fields.md
 TSK-136-test-contracts.md
 TSK-137-timeline-pointer.md
+TSK-138-task-date-range.md

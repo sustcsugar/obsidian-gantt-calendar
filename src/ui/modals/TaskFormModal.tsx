@@ -202,6 +202,8 @@ export function TaskFormModal({
 	// 编辑模式：变更跟踪
 	const [priorityChanged, setPriorityChanged] = useState(false);
 	const [repeatChanged, setRepeatChanged] = useState(false);
+	const [implicitDue, setImplicitDue] = useState(mode === 'create' && !targetRange && targetHour === undefined);
+	const [durationLocked, setDurationLocked] = useState(!!targetRange);
 	const [datesChanged, setDatesChanged] = useState(false);
 	const [contentChanged, setContentChanged] = useState(false);
 	const [tagsChanged, setTagsChanged] = useState(false);
@@ -441,18 +443,24 @@ export function TaskFormModal({
 							</label>
 							<div className={EditTaskModalClasses.elements.datesGrid}>
 								{dateFields.map(field => (
-									<DateField
-										key={field.key}
-										label={field.label}
-										current={dates[field.key] ?? null}
-										onChange={(d) => {
-											setDates((prev) => ({ ...prev, [field.key]: d }));
-											if (isEdit) setDatesChanged(true);
-										}}
-										onPrecisionChange={(precision) => {
-											setDatePrecision((prev) => ({ ...prev, [field.key]: precision }));
-										}}
-									/>
+									<div key={field.key} className={EditTaskModalClasses.elements.dateItem}>
+										<label className={EditTaskModalClasses.elements.dateLabel}>{field.label}</label>
+										<div className={EditTaskModalClasses.elements.dateInputContainer}>
+											<DateTimePicker
+												value={dates[field.key]}
+												placeholder={i18n.t('modals.editTask.datePlaceholder')}
+												selection={{ field: field.key, dates, precision: datePrecision, implicit: implicitDue,
+													phase: 'first', locked: durationLocked }}
+												onChange={next => {
+													setDates(next.dates);
+													setDatePrecision(next.precision);
+													setImplicitDue(next.implicit);
+													setDurationLocked(next.locked);
+													if (isEdit) setDatesChanged(true);
+												}}
+											/>
+										</div>
+									</div>
 								))}
 							</div>
 						</div>
@@ -520,37 +528,6 @@ export function TaskFormModal({
 				</div>
 			</div>
 		</Modal>
-	);
-}
-
-// ==================== 日期字段（Linear 风格日期时间选择器） ====================
-
-interface DateFieldProps {
-	label: string;
-	current: Date | null;
-	onChange: (d: Date | null) => void;
-	onPrecisionChange: (precision: 'day' | 'time') => void;
-}
-
-function DateField({ label, current, onChange, onPrecisionChange }: DateFieldProps): JSX.Element {
-	return (
-		<div className={EditTaskModalClasses.elements.dateItem}>
-			<label className={EditTaskModalClasses.elements.dateLabel}>{label}</label>
-			<div className={EditTaskModalClasses.elements.dateInputContainer}>
-				<DateTimePicker
-					value={current}
-					placeholder={i18n.t('modals.editTask.datePlaceholder')}
-					onChange={(d) => {
-						onChange(d);
-						if (!d) {
-							onPrecisionChange('day');
-						} else {
-							onPrecisionChange(d.getHours() !== 0 || d.getMinutes() !== 0 ? 'time' : 'day');
-						}
-					}}
-				/>
-			</div>
-		</div>
 	);
 }
 
