@@ -1,0 +1,39 @@
+import { readFileSync, readdirSync } from 'fs';
+import { join } from 'path';
+import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
+
+test('示例库的双格式、跨文件三级关系和今日时间块可解析', () => {
+	const root = join(process.cwd(), 'example-vault');
+	const files = readdirSync(root, { recursive: true }).map(String).filter(f => f.endsWith('.md'));
+	const names = files.map(f => f.split(/[\\/]/).pop()!.slice(0, -3));
+	const tasks = files.flatMap(file => {
+		const note = readFileSync(join(root, file), 'utf8');
+		for (const [, target] of note.matchAll(/\[\[([^\]|#]+)/g)) expect(names).toContain(target);
+		return note.split(/\r?\n/).filter(l => l.startsWith('- [') && l.includes('] 🎯 ')).map(line => {
+			const task = parseSingleTaskLine(line)!;
+			expect(task.warning).toBeUndefined();
+			return { file, task, parent: line.match(/parent:: (\w+)/)?.[1] };
+		});
+	});
+	expect(tasks.length).toBeGreaterThanOrEqual(35);
+	expect(new Set(tasks.map(t => t.task.format))).toEqual(new Set(['tasks', 'dataview', undefined]));
+	expect(tasks.some(t => !t.task.startDate && !t.task.dueDate && !t.task.scheduledDate)).toBe(true);
+	const ids = tasks.filter(t => t.task.tid);
+	const byId = new Map(ids.map(t => [t.task.tid, t]));
+	expect(byId.size).toBe(ids.length);
+	let depth = 0;
+	for (const row of tasks) {
+		const chain = new Set([row.file]);
+		let next = row.parent;
+		while (next) {
+			const parent = byId.get(next)!;
+			expect(parent).toBeDefined();
+			expect(chain.has(parent.file)).toBe(false);
+			chain.add(parent.file);
+			next = parent.parent;
+		}
+		depth = Math.max(depth, chain.size);
+	}
+	expect(depth).toBeGreaterThanOrEqual(3);
+	expect(tasks.filter(t => t.file.includes('2026-12-19') && t.task.datePrecision?.dueDate === 'time').length).toBeGreaterThanOrEqual(3);
+});

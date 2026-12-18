@@ -6,6 +6,8 @@
 
 ## 按症状定位
 
+长期演示维护 [GPGPU 源库](../../example-vault/00%20从这里开始.md)。以 2026-12-19 为演示日，日期、日记名和双链随生成日整体平移，正文中的 ISO 日期仅用于排期。新增笔记须同步 [生成清单](../../scripts/example-vault.mjs) 和 [解析测试](../../tests/exampleVault.test.ts)。只纳入合成笔记和两份原生 JSON。运行 `npm run example` 后只在输出的 artifacts 子目录操作，不回拷工作区、插件数据或密钥。缺陷复现仍用原隔离验收库。
+
 | 症状或变更 | 起点与边界 |
 |---|---|
 | 移动端日程和任务 | [平台判断](../../src/ui/utils/platform.ts)、[移动入口](../../src/ui/mobile/MobileWorkspace.tsx)、[手势](../../src/ui/mobile/MobileAgenda.tsx)、[日期与筛选](../../src/ui/mobile/model.ts) 和 [样式](../../src/styles/components/mobile.css)。桌面窄窗保留桌面入口，移动侧栏日期独立。 |

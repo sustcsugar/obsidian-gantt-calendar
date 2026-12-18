@@ -121,6 +121,8 @@ Re-run the same channel you installed with. For a manual install, overwrite the 
 
 ## Quick Start
 
+Run `npm ci` once, then `npm run example` to build a fresh [GPGPU demo vault](example-vault/00%20从这里开始.md). Open the printed directory as a vault, enable Gantt Calendar and open **00 从这里开始**. The Chinese examples move with today's date. No other community plugins or accounts are needed.
+
 ### Create and edit tasks
 
 Press Enter to create a task, or Ctrl / ⌘ + Enter to keep the dates, priority, tags and parent for another task. Paste several lines into an empty title to review them before creating tasks or merging the lines. The form saves one task at a time and keeps the remaining entries if interrupted.
