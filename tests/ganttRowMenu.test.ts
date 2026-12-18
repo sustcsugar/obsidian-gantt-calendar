@@ -62,7 +62,10 @@ it('G09 · 真实菜单与表单预选父任务，取消零写入，连点只创
 		openGanttRowMenu(plugin, { sourceTask: parent, name: '发布', id: 'P', progress: 0, start: '', end: '' },
 			createEl('button'), ['发布'], task => created.push(task));
 		await act(async () => button('taskHierarchy.addChild').click());
-		expect(document.querySelector('[aria-selected=true]')?.textContent).toContain('发布');
+		// Quick capture shows the preselected parent in the trigger before the selector opens.
+		const selected = document.querySelector<HTMLButtonElement>('button[data-action="parent"]');
+		expect(selected?.textContent).toContain('发布');
+		expect(selected?.getAttribute('aria-label')).toContain(i18n.t('taskForm.parentTask'));
 	};
 	await open();
 	await act(async () => button('common.cancel').click());

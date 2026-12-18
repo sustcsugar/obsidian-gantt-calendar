@@ -681,6 +681,15 @@ export const EditTaskModalClasses = {
 	block: bem(BLOCKS.EDIT_TASK_MODAL),
 
 	elements: {
+		popup: bem(BLOCKS.EDIT_TASK_MODAL, 'popup'),
+		popupBar: bem(BLOCKS.EDIT_TASK_MODAL, 'popup-bar'),
+		source: bem(BLOCKS.EDIT_TASK_MODAL, 'source'),
+		headline: bem(BLOCKS.EDIT_TASK_MODAL, 'headline'),
+		attributes: bem(BLOCKS.EDIT_TASK_MODAL, 'attributes'),
+		attribute: bem(BLOCKS.EDIT_TASK_MODAL, 'attribute'),
+		schedule: bem(BLOCKS.EDIT_TASK_MODAL, 'schedule'),
+		secondary: bem(BLOCKS.EDIT_TASK_MODAL, 'secondary'),
+		limit: bem(BLOCKS.EDIT_TASK_MODAL, 'limit'),
 		container: bem(BLOCKS.EDIT_TASK_MODAL, 'container'),
 		title: bem(BLOCKS.EDIT_TASK_MODAL, 'title'),
 		section: bem(BLOCKS.EDIT_TASK_MODAL, 'section'),

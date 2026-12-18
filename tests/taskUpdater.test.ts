@@ -6,6 +6,7 @@
  */
 import { TFile } from 'obsidian';
 import { completeRecurringTask } from '../src/tasks/recurringTaskCompleter';
+import { clearParent } from '../src/tasks/taskHierarchyUpdater';
 import { updateTaskCompletion, updateTaskProperties } from '../src/tasks/taskUpdater';
 import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 import type { GCTask } from '../src/types';
@@ -36,6 +37,28 @@ function makeTask(line: string, filePath = 'notes/p.md', lineNumber = 1): GCTask
 	if (!task) throw new Error(`fixture line is not a task: ${line}`);
 	return task;
 }
+
+it('TSK-139 · 清除父任务与完成周期合为一次写入，新一期不继承旧父任务', async () => {
+	const line = '- [ ] 复核 %%[tid:: T]%% %%[parent:: P]%% 🔁 every day for 2 times (1/2) 📅 2026-12-17';
+	const task = makeTask(line);
+	const files = { [task.filePath]: line };
+	const writes: string[] = [];
+	await clearParent(makeApp(files, writes), task, ['tasks'], { status: 'done', completed: true, completionDate: new Date(2026, 11, 17) });
+	expect(writes).toHaveLength(1);
+	expect(files[task.filePath]).not.toContain('parent::');
+	const lines = files[task.filePath].split('\n');
+	expect(lines).toHaveLength(2);
+	expect(lines[1]).toContain('(2/2)');
+	expect(lines[1]).not.toContain('tid::');
+});
+
+it('TSK-139 · 同字段外部改期时保留笔记且不插入下一期', async () => {
+	const task = makeTask('- [ ] 复核 🔁 every day 📅 2026-12-17');
+	const changed = '- [ ] 复核 🔁 every day 📅 2026-12-18';
+	const files = { [task.filePath]: changed };
+	await expect(completeRecurringTask(makeApp(files), task, ['tasks'], 'dueDate', { dueDate: new Date(2026, 11, 19) })).rejects.toThrow();
+	expect(files[task.filePath]).toBe(changed);
+});
 
 describe('updateTaskProperties - 写回安全', () => {
 	it('正常更新：勾选任务并写入完成日期', async () => {
@@ -178,6 +201,23 @@ it('G12 · 行号指向同名但不同 tid 时按 tid 定位；没有唯一身�
 	Object.assign(app, { plugins: { getPlugin: () => ({ taskCache: { getTasksByFilePath: () => snapshot } }) } });
 	await expect(updateTaskCompletion(app, selected, true, ['tasks'])).rejects.toThrow();
 	expect(files[path]).toBe(old + '\n- [ ] 复核 #新增');
+});
+
+it.each(['🔁 every day for 2 times (1/2) 📅 2026-12-17', '[repeat:: every day for 2 times (1/2)] [due:: 2026-12-17]'])('TSK-139 · %s 合并修改并在最后一期停止', async rule => {
+	const line = '- [ ] 复核 ' + rule;
+	const task = makeTask(line);
+	const files = { [task.filePath]: line };
+	const app = makeApp(files);
+	await completeRecurringTask(app, task, ['tasks', 'dataview'], 'dueDate', { content: '验收' });
+	const lines = files[task.filePath].split('\n');
+	expect(lines).toHaveLength(2);
+	expect(lines[1]).toContain('验收');
+	expect(lines[1]).toContain('every day for 2 times (2/2)');
+	const last = makeTask(lines[1], task.filePath, 2);
+	const snapshot = [makeTask(lines[0]), last];
+	Object.assign(app, { plugins: { getPlugin: () => ({ taskCache: { getAllTasks: () => snapshot } }) } });
+	await completeRecurringTask(app, last, ['tasks', 'dataview'], 'dueDate');
+	expect(files[task.filePath].split('\n')).toHaveLength(2);
 });
 
 it.each(['🔁 every day 📅 2026-12-17', '[repeat:: every day] [due:: 2026-12-17]'])('G13 · %s 周期完成重试不产生重复下一期，保留父关联并分离身份', async rule => {

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { parseRepeatRule, getNextOccurrence, withinLimit } from '../../tasks/recurrenceCalculator';
+import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { i18n } from '../../i18n/i18n';
 import { EditTaskModalClasses } from '../../utils/bem';
 import { Icon } from '../components/Icon';
@@ -8,7 +10,8 @@ export interface RepeatSectionProps {
 	/** 当前 repeat 规则（null 表示无周期） */
 	value: string | null;
 	/** 规则变化回调 */
-	onChange: (rule: string | null) => void;
+	onChange: (rule: string | null, invalid: boolean) => void;
+	base?: Date | null;
 	/** i18n 前缀：创建表单或编辑表单（weekdays/placeholder 等 key 不同） */
 	prefix: 'createTask' | 'editTask';
 }
@@ -38,10 +41,7 @@ function initUiState(rule: string | null): RepeatUiState {
 			manualRule: rule,
 		};
 	}
-	const isStandardRule =
-		config.interval === 1 &&
-		(!config.days || config.days.length <= 1) &&
-		(!config.monthDay || config.monthDay === 1);
+	const isStandardRule = buildRepeatRule(config).toLowerCase() === rule.trim().toLowerCase();
 	if (isStandardRule) {
 		return {
 			freq: config.frequency,
@@ -103,17 +103,36 @@ function computeRule(ui: RepeatUiState, prefix: 'createTask' | 'editTask'): { ru
  *
  * 折叠式 UI：频率选择 + 间隔 + 星期/月日 + when done + 预览 + 规则说明 + 错误提示
  */
-export function RepeatSection({ value, onChange, prefix }: RepeatSectionProps): JSX.Element {
-	const [expanded, setExpanded] = useState(() => !!value);
-	const [ui, setUi] = useState<RepeatUiState>(() => initUiState(value));
+export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionProps): JSX.Element {
+	const [expanded, setExpanded] = useState(true);
+	const initial = useMemo(() => value ? parseRepeatRule(value)?.limit : undefined, [value]);
+	const [ui, setUi] = useState<RepeatUiState>(() => initUiState(initial?.base ?? value));
+	const [end, setEnd] = useState(initial?.total ? 'count' : initial?.until ? 'until' : 'never');
+	const [until, setUntil] = useState(initial?.until ?? '');
+	const [total, setTotal] = useState(String(initial?.total ?? 10));
+	const current = initial?.current ?? 1;
 
 	const onChangeRef = useRef(onChange);
 	onChangeRef.current = onChange;
 
-	const { rule, error } = useMemo(() => computeRule(ui, prefix), [ui, prefix]);
+	const { rule: pattern, error } = useMemo(() => computeRule(ui, prefix), [ui, prefix]);
+	const suffix = end === 'until' ? ' until ' + until : end === 'count' ? ` for ${total} times (${current}/${total})` : '';
+	const rule = pattern ? pattern + suffix : null;
+	const parsed = rule ? parseRepeatRule(rule) : null;
+	const invalid = !!error || (!!ui.freq && (!parsed || parsed.interval < 1 || !Number.isSafeInteger(parsed.interval)));
+	const preview: string[] = [];
+	if (parsed && !invalid && (parsed.whenDone || base)) {
+		let date = parsed.whenDone ? new Date() : base!;
+		for (let i = 1; i <= 3; i++) {
+			const next = getNextOccurrence(parsed, date);
+			if (!(next > date) || !withinLimit(parsed, next, i)) break;
+			preview.push(formatDate(next, 'yyyy-MM-dd'));
+			date = next;
+		}
+	}
 	useEffect(() => {
-		onChangeRef.current(rule);
-	}, [rule]);
+		onChangeRef.current(rule, invalid);
+	}, [rule, invalid]);
 
 	const freqLabels: Record<string, string> = {
 		daily: i18n.t(`modals.${prefix}.repeat.frequencies.daily`),
@@ -151,6 +170,7 @@ export function RepeatSection({ value, onChange, prefix }: RepeatSectionProps): 
 	};
 
 	const clearAll = () => {
+		setEnd('never');
 		setUi({ freq: '', interval: 1, days: [], monthDay: '', whenDone: false, manualRule: '' });
 	};
 
@@ -179,7 +199,7 @@ export function RepeatSection({ value, onChange, prefix }: RepeatSectionProps): 
 					style={{ display: ui.freq ? undefined : 'none' }}
 					onClick={clearAll}
 				>
-					{'× 清除'}
+					{i18n.t('common.clear')}
 				</button>
 			</div>
 
@@ -318,7 +338,7 @@ export function RepeatSection({ value, onChange, prefix }: RepeatSectionProps): 
 							minHeight: '36px',
 						}}
 					>
-						<span className={EditTaskModalClasses.elements.repeatPreviewText}>{rule ?? 'No repeat'}</span>
+						<span className={EditTaskModalClasses.elements.repeatPreviewText}>{rule ?? i18n.t('common.recurrence.none')}</span>
 					</div>
 
 					{/* 规则说明 */}
@@ -343,7 +363,16 @@ export function RepeatSection({ value, onChange, prefix }: RepeatSectionProps): 
 						</div>
 					</div>
 
-					{/* 错误提示 */}
+					{ui.freq && <div className={EditTaskModalClasses.elements.limit}>
+						<select aria-label={i18n.t('taskForm.end')} value={end} onChange={e => setEnd(e.target.value)}>
+							<option value="never">{i18n.t('taskForm.never')}</option>
+							<option value="until">{i18n.t('taskForm.until')}</option>
+							<option value="count">{i18n.t('taskForm.count')}</option>
+						</select>
+						{end === 'until' && <input type="date" value={until} onChange={e => setUntil(e.target.value)} />}
+						{end === 'count' && <label>{current} / <input type="number" min={current} value={total} onChange={e => setTotal(e.target.value)} /></label>}
+						<small role="status">{invalid ? i18n.t('taskForm.invalidRule') : preview.join(' · ') || i18n.t('taskForm.noNext')}</small>
+					</div>}
 					{error ? (
 						<div className={`${EditTaskModalClasses.elements.repeatErrorMsg} gc-u-text-sm`} style={{ color: 'var(--text-error)', marginTop: '4px' }}>
 							{error}

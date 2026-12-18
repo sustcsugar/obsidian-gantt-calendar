@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useImperativeHandle, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { endpoint, ordinal, parseClock, pickDate, replaceDate, timed, type Selection } from './taskDateRange';
 import { TimeWheel } from './TimeWheel';
@@ -10,7 +11,8 @@ import { Icon } from './Icon';
 export interface DateTimePickerProps {
 	/** 当前值（null = 未设置） */
 	value: Date | null;
-	/** 值变化回调（清除时传 null） */
+	openRef?: Ref<() => void>;
+	inputId?: string;
 	selection: Selection;
 	onChange: (draft: Selection) => void;
 	/** 未设置时的占位文本 */
@@ -68,7 +70,7 @@ function relativeLabel(d: Date, now: Date): string | null {
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-export function DateTimePicker({ selection, value, onChange, placeholder }: DateTimePickerProps): JSX.Element {
+export function DateTimePicker({ selection, value, onChange, placeholder, openRef, inputId }: DateTimePickerProps): JSX.Element {
 	const rootRef = useRef<HTMLDivElement | null>(null);
 	const popoverRef = useRef<HTMLDivElement | null>(null);
 	// portal 挂载容器：带 block 类，使 `.gc-date-time-picker .gc-date-time-picker__xxx`
@@ -176,6 +178,7 @@ export function DateTimePicker({ selection, value, onChange, placeholder }: Date
 		goTo(value ?? new Date());
 		setOpen(true);
 	};
+	useImperativeHandle(openRef, () => openPanel);
 	const confirm = () => {
 		if (invalid || reversed) return;
 		onChange(draft);
@@ -220,6 +223,7 @@ export function DateTimePicker({ selection, value, onChange, placeholder }: Date
 			<div className={DateTimePickerClasses.elements.trigger}>
 				<input
 						className={DateTimePickerClasses.elements.input}
+						id={inputId}
 						type="text"
 						value={inputText ?? dateLabel(selection, selection.field)}
 						placeholder={placeholder ?? ''}

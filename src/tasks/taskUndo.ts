@@ -144,6 +144,19 @@ export class TaskUndoService {
 			const inverse: TaskUpdates = {};
 			for (const key of Object.keys(updates) as (keyof TaskUpdates)[]) {
 				if (updates[key] === undefined) continue;
+				if (key === 'datePrecision') continue; // Restored per date, never replace unrelated precision.
+				if (key === 'tags') {
+					const expected = write ? write.after.tags : updates.tags;
+					if (JSON.stringify(latest.tags ?? []) !== JSON.stringify(expected ?? [])) throw new TaskConflictError('Tags changed again');
+					inverse.tags = oldTask.tags ?? [];
+					continue;
+				}
+				if (key === 'repeat') {
+					const expected = write ? write.after.repeat : updates.repeat;
+					if ((latest.repeat ?? null) !== (expected ?? null)) throw new TaskConflictError('Repeat rule changed again');
+					inverse.repeat = oldTask.repeat ?? null;
+					continue;
+				}
 				if (key === 'content') {
 					if (latest.description !== target.description ||
 						(!oldTask.tid && !oldTask.feishuGuid && latest.lineNumber !== oldTask.lineNumber)) {

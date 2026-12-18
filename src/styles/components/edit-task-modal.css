@@ -174,6 +174,196 @@
 		color: var(--text-muted);
 	}
 
+/* 任务表单：创建模式用紧凑按钮，展开后按属性行排列。 */
+.gc-edit-task-modal__source,
+.gc-edit-task-modal__headline,
+.gc-edit-task-modal__attributes,
+.gc-edit-task-modal__popup-bar,
+.gc-edit-task-modal__limit {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.gc-edit-task-modal__source {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	overflow-wrap: anywhere;
+	margin-bottom: 10px;
+}
+
+.gc-edit-task-modal__headline {
+	margin-bottom: 12px;
+	overflow-wrap: anywhere;
+}
+
+.gc-edit-task-modal__headline select {
+	max-width: 8em;
+	border-radius: var(--radius-s);
+	font-size: var(--font-ui-small);
+}
+
+.gc-edit-task-modal__headline .gc-edit-task-modal__desc-textarea {
+	min-height: 38px;
+	max-height: 7em;
+	min-width: 0;
+	field-sizing: content;
+	background: transparent;
+	box-shadow: none;
+	border-color: transparent;
+	font-size: var(--font-ui-medium);
+	font-weight: 600;
+	line-height: 1.4;
+	resize: none;
+}
+
+.gc-edit-task-modal__headline .gc-edit-task-modal__desc-textarea:focus {
+	border-color: var(--background-modifier-border-focus);
+}
+
+.gc-edit-task-modal .gc-edit-task-modal__date-item {
+	flex-direction: row;
+	align-items: center;
+	gap: 10px;
+	min-height: 38px;
+}
+
+.gc-edit-task-modal__date-label {
+	flex: 0 0 7em;
+}
+
+.gc-edit-task-modal__date-input-container,
+.gc-edit-task-modal__date-input-container > * {
+	flex: 1;
+	min-width: 0;
+}
+
+.gc-edit-task-modal__schedule {
+	margin-bottom: 8px;
+}
+
+.gc-edit-task-modal__attributes,
+.gc-edit-task-modal__limit,
+.gc-edit-task-modal__buttons {
+	flex-wrap: wrap;
+}
+
+.gc-edit-task-modal__attributes {
+	margin-bottom: 10px;
+	gap: 6px;
+}
+
+.gc-edit-task-modal button.gc-edit-task-modal__attribute,
+.gc-edit-task-modal button.gc-edit-task-modal__secondary {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 8px;
+	color: var(--text-muted);
+	background: transparent;
+	box-shadow: none;
+	border: 0;
+	font-size: var(--font-ui-small);
+	height: auto;
+	min-height: 34px;
+	padding: 5px 8px;
+	max-width: 100%;
+}
+
+.gc-edit-task-modal__attribute strong {
+	font-weight: 500;
+	color: var(--text-normal);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+.gc-edit-task-modal[data-expanded="false"] .gc-edit-task-modal__attributes button {
+	background: var(--background-secondary);
+	border-radius: var(--radius-m);
+}
+
+.gc-edit-task-modal[data-expanded="true"] .gc-edit-task-modal__attributes,
+.gc-edit-task-modal__popup .gc-edit-task-modal__scroll-container {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 2px;
+}
+
+.gc-edit-task-modal[data-expanded="true"] .gc-edit-task-modal__attribute strong,
+.gc-edit-task-modal__buttons .gc-edit-task-modal__secondary,
+.gc-edit-task-modal__popup-bar strong {
+	margin-right: auto;
+}
+
+.gc-edit-task-modal[data-expanded="true"] .gc-edit-task-modal__attribute strong {
+	margin-left: auto;
+	margin-right: 0;
+}
+
+.gc-edit-task-modal button.gc-edit-task-modal__attribute:hover,
+.gc-edit-task-modal button.gc-edit-task-modal__attribute[aria-pressed="true"],
+.gc-edit-task-modal button.gc-edit-task-modal__secondary:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-accent);
+}
+
+.gc-edit-task-modal [role="alert"] {
+	margin-block: 10px;
+	color: var(--text-error);
+}
+
+.gc-edit-task-modal__popup {
+	position: fixed;
+	inset: var(--gc-menu-y, 18vh) auto auto var(--gc-menu-x, max(8px, 50vw - 190px));
+	margin: 0;
+	width: min(380px, 100vw - 16px);
+	max-height: calc(100dvh - 16px);
+	padding: 14px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-l);
+	background: var(--background-primary);
+	color: var(--text-normal);
+	box-shadow: var(--shadow-l);
+	box-sizing: border-box;
+	font-size: var(--font-ui-small);
+}
+
+.gc-edit-task-modal__popup::backdrop {
+	background: transparent;
+}
+
+.gc-edit-task-modal__popup-bar {
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	margin-bottom: 10px;
+}
+
+.gc-edit-task-modal__limit input {
+	max-width: 11em;
+}
+
+.gc-edit-task-modal__limit small {
+	width: 100%;
+	color: var(--text-muted);
+}
+
+@media (max-width: 540px), (pointer: coarse) {
+	.gc-edit-task-modal__popup {
+		inset: auto 0 0;
+		width: 100%;
+		max-width: 100%;
+		max-height: 92dvh;
+		border-radius: 16px 16px 0 0;
+		padding-bottom: max(14px, env(safe-area-inset-bottom));
+	}
+	.gc-edit-task-modal__popup::backdrop { background: var(--background-modifier-cover); }
+	.gc-edit-task-modal button.gc-edit-task-modal__attribute,
+	.gc-edit-task-modal .gc-edit-task-modal__buttons button,
+	.gc-edit-task-modal__popup-bar button { min-height: 44px; }
+	.gc-edit-task-modal__date-label { flex-basis: 5.5em; }
+}
 	/* 搜索/创建合一输入框 */
 	.gc-tag-selector__search-input {
 		width: 100%;

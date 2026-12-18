@@ -88,6 +88,41 @@ export function getGlobalTaskFilter(app: App): string {
 
 export class TaskConflictError extends Error {}
 
+type FormField = 'description' | 'tags' | 'priority' | 'repeat' | 'status' |
+	'createdDate' | 'startDate' | 'dueDate' | 'scheduledDate' | 'completionDate' | 'cancelledDate';
+
+export class TaskEditConflict extends TaskConflictError {
+	constructor(readonly field: FormField, readonly latest: GCTask, readonly requested: unknown) {
+		super('Edited field changed in the note');
+	}
+}
+
+/** Check only fields owned by the form, against the file read inside the write lock. */
+export function checkFormEdits(original: GCTask, latest: GCTask, patch: TaskUpdates): void {
+	const check = (field: FormField, before: unknown, current: unknown, requested: unknown) => {
+		if (requested === undefined) return;
+		const encode = (value: unknown) => JSON.stringify(value ?? null);
+		if (encode(before) !== encode(current) && encode(current) !== encode(requested)) {
+			throw new TaskEditConflict(field, latest, requested);
+		}
+	};
+	check('description', original.description, latest.description, patch.content);
+	check('tags', original.tags ?? [], latest.tags ?? [], patch.tags);
+	check('priority', original.priority ?? 'normal', latest.priority ?? 'normal', patch.priority);
+	check('repeat', original.repeat, latest.repeat, patch.repeat);
+	check('status', original.status, latest.status, patch.status);
+	if (patch.status === 'done' && patch.repeat === undefined && original.repeat !== latest.repeat) {
+		throw new TaskEditConflict('repeat', latest, original.repeat);
+	}
+	for (const field of ['createdDate', 'startDate', 'dueDate', 'scheduledDate', 'completionDate', 'cancelledDate'] as const) {
+		if (patch[field] === undefined) continue;
+		check(field, original[field], latest[field], patch[field]);
+		if (original[field] && latest[field]) {
+			check(field, original.datePrecision?.[field] ?? 'day', latest.datePrecision?.[field] ?? 'day', patch.datePrecision?.[field] ?? 'day');
+		}
+	}
+}
+
 export async function readLatestTask(app: App, task: GCTask): Promise<GCTask> {
 	const file = app.vault.getAbstractFileByPath(task.filePath);
 	if (!(file instanceof TFile)) throw new TaskConflictError(`File not found: ${task.filePath}`);
@@ -315,7 +350,7 @@ export async function updateTaskProperties(
 		if (change.nextOccurrence) lines.splice(index + 1, 0, serialize(change.nextOccurrence));
 		const updated = parseSingleTaskLine(lines[index], task.filePath, task.fileName, index + 1, ['tasks', 'dataview'], getGlobalTaskFilter(app), configuredStatuses(app));
 		if (!updated) throw new TaskConflictError('Invalid task after update');
-		if (!prepare) receipt = { task, before: latest, after: updated, original: line, written: lines[index] };
+		if (updates === change.updates && !change.nextOccurrence && !change.undo) receipt = { task, before: latest, after: updated, original: line, written: lines[index] };
 		return { ...updated, stableId: task.stableId };
 	});
 	if (receipt) propertyWrites.set(updates, receipt);

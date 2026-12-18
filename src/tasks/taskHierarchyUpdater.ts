@@ -12,7 +12,8 @@ import { App, Notice } from 'obsidian';
 import type { GCTask } from '../types';
 import { i18n } from '../i18n/i18n';
 import { Logger } from '../utils/logger';
-import { readLatestTask, TaskConflictError, updateTaskProperties, withFileLock } from './taskUpdater';
+import { checkFormEdits, readLatestTask, TaskConflictError, updateTaskProperties, withFileLock } from './taskUpdater';
+import { prepareRecurringCompletion } from './recurringTaskCompleter';
 import { isVirtualTask } from './virtualTaskGenerator';
 import type { TaskUpdates } from './taskSerializer';
 import {
@@ -269,7 +270,14 @@ export async function writeRelationship(
 	const task = await updateTaskProperties(app, child, { ...edits, metadataFields }, formats, latest => {
 		if (latest.parentTid !== previous || (tid && latest.tid === tid)) throw new TaskConflictError('Parent changed');
 		metadataFields = fields(latest);
-		return { updates: { ...edits, metadataFields } };
+		checkFormEdits(child, latest, edits);
+		const updates = { ...edits, metadataFields };
+		if (edits.status === 'done' && !latest.completed && (edits.repeat === undefined ? latest.repeat : edits.repeat)) {
+			const due = edits.dueDate === undefined ? latest.dueDate : edits.dueDate;
+			const plan = edits.scheduledDate === undefined ? latest.scheduledDate : edits.scheduledDate;
+			return prepareRecurringCompletion(latest, updates, due ? 'dueDate' : plan ? 'scheduledDate' : 'startDate');
+		}
+		return { updates };
 	});
 	return { changed, tid, metadataFields, task };
 }

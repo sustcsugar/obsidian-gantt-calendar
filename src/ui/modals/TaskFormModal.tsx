@@ -1,4 +1,12 @@
-import { useCallback,  useEffect, useMemo, useRef, useState, type JSX  } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
+import { AttributeDialog } from './AttributeDialog';
+import { Icon } from '../components/Icon';
+import { ALL_BUILTIN_STATUSES } from '../../tasks/taskStatus';
+import { RegularExpressions } from '../../utils/RegularExpressions';
+import { completeRecurringTask } from '../../tasks/recurringTaskCompleter';
+import { getNextOccurrence, parseRepeatRule, withinLimit } from '../../tasks/recurrenceCalculator';
+import { formatDate } from '../../dateUtils/dateUtilsIndex';
+import { checkFormEdits, TaskConflictError, TaskEditConflict } from '../../tasks/taskUpdater';
 import { Notice } from 'obsidian';
 import type { App } from 'obsidian';
 import type { GCTask, IPluginContext } from '../../types';
@@ -129,13 +137,15 @@ export function TaskFormModal({
 	targetHour,
 	targetMinute,
 	targetRange,
-	task,
+	task: originalTask,
 	enabledFormats,
 	allowEditContent,
 	onSuccess,
 	onClose,
 }: TaskFormModalProps): JSX.Element {
 	const [open, setOpen] = useState(true);
+	const [task, setTask] = useState(originalTask);
+	const [conflict, setConflict] = useState<TaskEditConflict | null>(null);
 	const saving = useRef(false);
 	const creationReceipt = useRef<CreationReceipt>({});
 	const [busy, setBusy] = useState(false);
@@ -198,6 +208,9 @@ export function TaskFormModal({
 	const [parentSelection, setParentSelection] = useState<GCTask | null | undefined>(initialParent);
 	const parentChanged = parentSelection !== undefined;
 	const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
+	const openDates = useRef<() => void>(null);
+	const [batch, setBatch] = useState<string[]>([]);
+	const [composing, setComposing] = useState(false);
 
 	// 编辑模式：变更跟踪
 	const [priorityChanged, setPriorityChanged] = useState(false);
@@ -218,18 +231,98 @@ export function TaskFormModal({
 		}
 	}, [mode]);
 
-	// 关闭只切状态，退出动画播完后由 onExited 从宿主移除。
-	// 直接调 onClose 会立即卸载整个弹窗，动画中断且可能丢弃动画中的状态。
-	// useCallback：Modal 的焦点管理 useEffect 依赖 onClose，
-	// 未 memo 化会导致每次键入触发 focus 面板（输入框焦点被抢走）
-	const handleClose = useCallback(() => { if (!saving.current) setOpen(false); }, []);
-
 	const isEdit = mode === 'edit';
+	const ui = EditTaskModalClasses.elements;
+	const [expanded, setExpanded] = useState(isEdit);
+	const [more, setMore] = useState(false);
+	const [panel, setPanel] = useState<'priority' | 'tags' | 'repeat' | 'parent' | null>(focusParent && hierarchyEnabled ? 'parent' : null);
+	const [pendingTags, setPendingTags] = useState(selectedTags);
+	const [pendingRule, setPendingRule] = useState(repeat);
+	const [invalidRule, setInvalidRule] = useState(false);
+	const [discard, setDiscard] = useState(false);
+	const [failure, setFailure] = useState('');
+	const statuses = context?.settings.taskStatuses ?? ALL_BUILTIN_STATUSES;
+	const initialStatus = task?.status ?? (task?.completed ? 'done' : 'todo');
+	const [status, setStatus] = useState(initialStatus);
+	const statusChanged = status !== initialStatus;
+	const completionPreview = useMemo(() => {
+		if (!isEdit || !statusChanged || status !== 'done' || !repeat) return '';
+		const rule = parseRepeatRule(repeat);
+		const base = rule?.whenDone ? new Date() : dates.dueDate ?? dates.scheduledDate ?? dates.startDate;
+		if (!rule || !base) return i18n.t('taskForm.noNext');
+		const next = getNextOccurrence(rule, base);
+		return next > base && withinLimit(rule, next)
+			? i18n.t('taskForm.next', { date: formatDate(next, 'yyyy-MM-dd') })
+			: i18n.t('taskForm.noNext');
+	}, [isEdit, statusChanged, status, repeat, dates]);
+	const resolveConflict = (useNote: boolean) => {
+		if (!task || !conflict) return;
+		const { field, latest } = conflict;
+		const next = { ...task, [field]: latest[field] };
+		// Only acknowledge the reviewed field. A second external change must still conflict.
+		switch (field) {
+			case 'priority':
+				if (useNote) setPriority((latest.priority as PriorityOption['value']) ?? 'normal');
+				break;
+			case 'repeat':
+				if (useNote) setRepeat(latest.repeat ?? null);
+				setRepeatChanged(!useNote);
+				break;
+			case 'tags':
+				if (useNote) setSelectedTags(latest.tags ?? []);
+				setTagsChanged(!useNote);
+				break;
+			case 'description':
+				if (useNote) setDescription(latest.description);
+				break;
+			case 'status':
+				if (useNote) {
+					setStatus(latest.status ?? 'todo');
+					setDates(prev => ({ ...prev, completionDate: latest.completionDate ?? null, cancelledDate: latest.cancelledDate ?? null }));
+				}
+				break;
+			default:
+				next.datePrecision = { ...task.datePrecision, [field]: latest.datePrecision?.[field] };
+				if (useNote) {
+					setDates(prev => ({ ...prev, [field]: latest[field] ?? null }));
+					setDatePrecision(prev => {
+						const result = { ...prev };
+						const precision = latest.datePrecision?.[field];
+						if (precision) result[field] = precision;
+						else delete result[field];
+						return result;
+					});
+				}
+		}
+		setTask(next);
+		setConflict(null);
+	};
+	const [baseline, setBaseline] = useState(() => JSON.stringify([description, priority, repeat, selectedTags, dates, datePrecision, status, parentSelection?.filePath, parentSelection?.lineNumber]));
+	const dirty = batch.length > 0 || baseline !== JSON.stringify([description, priority, repeat, selectedTags, dates, datePrecision, status, parentSelection?.filePath, parentSelection?.lineNumber]);
+	const closeState = useRef({ panel, discard, dirty });
+	closeState.current = { panel, discard, dirty };
+	const handleClose = useCallback(() => {
+		if (saving.current) return;
+		const { panel, discard, dirty } = closeState.current;
+		if (panel) setPanel(null);
+		else if (discard) setDiscard(false);
+		else if (dirty) setDiscard(true);
+		else setOpen(false);
+	}, []);
+	const changeStatus = (next: string) => {
+		setStatus(next);
+		const now = new Date();
+		setDates(prev => ({
+			...prev,
+			completionDate: next === 'done' ? prev.completionDate ?? initialDates.completionDate ?? now : null,
+			cancelledDate: next === 'canceled' ? prev.cancelledDate ?? initialDates.cancelledDate ?? now : null,
+		}));
+		setDatesChanged(true);
+	};
 	const title = isEdit ? i18n.t('modals.editTask.title') : i18n.t('modals.createTask.title');
 	const saveText = isEdit ? i18n.t('common.save') : i18n.t('common.add');
-
 	// ========== 保存逻辑 ==========
-	const submit = async () => {
+	const submit = async (again: boolean) => {
 		if (mode === 'create') {
 			if (!plugin) return;
 			const desc = description.trim().replace(/[\r\n]+/g, ' ');
@@ -248,7 +341,7 @@ export function TaskFormModal({
 			}
 			try {
 				const taskData: CreateTaskData = {
-					receipt: creationReceipt.current,
+					status,
 					parent: hierarchyEnabled ? parentSelection ?? undefined : undefined,
 					description: desc,
 					priority: priority === 'normal' ? undefined : priority,
@@ -262,18 +355,46 @@ export function TaskFormModal({
 					tags: selectedTags.length > 0 ? selectedTags : undefined,
 					datePrecision: Object.keys(datePrecision).length > 0 ? datePrecision : undefined,
 				};
-				const created = await createTaskInDailyNote(app, taskData, plugin.settings, plugin.dailyNoteIndex);
-				if (!created) return;
-				setOpen(false);
+				const titles = [desc, ...batch];
+				const saved: GCTask[] = [];
+				try {
+					for (const text of titles) {
+						const created = await createTaskInDailyNote(app, {
+							...taskData, description: text, receipt: creationReceipt.current,
+						}, plugin.settings, plugin.dailyNoteIndex);
+						if (!created) return;
+						saved.push(created);
+						creationReceipt.current = {};
+					}
+				} finally {
+					if (saved.length > 0 && saved.length < titles.length) {
+						setDescription(titles[saved.length]);
+						setBatch(titles.slice(saved.length + 1));
+						await refreshTaskView(app, saved[0].filePath, plugin.taskCache);
+						saved.forEach(item => onCreated?.(item));
+						onSuccess();
+					}
+				}
+				const created = saved[0];
+				setBatch([]);
+				if (again) {
+					setDescription('');
+					setStatus('todo');
+					setRepeat(null);
+					const retained = { ...dates, completionDate: null, cancelledDate: null };
+					setDates(retained);
+					setBaseline(JSON.stringify(['', priority, null, selectedTags, retained, datePrecision, 'todo', parentSelection?.filePath, parentSelection?.lineNumber]));
+					window.requestAnimationFrame(() => descriptionRef.current?.focus());
+				} else setOpen(false);
 				await refreshTaskView(app, created.filePath, plugin.taskCache);
-				if (created.parentTid) {
+				if (created.parentTid && saved.length === 1) {
 					taskUndo.registerRelationship({
 						app, task: created, current: created.parentTid, enabledFormats: plugin.settings.enabledTaskFormats,
 					}, i18n.t('modals.createTask.success'));
 				} else {
 					new Notice(i18n.t('modals.createTask.success'));
 				}
-				onCreated?.(created);
+				saved.forEach(item => onCreated?.(item));
 				onSuccess();
 			} catch (error) {
 				Logger.error('CreateTaskModal', 'Error creating task:', error);
@@ -291,7 +412,12 @@ export function TaskFormModal({
 		}
 		try {
 			const updates: TaskUpdates = {};
-			if (priorityChanged) updates.priority = priority;
+			if (statusChanged) {
+				updates.status = status;
+				updates.completed = status === 'done';
+				updates.cancelled = status === 'canceled';
+			}
+			if (priorityChanged && priority !== (task.priority ?? 'normal')) updates.priority = priority;
 			if (repeatChanged && repeat !== (task.repeat ?? null)) updates.repeat = repeat;
 			if (datesChanged) {
 				for (const field of ['createdDate', 'startDate', 'scheduledDate', 'dueDate', 'completionDate', 'cancelledDate'] as const) {
@@ -301,11 +427,12 @@ export function TaskFormModal({
 					updates.datePrecision = { ...updates.datePrecision, [field]: datePrecision[field] };
 				}
 			}
-			if (contentChanged) updates.content = description;
+			if (contentChanged && description !== task.description) updates.content = description.trim();
 			if (tagsChanged) updates.tags = selectedTags;
 
 			const formats = enabledFormats ?? context?.settings.enabledTaskFormats ?? [];
 			let relationship;
+			const recurring = statusChanged && status === 'done' && !!repeat;
 			if (parentChanged && hierarchyEnabled) {
 				const all = cache?.getAllTasks() ?? useCalendarStore.getState().tasks;
 				try {
@@ -315,8 +442,14 @@ export function TaskFormModal({
 				} finally {
 					if (parentSelection && !parentSelection.tid) await refreshTaskView(app, parentSelection.filePath, cache);
 				}
+			} else if (recurring) {
+				const anchor = dates.dueDate ? 'dueDate' : dates.scheduledDate ? 'scheduledDate' : 'startDate';
+				await completeRecurringTask(app, task, formats, anchor, updates);
 			} else if (Object.keys(updates).length) {
-				await updateTaskProperties(app, task, updates, formats);
+				await updateTaskProperties(app, task, updates, formats, latest => {
+					checkFormEdits(task, latest, updates);
+					return { updates };
+				});
 			}
 			setOpen(false);
 			if (!relationship?.changed && !Object.keys(updates).length) return;
@@ -326,11 +459,18 @@ export function TaskFormModal({
 					app, task: relationship.task ?? task, previous: task.parentTid, current: relationship.tid,
 					enabledFormats: formats, onRefresh: onSuccess,
 				}, i18n.t('taskForm.changed'));
+			} else if (!recurring && !parentChanged) {
+				taskUndo.registerProperty({ app, oldTask: task, updates, enabledFormats: formats, onRefresh: onSuccess }, i18n.t('modals.editTask.success'));
 			} else {
 				new Notice(i18n.t('modals.editTask.success'));
 			}
 			onSuccess();
 		} catch (err) {
+			if (err instanceof TaskEditConflict) {
+				setConflict(err);
+				return;
+			}
+			setFailure(err instanceof TaskConflictError ? i18n.t('taskHierarchy.conflict') : i18n.t('modals.editTask.error'));
 			if (parentChanged) notifyHierarchyError(err);
 			else {
 				Logger.error('editTask', 'Failed to update task', err);
@@ -339,12 +479,13 @@ export function TaskFormModal({
 		}
 	};
 
-	const saveTask = async () => {
-		if (saving.current) return;
+	const saveTask = async (again = false) => {
+		if (saving.current || conflict || discard || panel || (!description.trim() && (!isEdit || allowEditContent))) return;
 		saving.current = true;
 		setBusy(true);
 		try {
-			await submit();
+			setFailure('');
+			await submit(again);
 		} finally {
 			saving.current = false;
 			setBusy(false);
@@ -372,159 +513,201 @@ export function TaskFormModal({
 
 	const selectedParentKey = currentParent ? getTaskKey(currentParent) : null;
 
+	const eligibleChildren = task?.tid ? allTasksForTags.filter(t => t.parentTid === task.tid) : [];
+	const dateId = useId();
+	const dateControl = (field: DateFieldDef) => (
+		<div key={field.key} className={ui.dateItem}>
+			<label className={ui.dateLabel} htmlFor={dateId + field.key}>{field.label}</label>
+			<div className={ui.dateInputContainer}>
+				<DateTimePicker inputId={dateId + field.key} value={dates[field.key]} placeholder={i18n.t('modals.editTask.datePlaceholder')}
+					openRef={field.key === 'dueDate' ? openDates : undefined}
+					selection={{ field: field.key, dates, precision: datePrecision, implicit: implicitDue, phase: 'first', locked: durationLocked }}
+					onChange={next => {
+						setDates(next.dates);
+						setDatePrecision(next.precision);
+						setImplicitDue(next.implicit);
+						setDurationLocked(next.locked);
+						setDatesChanged(true);
+					}} />
+			</div>
+		</div>
+	);
+	const selectedPriority = priorityOptions.find(option => option.value === priority);
+	const token = !composing && (!isEdit || allowEditContent) ? RegularExpressions.taskTitleToken.exec(description) : null;
+	const tag = token?.[1] === '#' ? token[2] : '';
+	const suggestions = useMemo(() => {
+		if (!tag) return [];
+		const found = new Set([tag]);
+		for (const item of allTasksForTags) {
+			for (const name of item.tags ?? []) {
+				if (name.toLowerCase().includes(tag.toLowerCase())) found.add(name);
+				if (found.size === 5) return [...found];
+			}
+		}
+		return [...found];
+	}, [tag, allTasksForTags]);
+	const consumeToken = (name?: string) => {
+		if (!token) return;
+		setDescription(description.slice(0, token.index).trimEnd());
+		setContentChanged(true);
+		if (name) {
+			setSelectedTags([...new Set([...selectedTags, name])]);
+			setTagsChanged(true);
+			descriptionRef.current?.focus();
+		}
+	};
+	const tagsLabel = i18n.t('taskForm.tags');
+	const labels = {
+		priority: i18n.t('modals.editTask.priorityLabel'), tags: tagsLabel,
+		repeat: i18n.t('modals.editTask.recurrenceLabel'), parent: i18n.t('taskForm.parentTask'),
+	};
+	const anchor = useRef<DOMRect | null>(null);
+	const openAttribute = (next: NonNullable<typeof panel>, button: HTMLButtonElement) => {
+		anchor.current = button.getBoundingClientRect();
+		setPendingTags(selectedTags);
+		setPendingRule(repeat);
+		setInvalidRule(false);
+		setPanel(next);
+	};
+	const attribute = (name: keyof typeof labels, value: string, icon: string) => (
+		<button type="button" data-action={name} className={ui.attribute} onClick={e => openAttribute(name, e.currentTarget)}
+			title={labels[name]} aria-label={labels[name] + (value ? ' ' + value : '')}>
+			<Icon icon={icon} />
+			{expanded && <span>{labels[name]}</span>}
+			<strong>{value || (expanded ? '—' : labels[name])}</strong>
+			{expanded && <Icon icon="chevron-right" />}
+		</button>
+	);
+	const applyAttribute = () => {
+		if (panel === 'tags') {
+			setSelectedTags(pendingTags);
+			setTagsChanged(true);
+		} else if (panel === 'repeat') {
+			setRepeat(pendingRule);
+			setRepeatChanged(true);
+		}
+		setPanel(null);
+	};
 	return (
-		<Modal open={open} onClose={handleClose} onExited={onClose} title={title} width={560}>
-			<div className={EditTaskModalClasses.block}>
-				{/* 滚动容器 */}
-				<div className={EditTaskModalClasses.elements.scrollContainer}>
-					{/* 1. 任务描述板块（编辑模式仅在允许时显示） */}
-					{!isEdit || allowEditContent ? (
-						<div className={EditTaskModalClasses.elements.section}>
-							<div className={EditTaskModalClasses.elements.descContainer}>
-								<label className={EditTaskModalClasses.elements.sectionLabel}>
-									{isEdit ? i18n.t('modals.editTask.descriptionLabel') : i18n.t('modals.createTask.descriptionLabel')}
-								</label>
-								<div className={EditTaskModalClasses.elements.sectionHint}>
-									{isEdit ? i18n.t('modals.editTask.submitHint') : i18n.t('modals.createTask.submitHint')}
-								</div>
-								<textarea
-									ref={descriptionRef}
-									className={EditTaskModalClasses.elements.descTextarea}
-									placeholder={isEdit ? undefined : i18n.t('modals.createTask.descriptionPlaceholder')}
-									value={description}
-									onChange={(e) => {
-										const v = e.target.value.replace(/[\r\n]+/g, ' ');
-										setDescription(v);
-										if (isEdit) setContentChanged(true);
-									}}
-									onKeyDown={(e) => {
-										if (e.key === 'Enter') {
-											e.preventDefault();
-											void saveTask();
-										}
-									}}
-								/>
-							</div>
-						</div>
-					) : null}
-
-					{/* 2. 优先级板块 */}
-					<div className={EditTaskModalClasses.elements.section}>
-						<div className={EditTaskModalClasses.elements.priorityContainer}>
-							<label className={EditTaskModalClasses.elements.sectionLabel}>
-								{i18n.t('modals.editTask.priorityLabel')}
-							</label>
-							<div className={EditTaskModalClasses.elements.priorityGrid}>
-								{priorityOptions.map(option => (
-									<button
-										key={option.value}
-										className={[
-											EditTaskModalClasses.elements.priorityBtn,
-											...(option.value === priority ? [EditTaskModalClasses.elements.priorityBtnSelected] : []),
-										].join(' ')}
-										data-value={option.value}
-										onClick={() => {
-											setPriority(option.value);
-											if (isEdit) setPriorityChanged(true);
-										}}
-									>
-										{`${option.icon} ${option.label}`}
-									</button>
-								))}
-							</div>
-						</div>
-					</div>
-
-					{/* 3. 时间设置板块 */}
-					<div className={EditTaskModalClasses.elements.section}>
-						<div className={EditTaskModalClasses.elements.datesContainer}>
-							<label className={EditTaskModalClasses.elements.sectionLabel}>
-								{i18n.t('modals.editTask.datesLabel')}
-							</label>
-							<div className={EditTaskModalClasses.elements.datesGrid}>
-								{dateFields.map(field => (
-									<div key={field.key} className={EditTaskModalClasses.elements.dateItem}>
-										<label className={EditTaskModalClasses.elements.dateLabel}>{field.label}</label>
-										<div className={EditTaskModalClasses.elements.dateInputContainer}>
-											<DateTimePicker
-												value={dates[field.key]}
-												placeholder={i18n.t('modals.editTask.datePlaceholder')}
-												selection={{ field: field.key, dates, precision: datePrecision, implicit: implicitDue,
-													phase: 'first', locked: durationLocked }}
-												onChange={next => {
-													setDates(next.dates);
-													setDatePrecision(next.precision);
-													setImplicitDue(next.implicit);
-													setDurationLocked(next.locked);
-													if (isEdit) setDatesChanged(true);
-												}}
-											/>
-										</div>
-									</div>
-								))}
-							</div>
-						</div>
-					</div>
-
-					{/* 3.5. 周期设置板块 */}
-					<div className={EditTaskModalClasses.elements.section} style={{ marginBottom: '20px' }}>
-						<RepeatSection
-							value={repeat}
-							onChange={(rule) => {
-								setRepeat(rule);
-								if (isEdit) setRepeatChanged(true);
+		<Modal open={open} onClose={handleClose} onExited={onClose} title={title} width={expanded ? 540 : 480}>
+			<div className={EditTaskModalClasses.block} data-expanded={expanded} aria-busy={busy}>
+				<div className={ui.scrollContainer} inert={busy || discard || !!panel}>
+					{task && <small className={ui.source} title={task.filePath}><Icon icon="file-text" />{task.filePath} · {task.lineNumber}</small>}
+					<div className={ui.headline}>
+						<select aria-label={i18n.t('taskForm.state')} value={status} onChange={e => changeStatus(e.target.value)}
+							title={statuses.find(s => s.key === status)?.name}>
+							{!statuses.some(s => s.key === status) && <option value={status}>{status}</option>}
+							{statuses.map(s => <option key={s.key} value={s.key}>{s.symbol === ' ' ? '○' : s.symbol} {s.name}</option>)}
+						</select>
+						{!isEdit || allowEditContent ? <textarea ref={descriptionRef} rows={1}
+							onCompositionStart={() => setComposing(true)}
+							onCompositionEnd={() => setComposing(false)}
+							onPaste={e => {
+								if (isEdit || description || batch.length) return;
+								const lines = e.clipboardData.getData('text/plain').split(RegularExpressions.taskTitleBreaks).map(s => s.trim()).filter(Boolean);
+								if (lines.length < 2) return;
+								e.preventDefault();
+								setDescription(lines[0]);
+								setBatch(lines.slice(1));
 							}}
-							prefix={isEdit ? 'editTask' : 'createTask'}
-						/>
+							className={ui.descTextarea} value={description}
+							aria-label={i18n.t('modals.createTask.descriptionLabel')}
+							placeholder={i18n.t('modals.createTask.descriptionPlaceholder')}
+							onChange={e => {
+								setDescription(e.target.value.replace(RegularExpressions.taskTitleBreaks, ' '));
+								setContentChanged(true);
+							}}
+							onKeyDown={e => {
+								if (e.nativeEvent.isComposing) return;
+								if (e.key === 'Enter') {
+									e.preventDefault();
+									if (tag) { consumeToken(tag); return; }
+									if (batch.length) return;
+									void saveTask(!isEdit && (e.ctrlKey || e.metaKey));
+								}
+								if (e.altKey && e.key >= '1' && e.key <= '6') {
+									e.preventDefault();
+									setPriority(priorityOptions[Number(e.key) - 1].value);
+									setPriorityChanged(true);
+								}
+							}} /> : <strong>{description}</strong>}
 					</div>
-
-					{/* 3.6. 父任务板块 */}
-					{hierarchyEnabled && <div className={EditTaskModalClasses.elements.section} style={{ marginBottom: '20px' }}>
-						<div>
-							<label className={EditTaskModalClasses.elements.sectionLabel}>
-								{i18n.t('taskForm.parentTask')}
-							</label>
-							{currentParent ? (
-								<div className="gc-u-flex gc-u-items-center" style={{ gap: '8px', marginBottom: '6px' }}>
-									<span>{currentParent.description}</span>
-									<button
-										type="button"
-										onClick={() => setParentSelection(null)}
-									>
-										{i18n.t('taskForm.clearParent')}
-									</button>
-								</div>
-							) : null}
-							<ParentTaskSelector
-								focusOnOpen={focusParent}
-								candidates={parentCandidates}
-								selectedTaskKey={selectedParentKey}
-								onSelect={(parentTask) => setParentSelection(parentTask)}
-							/>
-						</div>
+					{token && <div className={ui.attributes}>
+						{suggestions.map(name => <button data-action="tag-token" key={name} onClick={() => consumeToken(name)}>#{name}</button>)}
+						{['@','/'].includes(token[1]) && <button onClick={() => { consumeToken(); openDates.current?.(); }}>{i18n.t('modals.dateTimePicker.title')}</button>}
+						{(['priority','repeat','parent','tags'] as const).filter(k => (token[1] === '/' && (k !== 'parent' || hierarchyEnabled))
+							|| (k === 'priority' && token[1] === '!') || (k === 'tags' && token[1] === '#' && !tag)).map(k =>
+							<button key={k} onClick={e => { consumeToken(); openAttribute(k, e.currentTarget); }}>{labels[k]}</button>)}
 					</div>}
-
-					{/* 4. 标签选择器 */}
-					<div className={EditTaskModalClasses.elements.section} style={{ marginBottom: '20px' }}>
-						<div className={EditTaskModalClasses.elements.tagsSection}>
-							<TagSelector
-								allTasks={allTasksForTags}
-								initialTags={selectedTags}
-								onChange={(tags) => {
-									setSelectedTags(tags);
-									if (isEdit) setTagsChanged(true);
-								}}
-							/>
-						</div>
+					{batch.length > 0 && <details open>
+						<summary>{i18n.t('taskForm.batch', { count: batch.length + 1 })}</summary>
+						{batch.map((line, index) => <div key={index}>{line} <button aria-label={i18n.t('common.clear')} onClick={() => setBatch(batch.filter((_, i) => index !== i))}>×</button></div>)}
+						<button onClick={() => { setDescription([description, ...batch].join(' ')); setBatch([]); }}>{i18n.t('taskForm.join')}</button>
+					</details>}
+					{completionPreview && <p role="status">{completionPreview}</p>}
+					<div className={ui.schedule}>
+						{dateFields.filter(f => f.key === 'dueDate' || (f.key === 'startDate' || f.key === 'scheduledDate') && (expanded || dates[f.key])).map(dateControl)}
 					</div>
+					<div className={ui.attributes}>
+						{attribute('priority', selectedPriority?.label ?? priority, 'flag')}
+						{attribute('tags', selectedTags.map(t => '#' + t).join(' '), 'tag')}
+						{attribute('repeat', repeat ?? '', 'repeat')}
+						{hierarchyEnabled && (expanded || currentParent) && attribute('parent', currentParent?.description ?? task?.parentTid ?? '', 'corner-left-up')}
+					</div>
+					{expanded && <>
+						{hierarchyEnabled && eligibleChildren.length > 0 && <details>
+							<summary>{i18n.t('taskForm.children')} · {eligibleChildren.filter(t => t.completed).length}/{eligibleChildren.length}</summary>
+							{eligibleChildren.map(t => <div key={getTaskKey(t)}>{t.completed ? '✓' : '○'} {t.description}</div>)}
+						</details>}
+						<button className={ui.secondary} aria-expanded={more} onClick={() => setMore(!more)}>
+							<Icon icon={more ? 'chevron-down' : 'chevron-right'} />{i18n.t('taskForm.lifecycle')}
+						</button>
+						{more && dateFields.filter(f => ['createdDate','completionDate','cancelledDate'].includes(f.key)).map(dateControl)}
+					</>}
 				</div>
-
-				{/* 操作按钮 */}
-				<div className={EditTaskModalClasses.elements.buttons}>
-					<button disabled={busy} onClick={handleClose}>{i18n.t('common.cancel')}</button>
-					<button disabled={busy} className="mod-cta" onClick={() => void saveTask()}>
-						{saveText}
-					</button>
+				{panel && <AttributeDialog title={labels[panel]} anchor={anchor.current} onClose={handleClose}
+					actions={<>
+						<button onClick={handleClose}>{i18n.t('common.cancel')}</button>
+						{(panel === 'repeat' || panel === 'tags') && <button className="mod-cta" disabled={invalidRule} onClick={applyAttribute}>{i18n.t('modals.dateTimePicker.ok')}</button>}
+					</>}>
+					{panel === 'priority' && priorityOptions.map((opt, i) => <button key={opt.value} className={ui.attribute}
+						aria-pressed={opt.value === priority} title={'Alt + ' + (i + 1)}
+						onClick={() => { setPriority(opt.value); setPriorityChanged(true); setPanel(null); }}>
+						{opt.icon} {opt.label} {opt.value === priority && '✓'}
+					</button>)}
+					{panel === 'tags' && <TagSelector allTasks={allTasksForTags} initialTags={selectedTags} onChange={setPendingTags} />}
+					{panel === 'repeat' && <RepeatSection value={repeat} prefix={isEdit ? 'editTask' : 'createTask'}
+						base={dates.dueDate ?? dates.scheduledDate ?? dates.startDate}
+						onChange={(rule, invalid) => { setPendingRule(rule); setInvalidRule(invalid); }} />}
+					{panel === 'parent' && <>
+						{currentParent && <button onClick={() => { setParentSelection(null); setPanel(null); }}>{i18n.t('taskForm.clearParent')}</button>}
+						<ParentTaskSelector focusOnOpen candidates={parentCandidates} selectedTaskKey={selectedParentKey}
+							onSelect={parent => { setParentSelection(parent); setPanel(null); }} />
+					</>}
+				</AttributeDialog>}
+				{conflict && <div role="alert">
+					<p>{i18n.t('taskForm.external')} · {dateFields.find(f => f.key === conflict.field)?.label ?? conflict.field}</p>
+					<p>{String(conflict.latest[conflict.field] ?? '—')}</p>
+					<button onClick={() => resolveConflict(true)}>{i18n.t('taskForm.useNote')}</button>
+					<button onClick={() => resolveConflict(false)}>{i18n.t('taskForm.useDraft')}</button>
+				</div>}
+				{failure && <div role="alert">{failure}</div>}
+				{discard && <div role="alert">{i18n.t('taskForm.unsaved')}</div>}
+				<div className={ui.buttons}>
+					{discard ? <>
+						<button data-action="discard" onClick={() => setOpen(false)}>{i18n.t('taskForm.discard')}</button>
+						<button data-action="resume" className="mod-cta" onClick={() => setDiscard(false)}>{i18n.t('taskForm.resume')}</button>
+					</> : <>
+						{!isEdit && <button data-action="expand" className={ui.secondary} disabled={busy} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+							<Icon icon={expanded ? 'chevrons-up' : 'chevrons-down'} />{expanded ? i18n.t('taskForm.collapse') : i18n.t('taskForm.expand')}
+						</button>}
+						<button data-action="cancel" disabled={busy} onClick={handleClose}>{i18n.t('common.cancel')}</button>
+						{!isEdit && <button data-action="continue" title="Ctrl / ⌘ + Enter" disabled={busy || !description.trim()} onClick={() => void saveTask(true)}>
+							{i18n.t('taskForm.continue')}
+						</button>}
+						<button data-action="save" disabled={busy || !!conflict || (isEdit && !dirty) || ((!isEdit || allowEditContent) && !description.trim())}
+							className="mod-cta" onClick={() => void saveTask()}>{busy ? '…' : batch.length ? i18n.t('taskForm.batch', { count: batch.length + 1 }) : saveText}</button>
+					</>}
 				</div>
 			</div>
 		</Modal>

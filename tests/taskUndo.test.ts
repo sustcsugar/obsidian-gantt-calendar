@@ -76,6 +76,21 @@ function makeTask(line: string, lineNumber = 1): GCTask {
 	return task;
 }
 
+it('TSK-139 · 撤销属性时不覆盖后续标签修改', async () => {
+	const line = '- [ ] 复核 #old';
+	const task = makeTask(line);
+	const files = { [task.filePath]: line };
+	const { app } = makeApp(files);
+	const { service } = makeService();
+	const updates = { tags: ['mine'] };
+	await updateTaskProperties(app, task, updates, ['tasks']);
+	service.registerProperty({ app, oldTask: task, updates, enabledFormats: ['tasks'], onRefresh: jest.fn() }, 'saved');
+	const external = '- [ ] 复核 #external';
+	files[task.filePath] = external;
+	expect(await service.undo()).toBe(false);
+	expect(files[task.filePath]).toBe(external);
+});
+
 async function flushAsync(): Promise<void> {
 	await new Promise(resolve => setImmediate(resolve));
 }

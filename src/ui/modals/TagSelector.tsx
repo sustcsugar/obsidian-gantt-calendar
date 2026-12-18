@@ -82,7 +82,7 @@ export function TagSelector({ allTasks, initialTags, onChange }: TagSelectorProp
 				value={query}
 				onChange={(e) => setQuery(e.target.value)}
 				onKeyDown={(e) => {
-					if (e.key === 'Enter') {
+					if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
 						e.preventDefault();
 						handleSearchEnter();
 					}

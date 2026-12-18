@@ -8,7 +8,10 @@
 /**
  * 解析后的周期规则结构
  */
+import { RegularExpressions } from '../utils/RegularExpressions';
+
 export interface ParsedRecurrenceRule {
+    limit?: { base: string; until?: string; total?: number; current?: number };
     frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
     interval: number;
     /** 0=Sun..6=Sat，用于 weekly 指定星期几 */
@@ -39,6 +42,27 @@ const DAY_NAME_TO_INDEX: Record<string, number> = {
  */
 export function parseRepeatRule(rule: string): ParsedRecurrenceRule | null {
     if (!rule || typeof rule !== 'string') return null;
+    const end = RegularExpressions.repeatEnd.exec(rule.trim());
+    if (!end) return parseBaseRule(rule);
+    const parsed = parseBaseRule(end[1]);
+    if (!parsed) return null;
+    if (end[2]) {
+        const date = new Date(end[2] + 'T00:00:00Z');
+        if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== end[2]) return null;
+        return { ...parsed, limit: { base: end[1], until: end[2] } };
+    }
+    const total = Number(end[3]), current = Number(end[4]);
+    if (!Number.isSafeInteger(total) || current < 1 || current > total || total !== Number(end[5])) return null;
+    return { ...parsed, limit: { base: end[1], total, current } };
+}
+
+export function withinLimit(rule: ParsedRecurrenceRule, date: Date, offset = 1): boolean {
+    const limit = rule.limit;
+    if (limit?.until) return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) <= Date.parse(limit.until);
+    return !limit?.total || (limit.current ?? 1) + offset <= limit.total;
+}
+
+function parseBaseRule(rule: string): ParsedRecurrenceRule | null {
 
     const lower = rule.toLowerCase().trim();
 
@@ -261,10 +285,11 @@ export function getOccurrencesInRange(
     const rangeEndNorm = normalizeDate(rangeEnd);
 
     let current = normalizeDate(baseDate);
+    let offset = 0;
     // 上限只约束窗口内返回的条目。无效规则或越过日期上界时立即停止。
     while (results.length < maxCount && current < rangeEndNorm) {
         const next = getNextOccurrence(rule, current);
-        if (!(next > current) || next > rangeEndNorm) break;
+        if (!(next > current) || next > rangeEndNorm || !withinLimit(rule, next, ++offset)) break;
         if (next >= rangeStartNorm) results.push(next);
         current = next;
     }

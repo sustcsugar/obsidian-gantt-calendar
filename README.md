@@ -121,6 +121,14 @@ Re-run the same channel you installed with. For a manual install, overwrite the 
 
 ## Quick Start
 
+### Create and edit tasks
+
+Press Enter to create a task, or Ctrl / ⌘ + Enter to keep the dates, priority, tags and parent for another task. Paste several lines into an empty title to review them before creating tasks or merging the lines. The form saves one task at a time and keeps the remaining entries if interrupted.
+
+In the title, type `#` followed by a tag, `!` for priority, `@` for dates or `/` for more actions. Alt + 1 through 6 select priorities from highest to lowest. Expand the form to see scheduling, parent and lifecycle fields. Closing a modified form prompts you to keep editing or discard changes.
+
+Recurrence settings preview the next three dates. End dates are inclusive and totals include the current task. For example, `every day for 5 times (2/5)` marks the second occurrence. This count syntax is a plugin extension and may be incompatible with other plugins. Completing a recurring task in the editor generates the next occurrence unless the series has ended. If a field also changed in the note, review the values and choose which to keep before saving again.
+
 In the task form, select a start or due date, then pick a second day to create a range in either order. Further clicks move the nearest endpoint. Select a tab to edit a specific endpoint. Scheduled stays independent. The time wheels use five-minute steps and you can type an exact time such as 14:37. Confirm to apply the dates to the form, or press Esc to discard the picker draft.
 
 ### 1. Open the view

@@ -8,10 +8,10 @@
 import { App } from 'obsidian';
 import { GCTask, getTaskDateField } from '../types';
 import type { DateFieldType } from '../settings/types';
-import { updateTaskProperties } from './taskUpdater';
+import { checkFormEdits, updateTaskProperties } from './taskUpdater';
 import { removeMetadataField } from './taskMetadata';
 import type { TaskUpdates } from './taskSerializer';
-import { parseRepeatRule, getNextOccurrence } from './recurrenceCalculator';
+import { parseRepeatRule, getNextOccurrence, withinLimit } from './recurrenceCalculator';
 
 /**
  * 完成周期任务
@@ -26,30 +26,47 @@ export async function completeRecurringTask(
     app: App,
     task: GCTask,
     enabledFormats: string[],
-    dateField: string
+    dateField: string,
+    changes: TaskUpdates = {}
 ): Promise<GCTask> {
-    const updates: TaskUpdates = { completed: true, status: 'done', completionDate: new Date() };
+    const updates: TaskUpdates = { completionDate: new Date(), ...changes, completed: true, status: 'done' };
     return updateTaskProperties(app, task, updates, enabledFormats, latest => {
-        if (latest.completed) return null;
-        const rule = latest.repeat && parseRepeatRule(latest.repeat);
-        if (!rule) return { updates };
-        const base = rule.whenDone ? new Date() : getTaskDateField(latest, dateField as DateFieldType);
-        if (!base || isNaN(base.getTime())) return { updates };
-
-        const next = getNextOccurrence(rule, base);
-        const nextOccurrence: TaskUpdates = {
-            completed: false,
-            status: 'todo',
-            completionDate: null,
-            createdDate: new Date(),
-            metadataFields: removeMetadataField(latest.metadataFields, 'tid'),
-            feishuGuid: null,
-            [dateField]: next,
-            datePrecision: latest.datePrecision,
-        };
-        advanceDateInUpdates(nextOccurrence, latest, dateField, next);
-        return { updates, nextOccurrence };
+        if (Object.keys(changes).length) checkFormEdits(task, latest, changes);
+        if (latest.completed) return Object.keys(changes).length ? { updates: changes } : null;
+        return prepareRecurringCompletion(latest, updates, dateField);
     });
+}
+
+export function prepareRecurringCompletion(latest: GCTask, updates: TaskUpdates, dateField: string) {
+    const source = { ...latest };
+    for (const field of ['startDate', 'scheduledDate', 'dueDate', 'createdDate'] as const) {
+        if (updates[field] !== undefined) source[field] = updates[field] ?? undefined;
+    }
+    const repeat = updates.repeat === undefined ? latest.repeat : updates.repeat;
+    const rule = repeat && parseRepeatRule(repeat);
+    if (!rule) return { updates };
+    const base = rule.whenDone ? new Date() : getTaskDateField(source, dateField as DateFieldType);
+    if (!base || isNaN(base.getTime())) return { updates };
+
+    const next = getNextOccurrence(rule, base);
+    if (!(next > base) || !withinLimit(rule, next)) return { updates };
+    const nextOccurrence: TaskUpdates = {
+        ...updates,
+        completed: false,
+        status: 'todo',
+        completionDate: null,
+        createdDate: new Date(),
+        metadataFields: removeMetadataField(updates.metadataFields ?? latest.metadataFields, 'tid'),
+        feishuGuid: null,
+        [dateField]: next,
+        datePrecision: { ...latest.datePrecision, ...updates.datePrecision },
+    };
+    if (rule.limit?.total) {
+        const { base: pattern, total, current } = rule.limit;
+        nextOccurrence.repeat = `${pattern} for ${total} times (${(current ?? 1) + 1}/${total})`;
+    }
+    advanceDateInUpdates(nextOccurrence, source, dateField, next);
+    return { updates, nextOccurrence };
 }
 
 /**

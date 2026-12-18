@@ -82,6 +82,7 @@ function searchFolderRecursive(
  * 新任务数据接口
  */
 export interface CreateTaskData {
+	status?: string;
 	receipt?: CreationReceipt;
 	parent?: GCTask;
 	description: string;
