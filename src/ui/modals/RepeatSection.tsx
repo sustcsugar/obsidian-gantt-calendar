@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { isMobileWorkspace } from '../utils/platform';
 import { parseRepeatRule, getNextOccurrence, withinLimit } from '../../tasks/recurrenceCalculator';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { i18n } from '../../i18n/i18n';
@@ -104,6 +105,7 @@ function computeRule(ui: RepeatUiState, prefix: 'createTask' | 'editTask'): { ru
  * 折叠式 UI：频率选择 + 间隔 + 星期/月日 + when done + 预览 + 规则说明 + 错误提示
  */
 export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionProps): JSX.Element {
+	const mobile = isMobileWorkspace();
 	const [expanded, setExpanded] = useState(true);
 	const initial = useMemo(() => value ? parseRepeatRule(value)?.limit : undefined, [value]);
 	const [ui, setUi] = useState<RepeatUiState>(() => initUiState(initial?.base ?? value));
@@ -205,9 +207,14 @@ export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionPr
 
 			{expanded ? (
 				<div className={EditTaskModalClasses.elements.repeatGrid}>
-					{/* 频率选择行 */}
+					{mobile && <div data-presets>
+						{freqOptions.slice(0,5).map(option=><button key={option.value} aria-pressed={ui.freq===option.value}
+							onClick={()=>selectFreq(option.value as RepeatUiState['freq'])}>{option.label}</button>)}
+						<button onClick={()=>setUi({...ui,freq:'weekly',interval:1,days:[1,2,3,4,5]})}>{dayNames[1]} – {dayNames[5]}</button>
+					</div>}
 					<div className={`${EditTaskModalClasses.elements.repeatRow} gc-u-flex-center gc-u-flex-wrap`} style={{ gap: '8px', marginBottom: '12px' }}>
 						<span>{i18n.t('common.recurrence.every')}</span>
+						{mobile&&<button disabled={ui.interval<=1} onClick={()=>setUi({...ui,interval:ui.interval-1})}>−</button>}
 						<input
 							type="number"
 							min="1"
@@ -216,6 +223,7 @@ export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionPr
 							value={String(ui.interval)}
 							onChange={(e) => setUi({ ...ui, interval: parseInt(e.target.value) || 1 })}
 						/>
+						{mobile&&<button onClick={()=>setUi({...ui,interval:ui.interval+1})}>+</button>}
 						<select
 							className={EditTaskModalClasses.elements.repeatFreqSelect}
 							style={{ padding: '4px 8px' }}
@@ -371,7 +379,8 @@ export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionPr
 						</select>
 						{end === 'until' && <input type="date" value={until} onChange={e => setUntil(e.target.value)} />}
 						{end === 'count' && <label>{current} / <input type="number" min={current} value={total} onChange={e => setTotal(e.target.value)} /></label>}
-						<small role="status">{invalid ? i18n.t('taskForm.invalidRule') : preview.join(' · ') || i18n.t('taskForm.noNext')}</small>
+						{mobile && !invalid ? <details><summary>{i18n.t('mobile.preview')}</summary>{preview.join(' · ') || i18n.t('taskForm.noNext')}</details>
+							: <small role="status">{invalid ? i18n.t('taskForm.invalidRule') : preview.join(' · ') || i18n.t('taskForm.noNext')}</small>}
 					</div>}
 					{error ? (
 						<div className={`${EditTaskModalClasses.elements.repeatErrorMsg} gc-u-text-sm`} style={{ color: 'var(--text-error)', marginTop: '4px' }}>

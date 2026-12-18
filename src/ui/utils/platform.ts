@@ -15,6 +15,9 @@ import { Platform } from 'obsidian';
 const PHONE_WIDTH_QUERY = '(max-width: 520px)';
 const TOUCH_QUERY = '(hover: none), (pointer: coarse)';
 
+/** V3 covers native phone and tablet only. Never infer it from a desktop pane. */
+export const isMobileWorkspace = (): boolean => !!(Platform.isMobile || Platform.isPhone);
+
 /** 当前是否为手机形态：仅认设备（Platform.isPhone），桌面窄窗口不算 */
 export function isPhoneNow(): boolean {
 	return Platform.isPhone;

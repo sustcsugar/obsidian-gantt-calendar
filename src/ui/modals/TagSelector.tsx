@@ -2,6 +2,7 @@ import { useMemo, useState, type JSX } from 'react';
 import type { GCTask } from '../../types';
 import { i18n } from '../../i18n/i18n';
 import { TagSelectorClasses } from '../../utils/bem';
+import { isMobileWorkspace } from '../utils/platform';
 import { ColorDot, CountBadge } from '../components/TagTreeFilter';
 
 export interface TagSelectorProps {
@@ -15,6 +16,7 @@ export interface TagSelectorProps {
 
 /** 推荐标签展示上限（流式布局下 3~5 行可容纳） */
 const MAX_RECOMMENDED = 24;
+let recentTags: string[] = [];
 
 /**
  * 标签选择器（React，Linear 风格）
@@ -26,6 +28,8 @@ const MAX_RECOMMENDED = 24;
 export function TagSelector({ allTasks, initialTags, onChange }: TagSelectorProps): JSX.Element {
 	const [selectedTags, setSelectedTags] = useState<Set<string>>(() => new Set(initialTags || []));
 	const [query, setQuery] = useState('');
+	const mobile=isMobileWorkspace();
+	const [all,setAll]=useState(false);
 
 	/** 按使用频率排序的推荐标签（fullPath → 次数） */
 	const recommended = useMemo(() => {
@@ -37,15 +41,15 @@ export function TagSelector({ allTasks, initialTags, onChange }: TagSelectorProp
 		}
 		return Array.from(frequency.entries())
 			.sort((a, b) => b[1] - a[1])
-			.slice(0, MAX_RECOMMENDED);
-	}, [allTasks]);
+			.slice(0, mobile ? undefined : MAX_RECOMMENDED);
+	}, [allTasks,mobile]);
 
 	/** 搜索过滤后的推荐标签 */
 	const visibleTags = useMemo(() => {
 		const q = query.trim().toLowerCase();
-		if (!q) return recommended;
+		if (!q) return mobile&&!all ? recommended.slice(0,MAX_RECOMMENDED) : recommended;
 		return recommended.filter(([tag]) => tag.toLowerCase().includes(q));
-	}, [recommended, query]);
+	}, [recommended, query,mobile,all]);
 
 	/** 已选但不在推荐列表中的标签（保证随时可见可取消） */
 	const extraSelected = useMemo(
@@ -59,6 +63,7 @@ export function TagSelector({ allTasks, initialTags, onChange }: TagSelectorProp
 			next.delete(tag);
 		} else {
 			next.add(tag);
+			if(mobile)recentTags=[...new Set([tag,...recentTags])].slice(0,6);
 		}
 		setSelectedTags(next);
 		onChange(Array.from(next));
@@ -89,7 +94,13 @@ export function TagSelector({ allTasks, initialTags, onChange }: TagSelectorProp
 				}}
 			/>
 
-			{/* 待选标签（流式胶囊，横向铺满自动换行） */}
+			{mobile && query.trim() && <button onClick={handleSearchEnter}>{i18n.t('common.add')} {query}</button>}
+			{mobile && !query && recentTags.some(t=>recommended.some(([name])=>name===t)) &&
+				<div className={TagSelectorClasses.elements.pills}><small>{i18n.t('mobile.recent')}</small>
+					{recentTags.filter(t=>recommended.some(([name])=>name===t)).map(t=>
+						<TagPillChip fullPath={t} key={t} selected={selectedTags.has(t)} onToggle={()=>toggleTag(t)}/>)}
+				</div>}
+			{mobile&&!all&&recommended.length>MAX_RECOMMENDED&&<button onClick={()=>setAll(true)}>{i18n.t('mobile.all')}</button>}
 			<div className={TagSelectorClasses.elements.recommendedSection}>
 				{visibleTags.length === 0 && extraSelected.length === 0 ? (
 					<small style={{ opacity: 0.5 }}>{i18n.t('modals.createTask.tags.noRecommended')}</small>

@@ -91,7 +91,7 @@ export interface CreateTaskData {
 	createdDate: Date;
 	startDate?: Date | null;
 	scheduledDate?: Date | null;
-	dueDate: Date;
+	dueDate: Date | null;
 	completionDate?: Date | null;
 	cancelledDate?: Date | null;
 	tags?: string[];

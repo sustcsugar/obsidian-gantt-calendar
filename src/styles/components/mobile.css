@@ -1,0 +1,147 @@
+/* Mobile V3 is mounted only for Obsidian mobile platforms. */
+.gc-mobile__root {
+ --surface: var(--background-primary);
+ --line: var(--background-modifier-border);
+ --accent: var(--interactive-accent);
+ --tint: var(--background-modifier-hover);
+ position:relative; display:flex; flex-direction:column; flex:1;
+ min-height:0; min-width:0; width:100%; height:100%; overflow:hidden;
+ background:var(--background-secondary); color:var(--text-normal);
+ container-type:inline-size; isolation:isolate;
+}
+.gc-mobile__root button {
+ display:inline-flex; align-items:center; justify-content:center;
+ background:transparent; box-shadow:none; color:var(--text-normal);
+ border:0; padding:0 8px; gap:5px; border-radius:10px;
+ min-height:42px; font-size:var(--font-ui-medium);
+}
+.gc-mobile__root button:active {background:var(--tint)}
+.gc-mobile__root button:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+.gc-mobile__root svg {width:19px;height:19px;vertical-align:middle}
+.gc-mobile__root small,.gc-mobile__root p {color:var(--text-muted);font-size:var(--font-ui-small)}
+.gc-mobile__root p {text-align:center;padding:20px 0}
+.gc-mobile__top,.gc-mobile__dock,.gc-mobile__tabs,.gc-mobile__tools,.gc-mobile__progress,.gc-mobile__row,.gc-mobile__menu {
+ display:flex;align-items:center;justify-content:space-between;
+}
+.gc-mobile__top,.gc-mobile__tools,.gc-mobile__tabs,.gc-mobile__menu {
+ background:var(--surface);padding:3px 8px;flex:none;
+}
+.gc-mobile__top strong {font-size:18px;margin-inline:8px auto}
+.gc-mobile__title {position:relative; flex:1; white-space:nowrap; text-align:center; font-size:16px;font-weight:650}
+.gc-mobile__title input {position:absolute;inset:-8px 0;width:100%;height:40px;opacity:0;cursor:pointer}
+.gc-mobile__title input::-webkit-calendar-picker-indicator {position:absolute;inset:0;width:100%;height:100%}
+.gc-mobile__root button[data-today],.gc-mobile__tabs button[aria-pressed=true],.gc-mobile__filters button[aria-pressed=true] {
+ background:var(--tint);color:var(--text-accent);min-height:34px;
+}
+.gc-mobile__menu {flex-wrap:wrap;border-block:1px solid var(--line)}
+.gc-mobile__calendar {background:var(--surface);border-radius:0 0 18px 18px;flex:none;touch-action:none}
+.gc-mobile__clip {position:relative;overflow:hidden;touch-action:none}
+.gc-mobile__grid,.gc-mobile__week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding-inline:6px;text-align:center}
+.gc-mobile__week {font-size:12px;color:var(--text-muted);line-height:24px}
+.gc-mobile__grid {position:absolute;width:100%;box-sizing:border-box}
+.gc-mobile__grid button {height:42px;position:relative;padding:0 0 6px;font-variant-numeric:tabular-nums}
+.gc-mobile__grid button span {width:32px;line-height:32px;border-radius:50%}
+.gc-mobile__grid [data-muted=true] {color:var(--text-faint)}
+.gc-mobile__grid [data-current=true] span {box-shadow:inset 0 0 0 1px var(--accent);color:var(--text-accent)}
+.gc-mobile__grid [aria-pressed=true] span {background:var(--accent);color:var(--text-on-accent)}
+.gc-mobile__grid [data-mark]::after {content:'';position:absolute;bottom:1px;width:4px;height:4px;border-radius:50%;background:var(--text-faint)}
+.gc-mobile__grid [data-mark=true]::after {background:var(--accent)}
+.gc-mobile__calendar button.gc-mobile__handle {width:100%;min-height:24px;height:24px}
+.gc-mobile__handle::after {content:'';width:36px;height:4px;border-radius:8px;background:var(--text-faint)}
+@media(prefers-reduced-motion:no-preference){
+ .gc-mobile__calendar[data-moving=false] .gc-mobile__clip {transition:height .2s ease-out}
+ .gc-mobile__calendar[data-moving=false] .gc-mobile__grid {transition:top .2s ease-out}
+}
+.gc-mobile__track,.gc-mobile__scroll {position:relative;flex:1;min-height:0;overflow:hidden}
+.gc-mobile__page,.gc-mobile__scroll {overflow-y:auto;overscroll-behavior:contain;padding:6px 12px 30px;scrollbar-width:none}
+.gc-mobile__page {position:absolute;inset:0;touch-action:none}
+.gc-mobile__scroll {padding-bottom:85px}
+.gc-mobile__group {overflow:hidden;border-radius:15px;background:var(--surface)}
+.gc-mobile__progress {padding:12px 5px 9px;gap:6px}
+.gc-mobile__progress small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-mobile__row {min-height:54px;gap:0;border-bottom:1px solid var(--line)}
+.gc-mobile__row button {min-width:39px;min-height:45px;padding-inline:4px;color:var(--text-muted)}
+.gc-mobile__row button.gc-mobile__text {flex:1;min-width:0;align-items:stretch;text-align:start;flex-direction:column;color:var(--text-normal);font-size:15px;gap:1px}
+.gc-mobile__text span,.gc-mobile__text small {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.gc-mobile__row[data-done=true] .gc-mobile__text span {color:var(--text-muted);text-decoration:line-through}
+.gc-mobile__row button[aria-pressed=true],.gc-mobile__row button:last-child:not([data-flag],.gc-mobile__text){color:var(--text-accent)}
+.gc-mobile__root .gc-mobile__late,.gc-mobile__row[data-priority=highest] [data-flag]{color:var(--color-red)}
+.gc-mobile__row[data-priority=high] [data-flag]{color:var(--color-orange)}
+.gc-mobile__row[data-priority=medium] [data-flag]{color:var(--color-yellow)}
+.gc-mobile__row[data-priority=low] [data-flag]{color:var(--color-blue)}
+.gc-mobile__dock {flex:none;background:var(--surface);border-top:1px solid var(--line);padding:5px 12% max(7px,env(safe-area-inset-bottom))}
+.gc-mobile__dock button {flex-direction:column;font-size:12px;min-width:55px}
+.gc-mobile__dock button[aria-pressed=true]{color:var(--text-accent)}
+.gc-mobile__dock button:nth-child(2),.gc-mobile__root button.gc-mobile__fab {
+ background:var(--accent);color:var(--text-on-accent);border-radius:15px;min-width:46px;height:46px;
+}
+.gc-mobile__root button.gc-mobile__fab {position:absolute;inset:auto 15px max(16px,env(safe-area-inset-bottom)) auto;border-radius:50%;box-shadow:var(--shadow-s)}
+.gc-mobile__tools input {flex:1;min-width:0;height:40px;font-size:16px}
+.gc-mobile__tabs button {flex:1;min-width:0;padding:0 2px;font-size:var(--font-ui-small);white-space:nowrap}
+.gc-mobile__filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.gc-mobile__filters select {max-width:100%;height:40px}
+@container (max-width:350px){
+ .gc-mobile__top button {padding:0 5px}
+ .gc-mobile__title {font-size:14px}
+ .gc-mobile__page,.gc-mobile__scroll {padding-inline:7px}
+ .gc-mobile__row button {min-width:34px}
+ .gc-mobile__tabs button {font-size:12px}
+}
+@media(max-height:540px){
+ .gc-mobile__root {overflow:auto}
+ .gc-mobile__track,.gc-mobile__scroll {min-height:150px}
+ .gc-mobile__dock {position:sticky;bottom:0}
+}
+
+.gc-modal__overlay:has(.gc-edit-task-modal[data-mobile=true]) {align-items:flex-end;padding:0}
+.gc-modal__panel:has(.gc-edit-task-modal[data-mobile=true]) {
+ width:min(100%,540px)!important;max-width:100%!important;max-height:94dvh;
+ border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)
+}
+.gc-edit-task-modal[data-mobile=true] [data-sheet-grip] {
+ display:block;width:100%;height:22px;touch-action:none;box-shadow:none;background:transparent;border:0;
+}
+.gc-edit-task-modal[data-mobile=true] [data-sheet-grip]::before {content:'';display:block;width:40px;height:4px;margin:auto;border-radius:5px;background:var(--text-faint)}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__headline select[hidden]{display:none}
+.gc-edit-task-modal[data-mobile=true] textarea {font-size:16px;min-height:44px}
+.gc-edit-task-modal[data-mobile=true] textarea[rows="5"]{min-height:120px}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__buttons {flex-wrap:wrap;gap:5px}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__buttons button {min-height:40px}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__buttons [aria-pressed=true]{color:var(--text-accent);background:var(--background-modifier-hover)}
+.gc-edit-task-modal[data-mobile=true] dialog[open] {
+ inset:auto 0 0;margin:0 auto;width:min(100%,540px);max-width:100%;max-height:88dvh;
+ border-radius:18px 18px 0 0;padding:14px 14px max(18px,env(safe-area-inset-bottom));
+}
+.gc-edit-task-modal[data-mobile=true] dialog[open]::backdrop{background:var(--background-modifier-cover)}
+.gc-edit-task-modal[data-mobile=true] dialog[open] .gc-edit-task-modal__scroll-container:has(>button[aria-pressed]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.gc-edit-task-modal[data-mobile=true] dialog[open] button[aria-pressed]{min-height:60px;justify-content:center;padding:5px}
+.gc-date-time-picker .gc-date-time-picker__popover[data-mobile=true]{
+ inset:auto 0 0!important;margin-inline:auto;width:min(100%,500px);max-width:100%;height:auto;max-height:94dvh;
+ overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;border-radius:20px 20px 0 0;
+ padding:12px 12px max(16px,env(safe-area-inset-bottom));box-shadow:0 0 0 100vmax var(--background-modifier-cover)
+}
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__body {display:flex;flex-direction:column;gap:6px}
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__calendar {width:100%}
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__dial {width:100%;display:flex;flex-direction:column;gap:6px;border:0}
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__quick-times {display:flex;justify-content:space-around;height:auto}
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__footer {position:sticky;top:0;background:var(--background-primary);z-index:1}
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__dial input{display:none}
+.gc-date-time-picker__popover[data-mobile=true] button {min-height:34px}
+.gc-mobile__root .gc-mobile__row,.gc-mobile__root .gc-mobile__text {touch-action:inherit}
+.gc-date-time-picker [data-date-mask]{position:fixed;inset:0;z-index:1100;touch-action:none}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__schedule[hidden]{display:none}
+.gc-edit-task-modal[data-mobile=true][data-expanded=false] .gc-edit-task-modal__attributes:has([data-action=mobile-date]) {
+ display:grid;grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr));gap:5px
+}
+.gc-edit-task-modal[data-mobile=true][data-expanded=false] button.gc-edit-task-modal__attribute {
+ min-width:0;min-height:44px;justify-content:center;border-radius:12px;padding:0 5px;background:var(--background-secondary)
+}
+.gc-edit-task-modal[data-mobile=true][data-expanded=false] [data-action=priority]{order:3}
+.gc-edit-task-modal[data-mobile=true][data-expanded=false] [data-action=mobile-date]{color:var(--text-accent)}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__attribute strong {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-edit-task-modal[data-mobile=true] [data-presets]{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.gc-edit-task-modal[data-mobile=true] [data-presets] button{min-height:40px}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__repeat-days-container{flex-wrap:wrap}
+@media(prefers-reduced-motion:no-preference){
+ .gc-mobile__calendar[data-settling=true] .gc-mobile__grid,.gc-mobile__track[data-settling=true] .gc-mobile__page {transition:transform 150ms ease-out}
+}

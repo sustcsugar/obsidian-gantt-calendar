@@ -2,6 +2,7 @@ import { ItemView, WorkspaceLeaf } from 'obsidian';
 import { createElement } from 'react';
 import type { IPluginContext } from './types';
 import { getTodayInTimezone } from './dateUtils/timezone';
+import { isMobileWorkspace } from './ui/utils/platform';
 import { useCalendarStore } from './ui/store/calendarStore';
 import { PluginContext } from './ui/pluginContext';
 import { mountReact } from './ui/reactBridge';
@@ -43,7 +44,7 @@ export class GCSidebarView extends ItemView {
 	async onOpen(): Promise<void> {
 		// P0 启动解耦：onOpen 不再 await 全库首扫（与 GCMainView 同源修复，
 		// 打断 layout 恢复 ↔ onOpen ↔ onLayoutReady 的循环等待），先挂骨架。
-		useCalendarStore.setState({
+		if (!isMobileWorkspace()) useCalendarStore.setState({
 			currentDate: getTodayInTimezone(),
 		});
 

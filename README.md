@@ -16,7 +16,7 @@ A powerful visual task management plugin for Obsidian.
 
 **Timeline Canvas** — Continuous minute-positioned timeline in Week/Day/Sidebar views: click-to-create, edge resize (15-min snap), WYSIWYG drag with landing preview
 
-**Mobile Ready** — Long-press menus as bottom sheets, touch drag, swipe paging, floating navigation dock, responsive layouts
+**Mobile** — Collapsible calendar, daily sidebar, task library and bottom sheet editor
 
 **Instant Startup** — Skeleton screen renders immediately; the full-vault first scan runs asynchronously, so opening the layout is never blocked
 
@@ -305,7 +305,9 @@ The plugin uses a **toolbar + content area** layout:
 - **Toolbar Center** — Current date range / title
 - **Toolbar Right** — Functional buttons (sort, filter, navigation, add task, sync, refresh, settings)
 
-On mobile the toolbar is replaced by a floating **Navigation Dock** — one-thumb access to view switching and key actions. On desktop narrow windows (≤520px) the Day View switches to the same vertical split as mobile.
+On mobile, switch between **Agenda** and **Tasks** in the bottom bar. Pull down the week to expand the month and swipe up to collapse it. Swipe across the calendar to change weeks or months, or across the list to change days. Tap the heading to jump to a date. The sidebar keeps its own date until you expand it into Agenda. Gantt remains available on desktop.
+
+The center + uses the selected day in Agenda and starts unscheduled in Tasks. Tap a description to edit or long-press for actions. Expand the sheet for recurrence, status, parent tasks, continuous capture and batch entry. Inline tags apply per line. New tasks go to today's daily note under the configured heading. Confirm before creating a missing note. Edits stay in the original file.
 
 ### Year View
 
@@ -342,7 +344,7 @@ On mobile the toolbar is replaced by a floating **Navigation Dock** — one-thum
 - **Edge Resize** — Drag block top/bottom edges to adjust start/end (15-min snap, Alt = 5-min fine-tune); resizing a point task upgrades it to an interval
 - **WYSIWYG Drag & Drop** — Landing anchored to block edges (not cursor) with drop preview; dropping a point task writes both start & end
 - **Overlap Lanes** — Up to 3 side-by-side columns; 4th+ stacks with shadow
-- **Mobile** — 3-day sliding window with horizontal swipe
+- **Mobile** — Agenda shows the selected week with tap and swipe navigation
 - **Today Highlight** — Current day emphasized; current time indicator line
 - **Lunar Info** — Lunar dates and festivals in day headers
 

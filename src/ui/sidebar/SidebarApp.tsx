@@ -6,6 +6,8 @@ import { TaskListPanel } from './TaskListPanel';
 import { DailyTimelinePanel } from './DailyTimelinePanel';
 import { CalendarSkeleton } from '../components/CalendarSkeleton';
 import { useCalendarStore } from '../store/calendarStore';
+import { isMobileWorkspace } from '../utils/platform';
+import { MobileWorkspace } from '../mobile/MobileWorkspace';
 
 type SidebarTab = 'taskList' | 'dailyTimeline';
 
@@ -14,6 +16,10 @@ type SidebarTab = 'taskList' | 'dailyTimeline';
  * 面板懒挂载（首次进入后保活），通过 display 显隐切换（保留各面板内部状态）
  */
 export function SidebarApp(): JSX.Element {
+	return isMobileWorkspace() ? <MobileWorkspace sidebar /> : <DesktopSidebar />;
+}
+
+function DesktopSidebar(): JSX.Element {
 	const [tab, setTab] = useState<SidebarTab>('dailyTimeline');
 	// 懒挂载 + 首次进入后保活：未打开过的面板不参与渲染与派生计算，
 	// 已打开过的保留内部状态（滚动位置/筛选项）。

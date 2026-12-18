@@ -1,9 +1,11 @@
+import { isMobileWorkspace } from '../utils/platform';
 import { getTaskKey } from '../../tasks/hierarchy/taskHierarchy';
 import { useRef, useEffect, useMemo, useState, type JSX } from 'react';
 import type { GCTask } from '../../types';
 import { i18n } from '../../i18n/i18n';
 import { ParentSelectorClasses as C } from '../../utils/bem';
 
+const recentParents: string[] = [];
 export interface ParentTaskSelectorProps {
 	/** 已过滤好的候选（排除自身、子孙、重复任务、远程任务） */
 	candidates: GCTask[];
@@ -36,7 +38,11 @@ export function ParentTaskSelector({ candidates, selectedTaskKey, onSelect, focu
 	const results = useMemo(() => {
 		const q = query.trim().toLowerCase();
 		const matches: GCTask[] = [];
-		for (const task of candidates) {
+		const ordered = isMobileWorkspace() && !q ? [
+			...recentParents.flatMap(key=>candidates.filter(task=>getTaskKey(task)===key)),
+			...candidates.filter(task=>!recentParents.includes(getTaskKey(task)))
+		] : candidates;
+		for (const task of ordered) {
 			if (!q || (task.description + ' ' + getTaskKey(task)).toLowerCase().includes(q)) matches.push(task);
 			if (matches.length === MAX_RESULTS) break;
 		}
@@ -74,7 +80,13 @@ export function ParentTaskSelector({ candidates, selectedTaskKey, onSelect, focu
 								role="option"
 								aria-selected={selected}
 								className={className}
-								onClick={() => onSelect(selected ? null : task)}
+								onClick={() => {
+									if (isMobileWorkspace() && !selected) {
+										const key=getTaskKey(task);
+										recentParents.splice(0,recentParents.length,key,...recentParents.filter(k=>k!==key).slice(0,4));
+									}
+									onSelect(selected ? null : task);
+								}}
 							>
 								<span className={C.elements.itemTitle}>{task.description}</span>
 								<span className={C.elements.itemMeta}>{`${task.filePath}:${task.lineNumber}`}</span>

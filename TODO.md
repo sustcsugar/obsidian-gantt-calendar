@@ -8,6 +8,10 @@
 - [TSK-125 完善任务并发保护、文档归档与验证证据](docs/tasks/TSK-125-engineering-governance.md) · P0 · partial · unverified
 - [TSK-138 创建和编辑任务共用紧凑日期时间与连续选区](docs/tasks/TSK-138-task-date-range.md) · P1 · partial · needs-regression
 - [TSK-139 重设计快速创建与完整编辑任务面板](docs/tasks/TSK-139-task-form.md) · P1 · partial · needs-regression
+- [TSK-145 移动端 V3 隔离入口和极简任务侧栏](docs/tasks/TSK-145-mobile-shell.md) · P1 · partial · needs-regression
+- [TSK-146 移动日程折叠日历与分区滑动](docs/tasks/TSK-146-mobile-agenda.md) · P1 · partial · needs-regression
+- [TSK-147 移动任务库搜索筛选和排期](docs/tasks/TSK-147-mobile-library.md) · P1 · partial · needs-regression
+- [TSK-148 移动 V3 表单与跨端验收](docs/tasks/TSK-148-mobile-form.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
 - [TSK-015 跨文件三级关系与性能验收](docs/tasks/TSK-015-hierarchy-qa.md) · unknown · in-progress · needs-regression

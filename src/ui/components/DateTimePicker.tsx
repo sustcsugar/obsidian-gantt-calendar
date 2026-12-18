@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useImperativeHandle, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { endpoint, ordinal, parseClock, pickDate, replaceDate, timed, type Selection } from './taskDateRange';
+import { isMobileWorkspace } from '../utils/platform';
 import { TimeWheel } from './TimeWheel';
 import { DateTimePickerClasses, setCssProps } from '../../utils/bem';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
@@ -12,6 +13,7 @@ export interface DateTimePickerProps {
 	/** 当前值（null = 未设置） */
 	value: Date | null;
 	openRef?: Ref<() => void>;
+	onDismiss?: () => void;
 	inputId?: string;
 	selection: Selection;
 	onChange: (draft: Selection) => void;
@@ -70,7 +72,7 @@ function relativeLabel(d: Date, now: Date): string | null {
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-export function DateTimePicker({ selection, value, onChange, placeholder, openRef, inputId }: DateTimePickerProps): JSX.Element {
+export function DateTimePicker({ selection, value, onChange, placeholder, openRef, inputId, onDismiss }: DateTimePickerProps): JSX.Element {
 	const rootRef = useRef<HTMLDivElement | null>(null);
 	const popoverRef = useRef<HTMLDivElement | null>(null);
 	// portal 挂载容器：带 block 类，使 `.gc-date-time-picker .gc-date-time-picker__xxx`
@@ -83,6 +85,7 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 	});
 	useEffect(() => () => containerEl.remove(), [containerEl]);
 	const [open, setOpen] = useState(false);
+	const dismiss = () => { setOpen(false); onDismiss?.(); };
 	const [viewYear, setViewYear] = useState(() => new Date().getFullYear());
 	const [viewMonth, setViewMonth] = useState(() => new Date().getMonth() + 1);
 	const [inputText, setInputText] = useState<string | null>(null);
@@ -95,13 +98,13 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 		if (!open) return;
 		const onDocMouseDown = (e: MouseEvent) => {
 			const target = e.target as Node;
-			if (rootRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
+			if (isMobileWorkspace() || rootRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
 			setOpen(false);
 		};
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') {
-				e.stopPropagation();
-				setOpen(false);
+				if (isMobileWorkspace()) e.stopImmediatePropagation(); else e.stopPropagation();
+				dismiss();
 			}
 		};
 		document.addEventListener('mousedown', onDocMouseDown);
@@ -201,6 +204,11 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 		const label = short ? formatDate(date, 'MM/dd') : relativeLabel(date, now) ?? formatDate(date, 'yyyy-MM-dd');
 		return timed(s, key) ? label + ' ' + formatDate(date, 'HH:mm') : label;
 	};
+	const mobile = isMobileWorkspace();
+	const initialTime = () => {
+		const now = new Date();
+		return mobile && (!current || isSameDay(current, now)) ? Math.min(1435,Math.ceil((now.getHours()*60+now.getMinutes())/5)*5) : 540;
+	};
 	const controls = DateTimePickerClasses.elements;
 	const quick = [i18n.t('modals.dateTimePicker.relToday'), i18n.t('modals.dateTimePicker.relTomorrow'),
 		i18n.t('modals.dateTimePicker.relDayAfterTomorrow'), '+7'];
@@ -223,7 +231,7 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 			<div className={DateTimePickerClasses.elements.trigger}>
 				<input
 						className={DateTimePickerClasses.elements.input}
-						id={inputId}
+						id={inputId} readOnly={mobile}
 						type="text"
 						value={inputText ?? dateLabel(selection, selection.field)}
 						placeholder={placeholder ?? ''}
@@ -261,9 +269,10 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 					</button>
 			</div>
 
+			{open && mobile && createPortal(<div data-date-mask onClick={dismiss}/>,containerEl)}
 			{open ? createPortal(
 				<div
-					className={DateTimePickerClasses.elements.popover}
+					className={DateTimePickerClasses.elements.popover} data-mobile={mobile}
 					role="dialog"
 					ref={popoverRef}
 					style={{
@@ -271,11 +280,11 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 						top: pos?.top ?? -9999,
 						left: pos?.left ?? -9999,
 						visibility: pos ? 'visible' : 'hidden',
-						zIndex: 1000,
+						zIndex: mobile ? 1101 : 1000,
 					}}
 				>
 					<div className={controls.footer}>
-						<button className={controls.nowButton} onClick={() => setOpen(false)}>{i18n.t('common.cancel')}</button>
+						<button className={controls.nowButton} onClick={dismiss}>{i18n.t('common.cancel')}</button>
 						<strong>{i18n.t('modals.dateTimePicker.title')}</strong>
 						<button className={controls.okButton} disabled={!!reversed || invalid} onClick={confirm}>{i18n.t('modals.dateTimePicker.ok')}</button>
 					</div>
@@ -356,7 +365,7 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 							</div>
 						</div>
 						<div className={controls.dial}>
-							<input aria-label={i18n.t('modals.dateTimePicker.timePlaceholder')} inputMode="numeric"
+							<input readOnly={mobile} aria-label={i18n.t('modals.dateTimePicker.timePlaceholder')} inputMode="numeric"
 								placeholder={i18n.t('modals.dateTimePicker.allDay')} aria-invalid={invalid}
 								value={clock ?? (current && timed(draft) ? formatDate(current, 'HH:mm') : '')}
 								onFocus={e => e.currentTarget.select()}
@@ -368,14 +377,17 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 								}}
 								onKeyDown={e => { if (e.key === 'Enter' && !invalid) setClock(null); }}
 								onBlur={() => { if (!invalid) setClock(null); }} />
+							{mobile && current && timed(draft) && <div className={controls.quickTimes}>
+								{[9,12,14,18].map(h=><button key={h} onClick={()=>show(atTime(h*60))}>{pad2(h)}:00</button>)}
+							</div>}
 							{current && timed(draft) ? <div key={field} className={controls.timePanel}>
 								<TimeWheel unit="h" value={current.getHours()} onPick={h => show(atTime(h * 60 + current.getMinutes()))} />
 								<TimeWheel unit="m" value={current.getMinutes()} onPick={m => show(atTime(current.getHours() * 60 + m))} />
-							</div> : <div className={controls.quickTimes}>
+							</div> : mobile ? null : <div className={controls.quickTimes}>
 								{[9,12,14,18,20].map(h => <button key={h} onClick={() => show(atTime(h * 60))}>{pad2(h)}:00</button>)}
 								<button onClick={() => show(atTime(540))}>{i18n.t('modals.dateTimePicker.custom')}</button>
 							</div>}
-							<button onClick={() => show(current && timed(draft) ? replaceDate(draft, startOfDay(current), false) : atTime(540))}>
+							<button onClick={() => show(current && timed(draft) ? replaceDate(draft, startOfDay(current), false) : atTime(initialTime()))}>
 								{timed(draft) ? i18n.t('modals.dateTimePicker.clearTime') : i18n.t('modals.dateTimePicker.addTime')}
 							</button>
 						</div>

@@ -137,3 +137,7 @@ TSK-136-test-contracts.md
 TSK-137-timeline-pointer.md
 TSK-138-task-date-range.md
 TSK-139-task-form.md
+TSK-145-mobile-shell.md
+TSK-146-mobile-agenda.md
+TSK-147-mobile-library.md
+TSK-148-mobile-form.md

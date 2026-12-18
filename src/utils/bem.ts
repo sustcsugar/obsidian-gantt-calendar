@@ -19,6 +19,7 @@
  * 集中管理所有 BEM block 名称，确保命名统一且易于维护
  */
 export const BLOCKS = {
+	MOBILE: 'mobile',
 	/** 视图容器 */
 	VIEW: 'view',
 	/** 日视图 */

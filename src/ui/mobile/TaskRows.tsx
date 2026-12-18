@@ -1,0 +1,130 @@
+import { useMemo, useState } from 'react';
+import { Notice } from 'obsidian';
+import { resolveAnchorDateField, type GCTask } from '../../types';
+import { bem, BLOCKS } from '../../utils/bem';
+import { i18n } from '../../i18n/i18n';
+import { Icon } from '../components/Icon';
+import { ContextMenuTrigger } from '../components/ContextMenu';
+import { usePlugin } from '../pluginContext';
+import { isVirtualTask } from '../../tasks/virtualTaskGenerator';
+import { updateTaskCompletion } from '../../tasks/taskUpdater';
+import { completeRecurringTask } from '../../tasks/recurringTaskCompleter';
+import { openFileInExistingLeaf } from '../../utils/fileOpener';
+import { deleteTask } from '../../contextMenu/commands/deleteTask';
+import { openEditTaskModal, openCreateTaskModal } from '../modals/TaskFormModal';
+import { useCalendarStore } from '../store/calendarStore';
+import { dateFields, daily, dateId, unscheduled } from './model';
+import { formatDate } from '../../dateUtils/dateUtilsIndex';
+
+export const mobile = (name:string) => bem(BLOCKS.MOBILE,name);
+const labels: Record<string,()=>string> = {
+	agenda: () => i18n.t('mobile.agenda'),
+	library: () => i18n.t('mobile.library'),
+	today: () => i18n.t('mobile.today'),
+	late: () => i18n.t('mobile.late'),
+	done: () => i18n.t('mobile.done'),
+	unscheduled: () => i18n.t('mobile.unscheduled'),
+	cancelled: () => i18n.t('mobile.cancelled'),
+	all: () => i18n.t('mobile.all'),
+	empty: () => i18n.t('mobile.empty'),
+	search: () => i18n.t('mobile.search'),
+	byDate: () => i18n.t('mobile.byDate'),
+	byCreated: () => i18n.t('mobile.byCreated'),
+	byPriority: () => i18n.t('mobile.byPriority'),
+	tree: () => i18n.t('mobile.tree'),
+	filter: () => i18n.t('mobile.filter'),
+	side: () => i18n.t('mobile.side'),
+	main: () => i18n.t('mobile.main'),
+	new: () => i18n.t('mobile.new'),
+	prev: () => i18n.t('mobile.prev'),
+	next: () => i18n.t('mobile.next'),
+	fold: () => i18n.t('mobile.fold'),
+	menu: () => i18n.t('mobile.menu'),
+	timeline: () => i18n.t('mobile.timeline'),
+	refresh: () => i18n.t('mobile.refresh'),
+	settings: () => i18n.t('mobile.settings'),
+	source: () => i18n.t('mobile.source'),
+	copy: () => i18n.t('mobile.copy'),
+	delete: () => i18n.t('mobile.delete'),
+	toggle: () => i18n.t('mobile.toggle'),
+	dates: () => i18n.t('mobile.dates'),
+	failed: () => i18n.t('mobile.failed'),
+	more: () => i18n.t('mobile.more'),
+	reset: () => i18n.t('mobile.reset'),
+	show: () => i18n.t('mobile.show'),
+};
+export const label = (key:string) => labels[key]();
+export const priorityName = (name:string) => {
+	switch (name) {
+		case 'highest': return i18n.t('common.priority.highest');
+		case 'high': return i18n.t('common.priority.high');
+		case 'medium': return i18n.t('common.priority.medium');
+		case 'low': return i18n.t('common.priority.low');
+		case 'lowest': return i18n.t('common.priority.lowest');
+		default: return i18n.t('common.priority.normal');
+	}
+};
+export const rowKey=(t:GCTask)=>t.stableId ?? t.filePath+':'+t.lineNumber;
+const pending = new Set<string>();
+
+export function MobileRow({task:t,date,depth=0,onScheduled}:{task:GCTask;date?:Date;depth?:number;onScheduled?:(day:Date)=>void}){
+ const plugin=usePlugin(), {app,settings,taskCache}=plugin;
+ const [busy,setBusy]=useState(false);
+ const formats=settings.enabledTaskFormats;
+ const key=rowKey(t);
+ const source=()=>void openFileInExistingLeaf(app,t.filePath,t.lineNumber);
+ const virtual=isVirtualTask(t);
+ const edit=(field?:'priority'|'tags'|'dueDate')=>{
+  if(virtual)return;
+  openEditTaskModal(app,t,formats,()=>{},true,plugin,false,field,onScheduled);
+ };
+ const toggle=async()=>{
+  if(virtual||pending.has(key))return;
+  pending.add(key);setBusy(true);
+  try{
+   if(!t.completed&&t.repeat)await completeRecurringTask(app,t,formats,resolveAnchorDateField(t)??'dueDate');
+   else await updateTaskCompletion(app,t,!t.completed,formats);
+   await taskCache.refreshFile(t.filePath);
+   useCalendarStore.getState().notifyTasksUpdated(taskCache.getAllTasks(),t.filePath);
+  }catch{new Notice(label('failed'));}
+  finally{pending.delete(key);setBusy(false);}
+ };
+ const actions=[
+  {key:'source',title:label('source'),icon:'file-text',onClick:source},
+  ...virtual?[]:[
+   {key:'date',title:label('dates'),icon:'calendar',onClick:()=>edit('dueDate')},
+   {key:'copy',title:label('copy'),icon:'copy',onClick:()=>openCreateTaskModal({app,plugin,copyFrom:t,onSuccess:()=>{}})},
+   {key:'delete',title:label('delete'),icon:'trash',onClick:()=>void deleteTask(app,t,()=>{})}
+  ]
+ ];
+ const fields=dateFields.filter(f=>t[f]&&(!date||dateId(t[f])===dateId(date)));
+ const time=fields.filter(f=>t.datePrecision?.[f]==='time').reverse().map(f=>formatDate(t[f]!,'HH:mm')).join(' – ');
+ const stamp=!date&&(t.dueDate??t.scheduledDate??t.startDate);
+ const detail=[stamp?formatDate(stamp,'MM-dd'):'',time,t.repeat?'↻':''].filter(Boolean).join(' · ');
+ return <ContextMenuTrigger sections={[{items:actions}]}>
+  <div className={mobile('row')} data-done={t.completed} data-priority={t.priority} style={{paddingInlineStart:Math.min(depth,3)*12}}>
+   <button aria-label={label('toggle')} aria-pressed={t.completed} disabled={busy||virtual} onClick={()=>void toggle()}>
+    <Icon icon={t.completed?'check-square':'square'}/>
+   </button>
+   <button className={mobile('text')} onClick={()=>virtual?source():edit()}>
+    <span>{t.description}</span>{detail&&<small>{detail}</small>}
+   </button>
+   {!virtual&&!date&&unscheduled(t)&&<button aria-label={label('dates')} onClick={()=>edit('dueDate')}><Icon icon="calendar-plus"/></button>}
+   {!virtual&&t.priority&&t.priority!=='normal'&&<button data-flag aria-label={priorityName(t.priority)} onClick={()=>edit('priority')}><Icon icon="flag"/></button>}
+   {!virtual&&!!t.tags?.length&&<button aria-label={t.tags.join(', ')} onClick={()=>edit('tags')}><Icon icon="tag"/></button>}
+  </div>
+ </ContextMenuTrigger>;
+}
+
+export function AgendaList({tasks,date,today}:{tasks:GCTask[];date:Date;today:Date}){
+ const [hideLate,setHideLate]=useState(false),[showDone,setShowDone]=useState(false);
+ const {late,open,done}=useMemo(()=>daily(tasks,date,today),[tasks,date,today]);
+ const rows=(items:GCTask[],selected?:Date)=><div className={mobile('group')}>{items.map(t=><MobileRow key={rowKey(t)} task={t} date={selected}/>)}</div>;
+ return <>
+  {!!late.length&&<><button className={mobile('late')} aria-expanded={!hideLate} onClick={()=>setHideLate(!hideLate)}>
+   <Icon icon={hideLate?'chevron-right':'chevron-down'}/>{label('late')} · {late.length}</button>{!hideLate&&rows(late)}</>}
+  <div className={mobile('progress')}><strong>{dateId(date)===dateId(today)?label('today'):formatDate(date,'MM-dd')}</strong><small>{done.length} / {open.length+done.length}</small></div>
+  {open.length?rows(open,date):!done.length&&<p>{label('empty')}</p>}
+  {!!done.length&&<><button aria-expanded={showDone} onClick={()=>setShowDone(!showDone)}><Icon icon={showDone?'chevron-down':'chevron-right'}/>{label('done')} · {done.length}</button>{showDone&&rows(done,date)}</>}
+ </>;
+}

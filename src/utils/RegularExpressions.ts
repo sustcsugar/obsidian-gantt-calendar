@@ -3,6 +3,7 @@
  * 用于解析任务行和列表项
  */
 export class RegularExpressions {
+    public static readonly mobileTag = /(^|\s)#((?!\d+(?=\s|$))[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*)(?=\s|$)/gu;
     public static readonly repeatEnd = /^(.+?) (?:until (\d{4}-\d{2}-\d{2})|for (\d+) times \((\d+)\/(\d+)\))$/i;
     public static readonly taskTitleToken = /(?:^|\s)([#@!/])([^\s]*)$/;
     public static readonly taskTitleBreaks = /[\r\n]+/g;

@@ -18,6 +18,7 @@
 
 | 工作 | 实施规格 | 最新进展 |
 |---|---|---|
+| 移动端日程、侧栏、任务库和表单 | [V3 设计与验收](plans/2026-12-19-mobile-v3-spec.md) | [入口](tasks/TSK-145-mobile-shell.md) · [日程](tasks/TSK-146-mobile-agenda.md) · [任务库](tasks/TSK-147-mobile-library.md) · [表单](tasks/TSK-148-mobile-form.md) |
 | 工程协作、文档归档与验证证据 | [四阶段规格](plans/2026-12-15-engineering-governance-spec.md) | [TSK-125](tasks/TSK-125-engineering-governance.md) |
 | 甘特增量插入与身份一致性 | [插入与复用](plans/2026-12-13-gantt-incremental-insertion-spec.md) | [TSK-012](tasks/TSK-012-gantt-incremental-insertion.md) |
 

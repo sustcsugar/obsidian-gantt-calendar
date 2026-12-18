@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
+import { isMobileWorkspace } from '../utils/platform';
+import { inlineTags } from '../mobile/model';
+import { openFileInExistingLeaf } from '../../utils/fileOpener';
 import { AttributeDialog } from './AttributeDialog';
 import { Icon } from '../components/Icon';
 import { ALL_BUILTIN_STATUSES } from '../../tasks/taskStatus';
@@ -44,7 +47,12 @@ export interface PriorityOption {
 	icon: string;
 }
 
+type QuickField = 'priority' | 'tags' | 'dueDate';
 export interface TaskFormModalProps {
+	quickField?: QuickField;
+	onScheduled?: (date:Date)=>void;
+	unscheduled?: boolean;
+	copyFrom?: GCTask;
 	/** 创建或编辑模式 */
 	mode: 'create' | 'edit';
 	app: App;
@@ -133,6 +141,10 @@ export function TaskFormModal({
 	initialParent,
 	onCreated,
 	focusParent,
+	quickField,
+	onScheduled,
+	unscheduled,
+	copyFrom,
 	targetDate,
 	targetHour,
 	targetMinute,
@@ -143,6 +155,11 @@ export function TaskFormModal({
 	onSuccess,
 	onClose,
 }: TaskFormModalProps): JSX.Element {
+	const mobile = isMobileWorkspace();
+	const sheetStart = useRef<number | null>(null);
+	const [multiline, setMultiline] = useState(false);
+	const [continueMode, setContinueMode] = useState(false);
+	const [createdCount,setCreatedCount]=useState(0);
 	const [open, setOpen] = useState(true);
 	const [task, setTask] = useState(originalTask);
 	const [conflict, setConflict] = useState<TaskEditConflict | null>(null);
@@ -159,7 +176,7 @@ export function TaskFormModal({
 	const [priority, setPriority] = useState<PriorityOption['value']>(
 		mode === 'edit'
 			? ((task?.priority as PriorityOption['value']) || 'normal')
-			: (plugin?.settings.defaultTaskPriority || 'normal')
+			: ((copyFrom?.priority as PriorityOption['value']) || plugin?.settings.defaultTaskPriority || 'normal')
 	);
 	const [repeat, setRepeat] = useState<string | null>(mode === 'edit' ? (task?.repeat || null) : null);
 
@@ -177,13 +194,17 @@ export function TaskFormModal({
 			const base = targetDate || new Date();
 			const dayStart = new Date(base);
 			dayStart.setHours(0, 0, 0, 0);
-			d.createdDate = new Date(dayStart);
-			d.dueDate = new Date(dayStart);
+			d.createdDate = mobile ? new Date(new Date().setHours(0,0,0,0)) : new Date(dayStart);
+			d.dueDate = unscheduled ? null : new Date(dayStart);
 			d.startDate = null;
 			d.scheduledDate = null;
 			d.cancelledDate = null;
 			d.completionDate = null;
-			if (targetRange) {
+			if (copyFrom) {
+				d.dueDate = copyFrom.dueDate ?? null;
+				d.startDate = copyFrom.startDate ?? null;
+				d.scheduledDate = copyFrom.scheduledDate ?? null;
+			} else if (targetRange) {
 				// 时间线拖拽选区：直接建成区间任务
 				d.startDate = new Date(targetRange.start);
 				d.dueDate = new Date(targetRange.end);
@@ -193,16 +214,16 @@ export function TaskFormModal({
 			}
 		}
 		return d;
-	}, [mode, task, targetDate, targetHour, targetMinute, targetRange]);
+	}, [mode, task, targetDate, targetHour, targetMinute, targetRange, copyFrom, unscheduled, mobile]);
 
 	const [dates, setDates] = useState<Record<string, Date | null>>(initialDates);
 	const [datePrecision, setDatePrecision] = useState<Record<string, 'day' | 'time'>>(
 		mode === 'edit'
 			? (task?.datePrecision ? { ...task.datePrecision } : {})
-			: (targetRange ? { startDate: 'time', dueDate: 'time' } : (targetHour !== undefined ? { dueDate: 'time' } : {}))
+			: copyFrom ? { ...copyFrom.datePrecision } : (targetRange ? { startDate: 'time', dueDate: 'time' } : (targetHour !== undefined ? { dueDate: 'time' } : {}))
 	);
-	const [selectedTags, setSelectedTags] = useState<string[]>(mode === 'edit' ? (task?.tags || []) : []);
-	const [description, setDescription] = useState(mode === 'edit' ? (task?.description || '') : '');
+	const [selectedTags, setSelectedTags] = useState<string[]>(mode === 'edit' ? (task?.tags || []) : copyFrom?.tags ?? []);
+	const [description, setDescription] = useState(mode === 'edit' ? (task?.description || '') : copyFrom?.description ?? '');
 	// 父任务：选中后保存时才落盘（父任务可能还没有 tid，需要懒写入）
 	// undefined = 用户没动过；null = 用户显式清除；GCTask = 用户选择了新父任务
 	const [parentSelection, setParentSelection] = useState<GCTask | null | undefined>(initialParent);
@@ -225,17 +246,18 @@ export function TaskFormModal({
 	// rAF 等一帧让弹窗先进入 DOM 并开始进场动画，随后立即聚焦
 	// （原 100ms 定时器造成“弹出后还要等一下才能打字”的感知延迟）
 	useEffect(() => {
-		if (mode === 'create') {
+		if (mode === 'create' && !mobile) {
 			const raf = window.requestAnimationFrame(() => descriptionRef.current?.focus());
 			return () => window.cancelAnimationFrame(raf);
 		}
-	}, [mode]);
+	}, [mode,mobile]);
 
 	const isEdit = mode === 'edit';
 	const ui = EditTaskModalClasses.elements;
-	const [expanded, setExpanded] = useState(isEdit);
+	const [expanded, setExpanded] = useState(isEdit && !mobile);
 	const [more, setMore] = useState(false);
-	const [panel, setPanel] = useState<'priority' | 'tags' | 'repeat' | 'parent' | null>(focusParent && hierarchyEnabled ? 'parent' : null);
+	const [panel, setPanel] = useState<'priority' | 'tags' | 'repeat' | 'parent' | null>(focusParent && hierarchyEnabled ? 'parent' : quickField && quickField !== 'dueDate' ? quickField : null);
+	const [quickSave,setQuickSave] = useState(false);
 	const [pendingTags, setPendingTags] = useState(selectedTags);
 	const [pendingRule, setPendingRule] = useState(repeat);
 	const [invalidRule, setInvalidRule] = useState(false);
@@ -304,7 +326,8 @@ export function TaskFormModal({
 	const handleClose = useCallback(() => {
 		if (saving.current) return;
 		const { panel, discard, dirty } = closeState.current;
-		if (panel) setPanel(null);
+		if (panel && quickField && !dirty) setOpen(false);
+		else if (panel) setPanel(null);
 		else if (discard) setDiscard(false);
 		else if (dirty) setDiscard(true);
 		else setOpen(false);
@@ -320,6 +343,9 @@ export function TaskFormModal({
 		setDatesChanged(true);
 	};
 	const title = isEdit ? i18n.t('modals.editTask.title') : i18n.t('modals.createTask.title');
+	const parsed = mobile && !multiline && !batch.length && (!isEdit || contentChanged) ? inlineTags(description) : {text:description,tags:[]};
+	const displayTags = [...new Set([...selectedTags,...parsed.tags])];
+	const lines=description.split(RegularExpressions.taskTitleBreaks).map(s=>s.trim()).filter(Boolean);
 	const saveText = isEdit ? i18n.t('common.save') : i18n.t('common.add');
 	// ========== 保存逻辑 ==========
 	const submit = async (again: boolean) => {
@@ -331,7 +357,7 @@ export function TaskFormModal({
 				descriptionRef.current?.focus();
 				return;
 			}
-			if (dates.createdDate && dates.dueDate && dates.createdDate > dates.dueDate) {
+			if (!mobile && dates.createdDate && dates.dueDate && dates.createdDate > dates.dueDate) {
 				new Notice(i18n.t('modals.createTask.errorDateOrder'));
 				return;
 			}
@@ -349,18 +375,24 @@ export function TaskFormModal({
 					createdDate: dates.createdDate!,
 					startDate: dates.startDate,
 					scheduledDate: dates.scheduledDate,
-					dueDate: dates.dueDate!,
+					dueDate: dates.dueDate,
 					completionDate: dates.completionDate,
 					cancelledDate: dates.cancelledDate,
 					tags: selectedTags.length > 0 ? selectedTags : undefined,
 					datePrecision: Object.keys(datePrecision).length > 0 ? datePrecision : undefined,
 				};
-				const titles = [desc, ...batch];
+				const titles = multiline ? lines : [desc, ...batch];
+				if (mobile && titles.some(s=>!inlineTags(s).text)) {
+					new Notice(i18n.t('modals.createTask.errorEmptyDescription'));
+					return;
+				}
 				const saved: GCTask[] = [];
 				try {
 					for (const text of titles) {
+						const line = mobile ? inlineTags(text) : {text,tags:[]};
+						const tags = [...new Set([...selectedTags,...line.tags])];
 						const created = await createTaskInDailyNote(app, {
-							...taskData, description: text, receipt: creationReceipt.current,
+							...taskData, description: line.text, tags: tags.length?tags:undefined, receipt: creationReceipt.current,
 						}, plugin.settings, plugin.dailyNoteIndex);
 						if (!created) return;
 						saved.push(created);
@@ -368,6 +400,7 @@ export function TaskFormModal({
 					}
 				} finally {
 					if (saved.length > 0 && saved.length < titles.length) {
+						setMultiline(false);
 						setDescription(titles[saved.length]);
 						setBatch(titles.slice(saved.length + 1));
 						await refreshTaskView(app, saved[0].filePath, plugin.taskCache);
@@ -381,10 +414,13 @@ export function TaskFormModal({
 					setDescription('');
 					setStatus('todo');
 					setRepeat(null);
+					if(mobile)setCreatedCount(n=>n+saved.length);
+					const keepTags = mobile ? displayTags : selectedTags;
+					if (mobile) { setSelectedTags(keepTags); setParentSelection(undefined); }
 					const retained = { ...dates, completionDate: null, cancelledDate: null };
 					setDates(retained);
-					setBaseline(JSON.stringify(['', priority, null, selectedTags, retained, datePrecision, 'todo', parentSelection?.filePath, parentSelection?.lineNumber]));
-					window.requestAnimationFrame(() => descriptionRef.current?.focus());
+					setBaseline(JSON.stringify(['', priority, null, keepTags, retained, datePrecision, 'todo', mobile?undefined:parentSelection?.filePath, mobile?undefined:parentSelection?.lineNumber]));
+					if (!mobile) window.requestAnimationFrame(() => descriptionRef.current?.focus());
 				} else setOpen(false);
 				await refreshTaskView(app, created.filePath, plugin.taskCache);
 				if (created.parentTid && saved.length === 1) {
@@ -427,8 +463,8 @@ export function TaskFormModal({
 					updates.datePrecision = { ...updates.datePrecision, [field]: datePrecision[field] };
 				}
 			}
-			if (contentChanged && description !== task.description) updates.content = description.trim();
-			if (tagsChanged) updates.tags = selectedTags;
+			if (contentChanged && parsed.text !== task.description) updates.content = parsed.text.trim();
+			if (tagsChanged || parsed.tags.length) updates.tags = displayTags;
 
 			const formats = enabledFormats ?? context?.settings.enabledTaskFormats ?? [];
 			let relationship;
@@ -465,6 +501,8 @@ export function TaskFormModal({
 				new Notice(i18n.t('modals.editTask.success'));
 			}
 			onSuccess();
+			const scheduled=dates.dueDate??dates.scheduledDate??dates.startDate;
+			if (scheduled && datesChanged) onScheduled?.(scheduled);
 		} catch (err) {
 			if (err instanceof TaskEditConflict) {
 				setConflict(err);
@@ -480,7 +518,7 @@ export function TaskFormModal({
 	};
 
 	const saveTask = async (again = false) => {
-		if (saving.current || conflict || discard || panel || (!description.trim() && (!isEdit || allowEditContent))) return;
+		if (saving.current || conflict || discard || panel || (!parsed.text.trim() && (!isEdit || allowEditContent))) return;
 		saving.current = true;
 		setBusy(true);
 		try {
@@ -492,6 +530,15 @@ export function TaskFormModal({
 		}
 	};
 
+	useEffect(() => {
+		if (quickField === 'dueDate') openDates.current?.();
+	}, [quickField]);
+	useEffect(() => {
+		if (!quickSave) return;
+		setQuickSave(false);
+		if (dirty) void saveTask();
+		else setOpen(false);
+	}, [quickSave]);
 	const tasks = useCalendarStore(s => s.tasks);
 	const allTasksForTags = cache?.getAllTasks() ?? tasks;
 
@@ -521,17 +568,23 @@ export function TaskFormModal({
 			<div className={ui.dateInputContainer}>
 				<DateTimePicker inputId={dateId + field.key} value={dates[field.key]} placeholder={i18n.t('modals.editTask.datePlaceholder')}
 					openRef={field.key === 'dueDate' ? openDates : undefined}
+					onDismiss={quickField==='dueDate'&&!dirty ? handleClose : undefined}
 					selection={{ field: field.key, dates, precision: datePrecision, implicit: implicitDue, phase: 'first', locked: durationLocked }}
 					onChange={next => {
 						setDates(next.dates);
 						setDatePrecision(next.precision);
 						setImplicitDue(next.implicit);
 						setDurationLocked(next.locked);
+						if (quickField === 'dueDate') setQuickSave(true);
 						setDatesChanged(true);
 					}} />
 			</div>
 		</div>
 	);
+	const mobileDates = ['startDate','dueDate','scheduledDate'].flatMap(f=>{
+		const d=dates[f];
+		return d?[formatDate(d,datePrecision[f]==='time'?'MM/dd HH:mm':'MM/dd')]:[];
+	}).join(' · ');
 	const selectedPriority = priorityOptions.find(option => option.value === priority);
 	const token = !composing && (!isEdit || allowEditContent) ? RegularExpressions.taskTitleToken.exec(description) : null;
 	const tag = token?.[1] === '#' ? token[2] : '';
@@ -553,7 +606,7 @@ export function TaskFormModal({
 		if (name) {
 			setSelectedTags([...new Set([...selectedTags, name])]);
 			setTagsChanged(true);
-			descriptionRef.current?.focus();
+			if (!mobile) descriptionRef.current?.focus();
 		}
 	};
 	const tagsLabel = i18n.t('taskForm.tags');
@@ -564,7 +617,7 @@ export function TaskFormModal({
 	const anchor = useRef<DOMRect | null>(null);
 	const openAttribute = (next: NonNullable<typeof panel>, button: HTMLButtonElement) => {
 		anchor.current = button.getBoundingClientRect();
-		setPendingTags(selectedTags);
+		setPendingTags(displayTags);
 		setPendingRule(repeat);
 		setInvalidRule(false);
 		setPanel(next);
@@ -580,7 +633,9 @@ export function TaskFormModal({
 	);
 	const applyAttribute = () => {
 		if (panel === 'tags') {
+			if(parsed.tags.length){setDescription(parsed.text);setContentChanged(true);}
 			setSelectedTags(pendingTags);
+			if (quickField === 'tags') setQuickSave(true);
 			setTagsChanged(true);
 		} else if (panel === 'repeat') {
 			setRepeat(pendingRule);
@@ -590,20 +645,30 @@ export function TaskFormModal({
 	};
 	return (
 		<Modal open={open} onClose={handleClose} onExited={onClose} title={title} width={expanded ? 540 : 480}>
-			<div className={EditTaskModalClasses.block} data-expanded={expanded} aria-busy={busy}>
+			<div className={EditTaskModalClasses.block} data-expanded={expanded} data-mobile={mobile} aria-busy={busy}>
+				{mobile && <button data-sheet-grip onClick={e=>{if(e.detail===0)setExpanded(!expanded);}} aria-label={i18n.t('mobile.menu')} onPointerDown={e=>{
+					sheetStart.current=e.clientY;
+					e.currentTarget.setPointerCapture(e.pointerId);
+				}} onPointerCancel={()=>{sheetStart.current=null;}} onPointerUp={e=>{
+					if(sheetStart.current===null)return;
+					const dy=e.clientY-sheetStart.current;sheetStart.current=null;
+					if(dy < -34)setExpanded(true);
+					else if(dy > 34){if(expanded)setExpanded(false);else handleClose();}
+				}}/>}
 				<div className={ui.scrollContainer} inert={busy || discard || !!panel}>
-					{task && <small className={ui.source} title={task.filePath}><Icon icon="file-text" />{task.filePath} · {task.lineNumber}</small>}
+					{task && mobile && expanded && <button className={ui.source} disabled={dirty} onClick={()=>{setOpen(false);void openFileInExistingLeaf(app,task.filePath,task.lineNumber);}}><Icon icon="file-text"/>{task.filePath} · {task.lineNumber}</button>}
+					{task && !mobile && <small className={ui.source} title={task.filePath}><Icon icon="file-text" />{task.filePath} · {task.lineNumber}</small>}
 					<div className={ui.headline}>
-						<select aria-label={i18n.t('taskForm.state')} value={status} onChange={e => changeStatus(e.target.value)}
+						<select hidden={mobile&&!expanded} aria-label={i18n.t('taskForm.state')} value={status} onChange={e => changeStatus(e.target.value)}
 							title={statuses.find(s => s.key === status)?.name}>
 							{!statuses.some(s => s.key === status) && <option value={status}>{status}</option>}
 							{statuses.map(s => <option key={s.key} value={s.key}>{s.symbol === ' ' ? '○' : s.symbol} {s.name}</option>)}
 						</select>
-						{!isEdit || allowEditContent ? <textarea ref={descriptionRef} rows={1}
+						{!isEdit || allowEditContent ? <textarea ref={descriptionRef} rows={multiline?5:1}
 							onCompositionStart={() => setComposing(true)}
 							onCompositionEnd={() => setComposing(false)}
 							onPaste={e => {
-								if (isEdit || description || batch.length) return;
+								if (multiline || continueMode || isEdit || description || batch.length) return;
 								const lines = e.clipboardData.getData('text/plain').split(RegularExpressions.taskTitleBreaks).map(s => s.trim()).filter(Boolean);
 								if (lines.length < 2) return;
 								e.preventDefault();
@@ -614,16 +679,16 @@ export function TaskFormModal({
 							aria-label={i18n.t('modals.createTask.descriptionLabel')}
 							placeholder={i18n.t('modals.createTask.descriptionPlaceholder')}
 							onChange={e => {
-								setDescription(e.target.value.replace(RegularExpressions.taskTitleBreaks, ' '));
+								setDescription(multiline ? e.target.value : e.target.value.replace(RegularExpressions.taskTitleBreaks, ' '));
 								setContentChanged(true);
 							}}
 							onKeyDown={e => {
-								if (e.nativeEvent.isComposing) return;
+								if (multiline || e.nativeEvent.isComposing) return;
 								if (e.key === 'Enter') {
 									e.preventDefault();
 									if (tag) { consumeToken(tag); return; }
 									if (batch.length) return;
-									void saveTask(!isEdit && (e.ctrlKey || e.metaKey));
+									void saveTask(!isEdit && (continueMode || e.ctrlKey || e.metaKey));
 								}
 								if (e.altKey && e.key >= '1' && e.key <= '6') {
 									e.preventDefault();
@@ -632,7 +697,7 @@ export function TaskFormModal({
 								}
 							}} /> : <strong>{description}</strong>}
 					</div>
-					{token && <div className={ui.attributes}>
+					{token && !multiline && <div className={ui.attributes}>
 						{suggestions.map(name => <button data-action="tag-token" key={name} onClick={() => consumeToken(name)}>#{name}</button>)}
 						{['@','/'].includes(token[1]) && <button onClick={() => { consumeToken(); openDates.current?.(); }}>{i18n.t('modals.dateTimePicker.title')}</button>}
 						{(['priority','repeat','parent','tags'] as const).filter(k => (token[1] === '/' && (k !== 'parent' || hierarchyEnabled))
@@ -644,17 +709,20 @@ export function TaskFormModal({
 						{batch.map((line, index) => <div key={index}>{line} <button aria-label={i18n.t('common.clear')} onClick={() => setBatch(batch.filter((_, i) => index !== i))}>×</button></div>)}
 						<button onClick={() => { setDescription([description, ...batch].join(' ')); setBatch([]); }}>{i18n.t('taskForm.join')}</button>
 					</details>}
+					{mobile && continueMode && <small role="status">{i18n.t('taskForm.continue')} · {createdCount}</small>}
 					{completionPreview && <p role="status">{completionPreview}</p>}
-					<div className={ui.schedule}>
+					<div className={ui.schedule} hidden={mobile&&!expanded}>
 						{dateFields.filter(f => f.key === 'dueDate' || (f.key === 'startDate' || f.key === 'scheduledDate') && (expanded || dates[f.key])).map(dateControl)}
 					</div>
 					<div className={ui.attributes}>
+						{mobile&&!expanded&&<button type="button" className={ui.attribute} data-action="mobile-date" onClick={()=>openDates.current?.()}><Icon icon="calendar"/><strong>{mobileDates||i18n.t('mobile.dates')}</strong></button>}
 						{attribute('priority', selectedPriority?.label ?? priority, 'flag')}
-						{attribute('tags', selectedTags.map(t => '#' + t).join(' '), 'tag')}
-						{attribute('repeat', repeat ?? '', 'repeat')}
-						{hierarchyEnabled && (expanded || currentParent) && attribute('parent', currentParent?.description ?? task?.parentTid ?? '', 'corner-left-up')}
+						{attribute('tags', displayTags.map(t => '#' + t).join(' '), 'tag')}
+						{(!mobile||expanded)&&attribute('repeat', repeat ?? '', 'repeat')}
+						{hierarchyEnabled && (expanded || (!mobile&&currentParent)) && attribute('parent', currentParent?.description ?? task?.parentTid ?? '', 'corner-left-up')}
 					</div>
 					{expanded && <>
+						{mobile&&!isEdit&&!batch.length&&<button disabled={multiline&&lines.length>1} onClick={()=>{setMultiline(!multiline);setContinueMode(false);}}>{i18n.t(multiline?'mobile.single':'mobile.batch')}</button>}
 						{hierarchyEnabled && eligibleChildren.length > 0 && <details>
 							<summary>{i18n.t('taskForm.children')} · {eligibleChildren.filter(t => t.completed).length}/{eligibleChildren.length}</summary>
 							{eligibleChildren.map(t => <div key={getTaskKey(t)}>{t.completed ? '✓' : '○'} {t.description}</div>)}
@@ -672,16 +740,16 @@ export function TaskFormModal({
 					</>}>
 					{panel === 'priority' && priorityOptions.map((opt, i) => <button key={opt.value} className={ui.attribute}
 						aria-pressed={opt.value === priority} title={'Alt + ' + (i + 1)}
-						onClick={() => { setPriority(opt.value); setPriorityChanged(true); setPanel(null); }}>
+						onClick={() => { setPriority(opt.value); setPriorityChanged(true); setPanel(null); if (quickField === 'priority') setQuickSave(true); }}>
 						{opt.icon} {opt.label} {opt.value === priority && '✓'}
 					</button>)}
-					{panel === 'tags' && <TagSelector allTasks={allTasksForTags} initialTags={selectedTags} onChange={setPendingTags} />}
+					{panel === 'tags' && <TagSelector allTasks={allTasksForTags} initialTags={displayTags} onChange={setPendingTags} />}
 					{panel === 'repeat' && <RepeatSection value={repeat} prefix={isEdit ? 'editTask' : 'createTask'}
 						base={dates.dueDate ?? dates.scheduledDate ?? dates.startDate}
 						onChange={(rule, invalid) => { setPendingRule(rule); setInvalidRule(invalid); }} />}
 					{panel === 'parent' && <>
 						{currentParent && <button onClick={() => { setParentSelection(null); setPanel(null); }}>{i18n.t('taskForm.clearParent')}</button>}
-						<ParentTaskSelector focusOnOpen candidates={parentCandidates} selectedTaskKey={selectedParentKey}
+						<ParentTaskSelector focusOnOpen={!mobile} candidates={parentCandidates} selectedTaskKey={selectedParentKey}
 							onSelect={parent => { setParentSelection(parent); setPanel(null); }} />
 					</>}
 				</AttributeDialog>}
@@ -698,15 +766,15 @@ export function TaskFormModal({
 						<button data-action="discard" onClick={() => setOpen(false)}>{i18n.t('taskForm.discard')}</button>
 						<button data-action="resume" className="mod-cta" onClick={() => setDiscard(false)}>{i18n.t('taskForm.resume')}</button>
 					</> : <>
-						{!isEdit && <button data-action="expand" className={ui.secondary} disabled={busy} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+						{(!isEdit || mobile) && <button data-action="expand" className={ui.secondary} disabled={busy} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
 							<Icon icon={expanded ? 'chevrons-up' : 'chevrons-down'} />{expanded ? i18n.t('taskForm.collapse') : i18n.t('taskForm.expand')}
 						</button>}
 						<button data-action="cancel" disabled={busy} onClick={handleClose}>{i18n.t('common.cancel')}</button>
-						{!isEdit && <button data-action="continue" title="Ctrl / ⌘ + Enter" disabled={busy || !description.trim()} onClick={() => void saveTask(true)}>
+						{!isEdit && (!mobile || (expanded&&!multiline&&!batch.length)) && <button data-action="continue" title="Ctrl / ⌘ + Enter" aria-pressed={continueMode} disabled={busy || (!mobile&&!description.trim())} onClick={() => mobile?setContinueMode(!continueMode):void saveTask(true)}>
 							{i18n.t('taskForm.continue')}
 						</button>}
-						<button data-action="save" disabled={busy || !!conflict || (isEdit && !dirty) || ((!isEdit || allowEditContent) && !description.trim())}
-							className="mod-cta" onClick={() => void saveTask()}>{busy ? '…' : batch.length ? i18n.t('taskForm.batch', { count: batch.length + 1 }) : saveText}</button>
+						<button data-action="save" disabled={busy || !!conflict || (isEdit && !dirty) || ((!isEdit || allowEditContent) && !parsed.text.trim())}
+							className="mod-cta" onClick={() => void saveTask(continueMode)}>{busy ? '…' : multiline ? i18n.t('taskForm.batch',{count:lines.length}) : batch.length ? i18n.t('taskForm.batch', { count: batch.length + 1 }) : saveText}</button>
 					</>}
 				</div>
 			</div>
@@ -720,6 +788,8 @@ export function TaskFormModal({
  * 打开创建任务弹窗（命令式，兼容旧 new CreateTaskModal().open()）
  */
 export function openCreateTaskModal(options: {
+	unscheduled?: boolean;
+	copyFrom?: GCTask;
 	app: App;
 	plugin: IPluginContext;
 	initialParent?: GCTask;
@@ -733,6 +803,8 @@ export function openCreateTaskModal(options: {
 	const close = openReactModal(
 		<TaskFormModal
 			mode="create"
+			unscheduled={options.unscheduled}
+			copyFrom={options.copyFrom}
 			app={options.app}
 			plugin={options.plugin}
 			initialParent={options.initialParent}
@@ -757,13 +829,17 @@ export function openEditTaskModal(
 	onSuccess: () => void,
 	allowEditContent?: boolean,
 	plugin?: IPluginContext,
-	focusParent?: boolean
+	focusParent?: boolean,
+	quickField?: QuickField,
+	onScheduled?: (date:Date)=>void
 ): void {
 	const close = openReactModal(
 		<TaskFormModal
 			mode="edit"
 			plugin={plugin}
 			focusParent={focusParent}
+			quickField={quickField}
+			onScheduled={onScheduled}
 			app={app}
 			task={task}
 			enabledFormats={enabledFormats}

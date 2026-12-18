@@ -2,7 +2,8 @@ import { type JSX } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCalendarStore } from './store/calendarStore';
 import { ToolbarBar } from './components/Toolbar';
-import { MobileNavDock } from './components/MobileNavDock';
+import { MobileWorkspace } from './mobile/MobileWorkspace';
+import { isMobileWorkspace } from './utils/platform';
 import { TooltipProvider } from './components/TooltipProvider';
 import { ModalProvider } from './components/ModalProvider';
 import { YearView } from './views/YearView';
@@ -49,10 +50,12 @@ export function App(): JSX.Element {
 	const settingsVersion = useCalendarStore((s) => s.settingsVersion);
 	const tasksReady = useCalendarStore((s) => s.tasksReady);
 
-	// 手机端形态：工具栏取消（改 MobileNavDock 悬浮菜单），且不提供甘特图
-	// （触屏拖拽/列宽操作不可用；若缓存视图为甘特则回退周视图）
-	const isPhone = isPhoneNow();
-	const viewType: CalendarViewType = isPhone && viewTypeRaw === 'gantt' ? 'week' : viewTypeRaw;
+	if (isMobileWorkspace()) return <ModalProvider><TooltipProvider>
+		<div data-calendar-host className="gantt-calendar-app" style={{ height: '100%' }}>
+			{tasksReady ? <MobileWorkspace /> : <CalendarSkeleton />}
+		</div>
+	</TooltipProvider></ModalProvider>;
+	const viewType = viewTypeRaw;
 
 	const isGantt = viewType === 'gantt';
 	const isWaterfall = viewType === 'day' || viewType === 'week' || viewType === 'task' || viewType === 'year';
@@ -65,7 +68,7 @@ export function App(): JSX.Element {
 					className={`gantt-calendar-app${isGantt ? ' gantt-root' : ''}`}
 					style={{ overflow: isWaterfall ? 'auto' : undefined, height: '100%' }}
 				>
-					{isPhone ? <MobileNavDock /> : <ToolbarBar />}
+					<ToolbarBar />
 					<AnimatePresence mode="wait" initial={false}>
 						{!isGantt ? (
 							<motion.div
