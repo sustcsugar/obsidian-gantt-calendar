@@ -29,19 +29,28 @@ export function nextStableId(): string {
 }
 
 /**
- * 任务的轻量指纹：覆盖视图渲染依赖的全部字段。
- * content 已包含描述/标签/状态标记原文；datePrecision 影响时间显示；
- * metadataFields 含同步 GUID。任一字段变化指纹即变化。
+ * 任务的轻量指纹：覆盖视图与写回实际读取的全部字段。
+ *
+ * 注意 content 只是去掉复选框前缀后的正文，不含 `- [x] ` 标记；
+ * 因此 checkboxSymbol 必须单独参与指纹（TSK-154：`[X]` 改 `[x]` 时
+ * completed/status 都不变，若只看 content 增量会漏发更新，仓库永远留着旧符号）。
+ * datePrecision 影响时间显示；tags、tid、parentTid、feishuGuid 虽可从正文或
+ * metadataFields 派生，也显式列入，避免派生规则调整后变化被静默吞掉。
  */
 export function fingerprintTask(task: GCTask): string {
 	return [
 		task.content,
+		task.checkboxSymbol ?? '',
 		task.completed ? '1' : '0',
 		task.cancelled ? '1' : '0',
 		task.status || '',
 		task.priority || '',
 		task.format || '',
 		task.repeat || '',
+		task.tags ? task.tags.join(',') : '',
+		task.tid || '',
+		task.parentTid || '',
+		task.feishuGuid || '',
 		task.createdDate?.getTime() ?? '',
 		task.startDate?.getTime() ?? '',
 		task.scheduledDate?.getTime() ?? '',

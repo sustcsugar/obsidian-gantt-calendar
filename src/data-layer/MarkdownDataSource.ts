@@ -16,6 +16,12 @@
  */
 
 import { App, TFile, EventRef } from 'obsidian';
+import { v4 as uuidv4 } from 'uuid';
+import { processTaskFile, updateTaskProperties } from '../tasks/taskUpdater';
+import { serializeTask, type TaskUpdates } from '../tasks/taskSerializer';
+import { parseSingleTaskLine } from '../tasks/taskParser/main';
+import { taskBodyLines } from '../tasks/taskParser/step1';
+import { setMetadataField } from '../tasks/taskMetadata';
 import { configuredStatuses } from '../tasks/taskStatus';
 import { parseTasksFromListItems } from '../tasks/taskParser/main';
 import { areTasksEqual } from '../tasks/taskUtils';
@@ -92,6 +98,11 @@ export class MarkdownDataSource implements IDataSource {
 	private vaultEventRefs: EventRef[] = [];
 	private metadataRef?: EventRef;
 	private scanning?: { changed: Set<string>; indexed: Set<string> };
+	/**
+	 * 生命周期代际（TSK-153）：destroy 时递增，使所有在途的读取、扫描与 rename 解析失效。
+	 * 旧代的结果返回后不得写缓存、发布变更或通知订阅；重建后的新一代只含新数据。
+	 */
+	private generation = 0;
 
 	constructor(app: App, eventBus: EventBus, config: DataSourceConfig) {
 		this.app = app;
@@ -195,12 +206,23 @@ export class MarkdownDataSource implements IDataSource {
 
 		// 需要重新解析文件获取完整任务
 		for (const [filePath] of this.cache) {
+			if (filePath === this.config.syncTargetFile) continue;
 			const fileTasks = await this.parseFile(filePath);
 			if (fileTasks) {
 				tasks.push(...fileTasks);
 			}
 		}
 
+		const target = this.config.syncTargetFile && this.app.vault.getAbstractFileByPath(this.config.syncTargetFile);
+		if (target instanceof TFile) {
+			const lines = (await this.app.vault.read(target)).split('\n');
+			const formats = (this.config.enabledFormats ?? ['tasks', 'dataview']) as TaskFormatType[];
+			for (const index of taskBodyLines(lines)) {
+				const parsed = parseSingleTaskLine(lines[index], target.path, target.basename, index + 1,
+					formats, this.config.globalFilter, configuredStatuses(this.app));
+				if (parsed) tasks.push(parsed);
+			}
+		}
 		return tasks;
 	}
 
@@ -211,20 +233,54 @@ export class MarkdownDataSource implements IDataSource {
 		this.changeHandler = handler;
 	}
 
-	/**
-	 * 创建任务（暂不实现）
-	 */
+	setSyncTargetFile(path?: string): void {
+		this.config = { ...this.config, syncTargetFile: path };
+	}
+
+	private syncIdentity(task: GCTask): string {
+		return task.tid ? task.filePath + ':tid:' + task.tid : generateTaskId(task);
+	}
+
 	async createTask(task: GCTask): Promise<string> {
-		throw new Error('Creating tasks directly in Markdown files is not yet supported');
+		const target = this.config.syncTargetFile;
+		if (!target) throw new Error('Markdown synchronization target file is required');
+		const file = this.app.vault.getAbstractFileByPath(target);
+		if (!(file instanceof TFile)) throw new Error('Markdown synchronization target file does not exist: ' + target);
+		const formats = (this.config.enabledFormats ?? ['tasks', 'dataview']) as TaskFormatType[];
+		const tid = uuidv4();
+		const actual = await processTaskFile(this.app, file, lines => {
+			const line = '- ' + serializeTask(this.app, task, {
+				content: task.description, completed: task.completed,
+				metadataFields: setMetadataField(undefined, 'tid', tid),
+			}, formats[0] ?? 'tasks');
+			const index = lines.length && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
+			const newline = lines.some(item => item.endsWith('\r')) ? '\r' : '';
+			lines.splice(index, 0, line + newline);
+			if (![...taskBodyLines(lines)].includes(index)) throw new Error('Cannot append a synchronized task inside a code fence');
+			const parsed = parseSingleTaskLine(lines[index], file.path, file.basename, index + 1, formats, this.config.globalFilter, configuredStatuses(this.app));
+			if (!parsed || parsed.tid !== tid) throw new Error('Invalid synchronized task');
+			return parsed;
+		});
+		await this.processFileModification(file.path);
+		return this.syncIdentity(actual);
 	}
 
-	/**
-	 * 更新任务（暂不实现）
-	 */
-	async updateTask(taskId: string, changes: TaskChanges): Promise<void> {
-		throw new Error('Updating tasks directly in Markdown files is not yet supported');
+	async updateTask(taskId: string, changes: TaskChanges, expected?: GCTask): Promise<void> {
+		const candidates = expected ? [expected].filter(task => this.syncIdentity(task) === taskId)
+			: [...this.cache.values()].flatMap(entry => entry.tasks).filter(task => this.syncIdentity(task) === taskId);
+		if (candidates.length !== 1) throw new Error('Markdown task identity missing or ambiguous: ' + taskId);
+		const [task] = candidates;
+		const { description, priority, ...rest } = changes;
+		const updates: TaskUpdates = { ...rest, content: description, priority: priority as TaskUpdates['priority'] };
+		for (const field of ['createdDate', 'startDate', 'scheduledDate', 'dueDate', 'completionDate', 'cancelledDate'] as const) {
+			if (Object.prototype.hasOwnProperty.call(changes, field) && changes[field] === undefined) updates[field] = null;
+		}
+		await updateTaskProperties(this.app, task, updates, this.config.enabledFormats ?? ['tasks', 'dataview'], latest => {
+			if (latest.tid !== task.tid || latest.content !== task.content) throw new Error('Markdown task changed during synchronization');
+			return { updates };
+		});
+		await this.processFileModification(task.filePath);
 	}
-
 	/**
 	 * 删除任务（暂不实现）
 	 */
@@ -296,10 +352,14 @@ export class MarkdownDataSource implements IDataSource {
 	}
 
 	private async readAndPublish(filePath: string): Promise<void> {
+		const generation = this.generation;
 		const before = this.cache.get(filePath);
 		let parsed = await this.parseFileFromContent(filePath);
+		// 读取期间数据源已销毁或重建：旧代结果直接丢弃。
+		if (generation !== this.generation) return;
 		// A scan may have committed a newer snapshot during this read.
 		if (before !== this.cache.get(filePath)) parsed = await this.parseFileFromContent(filePath);
+		if (generation !== this.generation) return;
 		const oldCache = this.cache.get(filePath);
 		this.scanning?.changed.add(filePath);
 		if (this.changeHandler) {
@@ -323,6 +383,8 @@ export class MarkdownDataSource implements IDataSource {
 	 * 销毁数据源
 	 */
 	destroy(): void {
+		// 先使在途读取失效，再摘监听、清缓存；顺序保证迟到的回调拿不到旧代结果可写的时机。
+		this.generation++;
 		// 移除所有 vault 事件监听器
 		this.vaultEventRefs.forEach((eventRef) => {
 			this.app.vault.offref(eventRef);
@@ -527,8 +589,11 @@ export class MarkdownDataSource implements IDataSource {
 				}
 				this.scanning?.changed.add(file.path);
 				this.cache.delete(oldPath);
+				const generation = this.generation;
 				void (async () => {
 					const parsed = await this.parseFileForScan(file.path).catch(() => null);
+					// 解析期间已销毁或重建：不再写缓存或发布旧路径的删除。
+					if (generation !== this.generation) return;
 					if (parsed) {
 						this.cache.set(file.path, parsed.cache);
 						await this.changeHandler?.({

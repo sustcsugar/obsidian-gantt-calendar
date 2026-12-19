@@ -39,7 +39,7 @@ export class SyncManagerBridge {
 		}
 
 		try {
-			this.syncManager = createSyncManager(config);
+			this.syncManager = createSyncManager(config, this.plugin.app, this.plugin.taskCache.getMarkdownDataSource());
 
 			if (this.syncManager) {
 				Logger.info('SyncManagerBridge', 'Sync manager initialized');
@@ -66,21 +66,14 @@ export class SyncManagerBridge {
 
 		const hasSyncCapability = this.hasSyncCapability(config);
 
-		if (!hasSyncCapability) {
-			this.destroySyncManager();
-		} else if (!this.syncManager) {
+		this.destroySyncManager();
+		if (hasSyncCapability) {
 			try {
-				this.syncManager = createSyncManager(config);
-				if (this.syncManager) {
-					Logger.info('SyncManagerBridge', 'Sync manager re-initialized');
-				}
+				this.syncManager = createSyncManager(config, this.plugin.app, this.plugin.taskCache.getMarkdownDataSource());
 			} catch (error) {
 				Logger.error('SyncManagerBridge', 'Failed to re-initialize sync manager', error);
 			}
-		} else {
-			this.syncManager.updateConfiguration(config);
 		}
-
 		if (config.syncInterval > 0 && hasSyncCapability) {
 			this.startAutoSync(config.syncInterval);
 		}
@@ -98,7 +91,11 @@ export class SyncManagerBridge {
 			Logger.info('SyncManagerBridge', 'Running auto sync...');
 			void (async () => {
 				try {
-					await syncFeishuTasks(this.plugin, { isAutoSync: true });
+					if (this.plugin.settings.syncConfiguration?.api?.provider === 'feishu') {
+						await syncFeishuTasks(this.plugin, { isAutoSync: true });
+					} else if (this.syncManager) {
+						await this.syncManager.sync();
+					}
 				} catch (error) {
 					Logger.error('SyncManagerBridge', 'Auto sync failed', error);
 				}

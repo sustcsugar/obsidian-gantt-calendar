@@ -7,7 +7,7 @@
 | 使用方法、已支持功能与路线图 | [中文](../README_zh.md) · [English](../README.md) |
 | 开始一次变更、保护笔记和确认操作边界 | [项目协作指引](../AGENTS.md) |
 | 从症状定位代码、理解视图和数据流 | [开发导航](agents/development.md) |
-| 核对领域术语和决策依据 | [领域文档约定](agents/domain.md) |
+| 核对领域术语和决策依据 | [领域文档约定](agents/domain.md) · [设计决策](adr/ADR-index.md) |
 | 验证改动、查看证据或进行设备验收 | [验收清单](agents/validation.md) |
 
 ## 查任务和实施规格
@@ -18,8 +18,11 @@
 
 | 工作 | 实施规格 | 最新进展 |
 |---|---|---|
+| 月视图、实时配色与层级列表 | [行为与验收](plans/2026-12-19-calendar-list-spec.md) | [TSK-174](tasks/TSK-174-calendar-list-ux.md) |
 | 移动端日程、侧栏、任务库和表单 | [V3 设计与验收](plans/2026-12-19-mobile-v3-spec.md) | [入口](tasks/TSK-145-mobile-shell.md) · [日程](tasks/TSK-146-mobile-agenda.md) · [任务库](tasks/TSK-147-mobile-library.md) · [表单](tasks/TSK-148-mobile-form.md) |
 | 工程协作、文档归档与验证证据 | [四阶段规格](plans/2026-12-15-engineering-governance-spec.md) | [TSK-125](tasks/TSK-125-engineering-governance.md) |
+| 飞书同步可靠性与引擎收敛 | [实施规格](plans/2026-12-18-feishu-sync-quality-spec.md) | [TSK-057](tasks/TSK-057-sync-engine.md) |
+| 双格式适配、任务数据层与任务管理架构 | [专项实施规格（草案）](plans/2026-12-19-task-format-data-architecture-spec.md) | [字段定义](tasks/TSK-103-field-table.md) · [诊断](tasks/TSK-104-field-errors.md) · [原文保真](tasks/TSK-105-field-range.md) |
 | 甘特增量插入与身份一致性 | [插入与复用](plans/2026-12-13-gantt-incremental-insertion-spec.md) | [TSK-012](tasks/TSK-012-gantt-incremental-insertion.md) |
 
 ## 查历史和维护文档

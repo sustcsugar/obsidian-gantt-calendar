@@ -6,6 +6,15 @@ import { SyncResultModalClasses as C } from '../../utils/bem';
 import { Modal } from '../components/Modal';
 import { openReactModal } from './modalHost';
 
+export function syncSkipReasonLabel(reason: NonNullable<SyncResult['details'][number]['skippedReason']>): string {
+    switch (reason) {
+        case 'mixed-date-precision': return i18n.t('modals.syncResult.skipReason.mixed-date-precision');
+        case 'push-filter': return i18n.t('modals.syncResult.skipReason.push-filter');
+        case 'no-fields': return i18n.t('modals.syncResult.skipReason.no-fields');
+        case 'unsupported-action': return i18n.t('modals.syncResult.skipReason.unsupported-action');
+    }
+}
+
 export interface SyncResultDialogProps {
 	title: string;
 	result: SyncResult;
@@ -59,17 +68,17 @@ export function SyncResultDialog({ title, result, onClose }: SyncResultDialogPro
 								key={idx}
 								className={[
 									C.elements.detailItem,
-									detail.success ? C.modifiers.success : C.modifiers.failed,
+									...(detail.skippedReason ? [] : [detail.success ? C.modifiers.success : C.modifiers.failed]),
 									isPush ? C.modifiers.push : C.modifiers.pull,
 								].join(' ')}
 							>
 								<span className={C.elements.detailIcon}>{`${idx + 1}.`}</span>
-								<span className={C.elements.detailIcon}>{detail.success ? '✅' : '❌'}</span>
+								<span className={C.elements.detailIcon}>{detail.skippedReason ? '⏭' : detail.success ? '✅' : '❌'}</span>
 
 								{isConflict && detail.conflictResolution ? (
 									<>
 										<span className={C.elements.detailLabel}>
-											{(detail.conflictResolution === 'pull'
+											{(detail.conflictResolution === 'merge' ? i18n.t('modals.syncResult.merge') : detail.conflictResolution === 'pull'
 												? i18n.t('modals.syncResult.pull')
 												: i18n.t('modals.syncResult.push')) + i18n.t('modals.syncResult.update')}
 										</span>
@@ -83,6 +92,7 @@ export function SyncResultDialog({ title, result, onClose }: SyncResultDialogPro
 
 								<span className={C.elements.detailDesc}>{detail.taskDescription}</span>
 
+								{detail.skippedReason ? <div className={C.elements.detailDesc}>{syncSkipReasonLabel(detail.skippedReason)}</div> : null}
 								{detail.error ? <div className={C.elements.detailError}>{detail.error}</div> : null}
 							</div>
 						);
@@ -90,6 +100,9 @@ export function SyncResultDialog({ title, result, onClose }: SyncResultDialogPro
 				</div>
 			) : null}
 
+			{result.errors.length > 0 && <div role="alert" className={C.elements.detailError}>
+				{result.errors.map((error, index) => <div key={index}>{error}</div>)}
+			</div>}
 			<div className={C.elements.footer}>
 				<button className={C.elements.footerButton} onClick={handleClose}>
 					{i18n.t('common.ok')}

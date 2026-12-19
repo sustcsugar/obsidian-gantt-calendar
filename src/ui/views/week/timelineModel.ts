@@ -754,7 +754,15 @@ export interface MonthSpanBar extends LaneInfo {
 }
 
 /** 月网格单行（一周）模型 */
+export interface MonthDayLayout {
+	spans: GCTask[];
+	ordinary: GCTask[];
+	cards: { task: GCTask; lane: number }[];
+	hidden: number;
+}
+
 export interface MonthWeekModel {
+	days: MonthDayLayout[];
 	/** 该周的横跨条（已 lane 布局） */
 	spanBars: MonthSpanBar[];
 	/** 横跨条占用行数（决定条带高度） */
@@ -769,8 +777,7 @@ export interface MonthWeekModel {
  * - <24h 定时任务（点/区间）→ 锚日格内（前向锚=开始日，后向锚=截止日）
  * - 单字段 day 精度 → dateField 命中日格内（维持现状）
  * @param weeks 月网格的周数组（含跨月补齐日），days 为该周 7 天
- * @param maxSpanLanes 横跨条每周最大行数（月视图无滚动，行数须受控防撑高格子；
- *   超出的条叠加到最后一行 stackedIndex，周视图全天行纵向不设上限是因其行高自适应可滚动）
+ * @param maxSpanLanes 每日共享容量，横条按输入顺序整段占位。
  */
 export function buildMonthTimelineModel(
 	tasks: GCTask[],
@@ -859,26 +866,32 @@ export function buildMonthTimelineModel(
 			});
 		}
 
-		// lane 布局：月视图行高固定不可滚动，行数受 maxSpanLanes 上限，
-		// 超出的条叠加到最后一行（stackedIndex，渲染层加偏移与阴影提示）
-		const laneProxy = weekBars.map((bar) => ({
-			bar,
-			startMin: bar.startCol * MINUTES_PER_DAY,
-			endMin: (bar.endCol + 1) * MINUTES_PER_DAY,
-			lane: 0, laneCount: 1, stackedIndex: 0,
+		// 七位掩码代表一行占用的日期，按视图排序尝试整段放入。
+		const lanes: number[] = [];
+		const days = week.days.map<MonthDayLayout>(day => ({
+			spans: [], ordinary: cells.get(dayToKey(day.date)) ?? [], cards: [], hidden: 0,
 		}));
-		assignLanes(laneProxy, Math.max(1, maxSpanLanes));
-		for (const p of laneProxy) {
-			p.bar.lane = p.lane;
-			p.bar.laneCount = p.laneCount;
-			p.bar.stackedIndex = p.stackedIndex;
+		const spanBars: MonthSpanBar[] = [];
+		for (const bar of weekBars) {
+			const mask = (2 << bar.endCol) - (1 << bar.startCol);
+			let lane = lanes.findIndex(occupied => !(occupied & mask));
+			if (lane < 0) lane = lanes.length;
+			for (let col = bar.startCol; col <= bar.endCol; col++) {
+				days[col].spans.push(bar.task);
+				if (lane >= maxSpanLanes) days[col].hidden++;
+			}
+			if (lane >= maxSpanLanes) continue;
+			lanes[lane] = (lanes[lane] ?? 0) | mask;
+			bar.lane = lane;
+			spanBars.push(bar);
 		}
-
-		return {
-			spanBars: weekBars,
-			spanLaneCount: weekBars.reduce((max, b) => Math.max(max, b.lane + 1), 0),
-			cells,
-		};
+		days.forEach((day, col) => {
+			for (let lane = 0; lane < maxSpanLanes && day.cards.length < day.ordinary.length; lane++) {
+				if (!(lanes[lane] & (1 << col))) day.cards.push({ lane, task: day.ordinary[day.cards.length] });
+			}
+			day.hidden += day.ordinary.length - day.cards.length;
+		});
+		return { spanBars, spanLaneCount: lanes.length, cells, days };
 	});
 }
 

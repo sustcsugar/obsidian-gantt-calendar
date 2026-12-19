@@ -86,7 +86,7 @@ export function audit(tree) {
 	}
 	for (const { file, links } of docs.values()) {
 		if (
-			!/^(?:docs\/(?:archive|agents|tasks|plans)\/|tests\/|(?:docs\/)?README|AGENTS\.md|TODO\.md)/.test(
+			!/^(?:docs\/(?:archive|agents|tasks|plans|adr)\/|tests\/|example-vault\/|(?:docs\/)?README|AGENTS\.md|TODO\.md)/.test(
 				file,
 			)
 		)

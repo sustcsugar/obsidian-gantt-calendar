@@ -42,3 +42,8 @@ lint-report.txt
 .zcode/
 
 /artifacts/
+
+# Local Obsidian state and compiled plugin in the example vault
+/example-vault/.obsidian/*
+!/example-vault/.obsidian/community-plugins.json
+!/example-vault/.obsidian/daily-notes.json

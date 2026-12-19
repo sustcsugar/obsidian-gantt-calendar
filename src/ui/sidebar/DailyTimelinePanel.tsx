@@ -74,7 +74,8 @@ export function DailyTimelinePanel(): JSX.Element {
 		};
 	}, []);
 
-	const config = useMemo(() => buildSidebarConfig(plugin.settings), [plugin.settings]);
+	const settingsVersion = useCalendarStore((s) => s.settingsVersion);
+	const config = useMemo(() => buildSidebarConfig(plugin.settings), [plugin.settings, settingsVersion]);
 	// 时间线内统一使用紧凑变体，高度由块容器按时长撑开
 	const timelineConfig = useMemo(() => ({ ...config, variant: 'timeline' as const }), [config]);
 

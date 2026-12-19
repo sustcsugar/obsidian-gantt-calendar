@@ -34,6 +34,7 @@ export interface TaskDates {
  * 数据源配置
  */
 export interface DataSourceConfig {
+	syncTargetFile?: string;
 	enabled?: boolean;
 	syncDirection: 'bidirectional' | 'import-only' | 'export-only';
 	autoSync?: boolean;

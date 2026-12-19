@@ -29,7 +29,6 @@ export interface GanttCalendarSettings {
 	dailyNotePath: string; // Daily note 文件夹路径
 	dailyNoteNameFormat: string; // Daily note 文件名格式 (如 yyyy-MM-dd)
 	followObsidianDailyNote: boolean; // 是否跟随 Obsidian 核心/Periodic Notes 插件的日记设置
-	monthViewTaskLimit: number; // 月视图每天显示的最大任务数量
 	yearShowTaskCount: boolean; // 年视图是否显示每日任务数量
 	yearHeatmapEnabled: boolean; // 年视图是否启用任务热力图
 	yearHeatmapPalette: 'blue' | 'green' | 'red' | 'purple' | 'orange' | 'cyan' | 'pink' | 'yellow'; // 热力图色卡选择
@@ -46,6 +45,7 @@ export interface GanttCalendarSettings {
 	/** 启用任务父子关系（悬浮提示中的父/子区块 + 甘特图分组聚合）；关闭后回到平铺 */
 	enableTaskHierarchy: boolean;
 	ganttCollapsedTids: string[];
+	listPrefs?: Record<string, { flat?: boolean; collapsed?: string[]; sort?: string }>;
 	ganttColumnWidth: number;
 	showViewNavButtonText: boolean; // 是否显示视图导航按钮文本
 	taskCardClickAction: 'openFile' | 'editModal'; // 点击任务卡片行为：跳转 Markdown 源文件 / 弹出编辑面板
@@ -136,6 +136,7 @@ export interface GanttCalendarSettings {
  * 同步配置
  */
 export interface SyncConfiguration {
+    markdownTargetFile?: string;
 	enabledSources: {
 		api?: boolean;
 		caldav?: boolean;

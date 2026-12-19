@@ -25,7 +25,7 @@ export function MobileAgenda({tasks,date,today,expanded,onFold,navigate,anchor,p
  const list=useRef<HTMLDivElement>(null);
  const [shift,setShift]=useState(0),[amount,setAmount]=useState<number|null>(null);
  const [calendar,setCalendar]=useState(false);
- const dots=useMemo(()=>marks(tasks),[tasks]);
+ const dots=useMemo(()=>marks(tasks,date),[tasks,date]);
  const key=dateId(date);
  const ratio=amount??Number(expanded);
  const unit=swipeUnit(calendar,expanded);

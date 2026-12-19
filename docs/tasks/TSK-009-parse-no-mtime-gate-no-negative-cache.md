@@ -39,3 +39,13 @@ Related: TSK-004, TSK-115
 > **143** T37 P2 解析门闩与负缓存 ← TSK-009：解析入口比对 mtime/size 跳过重复解析；无任务文件写入空缓存（负缓存）
 >
 > **I19** \| TSK-009 \| [解析入口无 mtime 门闩，无任务文件没有负缓存](TSK-009-parse-no-mtime-gate-no-negative-cache.md) \| open \| P2 \| 数据层 \| TODO T37 \|
+
+## 双格式专项实施交接 · 2026-12-19
+
+- 规格与验收 · [D02 D03 / AC-D02、AC-D03](../plans/2026-12-19-task-format-data-architecture-spec.md)。
+- 专项写入范围 · src/data-layer/MarkdownDataSource.ts、src/TaskStore.ts（量测后确需时）。
+- 公开测试入口 · tests/lineDrift.test.ts、eventStorm.test.ts、incrementalMatchesRescan.prop.test.ts；主动及监听刷新。
+- 通过条件 · 记录 read/parse、索引查询及空文件正文开销；同 mtime 真修改不漏，迟到索引新增可见，有效变更至多一轮；量测后决定缓存策略。
+- 专项前置 · TSK-162。仅约束本节新增验收，原目标与历史证据继续适用。
+- 剩余阻塞及解除 · 可先测现状；双格式增量验收 TSK-162 完成后确认优化等价。
+- 证据 · 专项调查与规格第 2、4 节，新增验收尚未实施，先补行为测试。

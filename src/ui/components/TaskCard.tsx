@@ -4,7 +4,7 @@ import { resolveAnchorDateField } from '../../types';
 import type { TaskCardConfig } from '../../components/TaskCard/TaskCardConfig';
 import { TaskCardClasses, TimeBadgeClasses } from '../../utils/bem';
 import { isVirtualTask, getVirtualMetadata } from '../../tasks/virtualTaskGenerator';
-import { getStatusColor, DEFAULT_TASK_STATUSES, getCurrentThemeMode } from '../../tasks/taskStatus';
+import { taskPaletteStyle } from '../taskPalette';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { toISOStringLocal } from '../../dateUtils/timezone';
 import { usePlugin, useApp } from '../pluginContext';
@@ -94,16 +94,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 	}, [config.viewModifier, config.variant, config.compact, virtual, task.repeat, task.completed, task.status]);
 
 	// ===== 状态颜色 =====
-	const style = useMemo<CSSProperties | undefined>(() => {
-		if (!task.status) return undefined;
-		const statuses = plugin.settings?.taskStatuses || DEFAULT_TASK_STATUSES;
-		const colors = getStatusColor(task.status, statuses, getCurrentThemeMode());
-		if (!colors) return undefined;
-		return {
-			'--task-bg-color': colors.bg,
-			'--task-text-color': colors.text,
-		} as CSSProperties;
-	}, [task.status, plugin.settings]);
+	const style = taskPaletteStyle(task.status);
 
 	// ===== 富文本描述 =====
 	const description = useMemo(() => {

@@ -40,12 +40,48 @@ const maskReactDomScriptLiterals = {
 	},
 };
 
-const jsContext = await esbuild.context({
+const syncExamplePlugin = {
+	name: "sync-example-plugin",
+	setup(build) {
+		build.onEnd(async ({ errors }) => {
+			if (errors.length) return;
+			let dir = "example-vault";
+			for (const part of [".obsidian", "plugins", "gantt-calendar"]) {
+				if (!(await fs.lstat(dir)).isDirectory()) throw new Error("Expected directory: " + dir);
+				dir += "/" + part;
+				await fs.mkdir(dir, { recursive: true });
+			}
+			if (!(await fs.lstat(dir)).isDirectory()) throw new Error("Expected directory: " + dir);
+			const defaults = {
+				globalTaskFilter: "🎯 ",
+				enabledTaskFormats: ["tasks", "dataview"],
+				enableTaskHierarchy: true,
+				dailyNotePath: "DailyNotes",
+				recurringTaskDisplayLimit: 5,
+			};
+			try {
+				await fs.writeFile(dir + "/data.json", JSON.stringify(defaults, null, 2), { flag: "wx" });
+			} catch (error) {
+				if (error.code !== "EEXIST") throw error;
+			}
+			const staging = await fs.mkdtemp(dir + "/.build-");
+			try {
+				const files = ["main.js", "styles.css", "manifest.json"];
+				for (const file of files) await fs.copyFile(file, staging + "/" + file);
+				for (const file of files) await fs.rename(staging + "/" + file, dir + "/" + file);
+			} finally {
+				await fs.rm(staging, { recursive: true, force: true });
+			}
+		});
+	},
+};
+
+const context = await esbuild.context({
 	banner: {
 		js: banner,
 	},
-	plugins: [maskReactDomScriptLiterals],
-	entryPoints: ["main.ts"],
+	plugins: [maskReactDomScriptLiterals, syncExamplePlugin],
+	entryPoints: { main: "main.ts", styles: "src/styles/main.css" },
 	bundle: true,
 	external: [
 		"obsidian",
@@ -67,22 +103,16 @@ const jsContext = await esbuild.context({
 	logLevel: "info",
 	sourcemap: prod ? false : "inline",
 	treeShaking: true,
-	outfile: "main.js",
-	minify: prod,
-});
-
-const cssContext = await esbuild.context({
-	entryPoints: ["src/styles/main.css"],
-	bundle: true,
-	logLevel: "info",
-	outfile: "styles.css",
+	outdir: ".",
 	minify: prod,
 });
 
 if (prod) {
-	await jsContext.rebuild();
-	await cssContext.rebuild();
-	process.exit(0);
+	try {
+		await context.rebuild();
+	} finally {
+		await context.dispose();
+	}
 } else {
-	await Promise.all([jsContext.watch(), cssContext.watch()]);
+	await context.watch();
 }

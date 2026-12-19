@@ -32,3 +32,6 @@ export class Menu {
 	}
 }
 export class TFolder {}
+
+export const normalizePath = path => path;
+export class Setting {}

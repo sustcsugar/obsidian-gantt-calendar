@@ -406,10 +406,6 @@
     },
     "monthView": {
       "groupTitle": "Month View",
-      "taskLimit": {
-        "name": "Tasks Per Day",
-        "description": "Maximum tasks shown per date cell in month view; also caps cross-day span bar rows per week (1-10)"
-      },
       "lunarFontSize": {
         "name": "Month Lunar Font Size",
         "description": "Set the size of lunar calendar text in month view (8-18px)"
@@ -1058,7 +1054,9 @@
       "update": "Update",
       "push": "Push",
       "pull": "Pull",
-      "conflict": "Conflict"
+      "conflict": "Conflict",
+      "merge": "Merge",
+      "skipReason": { "mixed-date-precision": "Start and due dates use different precision", "push-filter": "Task excluded by push filter", "no-fields": "No fields to update", "unsupported-action": "Unsupported action" }
     }
   },
   "toolbar": {
@@ -1333,6 +1331,10 @@
     }
   },
   "views": {
+    "listMode": {
+      "tree": "Tree list",
+      "flat": "Flat list"
+    },
     "yearView": {
       "months": [
         "January",
@@ -1378,6 +1380,13 @@
         "Fri",
         "Sat"
       ],
+      "overflow": "{{count}} hidden, view all",
+      "spans": "Multi-day",
+      "ordinary": "On this day",
+      "create": "New task",
+      "open": "Open day",
+      "stats": "{{total}} tasks · {{done}} completed",
+      "dismiss": "Close",
       "weekdaysMon": [
         "Mon",
         "Tue",

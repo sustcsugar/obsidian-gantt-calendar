@@ -12,6 +12,7 @@ import { i18n } from '../../i18n/i18n';
 import { TagTreeFilter } from '../components/TagTreeFilter';
 import { usePlugin } from '../pluginContext';
 import { useCalendarStore } from '../store/calendarStore';
+import { TreeList, useListMode } from '../components/TreeList';
 import { TaskCard } from '../components/TaskCard';
 import { DropdownMenu, type DropdownMenuSection } from '../components/DropdownMenu';
 import { Icon } from '../components/Icon';
@@ -24,30 +25,34 @@ type SortOrder = 'asc' | 'desc';
 // 文案在模块加载时求值会固化（i18n 尚未初始化或语言已切换）——改为调用时求值
 function getPriorities(): Array<{ key: PriorityFilter; label: string }> {
 	return [
-	{ key: 'all', label: i18n.t('sidebar.taskList.priority.all') },
-	{ key: 'highest', label: i18n.t('sidebar.taskList.priority.highest') },
-	{ key: 'high', label: i18n.t('sidebar.taskList.priority.high') },
-	{ key: 'medium', label: i18n.t('sidebar.taskList.priority.medium') },
-	{ key: 'normal', label: i18n.t('sidebar.taskList.priority.normal') },
-	{ key: 'low', label: i18n.t('sidebar.taskList.priority.low') },
-	{ key: 'lowest', label: i18n.t('sidebar.taskList.priority.lowest') },
+		{ key: 'all', label: i18n.t('sidebar.taskList.priority.all') },
+		{ key: 'highest', label: i18n.t('sidebar.taskList.priority.highest') },
+		{ key: 'high', label: i18n.t('sidebar.taskList.priority.high') },
+		{ key: 'medium', label: i18n.t('sidebar.taskList.priority.medium') },
+		{ key: 'normal', label: i18n.t('sidebar.taskList.priority.normal') },
+		{ key: 'low', label: i18n.t('sidebar.taskList.priority.low') },
+		{ key: 'lowest', label: i18n.t('sidebar.taskList.priority.lowest') },
 	];
 }
 
 function getSortOptions(): Array<{ key: SortField; label: string }> {
 	return [
-	{ key: 'priority', label: i18n.t('sidebar.taskList.sortOptions.byPriority') },
-	{ key: 'dueDate', label: i18n.t('sidebar.taskList.sortOptions.byDueDate') },
-	{ key: 'startDate', label: i18n.t('sidebar.taskList.sortOptions.byStartDate') },
+		{ key: 'priority', label: i18n.t('sidebar.taskList.sortOptions.byPriority') },
+		{ key: 'dueDate', label: i18n.t('sidebar.taskList.sortOptions.byDueDate') },
+		{ key: 'startDate', label: i18n.t('sidebar.taskList.sortOptions.byStartDate') },
 	];
 }
 
 function getDateOptions(): Array<{ key: DateFilter; label: string; icon: string }> {
 	return [
-	{ key: 'all', label: i18n.t('sidebar.taskList.dateFilterOptions.all'), icon: 'infinity' },
-	{ key: 'today', label: i18n.t('sidebar.taskList.dateFilterOptions.today'), icon: 'sun' },
-	{ key: 'week', label: i18n.t('sidebar.taskList.dateFilterOptions.thisWeek'), icon: 'calendar-range' },
-	{ key: 'month', label: i18n.t('sidebar.taskList.dateFilterOptions.thisMonth'), icon: 'calendar-days' },
+		{ key: 'all', label: i18n.t('sidebar.taskList.dateFilterOptions.all'), icon: 'infinity' },
+		{ key: 'today', label: i18n.t('sidebar.taskList.dateFilterOptions.today'), icon: 'sun' },
+		{ key: 'week', label: i18n.t('sidebar.taskList.dateFilterOptions.thisWeek'), icon: 'calendar-range' },
+		{
+			key: 'month',
+			label: i18n.t('sidebar.taskList.dateFilterOptions.thisMonth'),
+			icon: 'calendar-days',
+		},
 	];
 }
 
@@ -64,25 +69,23 @@ function filterTasks(
 	priorityFilter: PriorityFilter,
 	selectedTags: string[],
 	tagOperator: 'OR' | 'AND',
-	dateFilter: DateFilter
+	dateFilter: DateFilter,
 ): GCTask[] {
 	let result = tasks;
 
 	if (statusFilter.selectedStatuses.length > 0) {
-		result = result.filter(t => statusFilter.selectedStatuses.includes(inferStatus(t)));
+		result = result.filter((t) => statusFilter.selectedStatuses.includes(inferStatus(t)));
 	}
 
 	if (priorityFilter !== 'all') {
-		result = result.filter(t => t.priority === priorityFilter);
+		result = result.filter((t) => t.priority === priorityFilter);
 	}
 
 	if (selectedTags.length > 0) {
-		result = result.filter(t => {
+		result = result.filter((t) => {
 			if (!t.tags || t.tags.length === 0) return false;
 			const tagMatches = (selectedTag: string) =>
-				t.tags!.some(taskTag =>
-					taskTag === selectedTag || taskTag.startsWith(selectedTag + '/')
-				);
+				t.tags!.some((taskTag) => taskTag === selectedTag || taskTag.startsWith(selectedTag + '/'));
 			if (tagOperator === 'OR') {
 				return selectedTags.some(tagMatches);
 			}
@@ -91,24 +94,30 @@ function filterTasks(
 	}
 
 	if (dateFilter !== 'all') {
-		const matchFn = dateFilter === 'today' ? isToday
-			: dateFilter === 'week' ? (d: Date) => isThisWeek(d)
-			: isThisMonth;
-		result = result.filter(t => {
+		const matchFn =
+			dateFilter === 'today'
+				? isToday
+				: dateFilter === 'week'
+					? (d: Date) => isThisWeek(d)
+					: isThisMonth;
+		result = result.filter((t) => {
 			const dates = [t.dueDate, t.scheduledDate, t.startDate, t.createdDate, t.completionDate];
-			return dates.some(d => d && matchFn(d));
+			return dates.some((d) => d && matchFn(d));
 		});
 	}
 
 	const showCompleted = statusFilter.selectedStatuses.includes('done');
 	const showCanceled = statusFilter.selectedStatuses.includes('canceled');
 	if (!showCompleted && !showCanceled) {
-		const dateMatchFn = dateFilter !== 'all'
-			? (dateFilter === 'today' ? isToday
-				: dateFilter === 'week' ? (d: Date) => isThisWeek(d)
-				: isThisMonth)
-			: null;
-		result = result.filter(t => {
+		const dateMatchFn =
+			dateFilter !== 'all'
+				? dateFilter === 'today'
+					? isToday
+					: dateFilter === 'week'
+						? (d: Date) => isThisWeek(d)
+						: isThisMonth
+				: null;
+		result = result.filter((t) => {
 			if (!t.completed && !t.cancelled) return true;
 			if (!dateMatchFn) return false;
 			if (t.completed && t.completionDate && dateMatchFn(t.completionDate)) return true;
@@ -124,7 +133,7 @@ function filterTasks(
  * 侧边栏 — 任务列表 Tab（React 版）
  * 搜索、状态/优先级/标签/日期筛选、排序，复用 React TaskCard
  */
-export function TaskListPanel(): JSX.Element {
+export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX.Element {
 	const plugin = usePlugin();
 	const tasks = useCalendarStore((s) => s.tasks);
 
@@ -135,8 +144,15 @@ export function TaskListPanel(): JSX.Element {
 	const [selectedTags, setSelectedTags] = useState<string[]>([]);
 	const [tagOperator, setTagOperator] = useState<'OR' | 'AND' | 'NOT'>('OR');
 	const [dateFilter, setDateFilter] = useState<DateFilter>('all');
-	const [sortBy, setSortBy] = useState<SortField>('dueDate');
-	const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
+	const order = useCalendarStore((s) => s.listPrefs.sidebar?.sort);
+	const sortBy: SortField = order?.startsWith('priority:')
+		? 'priority'
+		: order?.startsWith('startDate:')
+			? 'startDate'
+			: 'dueDate';
+	const sortOrder: SortOrder = order?.endsWith(':desc') ? 'desc' : 'asc';
+	const saveSort = (field: SortField, direction: SortOrder) =>
+		useCalendarStore.getState().updateListPrefs('sidebar', { sort: field + ':' + direction });
 
 	// 搜索防抖
 	useEffect(() => {
@@ -157,90 +173,115 @@ export function TaskListPanel(): JSX.Element {
 		return counts;
 	}, [tasks]);
 
-
-
 	// 排序任务
 	const sortedTasks = useMemo(() => {
-		let result = filterTasks(tasks, statusFilter, priorityFilter, selectedTags, tagOperator === 'NOT' ? 'AND' : tagOperator, dateFilter);
+		const result = filterTasks(
+			tasks,
+			statusFilter,
+			priorityFilter,
+			selectedTags,
+			tagOperator === 'NOT' ? 'AND' : tagOperator,
+			dateFilter,
+		);
 
-		if (debouncedQuery) {
-			result = result.filter(t =>
-				(t.description || '').toLowerCase().includes(debouncedQuery) ||
-				(t.filePath || '').toLowerCase().includes(debouncedQuery)
-			);
-		}
-
-		const field = sortBy === 'priority' ? 'priority' as const
-			: sortBy === 'dueDate' ? 'dueDate' as const
-			: 'startDate' as const;
+		const field =
+			sortBy === 'priority'
+				? ('priority' as const)
+				: sortBy === 'dueDate'
+					? ('dueDate' as const)
+					: ('startDate' as const);
 		return sortTasks(result, { field, order: sortOrder });
-	}, [tasks, statusFilter, priorityFilter, selectedTags, tagOperator, dateFilter, debouncedQuery, sortBy, sortOrder]);
+	}, [tasks, statusFilter, priorityFilter, selectedTags, tagOperator, dateFilter, sortBy, sortOrder]);
 
-	const config = useMemo(() => buildSidebarConfig(plugin.settings), [plugin.settings]);
+	const settingsVersion = useCalendarStore((s) => s.settingsVersion);
+	const config = useMemo(() => buildSidebarConfig(plugin.settings), [plugin.settings, settingsVersion]);
+	const listMode = useListMode('sidebar');
 
 	const hasStatusFilter = statusFilter.selectedStatuses.length > 0;
 	const hasTagFilter = selectedTags.length > 0;
 	const hasDateFilter = dateFilter !== 'all';
 
 	// 状态筛选菜单
-	const statusSections: DropdownMenuSection[] = useMemo(() => [{
-		items: DEFAULT_TASK_STATUSES.map((status) => ({
-			key: `status-${status.key}`,
-			title: status.name,
-			checked: statusFilter.selectedStatuses.includes(status.key),
-			keepOpen: true,
-			onClick: () => {
-				setStatusFilter(prev => {
-					const selected = prev.selectedStatuses.includes(status.key)
-						? prev.selectedStatuses.filter(s => s !== status.key)
-						: [...prev.selectedStatuses, status.key];
-					return { selectedStatuses: selected };
-				});
+	const statusSections: DropdownMenuSection[] = useMemo(
+		() => [
+			{
+				items: DEFAULT_TASK_STATUSES.map((status) => ({
+					key: `status-${status.key}`,
+					title: status.name,
+					checked: statusFilter.selectedStatuses.includes(status.key),
+					keepOpen: true,
+					onClick: () => {
+						setStatusFilter((prev) => {
+							const selected = prev.selectedStatuses.includes(status.key)
+								? prev.selectedStatuses.filter((s) => s !== status.key)
+								: [...prev.selectedStatuses, status.key];
+							return { selectedStatuses: selected };
+						});
+					},
+				})),
 			},
-		})),
-	}], [statusFilter.selectedStatuses]);
+		],
+		[statusFilter.selectedStatuses],
+	);
 
 	// 优先级筛选菜单
-	const prioritySections: DropdownMenuSection[] = useMemo(() => [{
-		items: getPriorities().map((p) => ({
-			key: `priority-${p.key}`,
-			title: p.label,
-			icon: p.key === 'all' ? undefined : 'flame',
-			checked: priorityFilter === p.key,
-			onClick: () => setPriorityFilter(p.key),
-		})),
-	}], [priorityFilter]);
+	const prioritySections: DropdownMenuSection[] = useMemo(
+		() => [
+			{
+				items: getPriorities().map((p) => ({
+					key: `priority-${p.key}`,
+					title: p.label,
+					icon: p.key === 'all' ? undefined : 'flame',
+					checked: priorityFilter === p.key,
+					onClick: () => setPriorityFilter(p.key),
+				})),
+			},
+		],
+		[priorityFilter],
+	);
 
 	// 排序菜单（点击同项切换升降序）
-	const sortSections: DropdownMenuSection[] = useMemo(() => [{
-		items: getSortOptions().map((opt) => ({
-			key: `sort-${opt.key}`,
-			title: opt.label,
-			icon: sortBy === opt.key
-				? (sortOrder === 'asc' ? 'arrow-up' : 'arrow-down')
-				: 'arrow-up-down',
-			checked: sortBy === opt.key,
-			onClick: () => {
-				if (sortBy === opt.key) {
-					setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'));
-				} else {
-					setSortBy(opt.key);
-					setSortOrder('asc');
-				}
+	const sortSections: DropdownMenuSection[] = useMemo(
+		() => [
+			{
+				items: getSortOptions().map((opt) => ({
+					key: `sort-${opt.key}`,
+					title: opt.label,
+					icon:
+						sortBy === opt.key
+							? sortOrder === 'asc'
+								? 'arrow-up'
+								: 'arrow-down'
+							: 'arrow-up-down',
+					checked: sortBy === opt.key,
+					onClick: () => {
+						if (sortBy === opt.key) {
+							saveSort(sortBy, sortOrder === 'asc' ? 'desc' : 'asc');
+						} else {
+							saveSort(opt.key, 'asc');
+						}
+					},
+				})),
 			},
-		})),
-	}], [sortBy, sortOrder]);
+		],
+		[sortBy, sortOrder],
+	);
 
 	// 日期筛选菜单
-	const dateSections: DropdownMenuSection[] = useMemo(() => [{
-		items: getDateOptions().map((opt) => ({
-			key: `date-${opt.key}`,
-			title: opt.label,
-			icon: opt.icon,
-			checked: dateFilter === opt.key,
-			onClick: () => setDateFilter(opt.key),
-		})),
-	}], [dateFilter]);
+	const dateSections: DropdownMenuSection[] = useMemo(
+		() => [
+			{
+				items: getDateOptions().map((opt) => ({
+					key: `date-${opt.key}`,
+					title: opt.label,
+					icon: opt.icon,
+					checked: dateFilter === opt.key,
+					onClick: () => setDateFilter(opt.key),
+				})),
+			},
+		],
+		[dateFilter],
+	);
 
 	// 标签筛选菜单内容（共享 TagTreeFilter 组件）
 
@@ -256,7 +297,12 @@ export function TaskListPanel(): JSX.Element {
 			</div>
 
 			<div className={SidebarClasses.elements.filterBar}>
-				<DropdownMenu sections={statusSections} align="left" className="gc-u-pointer" panelStyle={{ width: '160px' }}>
+				<DropdownMenu
+					sections={statusSections}
+					align="left"
+					className="gc-u-pointer"
+					panelStyle={{ width: '160px' }}
+				>
 					{({ onClick }) => (
 						<button
 							className={`clickable-icon${hasStatusFilter ? ' has-active-filter' : ''}`}
@@ -281,21 +327,24 @@ export function TaskListPanel(): JSX.Element {
 				</DropdownMenu>
 
 				<DropdownMenu
-						content={() => (
-							<TagTreeFilter
-								allTags={Array.from(tagCounts.keys())}
-								selectedTags={selectedTags}
-								onToggle={(fp) => {
-									setSelectedTags(prev =>
-										prev.includes(fp) ? prev.filter(t => t !== fp) : [...prev, fp]
-									);
-								}}
-								operator={tagOperator}
-								onOperatorChange={setTagOperator}
-								taskCounts={tagCounts}
-							/>
-						)}
-						align="left" className="gc-u-pointer" panelStyle={{ width: '220px', maxHeight: '320px', overflowY: 'auto' }}>
+					content={() => (
+						<TagTreeFilter
+							allTags={Array.from(tagCounts.keys())}
+							selectedTags={selectedTags}
+							onToggle={(fp) => {
+								setSelectedTags((prev) =>
+									prev.includes(fp) ? prev.filter((t) => t !== fp) : [...prev, fp],
+								);
+							}}
+							operator={tagOperator}
+							onOperatorChange={setTagOperator}
+							taskCounts={tagCounts}
+						/>
+					)}
+					align="left"
+					className="gc-u-pointer"
+					panelStyle={{ width: '220px', maxHeight: '320px', overflowY: 'auto' }}
+				>
 					{({ onClick }) => (
 						<button
 							className={`clickable-icon${hasTagFilter ? ' has-active-filter' : ''}`}
@@ -307,7 +356,12 @@ export function TaskListPanel(): JSX.Element {
 					)}
 				</DropdownMenu>
 
-				<DropdownMenu sections={sortSections} align="left" className="gc-u-pointer" panelStyle={{ width: '180px' }}>
+				<DropdownMenu
+					sections={sortSections}
+					align="left"
+					className="gc-u-pointer"
+					panelStyle={{ width: '180px' }}
+				>
 					{({ onClick }) => (
 						<button
 							className="clickable-icon"
@@ -330,23 +384,37 @@ export function TaskListPanel(): JSX.Element {
 						</button>
 					)}
 				</DropdownMenu>
-			</div>
 
-			<div className={SidebarClasses.elements.taskList}>
-				{sortedTasks.length === 0 ? (
-					<div className={SidebarClasses.elements.emptyState}>
-						{debouncedQuery ? i18n.t('sidebar.taskList.noMatchingTasks') : i18n.t('sidebar.taskList.noTasks')}
-					</div>
-				) : (
-					sortedTasks.map((task) => (
-						<TaskCard
-							key={`${task.filePath}:${task.lineNumber}`}
-							task={task}
-							config={config}
-						/>
-					))
+				{listMode.enabled && (
+					<button
+						className="clickable-icon"
+						title={listMode.label}
+						aria-label={listMode.label}
+						aria-pressed={listMode.tree}
+						onClick={listMode.toggle}
+					>
+						<Icon icon={listMode.icon} />
+					</button>
 				)}
 			</div>
+
+			<TreeList
+				view="sidebar"
+				active={active}
+				showModeToggle={false}
+				tasks={tasks}
+				filtered={sortedTasks}
+				query={debouncedQuery}
+				className={SidebarClasses.elements.taskList}
+				empty={
+					<div className={SidebarClasses.elements.emptyState}>
+						{debouncedQuery
+							? i18n.t('sidebar.taskList.noMatchingTasks')
+							: i18n.t('sidebar.taskList.noTasks')}
+					</div>
+				}
+				renderTask={(task) => <TaskCard task={task} config={config} />}
+			/>
 		</>
 	);
 }

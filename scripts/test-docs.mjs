@@ -3,6 +3,7 @@ import { fixtureGit, withForeignGit } from './fixture-git.mjs';
 import assert from 'node:assert/strict';
 import {
 	mkdtempSync,
+	copyFileSync,
 	mkdirSync,
 	writeFileSync,
 	rmSync,
@@ -13,7 +14,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFileSync } from 'node:child_process';
 
 function repo(t) {
 	const cwd = mkdtempSync(join(tmpdir(), 'docs-test-'));
@@ -461,4 +462,55 @@ test('a move protects referenced attachments regardless of extension and staging
 	assert.doesNotMatch(staged.out, /changed attachment files\/a.zip/);
 	write('docs/a.csv', '1,2');
 	assert.match(run('check-moves').out, /changed attachment files\/a.zip/);
+});
+
+test('example vault is classified and its links are checked', (t) => {
+	const { write, run } = repo(t);
+	write('example-vault/学习地图.md', '[图](missing.svg)');
+	const { status, out } = run('docs', 'audit');
+	assert.equal(status, 1);
+	assert.match(out, /missing.svg/);
+	assert.doesNotMatch(out, /unclassified.*example-vault/);
+});
+
+test('构建同步体验库插件，保留设置和笔记，失败时保留上次产物', t => {
+	const root = mkdtempSync(join(tmpdir(), 'example-build-'));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	symlinkSync(join(process.cwd(), 'node_modules'), join(root, 'node_modules'), 'junction');
+	copyFileSync('esbuild.config.mjs', join(root, 'esbuild.config.mjs'));
+	mkdirSync(join(root, 'src/styles'), { recursive: true });
+	mkdirSync(join(root, 'example-vault'));
+	const plugin = join(root, 'example-vault/.obsidian/plugins/gantt-calendar');
+	const build = () => execFileSync(process.execPath, ['esbuild.config.mjs', 'production'], { cwd: root, stdio: 'pipe' });
+	const write = (path, value) => writeFileSync(join(root, path), value);
+	write('example-vault/note.md', '保留');
+	write('manifest.json', '{"id":"gantt-calendar"}');
+	write('src/styles/main.css', 'body {color:red}');
+	write('main.ts', 'console.log(1)');
+	build();
+	const read = name => readFileSync(join(plugin, name), 'utf8');
+	assert.deepEqual(JSON.parse(read('data.json')).enabledTaskFormats, ['tasks', 'dataview']);
+	writeFileSync(join(plugin, 'data.json'), '{}');
+	write('main.ts', 'console.log(2)');
+	write('src/styles/main.css', 'body {color:blue}');
+	build();
+	for (const name of ['main.js', 'styles.css', 'manifest.json']) {
+		assert.equal(read(name), readFileSync(join(root, name), 'utf8'));
+	}
+	assert.equal(read('data.json'), '{}');
+	assert.equal(readFileSync(join(root, 'example-vault/note.md'), 'utf8'), '保留');
+	const last = read('main.js');
+	write('main.ts', 'console.log(3)');
+	unlinkSync(join(root, 'src/styles/main.css'));
+	assert.throws(build);
+	assert.equal(read('main.js'), last);
+});
+
+test('设计决策目录纳入文档审计', (t) => {
+	const { write, run } = repo(t);
+	write('docs/adr/ADR-index.md', '[决定](ADR-001.md)');
+	write('docs/adr/ADR-001.md', '# 决定');
+	const { status, out } = run('docs', 'audit');
+	assert.equal(status, 0);
+	assert.doesNotMatch(out, /unclassified.*docs[\/]adr/);
 });

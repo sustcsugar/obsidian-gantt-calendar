@@ -73,3 +73,53 @@ test('mobile unscheduled batch retains only the failed tail, tags stay per line'
   expect(submit.mock.calls[2][1].tags).toEqual(['work']);
  }finally{act(()=>root.unmount());host.remove();}
 });
+test('mobile library keeps siblings under their cross-file parent and remembers separate sort mode',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const treePlugin={...plugin,settings:{...plugin.settings,enableTaskHierarchy:true}};
+ const parent:GCTask={fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] Plan',description:'Plan',completed:false,priority:'normal',tid:'parent'};
+ const child:GCTask={...parent,description:'Research',filePath:'R.md',tid:'child',parentTid:'parent'};
+ useCalendarStore.setState({tasksReady:true,viewType:'task'});
+ useCalendarStore.getState().setTasks([child,parent]);
+ try{
+  await act(async()=>root.render(createElement(PluginContext.Provider,{value:treePlugin},createElement(MobileWorkspace))));
+  const rows=()=>Array.from(host.querySelectorAll('.gc-mobile__text span'),s=>s.textContent);
+  const arrow=()=>host.querySelector<HTMLButtonElement>('button.gc-tree-arrow[aria-expanded]');
+  expect(rows()).toEqual(['Plan','Research']);
+  expect(arrow()).toBeTruthy();
+  const down=Object.assign(new Event('pointerdown',{bubbles:true}),{pointerType:'touch',clientX:8,clientY:9});
+  jest.useFakeTimers();
+  try{
+   act(()=>{arrow()!.dispatchEvent(down);jest.advanceTimersByTime(600);});
+   expect(host.querySelector('.gc-tree-actions')?.textContent).toContain('demo.md');
+   act(()=>arrow()!.click());
+   expect(rows()).toEqual(['Plan','Research']);
+  }finally{jest.useRealTimers();}
+  await act(async()=>arrow()!.click());
+  expect(rows()).toEqual(['Plan']);
+  await act(async()=>arrow()!.click());
+  expect(rows()).toEqual(['Plan','Research']);
+  const sort=host.querySelector<HTMLSelectElement>('.gc-mobile__progress select')!;
+  await act(async()=>{sort.value='1';sort.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(useCalendarStore.getState().listPrefs.mobile.sort).toBe('1');
+  await act(async()=>host.querySelectorAll<HTMLButtonElement>('nav button')[0].click());
+  await act(async()=>host.querySelectorAll<HTMLButtonElement>('nav button')[2].click());
+  expect(host.querySelector<HTMLSelectElement>('.gc-mobile__progress select')!.value).toBe('1');
+ }finally{act(()=>root.unmount());host.remove();}
+});
+test('mobile calendar marker, agenda and day sidebar agree on an interior day',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const now=getTodayInTimezone();
+ const startDate=new Date(now),dueDate=new Date(now);
+ startDate.setDate(now.getDate()-1);dueDate.setDate(now.getDate()+1);
+ const task:GCTask={fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] Study',description:'Study',completed:false,startDate,dueDate,priority:'normal'};
+ useCalendarStore.setState({tasksReady:true,currentDate:now,tasks:[task],viewType:'day'});
+ try{
+  await act(async()=>root.render(createElement(PluginContext.Provider,{value:plugin},
+   createElement(MobileWorkspace),createElement(MobileWorkspace,{sidebar:true}))));
+  await act(async()=>host.querySelector<HTMLButtonElement>('.gc-mobile__handle')!.click());
+  const marker=host.querySelector<HTMLButtonElement>('.gc-mobile__grid button[data-current=true]')!;
+  expect(marker.getAttribute('data-mark')).toBe('true');
+  await act(async()=>marker.click());
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(2);
+ }finally{act(()=>root.unmount());host.remove();}
+});

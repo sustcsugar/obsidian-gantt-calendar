@@ -8,7 +8,11 @@ test('示例库的双格式、跨文件三级关系和今日时间块可解析',
 	const names = files.map(f => f.split(/[\\/]/).pop()!.slice(0, -3));
 	const tasks = files.flatMap(file => {
 		const note = readFileSync(join(root, file), 'utf8');
-		for (const [, target] of note.matchAll(/\[\[([^\]|#]+)/g)) expect(names).toContain(target);
+		for (const [, target] of note.replace(/^```[^]*?^```/gm, '').matchAll(/\[\[([^\]|#]+)/g)) {
+			if (target.endsWith('.svg')) {
+				expect(readFileSync(join(root, '图谱', target), 'utf8')).toContain('<svg');
+			} else expect(names).toContain(target);
+		}
 		return note.split(/\r?\n/).filter(l => l.startsWith('- [') && l.includes('] 🎯 ')).map(line => {
 			const task = parseSingleTaskLine(line)!;
 			expect(task.warning).toBeUndefined();

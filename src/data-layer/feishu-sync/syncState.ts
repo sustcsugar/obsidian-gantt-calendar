@@ -6,11 +6,13 @@
  */
 
 import { App, normalizePath } from 'obsidian';
+import { isFieldBaseline, type FieldBaseline } from './fieldBaseline';
 
 const STATE_FILE = '.feishu-sync-state.json';
 
 /** 单条同步记录 */
 export interface SyncRecord {
+    fields?: FieldBaseline;
     /** 仅导出时笔记没有 GUID，需同时核对上次导出的位置和标题。 */
     exportedTitle?: string;
     exportedTid?: string;
@@ -69,6 +71,11 @@ export class SyncStateManager {
         if (!await adapter.exists(path) && await adapter.exists(backup)) await adapter.rename(backup, path);
         const data: unknown = await adapter.exists(path) ? JSON.parse(await adapter.read(path)) : {};
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid sync state');
+        for (const record of Object.values(data as Record<string, unknown>)) {
+            if (!record || typeof record !== 'object' || ('fields' in record && record.fields !== undefined && !isFieldBaseline(record.fields))) {
+                throw new Error('Invalid synchronization field baseline');
+            }
+        }
         this.data = data as SyncStateData;
         this.loaded = true;
     }

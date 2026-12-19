@@ -1,436 +1,179 @@
 # Obsidian Gantt Calendar
 
-[简体中文](./README_zh.md)
+**English** · [简体中文](README_zh.md)　|　[Install](#install) · [Try the sample vault](#try-the-sample-vault) · [Task syntax](#task-syntax) · [Feishu sync](#feishu-sync) · [Troubleshooting](#troubleshooting)
 
-<div align="center" style="padding: 20px; border: 2px solid #8b5cf6; border-radius: 12px; background: linear-gradient(135deg, rgba(139, 92, 246, 0.05) 0%, rgba(59, 130, 246, 0.05) 100%); margin: 20px 0;">
+**Bring tasks from separate notes onto one schedule.** Capture a question while reading a paper, reserve lab time on the calendar, then follow the work across notes in Gantt. Moving, editing or completing a task updates its original Markdown line.
 
-A powerful visual task management plugin for Obsidian.
+![Full desktop Gantt view with nested study and kernel delivery tasks, progress summaries and date bars.](docs/images/gantt-view.png)
 
-**Multi-View Calendar** — Task / Year / Month / Week / Day / Gantt — six views with seamless switching
+**Six desktop views** · Daily notes · Sidebar timeline · Cross-note hierarchy · Mobile agenda and library · Tasks and Dataview syntax · Optional Feishu sync
 
-**Festival Display** — Solar festivals, lunar festivals, and 24 solar terms
+## Explore a working knowledge base
 
-**Data Visualization** — Task heatmap, daily task counts, 8 gradient palettes
+[Flow Lab](example-vault/00%20从这里开始.md) is a Chinese-language course on general-purpose GPU computing. **46 notes, 87 marked tasks, four vector illustrations and ten Mermaid diagrams** take you from pixel operations to training clusters. Research claims link to sources. The project schedule is fictional. Open a screenshot for the full-size view.
 
-**Smart Task Management** — Global filter, priority tags, 6 date fields, time precision (HH:mm), smart write-back with line drift protection
+![The vault home page beside the task list, with study paths ranging from ten minutes to a semester.](docs/images/atlas/start.png)
 
-**Timeline Canvas** — Continuous minute-positioned timeline in Week/Day/Sidebar views: click-to-create, edge resize (15-min snap), WYSIWYG drag with landing preview
+|Goal|Reading path|Try in Gantt Calendar|
+|---|---|---|
+|Trace the technology and the market|[Survey](example-vault/01%20研究/GPGPU%20调查报告.md) · [Timeline](example-vault/01%20研究/历史年表.md) · [Market data](example-vault/01%20研究/市场账本.md)|Search the sidebar for 分母 (denominator) and schedule a data check|
+|Start without a GPU|[Pixels and parallelism](example-vault/02%20原理/从像素到并行.md) · [Python lab](example-vault/03%20工程/无显卡实验.md)|Capture the first failing case in the daily note|
+|Plan a semester|[12-week path](example-vault/学习地图.md) · [Books and classes](example-vault/05%20研修/书架与网课.md) · [Flashcards](example-vault/05%20研修/复习卡片.md)|Expand 建立并行直觉 and move a leaf task to next week|
+|Optimize a kernel|[Measurement protocol](example-vault/03%20工程/测量协议.md) · [Open source](example-vault/03%20工程/开源项目阅读地图.md) · [Capstone](example-vault/05%20研修/毕业设计.md)|Follow implementation and validation under 交付流光计算内核|
 
-**Mobile** — Collapsible calendar, daily sidebar, task library and bottom sheet editor
+> This page describes the current source tree. Releases may differ. All screenshots show the entire 1680 × 1050 Obsidian 1.15.1 desktop window in an isolated vault. Core task features work offline. Open the vault in Obsidian for wiki links, collapsible answers and embedded diagrams.
 
-**Instant Startup** — Skeleton screen renders immediately; the full-vault first scan runs asynchronously, so opening the layout is never blocked
+## Install
 
-**Daily Note Integration** — Embedded editor with edit/preview mode toggle
+Requires **Obsidian 1.13.0 or later**. Go to **Settings → Community plugins → Browse**, search for **Gantt Calendar**, then install and enable it. Tasks and Dataview are optional.
 
-**Sidebar View** — Task search, filter & sort + daily timeline
+<details>
+<summary>Manual installation, BRAT and updates</summary>
 
-**Highly Customizable** — Festival colors, heatmap palettes, task display count, and more
+- Download `main.js`, `manifest.json` and `styles.css` from the same [release](https://github.com/sustcsugar/obsidian-gantt-calendar/releases). Put them in `.obsidian/plugins/gantt-calendar/` inside your vault. Reload Obsidian and enable the plugin.
+- With [BRAT](https://github.com/TfTHacker/obsidian42-brat), add `sustcsugar/obsidian-gantt-calendar`.
+- Back up your notes and settings before updating. For a manual update, replace only those three files and keep your local `data.json`.
 
-**Dual Format** — Full support for Tasks plugin (emoji) and Dataview plugin (inline field) formats
+</details>
 
-**Recurring Tasks** — daily/weekly/monthly/yearly repeat with virtual instances shown across all views (Year/Month/Week/Day/Task/Gantt)
+### Schedule your first task
 
-**Feishu Sync** — Bidirectional task sync with Feishu (Lark) via OAuth 2.0
-
-</div>
-
----
-
-## Table of Contents
-
-- [Screenshots](#screenshots)
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Quick Start](#quick-start)
-- [Task Syntax Reference](#task-syntax-reference)
-- [Features](#features)
-- [Settings Reference](#settings-reference)
-- [FAQ & Troubleshooting](#faq--troubleshooting)
-- [Development](#development)
-- [Contributing](#contributing)
-- [Roadmap](#roadmap)
-- [License](#license)
-
----
-
-## Screenshots
-
-Year View
-![YearView](./docs/images/gantt-calendar-YearView.png)
-
-Gantt View
-![GanttView](./docs/images/gantt-view.png)
-
-Week Timeline View
-![WeekTimeline](./docs/images/gantt-calendar-weekview-timeline.png)
-
-Sidebar View (Task List + Daily Timeline)
-![SidebarView](./docs/images/gantt-calendar-sidebar-timeline.png)
-
-Day View with Embedded Editor
-![DayViewEditor](./docs/images/gantt-calendar-day-view.png)
-
----
-
-## Requirements
-
-| Item | Requirement |
-|------|-------------|
-| Obsidian | **1.13.0** or later |
-| Platform | Desktop **and** mobile (`isDesktopOnly: false`) |
-| Optional | [Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks) and/or [Dataview](https://github.com/blacksmithgu/obsidian-dataview) — the plugin parses both formats natively; installing them is **not** required |
-| Optional | Obsidian core **Daily Notes** or the **Periodic Notes** community plugin, for the Day View embedded editor |
-| Optional | A Feishu (Lark) account and a self-built Feishu app, for task sync |
-
-> The plugin **only reads and writes standard Markdown task lines**. Your notes stay plain text — uninstalling it leaves your vault fully intact.
-
----
-
-## Installation
-
-### Option A — Community Plugin Store (recommended)
-
-1. Open **Settings → Community plugins → Browse**
-2. Search for **Gantt Calendar**
-3. Click **Install**, then **Enable**
-
-> Also available from the plugin directory: <https://community.obsidian.md/plugins/gantt-calendar>
-
-### Option B — BRAT (beta builds, newest commits)
-
-1. Install and enable the community plugin [BRAT](https://github.com/TfTHacker/obsidian42-brat)
-2. Run the command `BRAT: Add a beta plugin for testing`
-3. Enter the repository URL:
-   `https://github.com/sustcsugar/obsidian-gantt-calendar`
-4. Enable **Gantt Calendar** in **Settings → Community plugins**
-
-### Option C — Manual
-
-1. Download `main.js`, `manifest.json` and `styles.css` from the latest [Release](https://github.com/sustcsugar/obsidian-gantt-calendar/releases)
-2. Create the folder `<your-vault>/.obsidian/plugins/gantt-calendar/`
-3. Copy the three files into it — the folder name **must** be `gantt-calendar`
-4. Restart Obsidian, then enable **Gantt Calendar** in **Settings → Community plugins**
-
-> All three files are required. Copying only `main.js` leaves the plugin unstyled and it will not load.
-
-### Updating
-
-Re-run the same channel you installed with. For a manual install, overwrite the three files and disable/re-enable the plugin. Settings in `data.json` are preserved.
-
----
-
-## Quick Start
-
-Run `npm ci` once, then `npm run example` to build a fresh [GPGPU demo vault](example-vault/00%20从这里开始.md). Open the printed directory as a vault, enable Gantt Calendar and open **00 从这里开始**. The Chinese examples move with today's date. No other community plugins or accounts are needed.
-
-### Create and edit tasks
-
-Press Enter to create a task, or Ctrl / ⌘ + Enter to keep the dates, priority, tags and parent for another task. Paste several lines into an empty title to review them before creating tasks or merging the lines. The form saves one task at a time and keeps the remaining entries if interrupted.
-
-In the title, type `#` followed by a tag, `!` for priority, `@` for dates or `/` for more actions. Alt + 1 through 6 select priorities from highest to lowest. Expand the form to see scheduling, parent and lifecycle fields. Closing a modified form prompts you to keep editing or discard changes.
-
-Recurrence settings preview the next three dates. End dates are inclusive and totals include the current task. For example, `every day for 5 times (2/5)` marks the second occurrence. This count syntax is a plugin extension and may be incompatible with other plugins. Completing a recurring task in the editor generates the next occurrence unless the series has ended. If a field also changed in the note, review the values and choose which to keep before saving again.
-
-In the task form, select a start or due date, then pick a second day to create a range in either order. Further clicks move the nearest endpoint. Select a tab to edit a specific endpoint. Scheduled stays independent. The time wheels use five-minute steps and you can type an exact time such as 14:37. Confirm to apply the dates to the form, or press Esc to discard the picker draft.
-
-### 1. Open the view
-
-Three equivalent entry points:
-
-- **Ribbon icon** — click **Gantt Calendar** in the left sidebar
-- **Command palette** — `Gantt Calendar: Open Calendar View` (defaults to Month), `Open Task View`, or `Open Sidebar`
-- **Auto-open** — the right sidebar automatically activates on startup
-
-Use the **view switcher** on the left of the toolbar to move between the six views.
-
-#### Available commands
-
-| Command | What it does |
-|---------|--------------|
-| `Gantt Calendar: Open Calendar View` | Opens the main view, switched to **Month** |
-| `Gantt Calendar: Open Task View` | Opens the main view, switched to **Task** |
-| `Gantt Calendar: Open Sidebar` | Opens the right-sidebar view |
-| `Gantt Calendar: Feishu Task Bidirectional Sync` | Runs one Feishu sync immediately |
-
-All commands are available in the command palette and can be bound to hotkeys.
-
-### 2. Create your first task
-
-Click **Add Task** (the `+` button, top-right of the toolbar) to open the create modal, or just type a task line into any Markdown file:
+Paste these lines into a Markdown note and replace the dates with today's date. Open the command palette, search for **Gantt Calendar** and choose the day view.
 
 ```markdown
-- [ ] 🎯 Complete project documentation 📅 2025-12-20
+- [ ] 🎯 Run the all-ones test #validation 🔺 🛫 2026-12-19 09:00 📅 2026-12-19 10:30
+- [ ] 🎯 Check the last column #validation #kernel ⏫ 🛫 2026-12-19 09:30 📅 2026-12-19 10:15
 ```
 
-The task appears in every view immediately — no reload needed.
+The two blocks overlap. Drag the second to **11:00**. Check the source line for **11:00–11:45**, the same tags and the same priority. Then pull its bottom edge to noon and check the due time again.
 
-### 3. Give it a time range (optional but recommended)
+**Keep the 🎯 prefix.** A fresh installation reads Tasks syntax by default and matches the beginning of the task text. Under **Settings → Gantt Calendar → Tasks**, you can change or clear the prefix and enable Dataview fields. Restart Obsidian after changing the global filter.
 
-Tasks with a **start** and a **due** date become real Gantt bars and timeline blocks:
+## Try the sample vault
+
+Start with the [plugin walkthrough](example-vault/插件体验路线.md). Read the [lab journal](example-vault/DailyNotes/2026-12-19.md) on GitHub or build the plugin from the repository root with Node.js 24+ and npm.
+
+```sh
+npm ci
+npm run build
+```
+
+In Obsidian, choose **Open folder as vault** and select **`example-vault`** directly. Enable community plugins only if you trust the source. Navigate to December 19, 2026 to explore the sample schedule. The first build enables both task formats, task hierarchy and five future occurrences. Each successful build or `npm run dev` rebuild updates the plugin while preserving settings and notes. Reload the plugin in an open vault to pick up changes. Edits affect repository files. Keep credentials out of this vault.
+
+| Time | Open | Try it |
+| --- | --- | --- |
+| 2 min | Day → Today | Separate the overlapping tests and record the first mismatch in the journal |
+| 5 min | Gantt → Status filter | Include both To do and In progress. Search for `交付流光计算内核` and expand two levels |
+| 10 min | [Task workbench](example-vault/项目/任务工作台.md) → Sidebar task list | Search for `带宽` (bandwidth), schedule an undated task and check the week |
+
+## Six views of the same project
+
+Open Day, Week, Month, Year, Tasks, Gantt or the sidebar from the command palette. On desktop, switch views at the top left. The toolbar offers date navigation, filters, sorting, creation, settings, sync and refresh according to the active view.
+
+### Day · Edit the plan beside the journal
+
+![Morning experiments on the left and the December 19 lab journal on the right.](docs/images/gantt-calendar-day-view.png)
+
+Edit or preview the daily note next to the timeline. Drag the divider or stack the panes vertically. The default path is `DailyNotes/yyyy-MM-dd.md`. Set your own folder, filename format and template, or follow Daily Notes or Periodic Notes settings.
+
+### Week · Spot overlaps and overnight work
+
+![Saturday's parallel tests and the end of an overnight run at the top of Sunday's column.](docs/images/gantt-calendar-weekview-timeline.png)
+
+- Click an empty slot to create a task or drag vertically to select a range. Preview the destination as you move a block. Resize either edge in 15-minute steps, or hold Alt while resizing for 5-minute steps.
+- A single timestamp gets a one-hour display block. Start times extend forward and due times extend backward. Resize it to create a timed range.
+- The sample overnight run starts at 23:30 and ends at 00:45 the next day. Overnight ranges shorter than a day continue in the next column. Date-only tasks and spans of at least 24 hours appear in the all-day area.
+
+### Month and sidebar · Keep today in sight
+
+![December calendar with week numbers and recurring tasks, alongside today's all-day items, completed work and timed tests.](docs/images/gantt-calendar-sidebar-timeline.png)
+
+Month fits tasks to available space. Spans take priority in sort order. If a segment cannot fit across a week, each covered date counts it in **+N**. Select the count to see all tasks for that date, drag eligible cards out to reschedule or select empty space to open Day. On phones, select a date to see its agenda below.
+
+Switch tree or flat mode from the right of the task-view toolbar, the sidebar filter bar or the mobile library controls; each place remembers its choice. Click an arrow to collapse, Alt-click for a whole branch or long-press on mobile. Progress counts real leaves only. Dimmed ancestors provide context when filtering. Clearing search restores collapsed branches. Status colors update without toggling a task.
+
+Keep the sidebar open beside any note. Use the daily timeline to change dates and check off work, or the task list to search by keyword and filter by date, tags, priority and status. Choose whether clicking a card opens the source note or the editor.
+
+![Keep the task list beside the hardware comparison to track claims that still need checking.](docs/images/atlas/industry.png)
+
+### Year · Find the busiest months
+
+![Annual heatmap showing concentrated work in December and earlier milestones throughout the year.](docs/images/gantt-calendar-YearView.png)
+
+Compare the [milestones](example-vault/项目/里程碑.md) across months and click a date to open that day. Toggle daily counts, heatmap shading, eight palettes and depth effects. Customize Chinese lunar dates, holidays and solar terms.
+
+### Tasks · Narrow the vault to the next action
+
+![Task cards ordered by date with status, tags, priority, due times and other dates.](docs/images/atlas/task.png)
+
+Choose all dates, today, this week, this month or a custom range. Pick one of six date fields. Use **Scheduled** to plan the week and **Due** to check deadlines. Combine status and priority with tag filters (all, any or exclude). Filters and sort order persist.
+
+### Gantt · Connect work across notes
+
+- Bars use start and due dates by default. Map either end to another date field. Drag a leaf task to move the range or drag an endpoint to change one date. Column width and collapsed branches persist.
+- Click a scheduled title to locate its bar and the bar to open the note. Titles without bars and recurring previews lead to the source. Search can reveal collapsed branches.
+- Use **…** on a row to add a child, assign or change a parent, detach, edit or inspect the schedule. Day, week, month and task cards also offer relationship actions.
+- Check parents and children independently. Progress counts completed leaves. The summary spans both the parent's plan and its descendants. A late child extends the summary without overwriting the parent's original deadline.
+
+The screenshot connects the [release plan](example-vault/项目/发布列车.md), [tiled multiplication](example-vault/实验/分块矩阵乘.md) and [boundary tests](example-vault/实验/边界验证.md). These simplified lines reuse their IDs. Avoid pasting them back into the sample vault. Explicit IDs establish the relationship. Indentation alone has no effect, and a parent link does not schedule dependencies.
 
 ```markdown
-- [ ] 🎯 Complete project documentation 🛫 2025-12-10 📅 2025-12-20
+- [/] 🎯 Ship the kernel 🛫 2026-12-08 📅 2027-01-08 %%[tid:: aaaabbbb]%%
+- [/] 🎯 Implement tiling 🛫 2026-12-14 📅 2026-12-24 %%[tid:: ccccdddd]%% %%[parent:: aaaabbbb]%%
+- [ ] 🎯 Verify zero padding 🛫 2026-12-18 📅 2026-12-21 %%[parent:: ccccdddd]%%
 ```
 
-Add a time to the minute and the task lands on the timeline canvas:
+## Create and edit
+
+![Expanded task editor showing start, scheduled and due dates, priority, tags, recurrence and parent selection.](docs/images/atlas/edit.png)
+
+| Goal | Action |
+| --- | --- |
+| Capture quickly | Type `#` for tags, `!` for priority, `@` for dates or `/` for more actions. Alt + 1–6 selects a priority |
+| Keep entering tasks | Enter creates a task. Ctrl / ⌘ + Enter keeps the dates, priority, tags and parent for the next one |
+| Create a batch | Paste multiple lines into an empty title. Review the list or combine it into one task. If interrupted, only unfinished entries remain |
+| Set a range | Pick two dates in either order. Set Scheduled separately. Use the five-minute wheel or type a time such as `14:37`. Esc discards the picker draft |
+| Add context | Expand properties for notes, recurrence, parent and lifecycle dates. Configure the target heading in the daily note and the default priority |
+| Change a task | Hover for details. Right-click to edit, create a linked note, set status, postpone by 1/3/7 days, cancel, restore or delete |
+
+**Saving and undo.** The plugin checks the file and task line again before writing. If the same field changed in the note, compare the saved and draft values before saving. Undo preserves unrelated edits where possible. It stops if the checkbox changed again, the deletion context is ambiguous or the task has already been restored.
+
+### On your phone
+
+Pull down the week to expand the month, then slide up to collapse it. Swipe the calendar to change weeks or months and the task area to change days. Use the task library to find work across dates, the right sidebar for today and the bottom sheet to edit a description. **Gantt is desktop only.** The screenshots are from desktop. Phone gestures were not retested on a physical device for this guide.
+
+## Task syntax
+
+Enable either or both formats. Use `YYYY-MM-DD` for a date or `YYYY-MM-DD HH:mm` for a time. Pick one of these equivalent lines.
 
 ```markdown
-- [ ] 🎯 Daily standup 📅 2025-12-20 09:30
+- [ ] 🎯 Verify zero padding #validation ⏫ 🛫 2026-12-18 ⏳ 2026-12-19 📅 2026-12-21
+- [ ] 🎯 Verify zero padding #validation [priority:: high] [start:: 2026-12-18] [scheduled:: 2026-12-19] [due:: 2026-12-21]
 ```
 
-### 4. Try the interactions
+| Meaning | Created | Start | Scheduled | Due | Done | Cancelled | Repeat |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Tasks | ➕ | 🛫 | ⏳ | 📅 | ✅ | ❌ | 🔁 |
+| Dataview | `created::` | `start::` | `scheduled::` | `due::` | `completion::` | `cancelled::` | `repeat::` |
 
-| Action | Where | Result |
-|--------|-------|--------|
-| Drag a task card | Month / Week | Reschedules the task in the source file |
-| Click empty canvas | Week / Day / Sidebar | Creates a task at that time (15-min snap) |
-| Drag a block's top/bottom edge | Week / Day / Sidebar | Adjusts start/end; hold <kbd>Alt</kbd> for 5-min precision |
-| Drag a scheduled leaf bar or endpoint | Gantt | Shift the range or change one date |
-| Right-click a task card | Calendar / Tasks | Open available task commands |
-| Click a task card | Configurable | Open the source or editor |
-
-### 5. Wire up Daily Notes (Day View)
-
-Enable Obsidian's core **Daily Notes** (or **Periodic Notes**) plugin, then open **Settings → Gantt Calendar → Daily Notes** and turn on **Use Obsidian daily note settings**. The Day View now loads that date's note in an embedded editor next to the task timeline.
-
-Alternatively, switch off that toggle and set the folder / filename format / template path manually.
-
----
-
-## Task Syntax Reference
-
-### Tasks plugin format (emoji)
+- **Status** comes from the checkbox. Common values are `[ ]` to do, `[/]` in progress, `[x]` or `[X]` done and `[-]` cancelled. Customize symbols, labels and colors for light and dark themes.
+- **Priority** runs from 🔺 through ⏫, 🔼, unmarked, 🔽 and ⏬. Add `#tags` and a note such as `%%[desc:: Keep the failing sample]%%`.
+- **Recurrence** supports rules like `every day`, `every week on Monday`, `every month on 15`, `every year on 01-01` and `every 3 days when done`. The last rule counts from actual completion.
 
 ```markdown
-- [ ] 🎯 Complete project documentation ⏫ ➕ 2025-01-10 🛫 2025-01-12 ⏳ 2025-01-14 📅 2025-01-15 #work
+- [ ] 🎯 Collect kernel errors #checks 🔁 every day 📅 2026-12-19
+- [ ] 🎯 Review bandwidth #checks [repeat:: every week] [due:: 2026-12-21]
 ```
 
-| Emoji | Meaning | Emoji | Meaning |
-|-------|---------|-------|---------|
-| `🎯` | Global filter marker | `🔺` | Highest priority |
-| `⏫` | High priority | `🔼` | Medium priority |
-| `🔽` | Low priority | `⏬` | Lowest priority |
-| `➕` | Created date | `🛫` | Start date |
-| `⏳` | Scheduled date | `📅` | Due date |
-| `✅` | Completion date | `❌` | Cancelled date |
-| `🔁` | Recurring task | `#tag` | Tag |
+Preview the next three dates in the editor. Setting the display limit to zero hides future projections while keeping the source task. Completing an occurrence generates the next one unless the series has ended. The end date is inclusive and the total includes the current occurrence. The plugin extension `every day for 5 times (2/5)` means the second of five occurrences.
 
-### Dataview plugin format (inline fields)
+## Feishu sync
 
-```markdown
-- [ ] 🎯 Complete project documentation [priority:: high] [created:: 2025-01-10] [start:: 2025-01-12] [scheduled:: 2025-01-14] [due:: 2025-01-15] #work
-```
+**Optional. Back up your vault first.** Authorize a Feishu app, choose a task list and target note, then select import, export or both. Run manually or set an automatic interval. Push filters apply to creates and updates by path, completion and date. The results dialog reports counts and reasons for skipped tasks.
 
-| Field | Meaning | Field | Meaning |
-|-------|---------|-------|---------|
-| `priority::` | Priority | `created::` | Created date |
-| `start::` | Start date | `scheduled::` | Scheduled date |
-| `due::` | Due date | `completion::` | Completion date |
-| `cancelled::` | Cancelled date | `repeat::` | Recurrence rule |
+Independent edits to different fields merge automatically. For conflicting edits, prefer local, remote or the newest change. A pull stops short of overwriting a synchronized field edited locally during sync. Retry on the next run. Generic non-Feishu imports require an existing Markdown file explicitly configured as `markdownTargetFile`. Their association versions are stored separately.
 
-Which formats are parsed is configurable — **Tasks only**, **Dataview only**, or **Both** (default).
-
-### Time precision
-
-- Date only — `YYYY-MM-DD` (e.g. `2026-04-27`)
-- Date + time — `YYYY-MM-DD HH:mm` (e.g. `2026-04-27 14:00`)
-
-Timed tasks render as positioned blocks on the Week / Day / Sidebar timeline canvases. Date-only tasks and spans of 24 h or more land in the **all-day** row.
-
-### Task statuses
-
-The checkbox character drives the status. Built-in statuses:
-
-| Symbol | Status | Symbol | Status |
-|--------|--------|--------|--------|
-| ` ` | Todo | `x` / `X` | Done |
-| `!` | Important | `-` | Cancelled |
-| `/` | In progress | `?` | Question |
-| `>` | Started | — | — |
-
-Custom statuses can be added in **Settings → Gantt Calendar → Tasks → Task status**, each with its own symbol, colours, and description.
-
-Configured checkbox symbols are used during scans, filtering and edits. `[x]` and `[X]` both mean completed. Undoing a first postponement or cancellation removes the date that operation added. Deleting or restoring a task uses the latest note content. If the target is ambiguous, the operation stops.
-
-Undoing a cancellation or its reversal preserves unrelated edits and restores the original checkbox symbol and time. Undo stops if the checkbox was edited again or the lines next to a deleted task have changed. It will not insert a task into note properties or a code block.
-
-Undo restores the original text if the line has not changed since the operation. Removing the time from a date counts as an edit. If a deleted task has already been restored with the same `tid` or Feishu GUID, undo stops to prevent duplication.
-
-When moving or resizing a time block, cancelling the gesture or returning a resize handle to its starting point leaves the note unchanged.
-
-### Recurring tasks
-
-```markdown
-- [ ] 🎯 Weekly review 🔁 every week on Monday 📅 2026-01-05
-- [ ] 🎯 Pay rent 🔁 every month on 1 📅 2026-01-01
-- [ ] 🎯 Water the plants 🔁 every 3 days 📅 2026-01-05
-- [ ] 🎯 Change filter 🔁 every 6 months when done 📅 2026-01-05
-```
-
-| Rule fragment | Meaning |
-|---------------|---------|
-| `every day` | Daily |
-| `every 3 days` | Every N days |
-| `every week on Monday` | Weekly on a given weekday |
-| `every month on 15` | Monthly on the 15th |
-| `every year on 01-01` | Yearly on Jan 1 |
-| `every weekday` | Every Mon–Fri |
-| `when done` | Next date is computed from the completion date instead of the scheduled date |
-
-If the requested day is missing in the next month, the occurrence falls on that month's last day. For example, January 31 advances to February 28 or 29. Use `every month on the last` to stay on month ends.
-
-The plugin renders **virtual instances** of recurring tasks across Year / Month / Week / Day / Task / Gantt views. How many future instances are shown is set by **Settings → Gantt Calendar → Tasks → Recurring instance count** (`0` disables them).
-
-> Editing a recurring task edits the **source line**. Virtual instances are read-only projections — real instances are materialised by the Tasks plugin when you complete an occurrence.
-
-### Putting it together
-
-```markdown
-# Project Phoenix
-
-- [ ] 🎯 Kick-off meeting 🛫 2026-04-20 10:00 📅 2026-04-20 11:30 ##meeting
-- [ ] 🎯 Write technical design ⏫ 🛫 2026-04-21 📅 2026-04-28 #design
-- [ ] 🎯 Review with stakeholders 🔼 🛫 2026-04-29 📅 2026-04-30 #review
-- [ ] 🎯 Ship v1.0 🔺 🛫 2026-05-01 📅 2026-05-15 #release
-- [ ] 🎯 Weekly sync 🔁 every week on Friday 📅 2026-04-24 15:00 #meeting
-```
-
----
-
-## Features
-
-### Layout
-
-The plugin uses a **toolbar + content area** layout:
-
-- **Toolbar Left** — View switcher (6 views)
-- **Toolbar Center** — Current date range / title
-- **Toolbar Right** — Functional buttons (sort, filter, navigation, add task, sync, refresh, settings)
-
-On mobile, switch between **Agenda** and **Tasks** in the bottom bar. Pull down the week to expand the month and swipe up to collapse it. Swipe across the calendar to change weeks or months, or across the list to change days. Tap the heading to jump to a date. The sidebar keeps its own date until you expand it into Agenda. Gantt remains available on desktop.
-
-The center + uses the selected day in Agenda and starts unscheduled in Tasks. Tap a description to edit or long-press for actions. Expand the sheet for recurrence, status, parent tasks, continuous capture and batch entry. Inline tags apply per line. New tasks go to today's daily note under the configured heading. Confirm before creating a missing note. Edits stay in the original file.
-
-### Year View
-
-- **Year Overview** — 12 month cards showing full-year task distribution
-- **Task Heatmap** — 5-level color gradient for task density
-  - 8 palette options: blue / green / red / purple / orange / cyan / pink / yellow
-  - 3D heatmap effect (off / slight / prominent)
-- **Responsive Layout** — Auto-switches between 4×3 / 3×4 / 2×6 / 1×12 grids
-- **Task Count** — Optional per-day task total display
-- **Lunar Calendar** — Chinese lunar dates in month cards
-- **Click Navigation** — Click a date to switch to Day View
-
-### Month View
-
-- **Monthly Calendar** — Standard month grid layout with daily tasks
-- **Week Numbers** — ISO week numbers shown in the first column
-- **Task Display Limit** — Configurable per-day task count (1–10) with "+N more" overflow
-- **Task Popup** — Click a date to view all tasks for that day
-- **Festival Display** — Solar/lunar/solar-term festivals with distinct colors
-- **Drag & Drop** — Drag task cards between days to reschedule
-- **Recurring Tasks** — Virtual instances for repeating tasks
-- **Week Start** — Configurable Monday or Sunday start
-
-### Week View
-
-- **Continuous Time Canvas** — Always-on 24-hour timeline (no more list/timeline mode switching); task blocks positioned by the minute (1h = 50px), hour + half-hour grid lines
-- **Smart Task Blocks** — Blocks sized by actual duration:
-  - Single-time tasks render as 1-hour point blocks anchored by field role (start-field → forward `[t, t+60)`, due-field → backward `[t-60, t)`)
-  - Same-day intervals render at true size; overnight intervals (<24h) span columns with continuation arrows
-  - Multi-day tasks (≥24h) move to the all-day row as spanning bars with time annotations (`"22:00 → 18:00"`)
-  - Text wraps to multiple lines within block bounds (block is master, text is servant)
-- **All-Day Row** — Date-only tasks + ≥24h spanning bars, unlimited lane rows with `+N` collapse beyond 3
-- **Click-to-Create** — Click any empty canvas spot to create a task at that time (15-min snap); drag vertically to pre-select a range
-- **Edge Resize** — Drag block top/bottom edges to adjust start/end (15-min snap, Alt = 5-min fine-tune); resizing a point task upgrades it to an interval
-- **WYSIWYG Drag & Drop** — Landing anchored to block edges (not cursor) with drop preview; dropping a point task writes both start & end
-- **Overlap Lanes** — Up to 3 side-by-side columns; 4th+ stacks with shadow
-- **Mobile** — Agenda shows the selected week with tap and swipe navigation
-- **Today Highlight** — Current day emphasized; current time indicator line
-- **Lunar Info** — Lunar dates and festivals in day headers
-
-### Day View
-
-- **Continuous Time Canvas** — Same timeline semantics as Week View (minute-positioned blocks, edge resize, click-to-create, drop preview, multi-line text)
-- **All-Day Section** — Date-only tasks + ≥24h spanning bars with time annotations; drop here to convert to all-day
-- **Drag & Drop** — Block-edge-anchored with landing preview; point tasks upgrade to intervals on drop
-- **Current Time Indicator** — Red line at the current time
-- **Daily Note Integration**
-  - Embedded full editor (WorkspaceSplit mode)
-  - Edit / Preview mode toggle
-  - Auto-loads daily note for the selected date
-  - Supports Obsidian core daily notes, Periodic Notes plugin, and custom paths
-- **Resizable Split** — Draggable divider between task and note panes (horizontal or vertical layout)
-- **Lunar Info Bar** — Lunar date, festivals, and solar terms
-- **Narrow Window** — At ≤520px width, switches to vertical split (timeline above, editor below) for comfortable use on small screens
-
-### Task View
-
-- **Task List** — Centralized display of all tasks
-- **Date Range Filter** — All / Today / This Week / This Month / Custom range
-- **Time Field Selector** — Filter by any of 6 date fields
-- **Multi-dimensional Filtering** — Status, priority, and tags (AND/OR/NOT operators)
-- **Sorting** — 7 sort fields with asc/desc toggle
-- **Persistent State** — Filter and sort settings persist across refreshes
-- **Recurring Tasks** — Virtual instances for repeating tasks are expanded and sorted by date
-
-### Gantt View
-
-These changes describe the current source tree. Installed releases may differ.
-
-1. Open **…** (More actions) to add a child, select or change its parent, unlink it, edit the task or inspect its schedule. Day, Week, Month and Tasks expose relationship actions on task cards. In Year, open a date first.
-2. Click a scheduled task title to reveal its bar. Search can expand a collapsed branch. Click the bar to open the source note. Titles without a bar and recurring previews open the source. Drag a leaf bar to shift both dates or drag an endpoint. Resize the divider to save your preferred width.
-3. Check any real row independently. Progress counts completed leaves. With hierarchy enabled, the default **To do** filter keeps completed descendants under a pending root until the root is complete. Tags and the completed-only filter still apply individually.
-4. A summary spans the parent plan and its descendants. A parent due on the 18th stays there for a child due on the 16th, extends to the 20th when that child slips, and returns to the 18th when it moves back. The parent note keeps its own dates.
-
-An explicit reference works across notes. Indentation alone does not create a relationship.
-
-```markdown
-- [ ] 🎯 Launch 🛫 2026-12-12 📅 2026-12-18 %%[tid:: aaaaaaaa]%%
-- [ ] 🎯 Review 🛫 2026-12-14 📅 2026-12-16 %%[parent:: aaaaaaaa]%%
-```
-
-### Sidebar View
-
-Two-tab sidebar for quick task access:
-
-**Task List Tab**
-- Keyword search (debounced)
-- Multi-dimensional filters: status, priority, tags (OR/AND), date range
-- Sort by: priority / due date / start date
-- Click a task card to jump to the source file or open the edit panel (Settings → General → Task Card Click)
-
-**Daily Timeline Tab**
-- 24-hour timeline for timed tasks (defaults to today)
-- Date navigation on the right of the title row (previous / today / next)
-- All-day task section
-- Current time indicator line
-- Drag & drop to adjust time
-- Quick create on empty slots
-
-### Context Menu
-
-Right-click any task for:
-
-- **Edit Task** — Full edit modal (description, priority, dates, repeat, tags)
-- **Create Note** — Generate a wiki-linked note from the task (same name or alias)
-- **Set Priority** — 6 levels: highest / high / medium / normal / low / lowest
-- **Set Status** — Custom statuses (important, question)
-- **Postpone** — Delay 1/3/7 days (from due date or from today)
-- **Cancel / Restore** — Toggle cancelled state
-- **Delete** — Remove task from markdown file
-
-### Feishu (Lark) Sync
-
-- **Bidirectional Sync** — Push local tasks to Feishu and pull Feishu tasks to Obsidian
-- **OAuth 2.0** — Secure authentication with automatic token refresh
-- **Push Filters** — Filter by file paths, completion status, and date
-- **Conflict Resolution** — Multiple strategies: local-wins, remote-wins, newest-wins, manual
-- **Auto Sync** — Configurable automatic sync interval
-- **Sync Result Modal** — Detailed per-task sync results with statistics
-
-> ⚠️ **Back up your vault before enabling sync.** The sync engine is under active development and pushes/pulls write directly into your Markdown files.
+> **Test sync writes real tasks.** It can write up to five per enabled direction, ten in total. Use an isolated list and test notes. The sample vault has no Feishu connection. Live writes were not tested for this guide.
 
 <details>
 <summary><b>Setting up Feishu sync (click to expand)</b></summary>
@@ -457,117 +200,30 @@ When both sides change, `newest-win` compares the Feishu update time with the no
 Matching uses the GUID first. An export-only association checks the note path, title and any existing `tid`, so moving a line within a note is supported. Renaming or moving the note or renaming the task can break that association. A new title match requires a unique exact title on both sides. Resolve duplicate titles if sync reports an ambiguous match. If a linked task disappears on one side, its association is retained to avoid automatically recreating it or deleting its counterpart.
 </details>
 
----
+## Troubleshooting
 
-## Settings Reference
+| Symptom | What to check |
+| --- | --- |
+| Checkboxes exist but the view is empty | Check the prefix, enabled formats, date field and range. Clear status and tag filters. The first scan runs in the background. Refresh when ready |
+| A Gantt parent is missing | Include In progress for the sample root `[/]`. With hierarchy on, the default to-do filter can retain completed descendants until the root is done. Tags still filter individual tasks |
+| The daily note is missing | Check the day view toggle, folder, filename pattern, template and whether another daily note plugin supplies the settings |
+| Dates are off by a day | Check system time and fixed UTC offset. A fixed offset does not follow daylight saving time. Choose a 12- or 24-hour clock separately |
+| The interface feels crowded | General settings control language, default view, button labels and card clicks. View settings control checkboxes, tags, priority and extra card details |
 
-Settings live under **Settings → Gantt Calendar**, organised into five tabs.
+## Roadmap
 
-### General
+- [x] Explicit parent and child references across notes
+- [ ] Infer subtasks from Markdown indentation
+- [ ] Schedule tasks by dependency
 
-| Setting | Description |
-|---------|-------------|
-| Language | Follow system / English / 中文 |
-| Default view | View shown when the plugin opens (Day/Week/Month/Year/Task/Gantt) |
-| Task card click | Jump to the Markdown source file, or open the edit panel |
-| Show nav button text | Show text labels next to the toolbar view-switch icons |
-| Developer mode | Emit verbose debug logs instead of statistics + errors only |
-| Timezone | Fixed UTC offset — affects "today" and calendar highlighting (DST is not auto-handled) |
-| Time format | 24-hour (`14:30`) or 12-hour (`2:30 PM`) |
+Other areas under consideration include nested tags, multiline tasks, Outlook and Feishu calendar subscriptions, Microsoft To Do and CalDAV. See [current work](TODO.md) for project status.
 
-### Calendar
+## Development and feedback
 
-| Setting | Description |
-|---------|-------------|
-| Use Obsidian daily note settings | Read folder / format / template from core Daily Notes or Periodic Notes (recommended) |
-| Daily Note folder | Manual mode only — folder holding the daily notes |
-| Daily Note filename format | Manual mode only — e.g. `yyyy-MM-dd` |
-| Daily Note template path | Manual mode only — template used when creating a note (blank = empty file) |
-| Date filter field | Field used by calendar views to place tasks (Task View can switch this per-session) |
-| Week start | Monday or Sunday |
-| Show lunar dates | Lunar text in Year / Month / Week views |
-| Show festivals & solar terms | Coloured highlight markers on lunar text |
-| Festival colours | Separate colours for solar festivals, lunar festivals, and solar terms |
+Use Node.js 24+, npm and Chrome. Run `npm ci` from the repository root, `npm run dev` to watch changes, `npm run build` to build and `npm run verify` for the full suite. Follow the [development guide](docs/agents/development.md) and [validation checklist](docs/agents/validation.md) for desktop and touch behavior.
 
-### Views
-
-| Group | Settings |
-|-------|----------|
-| Day View | Show Daily Note; layout — side-by-side or stacked |
-| Month View | Tasks per day (1–10, also caps spanning-bar lanes); lunar font size (8–18 px) |
-| Year View | Show daily task count; lunar font size; enable heatmap; heatmap palette (8 options); 3D heatmap effect |
-| Gantt | Start field & end field mapping (created / start / scheduled / due / completion / cancelled) |
-| Task card display | Toggle checkbox, tags, priority, and extra content per view (Day / Week / Month / Sidebar) |
-
-### Tasks
-
-| Group | Settings |
-|-------|----------|
-| Task basics | **Global filter marker** (e.g. `🎯 `, `TODO `, `#task ` — ⚠ requires restart); enabled formats (Tasks / Dataview / Both); show global filter in task text; task note folder path |
-| Task creation | Target heading for new tasks in the daily note; default priority; recurring instance count |
-| Task status | Default statuses plus custom ones — each with symbol, description, and light/dark colours |
-
-### Sync
-
-See [Setting up Feishu sync](#feishu-lark-sync) above. Key items: task list selection, target file for pulled tasks (default `gantt-calendar-feishu-sync.md`), sync direction, conflict resolution, auto-sync interval, and push filters (paths / completion status / date).
-
----
-
-## FAQ & Troubleshooting
-
-**My tasks don't show up.**
-1. Confirm the line is a real task: `- [ ]` followed by text.
-2. If a **global filter marker** is configured, every task must carry it (`- [ ] 🎯 …`). Change or clear it in **Settings → Tasks → Global filter marker** — this requires an Obsidian restart.
-3. Check that the enabled task format matches how you write tasks (Tasks emoji vs Dataview inline fields).
-4. In calendar views, tasks are placed by the **date filter field** — a task with no such date simply has nowhere to appear. Task View shows everything regardless.
-
-**I changed the global filter and nothing happened.**
-That setting is read once at load. Fully restart Obsidian (not just toggle the plugin).
-
-**Dragging a task in the calendar didn't change the file.**
-Check that the target line was not edited in another pane meanwhile — the plugin detects line drift and refuses the write rather than corrupting your notes. Refresh the view and try again.
-
-**Gantt view is empty.**
-The Gantt start/end field mapping doesn't match your tasks. Set them in **Settings → Views → Gantt** — e.g. start = `start date`, end = `due date`.
-
-**Recurring tasks show up many times.**
-Those are virtual instances. Lower or zero the count in **Settings → Tasks → Recurring instance count**.
-
-**Lunar dates disappeared.**
-Lunar display is auto-disabled when the interface language is not Chinese; re-enable it manually under **Settings → Calendar**.
-
-**The Day View has no editor.**
-Either enable Obsidian's core **Daily Notes** (or **Periodic Notes**) and turn on *Use Obsidian daily note settings*, or switch it off and fill in the folder + filename format manually.
-
-**"Today" is off by an hour.**
-The timezone setting is a fixed UTC offset and does not follow DST. Set it to follow the system, or pick a region without DST.
-
-**Feishu sync says authorization is required / expired.**
-Re-authorize in **Settings → Sync**. Authorization codes expire in ~5 minutes — grab the `code` from the callback URL promptly.
-
-**Sync overwrote my notes.**
-Restore from a backup or Obsidian's File Recovery core plugin. Always back up before using sync.
-
----
-
-## Development
-
-See the [documentation guide](docs/README.md) for current work and the [technical timeline](docs/archive/timeline-2026-12-15.md#方案时间线) for earlier decisions and reviews.
-
-### Prerequisites
-
-- Node.js 24+ and Google Chrome (or set `CHROME_PATH` to a Chromium executable)
-- npm
-
-### Setup
-
-```bash
-git clone https://github.com/sustcsugar/obsidian-gantt-calendar.git
-cd obsidian-gantt-calendar
-npm ci
-```
-
-> `npm ci` runs a `postinstall` that removes a stray nested `obsidian` copy pulled in by `obsidian-daily-notes-interface`. This is expected.
+<details>
+<summary>Developer commands and isolated testing</summary>
 
 ### Scripts
 
@@ -591,143 +247,8 @@ npm ci
 
 Run `npm run build` then `npm run vault -- create`. Open the printed temporary folder as an Obsidian vault. Use synthetic notes only. See the [validation guide](docs/agents/validation.md) for reload, reset, cleanup and mobile checks.
 
-### Architecture
+</details>
 
-```
-main.ts                          Plugin entry — views, commands, settings tab, managers
-src/
-  GCMainView / GCSidebarView     Obsidian ItemView shells (React mounts)
-  ui/
-    App.tsx                      Mounts ModalProvider + TooltipProvider + 6 views
-    views/                       Year / Month / Week / Day / Task / Gantt
-    sidebar/                     SidebarApp + TaskListPanel + DailyTimelinePanel
-    components/                  Icon, DropdownMenu, Modal, TooltipProvider,
-                                 ContextMenu, TaskCard, Toolbar
-    modals/                      TaskFormModal, ConfirmDialog, SyncResultDialog,
-                                 modalHost (imperative bridge for non-React callers)
-    store/calendarStore.ts       zustand store for view state + filters
-  TaskStore.ts                   Facade consumed by views
-  data-layer/                    TaskRepository, MarkdownDataSource, SyncManager
-  tasks/                         Four-step parser + write-back (drift protection)
-  gantt/wrappers/                Custom SVG Gantt renderer
-  settings/                      Builder-pattern settings tab
-  commands/                      Command registration (common / conditional / feishu)
-  i18n/                          i18n runtime + en/zh locale JSON
-tests/                           Jest suites (parser steps, drift, recurrence, …)
-```
+[Documentation](docs/README.md) · [Technical history](docs/archive/timeline-2026-12-15.md#方案时间线) · [Report an issue](https://github.com/sustcsugar/obsidian-gantt-calendar/issues) · [MIT license](LICENSE)
 
-**Key conventions**
-
-- DOM class names go through BEM constants in `src/utils/bem.ts` — no hard-coded strings
-- Regexes live in `src/utils/RegularExpressions.ts` — no inline regex
-- Tooltips reuse `src/utils/tooltipManager.ts` — do not reimplement
-- Task edits go through `updateTaskProperties()` — never patch Markdown text directly
-- Use declarative React for business UI. The SVG renderer and host bridges own their DOM lifecycle.
-
----
-
-## Contributing
-
-Contributions of all kinds are welcome — bug reports, feature requests, translations, and code.
-
-### Reporting bugs & requesting features
-
-Open an [Issue](https://github.com/sustcsugar/obsidian-gantt-calendar/issues) and include:
-
-- Obsidian version, plugin version, OS, and whether it's desktop or mobile
-- Clear reproduction steps
-- Expected vs. actual behaviour
-- Screenshots or a screen recording for visual bugs
-- The exact Markdown task line involved, if task parsing is at fault
-
-Please search existing issues first.
-
-### Submitting a pull request
-
-1. **Fork** the repository and create a topic branch: `git checkout -b fix/gantt-drag-jitter`
-2. **Keep the diff focused** — one logical change per PR. Avoid unrelated reformatting.
-3. **Follow the conventions** listed in [Architecture](#architecture) — BEM constants, shared regexes, `updateTaskProperties()`, declarative React.
-4. **Add tests** for parser, date-utility, and data-layer changes under `tests/`.
-5. Run `npm run verify`. Update both READMEs for visible behavior and [AGENTS.md](AGENTS.md) for workflow changes. Track work in the [task index](TODO.md). Explain internal-only changes in the PR.
-
-6. **Commit messages** — short imperative subject, optional body explaining *why*. Reference issues with `#123`.
-7. **Open the PR** with a description covering: what changed, why, how you tested it, and any UI screenshots.
-8. Be responsive to review feedback — maintainers may ask for a rebase or changes.
-
-> The repository's own rules: **never commit or push automatically**; commits are made deliberately by the author. Please keep commit history on your branch clean and rebase rather than merge from `master`.
-
-### Translating
-
-UI strings live in `src/i18n/locales/`. To add a language, copy `en.json`, translate the values, and register the locale in `src/i18n/i18n.ts`. Keep the key structure identical.
-
-### Releasing (maintainers)
-
-1. Bump the version in three places — `manifest.json`, `package.json`, and `versions.json` (`"<version>": "<minAppVersion>"`). `npm run version` handles `manifest.json` + `versions.json`.
-2. Run `bash scripts/release.sh --verify-only` for local checks before any tag or release.
-3. Commit, then create an annotated tag **without** a `v` prefix (e.g. `1.6.3`)
-4. Push `master` and the tag
-5. Create a GitHub Release whose assets are exactly `main.js`, `manifest.json`, and `styles.css` — the community plugin store pulls from there
-
----
-
-## Roadmap
-
-### Task Parsing
-- [x] Tasks and Dataview dual-format parsing
-- [x] Global filter markers
-- [x] Task tags
-- [x] Task description
-- [x] 6 priority levels
-- [x] 6 date fields with time precision (HH:mm)
-- [x] Recurring task recognition and display
-- [x] Recurring task virtual instances across all views (Year/Month/Week/Day/Task/Gantt)
-- [x] Smart write-back (line drift protection, file-level locking, mixed-format preservation)
-- [ ] Nested tag recognition
-- [ ] Multi-line task recognition
-- [x] Explicit parent and child references across notes (current source)
-- [ ] Infer subtasks from Markdown indentation
-- [ ] Task dependency relationships
-
-### Views
-- [x] Day View with Daily Note integration (embedded editor)
-- [x] Day View timeline layout
-- [x] Week View continuous time canvas
-- [x] Week/Month View drag & drop
-- [x] Year View heatmap and task count
-- [x] Task View (multi-dimensional filter + date range + recurring task virtual instances)
-- [x] Gantt View (drag + incremental refresh + navigation + recurring task virtual instances)
-- [x] Sidebar View (task list + daily timeline)
-
-### Toolbar
-- [x] View switcher
-- [x] Tag / status / priority filtering
-- [x] Date navigation buttons
-- [x] Time field selector
-- [x] Add task button
-
-### Interactions
-- [x] Task cards (description, tags, priority)
-- [x] Context menu (edit, create note, priority, status, postpone, cancel, delete)
-- [x] Hover tooltips
-- [x] Quick create on empty time slots
-
-### Future Plans (v2.0.0)
-- [ ] Third-party calendar subscription (Feishu Calendar, Outlook Calendar)
-- [ ] Microsoft To Do sync
-- [ ] Google / Apple Calendar via CalDAV
-
----
-
-## License
-
-[MIT](LICENSE)
-
----
-
-<div align="center">
-
-Found a bug or have a suggestion? Open an [Issue](https://github.com/sustcsugar/obsidian-gantt-calendar/issues)
-
-Enjoying the plugin? Give it a ⭐!
-
-</div>
+Include Obsidian and plugin versions, platform, a minimal synthetic task, reproduction steps and expected and actual behavior. Remove personal notes, tokens and sync credentials.

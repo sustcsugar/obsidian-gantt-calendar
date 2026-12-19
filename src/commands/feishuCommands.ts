@@ -5,13 +5,11 @@
 import { Notice } from 'obsidian';
 import type GanttCalendarPlugin from '../../main';
 import { FeishuProvider } from '../data-layer/sources/api/providers/FeishuProvider';
-import { syncOptions } from '../data-layer/feishu-sync/syncOptions';
-import { FeishuTaskSync } from '../data-layer/feishu-sync/FeishuTaskSync';
-import { SyncStateManager } from '../data-layer/feishu-sync/syncState';
+import { createFeishuSyncService } from '../data-layer/feishu-sync/syncService';
 import { DEFAULT_PUSH_FILTER } from '../utils/taskFilter';
 import { setCssProps } from '../utils/bem';
 
-import { showSyncResultModal } from '../ui/modals/SyncResultDialog';
+import { showSyncResultModal, syncSkipReasonLabel } from '../ui/modals/SyncResultDialog';
 import { i18n } from '../i18n/i18n';
 
 /**
@@ -116,22 +114,18 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 			stopBtn.textContent = i18n.t('commands.sync.stopped');
 		};
 
-		const stateManager = new SyncStateManager(plugin.app);
-		const syncEngine = new FeishuTaskSync(plugin.app, provider, stateManager, {
-			...syncOptions(plugin.settings, syncConfig, controller.signal),
-			onProgress: (msg: string) => {
-				const container = progressNotice.messageEl;
-				container.empty();
-				container.createSpan({ text: msg });
-				if (!stopBtn.disabled && !controller.signal.aborted) {
-					const btn = container.createEl('button', { text: i18n.t('commands.sync.stopSync') });
-					btn.setCssStyles({ marginLeft: '12px', padding: '2px 10px', cursor: 'pointer' });
-					btn.onclick = () => {
-						controller.abort();
-						btn.remove();
-					};
-				}
-			},
+		const syncEngine = createFeishuSyncService(plugin.app, provider, plugin.settings, syncConfig, controller.signal, (msg: string) => {
+			const container = progressNotice.messageEl;
+			container.empty();
+			container.createSpan({ text: msg });
+			if (!stopBtn.disabled && !controller.signal.aborted) {
+				const btn = container.createEl('button', { text: i18n.t('commands.sync.stopSync') });
+				btn.setCssStyles({ marginLeft: '12px', padding: '2px 10px', cursor: 'pointer' });
+				btn.onclick = () => {
+					controller.abort();
+					btn.remove();
+				};
+			}
 		});
 
 		const result = await syncEngine.sync();
@@ -145,6 +139,7 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 			const parts_status: string[] = [];
 			if (result.pushed > 0) parts_status.push(result.pushed + ' ' + i18n.t('commands.sync.pushed'));
 			if (result.pulled > 0) parts_status.push(result.pulled + ' ' + i18n.t('commands.sync.pulled'));
+			if (result.skipped > 0) parts_status.push(result.skipped + ' ' + i18n.t('commands.sync.skipped'));
 			plugin.setSyncStatus(i18n.t('commands.sync.syncSuccess') + (parts_status.length > 0 ? ' ' + parts_status.join(' ') : ''));
 		}
 		window.setTimeout(() => plugin.clearSyncStatus(), 10000);
@@ -163,8 +158,9 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 				new Notice(i18n.t('commands.sync.autoSyncComplete', { summary }), 8000);
 				for (let idx = 0; idx < result.details.length; idx++) {
 					const detail = result.details[idx];
-					const icon = detail.success ? '✅' : '❌';
+					const icon = detail.skippedReason ? '⏭' : detail.success ? '✅' : '❌';
 					let msg = `${idx + 1}/${result.details.length} ${icon} ${detail.label} - ${detail.taskDescription}`;
+					if (detail.skippedReason) msg += ' (' + syncSkipReasonLabel(detail.skippedReason) + ')';
 					if (detail.error) msg += ` (${detail.error})`;
 					new Notice(msg, 6000);
 				}

@@ -406,10 +406,6 @@
     },
     "monthView": {
       "groupTitle": "月视图",
-      "taskLimit": {
-        "name": "每天显示的任务数量",
-        "description": "设置月视图中每个日期格最多显示多少个任务，同时是跨天任务横跨条每周行数上限（1-10）"
-      },
       "lunarFontSize": {
         "name": "月视图农历字号",
         "description": "设置月视图中农历文字的大小（8-18px）"
@@ -1058,7 +1054,9 @@
       "update": "更新",
       "push": "推送",
       "pull": "拉取",
-      "conflict": "冲突"
+      "conflict": "冲突",
+      "merge": "合并",
+      "skipReason": { "mixed-date-precision": "开始和截止日期精度不同", "push-filter": "任务不符合推送过滤条件", "no-fields": "没有需要更新的字段", "unsupported-action": "不支持的操作" }
     }
   },
   "toolbar": {
@@ -1333,6 +1331,10 @@
     }
   },
   "views": {
+    "listMode": {
+      "tree": "层级列表",
+      "flat": "平铺列表"
+    },
     "yearView": {
       "months": [
         "一月",
@@ -1378,6 +1380,13 @@
         "五",
         "六"
       ],
+      "overflow": "隐藏 {{count}} 项，点击查看全部",
+      "spans": "跨日任务",
+      "ordinary": "当日任务",
+      "create": "新建任务",
+      "open": "打开日视图",
+      "stats": "共 {{total}} 项 · 已完成 {{done}} 项",
+      "dismiss": "关闭",
       "weekdaysMon": [
         "一",
         "二",

@@ -496,16 +496,13 @@ describe('buildMonthTimelineModel maxSpanLanes', () => {
 		datePrecision: { startDate: 'day', dueDate: 'day' },
 	});
 
-	it('重叠横跨条超过上限：lane 钳到最后一行并标记叠加，spanLaneCount 不超上限', () => {
-		const tasks = [0, 1, 2, 3, 4].map((i) => mkSpan(i + 1, 0, 6)); // 5 条全周重叠
-		const model = buildMonthTimelineModel(tasks, mkWeek(WEEK_START), 'startDate', 'dueDate', 3);
-
-		const bars = model[0].spanBars;
-		expect(bars).toHaveLength(5);
-		expect(model[0].spanLaneCount).toBe(3);
-		// 全部条仍在渲染集内，lane 不越界，超出的两条叠加在最后一行
-		expect(bars.every((b) => b.lane <= 2)).toBe(true);
-		expect(bars.filter((b) => b.stackedIndex > 0)).toHaveLength(2);
+	it('保持排序优先，整段收纳并复用空行', () => {
+		const tasks = [mkSpan(1, 1, 1), mkSpan(2, 0, 2), mkTask({dueDate: DAY(8, 7), lineNumber: 3})];
+		const build = (limit: number) => buildMonthTimelineModel(tasks, mkWeek(WEEK_START), 'startDate', 'dueDate', limit)[0];
+		expect(build(1).spanBars.map(b => b.task.lineNumber)).toEqual([1]);
+		expect(build(1).days.slice(0, 3).map(d => d.hidden)).toEqual([1,1,1]);
+		expect(build(1).days[0].cards[0].lane).toBe(0);
+		expect(build(0).days.slice(0, 3).map(d => d.hidden)).toEqual([2,2,1]);
 	});
 
 	it('不传上限（默认 Infinity）：行为与历史一致，全部各占一行不叠加', () => {
@@ -535,11 +532,11 @@ describe('buildMonthTimelineModel maxSpanLanes', () => {
 		const model = buildMonthTimelineModel(tasks, mkWeek(WEEK_START), 'startDate', 'dueDate', 1);
 
 		const bars = model[0].spanBars;
-		expect(bars).toHaveLength(2);
+		expect(bars).toHaveLength(1);
 		expect(bars.every((b) => b.startCol === 0 && b.endCol === 6)).toBe(true);
 		expect(bars.every((b) => b.continuesBefore && b.continuesAfter)).toBe(true);
-		// 上限 1：第一条占 lane 0，第二条叠加
+		// 上限 1：第一条占 lane 0，第二条隐藏
 		expect(model[0].spanLaneCount).toBe(1);
-		expect(bars.filter((b) => b.stackedIndex > 0)).toHaveLength(1);
+		expect(bars.filter((b) => b.stackedIndex > 0)).toHaveLength(0);
 	});
 });

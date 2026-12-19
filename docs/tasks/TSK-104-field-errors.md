@@ -1,9 +1,10 @@
 # TSK-104 为歧义任务字段提供行列诊断
 
-Status: needs-triage
-Priority: unknown
+Status: open
+Priority: P1
 Area: 解析
 Verification: unverified
+Depends-On: TSK-103
 Related: TSK-016, TSK-103
 
 ## 基线复核 · 2026-12-15
@@ -28,3 +29,15 @@ Related: TSK-016, TSK-103
 ## 进展
 
 - 2026-12-15 登记。
+
+- 2026-12-19 · [双格式及任务数据架构规格（草案）](../plans/2026-12-19-task-format-data-architecture-spec.md) F05–F06、W01 衔接本任务，正式拆票前核对验收与待决项。
+
+## 双格式专项实施交接 · 2026-12-19
+
+- 规格与验收 · [F05 F06 / AC-F05、AC-F06](../plans/2026-12-19-task-format-data-architecture-spec.md)。
+- 专项写入范围 · src/tasks/taskParser、src/dateUtils/timezone.ts、types.ts（确需时）、诊断入口。
+- 公开测试入口 · tests/taskFieldContract.test.ts、tests/step4.test.ts；parseSingleTaskLine。
+- 通过条件 · 重复同值/冲突/隐藏字段定位，非法日期不自动进位，明确午夜保持 time，原文不改。
+- 专项前置 · TSK-103。仅约束本节新增验收，原目标与历史证据继续适用。
+- 剩余阻塞及解除 · TSK-103 完成后，核心诊断可先实施；Q1 冲突排期和 Q3 ISO 扩展待确认，未确认输入诊断而不扩展。
+- 证据 · 专项调查与规格第 2、4 节，新增验收尚未实施，先补行为测试。

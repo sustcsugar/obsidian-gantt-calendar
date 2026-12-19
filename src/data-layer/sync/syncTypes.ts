@@ -52,6 +52,7 @@ export interface FieldMergeRule {
  * 同步配置
  */
 export interface SyncConfiguration {
+    markdownTargetFile?: string;
     // 启用的数据源
     enabledSources: {
         api?: boolean;

@@ -71,7 +71,7 @@ export interface IDataSource {
 	 * @param taskId - 任务ID
 	 * @param changes - 变更内容
 	 */
-	updateTask(taskId: string, changes: TaskChanges): Promise<void>;
+	updateTask(taskId: string, changes: TaskChanges, expected?: GCTask): Promise<void>;
 
 	/**
 	 * 删除任务

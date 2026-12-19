@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { taskPaletteStyle } from '../taskPalette';
 import { Notice } from 'obsidian';
 import { resolveAnchorDateField, type GCTask } from '../../types';
 import { bem, BLOCKS } from '../../utils/bem';
@@ -67,7 +68,7 @@ export const priorityName = (name:string) => {
 export const rowKey=(t:GCTask)=>t.stableId ?? t.filePath+':'+t.lineNumber;
 const pending = new Set<string>();
 
-export function MobileRow({task:t,date,depth=0,onScheduled}:{task:GCTask;date?:Date;depth?:number;onScheduled?:(day:Date)=>void}){
+export function MobileRow({task:t,date,onScheduled}:{task:GCTask;date?:Date;onScheduled?:(day:Date)=>void}){
  const plugin=usePlugin(), {app,settings,taskCache}=plugin;
  const [busy,setBusy]=useState(false);
  const formats=settings.enabledTaskFormats;
@@ -90,7 +91,7 @@ export function MobileRow({task:t,date,depth=0,onScheduled}:{task:GCTask;date?:D
   finally{pending.delete(key);setBusy(false);}
  };
  const actions=[
-  {key:'source',title:label('source'),icon:'file-text',onClick:source},
+  {key:'source',title:<span className={mobile('path')}>{label('source')} · {t.filePath}</span>,icon:'file-text',onClick:source},
   ...virtual?[]:[
    {key:'date',title:label('dates'),icon:'calendar',onClick:()=>edit('dueDate')},
    {key:'copy',title:label('copy'),icon:'copy',onClick:()=>openCreateTaskModal({app,plugin,copyFrom:t,onSuccess:()=>{}})},
@@ -102,7 +103,11 @@ export function MobileRow({task:t,date,depth=0,onScheduled}:{task:GCTask;date?:D
  const stamp=!date&&(t.dueDate??t.scheduledDate??t.startDate);
  const detail=[stamp?formatDate(stamp,'MM-dd'):'',time,t.repeat?'↻':''].filter(Boolean).join(' · ');
  return <ContextMenuTrigger sections={[{items:actions}]}>
-  <div className={mobile('row')} data-done={t.completed} data-priority={t.priority} style={{paddingInlineStart:Math.min(depth,3)*12}}>
+  <div className={mobile('row')} data-done={t.completed} data-priority={t.priority} style={t.status?{
+    ...taskPaletteStyle(t.status),
+    backgroundColor:'var(--task-bg-color, var(--background-primary))',
+    color:'var(--task-text-color, var(--text-normal))'
+   }:undefined}>
    <button aria-label={label('toggle')} aria-pressed={t.completed} disabled={busy||virtual} onClick={()=>void toggle()}>
     <Icon icon={t.completed?'check-square':'square'}/>
    </button>

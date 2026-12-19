@@ -272,9 +272,11 @@ export class TaskStore {
 		return allTasks;
 	}
 
-	/**
-	 * 更新配置并重新初始化
-	 */
+	getMarkdownDataSource(): MarkdownDataSource {
+		return this.markdownSource;
+	}
+
+	/** 更新配置并重新初始化 */
 	async updateSettings(globalTaskFilter: string, enabledFormats?: string[]): Promise<void> {
 		const trimmedFilter = (globalTaskFilter || '').trim();
 		const needsReinit = this.markdownSource.hasStatusChanges() ||

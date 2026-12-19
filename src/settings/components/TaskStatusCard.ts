@@ -111,7 +111,7 @@ export class TaskStatusCard {
 		const swatch = swatchWrapper.createDiv(cls.swatch);
 		swatch.style.backgroundColor = currentColor;
 
-		hiddenInput.addEventListener('change', () => {
+		hiddenInput.addEventListener('input', () => {
 			void (async () => {
 				await this.updateColor(plugin, status, themeMode, colorType, hiddenInput.value, swatch);
 			})();

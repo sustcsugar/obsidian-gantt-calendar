@@ -169,7 +169,7 @@
 	font-size: 11px;
 	border: none;
 	border-radius: 0;
-	background-color: var(--background-primary-alt);
+	background-color: var(--task-bg-color, var(--background-primary-alt));
 }
 
 /* "更多"提示 chip */
@@ -189,13 +189,6 @@
 	background-color: var(--background-modifier-hover);
 }
 
-
-/* 手机/窄窗口（宽度断点）：行改内容尺寸可滚动，格子保留最小高度触发滚动 */
-@media (max-width: 520px) {
-	.gc-month-view__day-cell {
-		min-height: 64px;
-	}
-}
 
 /* 手机（仅设备信号 body.gc-is-phone，桌面窄窗口不降级信息）：格内任务降级为状态色点。
    修复：格内任务现渲染为 TaskCard（gc-month-view__task-item 已不在 DOM），
@@ -224,7 +217,7 @@ body.gc-is-phone .gc-month-view__task-more {
 
 /* ============================================
    跨日横跨条带（buildMonthTimelineModel 跨日区间任务）
-   每周行一条 overlay 带，格内任务经 padding-top 让位
+   每周行一条 overlay 带，格内任务按分配行定位
    ============================================ */
 .gc-month-view__span-strip {
 	position: relative;
@@ -248,7 +241,7 @@ body.gc-is-phone .gc-month-view__task-more {
 	height: 100%;
 	border: none;
 	border-radius: 0;
-	background-color: var(--background-primary-alt);
+	background-color: var(--task-bg-color, var(--background-primary-alt));
 }
 
 .gc-month-view__span-bar--continues-before {
@@ -259,10 +252,6 @@ body.gc-is-phone .gc-month-view__task-more {
 .gc-month-view__span-bar--continues-after {
 	border-top-right-radius: 0;
 	border-bottom-right-radius: 0;
-}
-
-.gc-month-view__span-bar--stacked {
-	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
 .gc-month-view__span-bar-time {
@@ -281,22 +270,50 @@ body.gc-is-phone .gc-month-view__task-more {
 	white-space: nowrap;
 }
 
-/* 手机端：横跨条瘦身为色带（无文字），与格内色点风格一致 */
-@media (max-width: 520px) {
-	.gc-month-view__span-bar {
-		height: 5px;
-		min-height: 5px;
-		border-left-width: 0;
-		background-color: var(--task-bg-color, var(--interactive-accent));
-		overflow: hidden;
-		font-size: 0;
-	}
-
-	.gc-month-view__span-bar > * {
-		display: none;
-	}
-
-	.gc-month-view__span-bar-time {
-		display: none;
-	}
+.gc-view.gc-view--month .gc-month-view__day-cell {
+	min-height: 0;
+	padding-bottom: 0;
+}
+.gc-month-view__day-header {
+	flex: 0 0 32px;
+	box-sizing: border-box;
+}
+.gc-month-view__day-header .gc-month-view__task-more {
+	margin-left: auto;
+	flex: none;
+	height: 21px;
+	align-self: center;
+	padding-inline: 5px;
+	background-color: color-mix(in srgb,var(--gc-accent) 14%,transparent);
+	color: var(--gc-accent);
+	box-shadow: none;
+}
+.gc-month-view__tasks { position: relative; }
+.gc-month-view__slot { position: absolute; inset-inline: 0; height: 18px; }
+.gc-month-view__slot .gc-task-card { height: 100%; }
+.gc-month-panel {
+	position: fixed;
+	z-index: calc(var(--layer-popover, 30) - 1);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	width: min(360px, 100vw - 16px);
+	max-height: 70vh;
+	padding: 12px;
+	box-sizing: border-box;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 12px;
+	background: var(--background-primary);
+	box-shadow: var(--shadow-l);
+}
+.gc-month-panel[data-dragging=true] { opacity: 0; pointer-events: none; }
+.gc-month-panel__bar { display: flex; align-items: center; justify-content: space-between; }
+.gc-month-panel__scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.gc-month-panel__scroll strong { display: block; color: var(--text-muted); padding-block: 6px; }
+.gc-month-panel__scroll small { color: var(--text-muted); }
+@media (prefers-reduced-motion: no-preference) {
+	.gc-month-panel { animation: gc-month-open 120ms ease-out; }
+}
+@keyframes gc-month-open {
+	from { opacity: 0; transform: scale(.98); }
 }

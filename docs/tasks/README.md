@@ -4,6 +4,13 @@
 
 ## 2026-12
 
+- [TSK-057 迁移旧同步引擎](TSK-057-sync-engine.md) · P1 · done · verified
+- [TSK-150 用示例库重写中英文 README 并展示当前功能](TSK-150-readme-tour.md) · P2 · done · verified
+- [TSK-152 扩建 GPGPU 调研与学习示例库，更新双语导览和全屏实拍](TSK-152-gpgpu-atlas.md) · P1 · done · verified
+- [TSK-153 阻止数据源销毁后迟到的任务发布](TSK-153-data-source-lifecycle.md) · P1 · done · verified
+- [TSK-154 让复选框原文变化的增量结果与重扫一致](TSK-154-task-fingerprint-contract.md) · P1 · done · verified
+- [TSK-167 隔离异步事件异常并确保一次性订阅释放](TSK-167-eventbus-lifecycle.md) · P2 · done · verified
+- [TSK-179 建立可重复的列表与密集月份性能基线](TSK-179-perf-before.md) · P1 · done · verified
 - [TSK-003 修复描述修改后无法撤销的问题](TSK-003-undo-content-as-description.md) · P1 · done · verified
 - [TSK-004 避免增量修改误纳代码块中的任务](TSK-004-modify-path-scans-code-fences.md) · P1 · done · verified
 - [TSK-056 同步特征测试与口径修复](TSK-056-sync-tests.md) · P1 · done · verified

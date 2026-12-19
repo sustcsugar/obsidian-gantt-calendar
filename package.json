@@ -25,7 +25,6 @@
 		"test:visual": "node scripts/browser.mjs",
 		"bench:browser": "node scripts/browser.mjs --perf",
 		"vault": "node scripts/vault.mjs",
-		"example": "npm run build && node scripts/example-vault.mjs",
 		"verify": "node scripts/verify.mjs",
 		"docs": "node scripts/docs.mjs",
 		"check:moves": "node scripts/check-moves.mjs",

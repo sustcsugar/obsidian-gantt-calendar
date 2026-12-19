@@ -331,5 +331,7 @@ export function priorityLevelToEmoji(level: PriorityLevel): string {
  * ```
  */
 export function priorityLevelToDataview(level: PriorityLevel): string {
-    return TASKS_FORMAT_CONFIG.symbols.priority[level];
+    // 与 taskSerializer 的 Dataview 分支逐字一致：`[priority:: level]`（TSK-103 F02）。
+    // 之前误返回 Tasks 的 emoji 符号表，违反本函数的文档契约。
+    return `[${DATAVIEW_FORMAT_CONFIG.symbols.priority[level]}]`;
 }

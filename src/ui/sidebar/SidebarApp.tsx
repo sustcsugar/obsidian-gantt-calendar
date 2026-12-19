@@ -62,7 +62,7 @@ function DesktopSidebar(): JSX.Element {
 					<>
 						{mountedTabs.has('taskList') && (
 							<div style={{ display: tab === 'taskList' ? undefined : 'none' }}>
-								<TaskListPanel />
+								<TaskListPanel active={tab === 'taskList'} />
 							</div>
 						)}
 						{mountedTabs.has('dailyTimeline') && (

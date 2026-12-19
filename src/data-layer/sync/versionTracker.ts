@@ -17,7 +17,67 @@ import type {
 /**
  * 版本追踪器
  */
+export interface SyncAssociation {
+    localId: string;
+    remoteId: string;
+    sourceId: string;
+    localFingerprint: string;
+    remoteFingerprint: string;
+    version?: number;
+    lastSyncAt?: string;
+    pending?: 'local' | 'remote';
+    existingIds?: string[];
+}
+export interface VersionStorage {
+    lockKey?: object;
+    load(): Promise<string | undefined>;
+    save(value: string): Promise<void>;
+}
+
 export class VersionTracker {
+    private associations: SyncAssociation[] = [];
+
+    getAssociations(): readonly SyncAssociation[] {
+        return this.associations;
+    }
+
+    async load(storage?: VersionStorage): Promise<void> {
+        if (!storage) return;
+        const raw = await storage.load();
+        if (raw === undefined) return;
+        const value: unknown = JSON.parse(raw);
+        if (!value || typeof value !== 'object' || !('version' in value) || value.version !== 1 ||
+            !('associations' in value) || !Array.isArray(value.associations)) throw new Error('Invalid sync version state');
+        const entries: unknown[] = value.associations;
+        const valid = entries.every((entry): entry is SyncAssociation => {
+            if (!entry || typeof entry !== 'object') return false;
+            const item = entry as Partial<SyncAssociation>;
+            return typeof item.localId === 'string' && typeof item.remoteId === 'string' &&
+                typeof item.sourceId === 'string' && typeof item.localFingerprint === 'string' &&
+                typeof item.remoteFingerprint === 'string' &&
+                (item.version === undefined || (Number.isSafeInteger(item.version) && item.version > 0)) &&
+                (item.lastSyncAt === undefined || (typeof item.lastSyncAt === 'string' && Number.isFinite(Date.parse(item.lastSyncAt)))) &&
+                (item.pending === undefined || ((item.pending === 'local' || item.pending === 'remote') && Array.isArray(item.existingIds) && item.existingIds.every(id => typeof id === 'string')));
+        });
+        if (!valid) throw new Error('Invalid sync association');
+        this.associations = entries;
+    }
+
+    async remember(association: SyncAssociation, storage?: VersionStorage): Promise<void> {
+        const previous = this.associations;
+        const prior = previous.find(item => item.sourceId === association.sourceId && (item.localId === association.localId || item.remoteId === association.remoteId));
+        const changed = !prior || prior.localFingerprint !== association.localFingerprint || prior.remoteFingerprint !== association.remoteFingerprint || prior.pending !== association.pending;
+        const next = { ...association, version: (prior?.version ?? 0) + (changed ? 1 : 0), lastSyncAt: association.pending ? prior?.lastSyncAt : new Date().toISOString() };
+        this.associations = [...previous.filter(item => item.sourceId !== association.sourceId ||
+            (item.localId !== association.localId && item.remoteId !== association.remoteId)), next];
+        try {
+            if (storage) await storage.save(JSON.stringify({ version: 1, associations: this.associations }));
+        } catch (error) {
+            this.associations = previous;
+            throw error;
+        }
+    }
+
     // 任务元数据存储 (syncId -> metadata)
     private taskMetadata: Map<string, GCTaskSyncMetadata>;
 
@@ -266,6 +326,7 @@ export class VersionTracker {
      * 清除所有元数据
      */
     clearAll(): void {
+        this.associations = [];
         this.taskMetadata.clear();
         this.taskMappings.clear();
         this.sourceCursors.clear();
@@ -333,11 +394,12 @@ export class VersionTracker {
         remoteOnlyTasks: number;
     } {
         const all = Array.from(this.taskMetadata.values());
+        const pendingAssociations = this.associations.filter(item => item.pending).length;
 
         return {
-            totalTasks: all.length,
-            pendingTasks: all.filter(m => m.syncStatus === 'pending').length,
-            syncedTasks: all.filter(m => m.syncStatus === 'synced').length,
+            totalTasks: all.length + this.associations.length,
+            pendingTasks: all.filter(m => m.syncStatus === 'pending').length + pendingAssociations,
+            syncedTasks: all.filter(m => m.syncStatus === 'synced').length + this.associations.length - pendingAssociations,
             conflictTasks: all.filter(m => m.syncStatus === 'conflict').length,
             localOnlyTasks: all.filter(m => m.source === 'markdown').length,
             remoteOnlyTasks: all.filter(m => m.source !== 'markdown').length,

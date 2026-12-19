@@ -6,7 +6,7 @@
 
 ## 按症状定位
 
-长期演示维护 [GPGPU 源库](../../example-vault/00%20从这里开始.md)。以 2026-12-19 为演示日，日期、日记名和双链随生成日整体平移，正文中的 ISO 日期仅用于排期。新增笔记须同步 [生成清单](../../scripts/example-vault.mjs) 和 [解析测试](../../tests/exampleVault.test.ts)。只纳入合成笔记和两份原生 JSON。运行 `npm run example` 后只在输出的 artifacts 子目录操作，不回拷工作区、插件数据或密钥。缺陷复现仍用原隔离验收库。
+直接打开 [GPGPU 体验库](../../example-vault/00%20从这里开始.md)，演示日固定为 2026-12-19。`npm run build` 和 `npm run dev` 成功构建后将 main.js、styles.css 和 manifest.json 同步到库内 .obsidian/plugins/gantt-calendar，仅在 data.json 缺失时初始化设置。已打开的库需重载插件。只提交审核过的课程、合成笔记、静态图谱及 community-plugins.json 和 daily-notes.json。新增笔记核对[解析测试](../../tests/exampleVault.test.ts)。缺陷复现仍用隔离验收库。
 
 | 症状或变更 | 起点与边界 |
 |---|---|
@@ -19,7 +19,7 @@
 | 删除、撤销或任务丢失 | [删除命令](../../src/contextMenu/commands/deleteTask.ts)和[撤销服务](../../src/tasks/taskUndo.ts)经 [processTaskFile](../../src/tasks/taskUpdater.ts) 使用最新内容。属性撤销使用同一更新对象提取实际写入前后的行，仅原行未被再次编辑时逐字还原。并发用例要让模拟宿主在变换前插入外部编辑，检查原文及拒写结果 |
 | 重扫或自定义状态 | [Markdown 数据源](../../src/data-layer/MarkdownDataSource.ts)核对迟到索引与增量事件。非空索引只用于确定扫描范围，实际任务行从当前正文读取。重扫与增量都需覆盖先发后到和失败重试。[重扫对照](../../tests/incrementalMatchesRescan.prop.test.ts)使用独立仓库初始化，状态映射及改期看[日历集成测试](../../tests/calendarHierarchy.test.ts) |
 | 时间块拖动或缩放 | [合成手势](../../tests/timelineGestures.test.ts)覆盖指针取消、回到非网格原点、卸载与同块异步拒写回滚，真机验收另记 |
-| 身份或同步冲突 | [taskIdentity](../../src/data-layer/taskIdentity.ts) 在同文件两代任务之间匹配 stableId。它只用于渲染，缓存键与飞书 obsidianTaskId 仍依赖 filePath:lineNumber。涉及协议先核对[同步编排](../../src/data-layer/sync/)与[飞书引擎](../../src/data-layer/feishu-sync/FeishuTaskSync.ts)。[同步回归](../../tests/feishuSync.test.ts)以模拟服务和内存笔记检验两个方向、冲突与重启，[同步选项](../../src/data-layer/feishu-sync/syncOptions.ts)供命令和设置共用。[请求测试](../../tests/feishuProviderRetry.test.ts)在 requestUrl 层检查创建请求数。创建前记录待确认信息，恢复时核对出站字段、日期精度和身份，排除创建前已有的 GUID。待确认项即使改名也按已知 tid 隔离。恢复写入计入拉取。不得对真实账号注入故障 |
+| 身份或同步冲突 | [taskIdentity](../../src/data-layer/taskIdentity.ts) 在同文件两代任务之间匹配 stableId。它只用于渲染，缓存键与飞书 obsidianTaskId 仍依赖 filePath:lineNumber。涉及协议先核对[同步编排](../../src/data-layer/sync/)与[飞书引擎](../../src/data-layer/feishu-sync/FeishuTaskSync.ts)。[同步回归](../../tests/feishuSync.test.ts)以模拟服务和内存笔记检验两个方向、冲突与重启，[同步选项](../../src/data-layer/feishu-sync/syncOptions.ts)供命令和设置共用。[同步服务](../../src/data-layer/feishu-sync/syncService.ts) 统一创建实际飞书引擎，[纯规划](../../src/data-layer/feishu-sync/syncPlan.ts) 处理匹配、变更和待确认创建的判定，[字段基线](../../src/data-layer/feishu-sync/fieldBaseline.ts) 记录双端确认值。[请求测试](../../tests/feishuProviderRetry.test.ts)在 requestUrl 层检查创建请求数。创建前记录待确认信息，恢复时核对出站字段、日期精度和身份，排除创建前已有的 GUID。待确认项即使改名也按已知 tid 隔离。恢复写入计入拉取。不得对真实账号注入故障 |
 | 父条跨度、进度或筛选 | [关系索引](../../src/tasks/hierarchy/taskHierarchy.ts) → [筛选和行转换](../../src/gantt/adapters/taskDataAdapter.ts) → [视图与折叠投影](../../src/ui/views/GanttView.tsx)。汇总排期是展示值，保留父项原计划。查[跨视图测试](../../tests/calendarHierarchy.test.ts) |
 | 分割线、定位、窗口错位 | [SVG 渲染器](../../src/gantt/wrappers/svgGanttRenderer.ts)、[窗口](../../src/gantt/wrappers/viewport.ts)、[日期几何](../../src/gantt/wrappers/dateGeometry.ts)、[指针拖动](../../src/gantt/wrappers/taskDragController.ts) |
 | 横线、竖线、时间条 | [甘特 CSS](../../src/styles/views/gantt.css) 分别平铺一行分隔线和两行底色。日期竖线在[网格](../../src/gantt/wrappers/gridRenderer.ts)，[表头](../../src/gantt/wrappers/headerRenderer.ts)与[条形](../../src/gantt/wrappers/drawBar.ts)共用日期坐标。运行 `npm run test:visual` |
@@ -36,3 +36,11 @@
 | 悬浮内容 | 复用[悬浮管理器](../../src/utils/tooltipManager.ts)与[共享内容组件](../../src/components/tooltip/)，检查跨视图展示和卸载清理 |
 
 [历史基线](../../scripts/lint-debt.json)按文件、表达式与次数限定旧债。修复时同步删除或下调对应项，新增豁免需人工审查。
+
+通用同步管理器通过 IDataSource 实际写入，Markdown 导入使用显式已存在目标文件（配置 markdownTargetFile），状态保存在独立的 .gantt-calendar-sync-versions.json。创建之前持久化意图；恢复时只有唯一新候选且字段等价才确认。通用编排回归见 tests/syncManagerMigration.test.ts，飞书迁移对照见 tests/feishuSync.test.ts。
+
+飞书生产入口经 [同步服务](../../src/data-layer/feishu-sync/syncService.ts) 使用 [统一编排器](../../src/data-layer/sync/feishuSyncCoordinator.ts)，由 SyncManager 执行协议生命周期。旧 FeishuTaskSync 直接入口用于独立回放与兼容回滚，锁、飞书状态及任务写回协议共用。迁移测试位于 tests/feishuSync.test.ts，验证请求顺序与两端状态；真机验收见 TSK-144。
+
+### 月历和任务列表回归
+
+按[实施规格](../plans/2026-12-19-calendar-list-spec.md)核对交互。月历从 MonthView 和 week/timelineModel 定位，卡片颜色从 taskPalette 定位，列表从 TreeList、listProjection 和 WindowList 定位。先构建，再运行 `node scripts/calendar-list-bench.mjs`，可追加改动前源码快照目录。使用本机 Chrome 和合成数据，窄窗结果不能替代手机触屏验收。

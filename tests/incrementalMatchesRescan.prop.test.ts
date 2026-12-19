@@ -372,3 +372,36 @@ it('TSK-115 读取期间文件持续变化时拒绝发布，稳定后允许重�
 	await p.render('p.md');
 	expect(p.getAll()).toMatchObject([{ description: 'B' }]);
 });
+
+it('TSK-154 · [X] 改 [x] 后增量发布的 checkboxSymbol 与独立全扫一致，且只发布一次更新', async () => {
+	const files = { 'p.md': '- [X] 甲' };
+	const p = buildPipeline(files);
+	await p.initialize();
+	expect(p.getAll().map(t => [t.checkboxSymbol, t.status, t.completed])).toEqual([['X', 'done', true]]);
+	files['p.md'] = '- [x] 甲';
+	const updated = jest.fn();
+	p.bus.on('task:updated', updated);
+	await p.render('p.md');
+	expect(p.getAll().map(t => t.checkboxSymbol)).toEqual(['x']);
+	expect(signature(p.getAll())).toEqual(await fullRescan(files));
+	expect(updated).toHaveBeenCalledTimes(1);
+});
+
+it('TSK-154 · 自定义状态符号变化同样发布，增量与全扫字段一致', async () => {
+	const files = { 'p.md': '- [!] 甲' };
+	const p = buildPipeline(files);
+	Object.assign(p.app, { plugins: { getPlugin: () => ({ settings: { taskStatuses: [
+		{ key: 'todo', symbol: ' ', name: 'Todo', description: '', completed: false, cancelled: false },
+		{ key: 'important', symbol: '!', name: 'Important', description: '', completed: false, cancelled: false },
+		{ key: 'in_progress', symbol: '/', name: 'Doing', description: '', completed: false, cancelled: false },
+	] } }) } });
+	await p.initialize();
+	expect(p.getAll().map(t => [t.checkboxSymbol, t.status])).toEqual([['!', 'important']]);
+	files['p.md'] = '- [/] 甲';
+	const updated = jest.fn();
+	p.bus.on('task:updated', updated);
+	await p.render('p.md');
+	expect(p.getAll().map(t => [t.checkboxSymbol, t.status])).toEqual([['/', 'in_progress']]);
+	expect(signature(p.getAll())).toEqual(await fullRescan(files));
+	expect(updated).toHaveBeenCalledTimes(1);
+});

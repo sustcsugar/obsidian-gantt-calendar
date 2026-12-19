@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type JSX } from 'react';
-import { taskKey } from '../utils/taskKey';
+import { TreeList } from '../components/TreeList';
 import { getTaskDateField } from '../../types';
 import { TaskViewConfig } from '../../components/TaskCard';
 import { TaskViewClasses, ViewClasses } from '../../utils/bem';
@@ -25,13 +25,16 @@ export function TaskView(): JSX.Element {
 	const timeFieldFilter = plugin.settings.taskViewTimeFieldFilter || 'dueDate';
 	const dateRangeMode = plugin.settings.taskViewDateRangeMode || 'week';
 
-	const config = useMemo(() => ({
-		...TaskViewConfig,
-		showCheckbox: plugin.settings.taskViewShowCheckbox ?? true,
-		showTags: plugin.settings.taskViewShowTags ?? true,
-		showPriority: plugin.settings.taskViewShowPriority ?? true,
-		showTicktick: plugin.settings.taskViewShowTicktick ?? true,
-	}), [plugin.settings]);
+	const config = useMemo(
+		() => ({
+			...TaskViewConfig,
+			showCheckbox: plugin.settings.taskViewShowCheckbox ?? true,
+			showTags: plugin.settings.taskViewShowTags ?? true,
+			showPriority: plugin.settings.taskViewShowPriority ?? true,
+			showTicktick: plugin.settings.taskViewShowTicktick ?? true,
+		}),
+		[plugin.settings],
+	);
 
 	const viewData = useMemo(() => {
 		try {
@@ -63,7 +66,6 @@ export function TaskView(): JSX.Element {
 				});
 			}
 			scoped = applyTagFilter(scoped, filter.tag);
-			scoped = applySort(scoped, filter.sort);
 
 			// 重复任务：按日期范围生成虚拟实例并与真实任务合并
 			const recurringLimit = plugin.settings.recurringTaskDisplayLimit ?? 5;
@@ -77,14 +79,7 @@ export function TaskView(): JSX.Element {
 				dateField,
 				recurringLimit,
 			);
-			scoped = [...scoped, ...virtuals].sort((a, b) => {
-				const da = getTaskDateField(a, dateField);
-				const db = getTaskDateField(b, dateField);
-				const ta = da ? da.getTime() : 0;
-				const tb = db ? db.getTime() : 0;
-				return ta - tb;
-			});
-			return scoped;
+			return applySort([...scoped, ...virtuals], filter.sort);
 		} catch (error) {
 			Logger.error('TaskView', 'Error rendering task view', error);
 			return null;
@@ -99,32 +94,26 @@ export function TaskView(): JSX.Element {
 		);
 	}
 
-	if (viewData.length === 0) {
-		return (
-			<div className={VIEW_CLASS}>
-				<div className={TaskViewClasses.elements.empty}>{i18n.t('views.taskView.noTasks')}</div>
-			</div>
-		);
-	}
-
 	return (
-		<div className={VIEW_CLASS}>
-			{viewData.map((task, index) => (
-				<div key={taskKey(task)} className={TaskViewClasses.elements.row}>
-					{/* 序号是行装饰，不参与无障碍朗读与文本选择 */}
-					<span className={TaskViewClasses.elements.index} aria-hidden="true">{index + 1}</span>
-					<TaskCard
-						task={task}
-						config={config}
-						onRefresh={handleCardRefresh}
-					/>
+		<TreeList
+			view="task"
+			showModeToggle={false}
+			tasks={tasks}
+			filtered={viewData}
+			query=""
+			className={VIEW_CLASS}
+			empty={<div className={TaskViewClasses.elements.empty}>{i18n.t('views.taskView.noTasks')}</div>}
+			renderTask={(task, index) => (
+				<div className={TaskViewClasses.elements.row}>
+					<span className={TaskViewClasses.elements.index} aria-hidden="true">
+						{index + 1}
+					</span>
+					<TaskCard task={task} config={config} onRefresh={handleCardRefresh} />
 				</div>
-			))}
-		</div>
+			)}
+		/>
 	);
 }
-
-
 function startOfDay(d: Date): Date {
 	const x = new Date(d);
 	x.setHours(0, 0, 0, 0);

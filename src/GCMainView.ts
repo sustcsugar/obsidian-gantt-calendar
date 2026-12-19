@@ -1,3 +1,4 @@
+import { bindTaskPalette } from './ui/taskPalette';
 import { ItemView, WorkspaceLeaf } from 'obsidian';
 import { createElement } from 'react';
 import { CalendarViewType, IPluginContext } from './types';
@@ -53,7 +54,8 @@ export class GCMainView extends ItemView {
 
 		// 骨架先行：以空任务集挂载 React，布局恢复不再被本视图拖住
 		if (!this.unmountReact) {
-			this.unmountReact = mountReact(
+			const releasePalette = bindTaskPalette(this.contentEl.ownerDocument, this.plugin.settings);
+			const unmount = mountReact(
 				this.contentEl,
 				createElement(
 					PluginContext.Provider,
@@ -61,6 +63,7 @@ export class GCMainView extends ItemView {
 					createElement(App)
 				)
 			);
+			this.unmountReact = () => { releasePalette(); unmount(); };
 		}
 
 		// 订阅先行：保证首扫完成的通知不早于订阅而丢失

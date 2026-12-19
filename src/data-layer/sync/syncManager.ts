@@ -12,41 +12,53 @@
 import { EventBus } from '../EventBus';
 import { IDataSource } from '../IDataSource';
 import type { GCTask } from '../../types';
-import { setTaskMergeableField } from '../../types';
-import type { MergeableTaskField } from '../../types';
-import type { GCTaskWithSync, SyncConfiguration, SyncResult, DataSourceType, TaskMatchGroup, SyncChanges, ConflictInfo } from './syncTypes';
+import type { SyncConfiguration, SyncResult } from './syncTypes';
 import type { DataSourceChanges } from '../types';
-import { TaskMatcher } from './taskMatcher';
 import { ConflictResolver } from './conflictResolver';
-import { VersionTracker } from './versionTracker';
-import {
-    areSameCompletionDates,
-    areSameDatePrecisionMaps,
-    areSameTaskDates,
-} from './taskTimeComparison';
+import { VersionTracker, type VersionStorage, type SyncAssociation } from './versionTracker';
 import { Logger } from '../../utils/logger';
 
 /**
  * 同步管理器
  */
 export class SyncManager {
+    private static readonly activeStorage = new WeakSet<object>();
+
+    /** Protocol adapters share the same vault-level lock across entry points. */
+    static async withProtocolLock<T>(key: object, operation: () => Promise<T>, busy: () => T): Promise<T> {
+        if (this.activeStorage.has(key)) return busy();
+        this.activeStorage.add(key);
+        try { return await operation(); } finally { this.activeStorage.delete(key); }
+    }
+
+    /** Common lifecycle; adapters own their protocol-specific planning, writes and checkpoints. */
+    static async executeProtocol<P>(workflow: {
+        load: () => Promise<void>;
+        plan: () => Promise<P>;
+        apply: (plan: P) => Promise<void>;
+        commit: () => Promise<void>;
+    }): Promise<void> {
+        await workflow.load();
+        const plan = await workflow.plan();
+        await workflow.apply(plan);
+        await workflow.commit();
+    }
     private eventBus: EventBus;
     private configuration: SyncConfiguration;
     private dataSources: Map<string, IDataSource>;
-    private matcher: TaskMatcher;
     private resolver: ConflictResolver;
     private versionTracker: VersionTracker;
     private isSyncing: boolean = false;
     private syncTimer?: number;
+    private destroyed = false;
 
     // 自动同步定时器（由外部管理）
     autoSyncTimer?: number;
 
-    constructor(eventBus: EventBus, config: SyncConfiguration) {
+    constructor(eventBus: EventBus, config: SyncConfiguration, private readonly versionStorage?: VersionStorage) {
         this.eventBus = eventBus;
         this.configuration = config;
         this.dataSources = new Map();
-        this.matcher = new TaskMatcher();
         this.resolver = new ConflictResolver(
             config.conflictResolution,
             config.fieldMergeRules
@@ -60,9 +72,10 @@ export class SyncManager {
     registerDataSource(source: IDataSource): void {
         this.dataSources.set(source.sourceId, source);
 
-        // 监听数据源变化
+        // Markdown is shared with TaskRepository; its single handler remains owned by the repository.
+        if (source.sourceId === 'markdown') return;
         source.onChange(async (changes) => {
-            await this.handleSourceChanges(source.sourceId, changes);
+            if (!this.destroyed && this.dataSources.get(source.sourceId) === source) await this.handleSourceChanges(source.sourceId, changes);
         });
     }
 
@@ -95,7 +108,8 @@ export class SyncManager {
      * 执行同步
      */
     async sync(): Promise<SyncResult> {
-        if (this.isSyncing) {
+        const lock = this.versionStorage?.lockKey ?? this.versionStorage;
+        if (this.isSyncing || (lock && SyncManager.activeStorage.has(lock))) {
             Logger.warn('SyncManager', 'Sync already in progress, skipping');
             return {
                 success: false,
@@ -114,6 +128,7 @@ export class SyncManager {
         }
 
         this.isSyncing = true;
+        if (lock) SyncManager.activeStorage.add(lock);
         const startTime = new Date();
 
         Logger.info('SyncManager', 'Starting sync...');
@@ -139,57 +154,13 @@ export class SyncManager {
         };
 
         try {
-            // 阶段1：拉取所有数据源的任务
-            const allTasks = await this.fetchAllTasks();
-            result.stats.fetched = allTasks.length;
-
-            Logger.debug('SyncManager', `Fetched ${allTasks.length} tasks from ${this.dataSources.size} sources`);
-
-            // 阶段2：匹配任务
-            const groups = this.matcher.matchTasks(allTasks);
-            Logger.debug('SyncManager', `Matched into ${groups.length} groups`);
-
-            // 阶段3：分离本地和远程任务
-            const localTasks = allTasks.filter(t => t.source === 'markdown');
-            const remoteTasks = allTasks.filter(t => t.source !== 'markdown');
-
-            // 阶段4：检测冲突
-            const conflicts = this.resolver.detectConflicts(localTasks, remoteTasks);
-            result.stats.conflicts = conflicts.length;
-
-            if (conflicts.length > 0) {
-                Logger.warn('SyncManager', `Detected ${conflicts.length} conflicts`);
-
-                if (this.configuration.conflictResolution === 'manual') {
-                    // 手动模式，记录冲突但不自动解决
-                    result.conflicts = conflicts;
-                } else {
-                    // 自动解决冲突
-                    await this.resolveConflicts(conflicts);
-                }
-            }
-
-            // 阶段5：计算变更
-            const changes = this.calculateChanges(groups, localTasks, remoteTasks);
-
-            // 阶段6：执行同步（根据同步方向）
-            if (this.configuration.syncDirection !== 'export-only') {
-                // 导入/双向：应用远程变更到本地
-                await this.applyRemoteChanges(changes);
-            }
-
-            if (this.configuration.syncDirection !== 'import-only') {
-                // 导出/双向：推送本地变更到远程
-                await this.pushLocalChanges(changes);
-            }
-
-            result.stats.created = changes.toCreate.length;
-            result.stats.updated = changes.toUpdate.length;
-            result.stats.deleted = changes.toDelete.length;
-            result.stats.skipped = changes.skipped.length;
-
-            result.success = true;
-
+            await SyncManager.executeProtocol({
+                load: () => this.versionTracker.load(this.versionStorage),
+                plan: async () => undefined,
+                apply: () => this.synchronizeSources(result),
+                commit: async () => undefined,
+            });
+            result.success = result.errors.length === 0;
             Logger.info('SyncManager', 'Sync completed', result.stats);
 
         } catch (error) {
@@ -201,6 +172,7 @@ export class SyncManager {
 
         result.endTime = new Date();
         this.isSyncing = false;
+        if (lock) SyncManager.activeStorage.delete(lock);
 
         // 发布同步完成事件
         this.eventBus.emit('sync:completed', {
@@ -211,233 +183,186 @@ export class SyncManager {
         return result;
     }
 
-    /**
-     * 拉取所有数据源的任务
-     */
-    private async fetchAllTasks(): Promise<GCTaskWithSync[]> {
-        const allTasks: GCTaskWithSync[] = [];
-
-        for (const [sourceId, source] of this.dataSources) {
-            try {
-                const tasks = await source.getTasks();
-                const sourceType = this.getDataSourceType(sourceId);
-
-                // 添加同步元数据
-                const tasksWithMeta = tasks.map(task => {
-                    const existing = this.versionTracker.getMetadata(
-                        task.sourceId || `${sourceId}:${task.filePath}:${task.lineNumber}`
-                    );
-
-                    return {
-                        ...task,
-                        source: sourceType,
-                        syncId: existing?.syncId,
-                        version: existing?.version || 1,
-                        lastModified: task.lastModified || new Date(),
-                        lastSyncAt: existing?.lastSyncAt,
-                        syncStatus: existing?.syncStatus || 'pending',
-                    };
-                });
-
-                allTasks.push(...tasksWithMeta);
-            } catch (error) {
-                Logger.error('SyncManager', `Failed to fetch from ${sourceId}`, error);
-            }
-        }
-
-        return allTasks;
+    private identity(task: GCTask): string {
+        return task.sourceId || (task.tid ? task.filePath + ':tid:' + task.tid : task.filePath + ':' + task.lineNumber);
     }
 
-    /**
-     * 计算需要同步的变更
-     */
-    private calculateChanges(
-        groups: TaskMatchGroup[],
-        localTasks: GCTaskWithSync[],
-        remoteTasks: GCTaskWithSync[]
-    ) {
-        const toCreate: GCTaskWithSync[] = [];
-        const toUpdate: Array<{ task: GCTaskWithSync; changes: Partial<GCTask> }> = [];
-        const toDelete: GCTaskWithSync[] = [];
-        const toSync: GCTaskWithSync[] = [];
-        const skipped: GCTaskWithSync[] = [];
-
-        for (const group of groups) {
-            const local = group.tasks.find((t: GCTaskWithSync) => t.source === 'markdown');
-            const remotes = group.tasks.filter((t: GCTaskWithSync) => t.source !== 'markdown');
-
-            if (!local && remotes.length > 0) {
-                // 远程独有：需要创建到本地（import/export 模式）
-                if (this.configuration.syncDirection !== 'export-only') {
-                    toCreate.push(...remotes);
-                } else {
-                    skipped.push(...remotes);
-                }
-            } else if (local && !remotes.length) {
-                // 本地独有：需要推送到远程（bidirectional/export 模式）
-                if (this.configuration.syncDirection !== 'import-only') {
-                    toSync.push(local);
-                } else {
-                    skipped.push(local);
-                }
-            } else if (local && remotes.length > 0) {
-                // 双方都有：检查是否需要更新
-                const needsSync = this.versionTracker.needsSync(local);
-                const remoteNeedsSync = remotes.some((r: GCTaskWithSync) => this.versionTracker.needsSync(r));
-
-                if (needsSync || remoteNeedsSync) {
-                    toUpdate.push({
-                        task: local,
-                        changes: this.calculateTaskChanges(local, remotes[0]),
-                    });
-                    toSync.push(local, ...remotes);
-                } else {
-                    skipped.push(local, ...remotes);
-                }
-            }
-        }
-
-        return { toCreate, toUpdate, toDelete, toSync, skipped };
+    private fingerprint(task: GCTask): string {
+        return JSON.stringify([task.description, task.completed, task.status, task.priority,
+            task.startDate, task.dueDate, task.completionDate, task.datePrecision, task.tags]);
     }
 
-    /**
-     * 计算任务变更
-     */
-    private calculateTaskChanges(local: GCTaskWithSync, remote: GCTaskWithSync): Partial<GCTask> {
-        const changes: Partial<GCTask> = {};
-
-        // 比较关键字段；日期和精度必须按语义归一化后比较，不能比较对象引用
-        const fieldsToCompare: MergeableTaskField[] = [
-            'description',
-            'completed',
-            'completionDate',
-            'datePrecision',
-            'dueDate',
-            'startDate',
-            'priority',
-            'status',
-            'tags',
-        ];
-
-        for (const field of fieldsToCompare) {
-            if (!this.isTaskFieldDifferent(local, remote, field)) continue;
-
-            // 根据合并规则决定使用哪个值
-            const rule = this.configuration.fieldMergeRules?.find(r => r.field === field);
-            const localVal = local[field];
-            const remoteVal = remote[field];
-
-            if (rule) {
-                switch (rule.winner) {
-                    case 'local':
-                        setTaskMergeableField(changes as GCTask, field, localVal);
-                        break;
-                    case 'remote':
-                        setTaskMergeableField(changes as GCTask, field, remoteVal);
-                        break;
-                    case 'newest': {
-                        const localTime = local.lastModified?.getTime() || 0;
-                        const remoteTime = remote.lastModified?.getTime() || 0;
-                        setTaskMergeableField(
-                            changes as GCTask,
-                            field,
-                            localTime >= remoteTime ? localVal : remoteVal
-                        );
-                        break;
-                    }
-                }
-            } else {
-                // 默认使用本地值
-                setTaskMergeableField(changes as GCTask, field, localVal);
+    private changes(before: GCTask, after: GCTask): import('../types').TaskChanges {
+        const changes: import('../types').TaskChanges = {};
+        const fields = ['description', 'completed', 'status', 'priority', 'startDate', 'dueDate',
+            'completionDate', 'datePrecision', 'tags'] as const;
+        for (const field of fields) {
+            if (after[field] === undefined && field !== 'startDate' && field !== 'dueDate' && field !== 'completionDate') continue;
+            if (JSON.stringify(before[field]) !== JSON.stringify(after[field])) {
+                Object.assign(changes, { [field]: after[field] });
             }
         }
-
         return changes;
     }
 
-    private isTaskFieldDifferent(
-        local: GCTask,
-        remote: GCTask,
-        field: MergeableTaskField
-    ): boolean {
-        switch (field) {
-            case 'dueDate':
-                return !areSameTaskDates(
-                    local.dueDate,
-                    local.datePrecision?.dueDate,
-                    remote.dueDate,
-                    remote.datePrecision?.dueDate
-                );
-            case 'startDate':
-                return !areSameTaskDates(
-                    local.startDate,
-                    local.datePrecision?.startDate,
-                    remote.startDate,
-                    remote.datePrecision?.startDate
-                );
-            case 'completionDate':
-                return !areSameCompletionDates(local.completionDate, remote.completionDate);
-            case 'datePrecision':
-                return !areSameDatePrecisionMaps(local.datePrecision, remote.datePrecision);
-            default:
-                return local[field] !== remote[field];
-        }
-    }
-
-    /**
-     * 应用远程变更到本地
-     */
-    private async applyRemoteChanges(changes: SyncChanges): Promise<void> {
-        // 在实际实现中，这里需要更新 Markdown 文件
-        // 由于 MarkdownDataSource 暂不支持直接写入，这里暂时只是记录日志
-        Logger.debug('SyncManager', 'Applying remote changes:', {
-            toCreate: changes.toCreate.length,
-            toUpdate: changes.toUpdate.length,
-        });
-    }
-
-    /**
-     * 推送本地变更到远程
-     */
-    private async pushLocalChanges(changes: SyncChanges): Promise<void> {
-        for (const task of changes.toSync) {
-            if (task.source === 'markdown') {
-                // 推送到远程数据源
-                for (const [sourceId, source] of this.dataSources) {
-                    if (sourceId === 'markdown') continue;
-                    if (!source.isReadOnly) {
-                        try {
-                            if (task.syncId) {
-                                await source.updateTask(task.syncId, {});
-                            } else {
-                                const newId = await source.createTask(task);
-                                this.versionTracker.updateSyncMetadata({
-                                    ...task,
-                                    sourceId: newId,
-                                });
-                            }
-                            this.versionTracker.markAsSynced(task);
-                        } catch (error) {
-                            Logger.error('SyncManager', `Failed to push to ${sourceId}`, error);
-                        }
-                    }
+    private async synchronizeSources(result: SyncResult): Promise<void> {
+        const localSource = this.dataSources.get('markdown');
+        if (!localSource) throw new Error('Markdown source is required for synchronization');
+        for (const [sourceId, remoteSource] of this.dataSources) {
+            if (sourceId === 'markdown') continue;
+            const local = await localSource.getTasks();
+            const remote = await remoteSource.getTasks();
+            result.stats.fetched += local.length + remote.length;
+            const associations = this.versionTracker.getAssociations().filter(item => item.sourceId === sourceId);
+            const localUsed = new Set(associations.map(item => item.localId));
+            const missingLocalIdentity = associations.some(item => !item.pending && !local.some(task => this.identity(task) === item.localId));
+            const remoteUsed = new Set(associations.map(item => item.remoteId));
+            for (const association of associations) {
+                if (association.pending) {
+                    await this.recoverCreation(association, local, remote, localUsed, remoteUsed, result);
+                    continue;
                 }
+                const left = local.find(task => this.identity(task) === association.localId);
+                const right = remote.find(task => this.identity(task) === association.remoteId);
+                // A missing task is not proof of deletion. Keep the binding and avoid recreating it.
+                if (!left || !right) { result.stats.skipped++; continue; }
+                if (!left.sourceId && !left.tid && this.fingerprint(left) !== association.localFingerprint) {
+                    result.errors.push({ error: 'Cannot verify moved or edited Markdown task without persistent identity: ' + left.description });
+                    continue;
+                }
+                await this.applyPair(localSource, remoteSource, left, right, association, result);
+            }
+            const unmatchedLocal = local.filter(task => !localUsed.has(this.identity(task)));
+            const unmatchedRemote = remote.filter(task => !remoteUsed.has(this.identity(task)));
+            for (const right of unmatchedRemote) {
+                const candidates = unmatchedLocal.filter(task => task.description === right.description);
+                const sameRemote = unmatchedRemote.filter(task => task.description === right.description);
+                if (candidates.length > 1 || sameRemote.length > 1) {
+                    result.errors.push({ error: 'Ambiguous synchronization identity: ' + right.description });
+                    continue;
+                }
+                if (candidates.length === 1) {
+                    const left = candidates[0];
+                    localUsed.add(this.identity(left));
+                    await this.applyPair(localSource, remoteSource, left, right, {
+                        sourceId, localId: this.identity(left), remoteId: this.identity(right),
+                        localFingerprint: '', remoteFingerprint: '',
+                    }, result);
+                } else if (this.configuration.syncDirection !== 'export-only' && !localSource.isReadOnly) {
+                    await this.versionTracker.remember({ sourceId, localId: 'pending:' + this.identity(right), remoteId: this.identity(right),
+                        localFingerprint: '', remoteFingerprint: this.fingerprint(right), pending: 'local', existingIds: local.map(task => this.identity(task)) }, this.versionStorage);
+                    const localId = await localSource.createTask(right);
+                    result.stats.created++;
+                    const created = (await localSource.getTasks()).find(task => this.identity(task) === localId);
+                    if (!created) throw new Error('Created Markdown task cannot be identified');
+                    await this.versionTracker.remember({ sourceId, localId, remoteId: this.identity(right),
+                        localFingerprint: this.fingerprint(created), remoteFingerprint: this.fingerprint(right) }, this.versionStorage);
+                } else result.stats.skipped++;
+            }
+            for (const left of unmatchedLocal) {
+                if (localUsed.has(this.identity(left))) continue;
+                if (missingLocalIdentity) {
+                    result.errors.push({ error: 'Unresolved Markdown association; new export deferred: ' + left.description });
+                    continue;
+                }
+                if (unmatchedRemote.some(task => task.description === left.description)) continue;
+                if (unmatchedLocal.filter(task => task.description === left.description).length > 1) {
+                    result.errors.push({ error: 'Ambiguous local synchronization identity: ' + left.description });
+                    continue;
+                }
+                if (this.configuration.syncDirection === 'import-only' || remoteSource.isReadOnly) {
+                    result.stats.skipped++;
+                    continue;
+                }
+                await this.versionTracker.remember({ sourceId, localId: this.identity(left), remoteId: 'pending:' + this.identity(left),
+                    localFingerprint: this.fingerprint(left), remoteFingerprint: '', pending: 'remote', existingIds: remote.map(task => this.identity(task)) }, this.versionStorage);
+                const remoteId = await remoteSource.createTask(left);
+                result.stats.created++;
+                const created = (await remoteSource.getTasks()).find(task => this.identity(task) === remoteId);
+                if (!created) throw new Error('Created remote task cannot be identified');
+                await this.versionTracker.remember({ sourceId, localId: this.identity(left), remoteId,
+                    localFingerprint: this.fingerprint(left), remoteFingerprint: this.fingerprint(created) }, this.versionStorage);
             }
         }
     }
 
-    /**
-     * 解决冲突
-     */
-    private async resolveConflicts(conflicts: ConflictInfo[]): Promise<void> {
-        const resolved = this.resolver.resolveConflicts(conflicts);
-
-        for (const [, resolvedTask] of resolved) {
-            // 更新版本追踪
-            this.versionTracker.updateSyncMetadata(resolvedTask);
+    private async recoverCreation(association: SyncAssociation, local: GCTask[], remote: GCTask[],
+        localUsed: Set<string>, remoteUsed: Set<string>, result: SyncResult): Promise<void> {
+        const pendingLocal = association.pending === 'local';
+        const origin = (pendingLocal ? remote : local).find(task =>
+            this.identity(task) === (pendingLocal ? association.remoteId : association.localId));
+        const target = pendingLocal ? local : remote;
+        const used = pendingLocal ? localUsed : remoteUsed;
+        const newTargets = target.filter(task => !association.existingIds?.includes(this.identity(task)) && !used.has(this.identity(task)));
+        const candidates = newTargets.filter(task => !origin || task.description === origin.description);
+        for (const candidate of newTargets) used.add(this.identity(candidate));
+        // Only a unique candidate with equivalent synchronized content can be claimed.
+        const expected = pendingLocal ? association.remoteFingerprint : association.localFingerprint;
+        if (!origin || this.fingerprint(origin) !== expected || candidates.length !== 1
+            || this.fingerprint(candidates[0]) !== expected) {
+            result.errors.push({ error: 'Unconfirmed synchronization creation: ' + (origin?.description ?? association.localId) });
+            return;
         }
+        const candidateId = this.identity(candidates[0]);
+        await this.versionTracker.remember({
+            sourceId: association.sourceId,
+            localId: pendingLocal ? candidateId : association.localId,
+            remoteId: pendingLocal ? association.remoteId : candidateId,
+            localFingerprint: expected, remoteFingerprint: expected,
+        }, this.versionStorage);
+        result.stats.skipped++;
     }
-
+    private async applyPair(local: IDataSource, remote: IDataSource, left: GCTask, right: GCTask,
+        association: SyncAssociation, result: SyncResult): Promise<void> {
+        const leftChanged = this.fingerprint(left) !== association.localFingerprint;
+        const rightChanged = this.fingerprint(right) !== association.remoteFingerprint;
+        const direction = this.configuration.syncDirection;
+        if (!leftChanged && !rightChanged) { result.stats.skipped++; return; }
+        let desired: GCTask;
+        if (direction === 'import-only') desired = right;
+        else if (direction === 'export-only') desired = left;
+        else if (!leftChanged) desired = right;
+        else if (!rightChanged) desired = left;
+        else {
+            if (this.fingerprint(left) === this.fingerprint(right)) desired = left;
+            else {
+                result.stats.conflicts++;
+                const conflict = { syncId: association.localId, localTask: left, remoteTask: right, conflictFields: [] };
+                if (this.configuration.conflictResolution === 'manual') {
+                    (result.conflicts ??= []).push(conflict);
+                    result.stats.skipped++;
+                    return;
+                }
+                desired = this.configuration.fieldMergeRules?.length ? this.resolver.mergeFields(left, right) : this.resolver.resolveConflict(conflict);
+            }
+        }
+        let confirmedLocal = left;
+        let confirmedRemote = right;
+        if (direction !== 'export-only' && !local.isReadOnly) {
+            const updates = this.changes(left, desired);
+            if (Object.keys(updates).length) {
+                await local.updateTask(association.localId, updates, left);
+                result.stats.updated++;
+                const written = (await local.getTasks()).find(task => this.identity(task) === association.localId);
+                if (!written) throw new Error('Updated Markdown task cannot be identified');
+                confirmedLocal = written;
+            }
+        }
+        if (direction !== 'import-only' && !remote.isReadOnly) {
+            const updates = this.changes(right, desired);
+            if (Object.keys(updates).length) {
+                const latest = (await remote.getTasks()).find(task => this.identity(task) === association.remoteId);
+                if (!latest || this.fingerprint(latest) !== this.fingerprint(right)) throw new Error('Remote task changed during synchronization');
+                await remote.updateTask(association.remoteId, updates, right);
+                result.stats.updated++;
+                const written = (await remote.getTasks()).find(task => this.identity(task) === association.remoteId);
+                if (!written) throw new Error('Updated remote task cannot be identified');
+                confirmedRemote = written;
+            }
+        }
+        await this.versionTracker.remember({ ...association, localFingerprint: this.fingerprint(confirmedLocal),
+            remoteFingerprint: this.fingerprint(confirmedRemote) }, this.versionStorage);
+    }
     /**
      * 处理数据源变化
      */
@@ -488,16 +413,6 @@ export class SyncManager {
     }
 
     /**
-     * 获取数据源类型
-     */
-    private getDataSourceType(sourceId: string): DataSourceType {
-        if (sourceId === 'markdown') return 'markdown';
-        if (sourceId.startsWith('api-')) return 'api';
-        if (sourceId.startsWith('caldav-')) return 'caldav';
-        return 'markdown';
-    }
-
-    /**
      * 获取同步状态
      */
     getStatus(): {
@@ -515,7 +430,11 @@ export class SyncManager {
      * 销毁
      */
     destroy(): void {
+        this.destroyed = true;
         this.stopAutoSync();
+        for (const [sourceId, source] of this.dataSources) {
+            if (sourceId !== 'markdown') source.destroy();
+        }
         this.dataSources.clear();
         this.versionTracker.clearAll();
     }

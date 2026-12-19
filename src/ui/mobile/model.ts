@@ -23,20 +23,47 @@ export const sidebarExpired = (hidden: number, now: number, previous: string, cu
 export const dateFields = ['dueDate','scheduledDate','startDate'] as const;
 export const unscheduled = (t: GCTask) => !dateFields.some(k=>t[k]);
 const overdue = (t:GCTask, today:string) => !t.cancelled && !t.completed && !!t.dueDate && dateId(t.dueDate)<today;
-export function marks(tasks:GCTask[]) {
- const map = new Map<string,boolean>();
- for (const t of tasks) if(!t.cancelled) for(const f of dateFields){
-  const d=t[f];
-  if(d){const key=dateId(d);map.set(key,!!map.get(key)||!t.completed);}
+// Count local calendar days, unaffected by DST or the time component.
+const ordinal=(d:Date)=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
+function covers(t:GCTask,day:number){
+ return dateFields.some(f=>t[f]&&ordinal(t[f])===day) ||
+  !!(t.startDate&&t.dueDate&&ordinal(t.startDate)<day&&day<ordinal(t.dueDate));
+}
+export function marks(tasks:GCTask[],anchor:Date) {
+ const map=new Map<string,boolean>();
+ // Bound interval processing to the current grid and its swipe neighbours.
+ const start=new Date(anchor.getFullYear(),anchor.getMonth()-1,-6);
+ const base=ordinal(start);
+ const length=ordinal(new Date(anchor.getFullYear(),anchor.getMonth()+2,14))-base;
+ const active=new Int32Array(length+1),finished=new Int32Array(length+1);
+ for(const t of tasks){
+  if(t.cancelled)continue;
+  for(const f of dateFields){
+   const d=t[f];
+   if(d){const key=dateId(d);map.set(key,!!map.get(key)||!t.completed);}
+  }
+  if(!t.startDate||!t.dueDate)continue;
+  const from=Math.max(0,ordinal(t.startDate)-base+1),to=Math.min(length,ordinal(t.dueDate)-base);
+  if(from>=to)continue;
+  const delta=t.completed?finished:active;
+  delta[from]++;delta[to]--;
+ }
+ let open=0,done=0;
+ for(let i=0;i<length;i++){
+  open+=active[i];done+=finished[i];
+  if(open||done){
+   const key=dateId(move(start,i,'day'));
+   map.set(key,!!map.get(key)||open>0);
+  }
  }
  return map;
 }
 export function daily(tasks:GCTask[],date:Date,today:Date) {
- const id=dateId(date), now=dateId(today);
+ const id=dateId(date), now=dateId(today),day=ordinal(date);
  const open:GCTask[]=[],done:GCTask[]=[],late:GCTask[]=[];
  for(const t of tasks){
   if(t.cancelled) continue;
-  if(dateFields.some(k=>t[k] && dateId(t[k])===id)) (t.completed?done:open).push(t);
+  if(covers(t,day)) (t.completed?done:open).push(t);
   else if(id===now && overdue(t,now)) late.push(t);
  }
  const time=(t:GCTask)=>dateFields.find(f=>t[f] && dateId(t[f])===id && t.datePrecision?.[f]==='time');
@@ -45,7 +72,7 @@ export function daily(tasks:GCTask[],date:Date,today:Date) {
  return {open,done,late};
 }
 
-export function library(tasks:GCTask[],today:Date,tab:number,query:string,tag:string,priority:string,sort:number,tree:boolean){
+export function library(tasks:GCTask[],today:Date,tab:number,query:string,tag:string,priority:string,sort:number){
  const q=query.toLowerCase().trim(), now=dateId(today);
  const items=tasks.filter(t=>{
   if(tab===1 && (t.completed||t.cancelled||!unscheduled(t)))return false;
@@ -58,21 +85,7 @@ export function library(tasks:GCTask[],today:Date,tab:number,query:string,tag:st
  const value=(t:GCTask)=>sort===1?priorities.indexOf(t.priority):sort===2?-(t.createdDate?.getTime()??0):
   (t.dueDate??t.scheduledDate??t.startDate)?.getTime()??Infinity;
  items.sort((a,b)=>value(a)-value(b));
- if(!tree||tab!==0)return items.map(task=>({task,depth:0}));
- const ids=new Set(items.map(t=>t.tid).filter(Boolean)),children=new Map<string,GCTask[]>();
- for(const t of items)if(t.parentTid){
-  if(!children.has(t.parentTid))children.set(t.parentTid,[]);
-  children.get(t.parentTid)!.push(t);
- }
- const seen=new Set<GCTask>(),result:{task:GCTask;depth:number}[]=[];
- const visit=(task:GCTask,depth:number)=>{
-  if(seen.has(task))return;
-  seen.add(task);result.push({task,depth});
-  if(task.tid && depth<64)children.get(task.tid)?.forEach(c=>visit(c,depth+1));
- };
- items.filter(t=>!t.parentTid||!ids.has(t.parentTid)).forEach(t=>visit(t,0));
- items.forEach(t=>visit(t,0));
- return result;
+ return items.map(task=>({task}));
 }
 export function inlineTags(input:string) {
  const tags=new Set<string>();

@@ -145,3 +145,28 @@
 @media(prefers-reduced-motion:no-preference){
  .gc-mobile__calendar[data-settling=true] .gc-mobile__grid,.gc-mobile__track[data-settling=true] .gc-mobile__page {transition:transform 150ms ease-out}
 }
+
+.gc-mobile__root .gc-mobile__row button.gc-mobile__text,
+.gc-mobile__root .gc-mobile__row[data-done=true] .gc-mobile__text span {
+ color:var(--task-text-color,var(--text-normal));
+}
+.gc-mobile__root .gc-mobile__row button:not(.gc-mobile__text) {
+ min-width:44px;
+ min-height:44px;
+}
+.gc-mobile__root .gc-mobile__filters {max-height:24%;overflow-y:auto}
+/* Wrap optional quick actions before they squeeze the task title out of view. */
+.gc-mobile__root .gc-mobile__row {
+ flex-wrap:wrap;
+ justify-content:flex-start;
+}
+.gc-mobile__root .gc-mobile__row button.gc-mobile__text {
+ flex:1 1 88px;
+}
+.gc-mobile__path {
+ white-space:normal;
+ overflow-wrap:anywhere;
+}
+.gc-mobile__root [data-parent=true] .gc-mobile__text span {
+ font-weight:600;
+}

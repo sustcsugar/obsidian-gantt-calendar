@@ -15,13 +15,14 @@ import { SyncStateManager, SyncRecord } from './syncState';
 import {
     fromFeishuCompletedAt,
     hasMixedFeishuPrecision,
-    isSameFeishuTime,
     normalizeLocalDate,
-    normalizePrecision,
 } from './feishuTimeCodec';
 import {
     fromFeishuTask,
     GCTaskUpdates,
+    mapObsidianToFeishuPriority,
+    mapFeishuToObsidianPriority,
+    type FeishuTaskPayload,
     toFeishuCompletionTime,
     toFeishuTaskPayload,
 } from './taskMapper';
@@ -30,9 +31,12 @@ import { taskBodyLines } from '../../tasks/taskParser/step1';
 import { parseSingleTaskLine, parseTasksFromFile } from '../../tasks/taskParser/main';
 import { serializeTask, TaskUpdates } from '../../tasks/taskSerializer';
 import { updateTaskProperties } from '../../tasks/taskUpdater';
+import { SyncManager } from '../sync/syncManager';
 import { Logger } from '../../utils/logger';
 import { PushFilterConfig, applyPushFilter, passesPushFilter } from '../../utils/taskFilter';
 import type { Priority } from '../types';
+import { changedFields, localFields, remoteFields, type FieldSnapshot } from './fieldBaseline';
+import { planChanges, matchTasks, planPendingRecovery, hashTask, isFeishuCompleted, isSelfTask, type TaskMatch, type PendingChange } from './syncPlan';
 
 /** 冲突解决策略 */
 export type ConflictStrategy = 'newest-win' | 'local-win' | 'remote-win';
@@ -75,10 +79,12 @@ export interface SyncResultDetail {
     taskDescription: string;
     /** 是否成功 */
     success: boolean;
+    /** 跳过原因，与执行失败区分 */
+    skippedReason?: 'mixed-date-precision' | 'no-fields' | 'unsupported-action' | 'push-filter';
     /** 错误信息（仅在失败时有值） */
     error?: string;
     /** 冲突解决方向（仅 type 为 conflict 时有值） */
-    conflictResolution?: 'push' | 'pull';
+    conflictResolution?: 'push' | 'pull' | 'merge';
 }
 
 /** 同步结果 */
@@ -92,40 +98,16 @@ export interface SyncResult {
     details: SyncResultDetail[];
 }
 
-/** 任务匹配对 */
-interface TaskMatch {
-    feishuTask?: FeishuTaskRaw;
-    obsidianTask?: GCTask;
-    /** 匹配类型 */
-    matchType: 'guid' | 'title' | 'feishu-only' | 'obsidian-only' | 'orphaned';
-}
-
-/** 单条变更 */
-interface PendingChange {
-    type: 'push-create' | 'push-update' | 'pull-create' | 'pull-update' | 'conflict';
-    feishuTask?: FeishuTaskRaw;
-    obsidianTask?: GCTask;
-}
-
 // ==================== 同步引擎 ====================
 
 export class FeishuTaskSync {
     private app: App;
     private provider: FeishuProvider;
-    private state: SyncStateManager;
-    private options: FeishuSyncOptions;
+    protected state: SyncStateManager;
+    protected options: FeishuSyncOptions;
     private knownGuids = new Set<string>();
 
     private readonly unreadable = new Set<string>();
-
-    private exportPath(record: SyncRecord): string {
-        return record.obsidianTaskId.slice(0, record.obsidianTaskId.lastIndexOf(':'));
-    }
-
-    private exportCandidates(record: SyncRecord, tasks: GCTask[]): GCTask[] {
-        const path = this.exportPath(record);
-        return tasks.filter(t => t.filePath === path && t.description === record.exportedTitle);
-    }
 
     constructor(
         app: App,
@@ -149,21 +131,11 @@ export class FeishuTaskSync {
     }
 
     // 命令、自动同步和设置测试可各自创建引擎，必须按库互斥。
-    private static readonly activeVaults = new WeakSet<App['vault']>();
-
-    private async exclusive(run: () => Promise<SyncResult>): Promise<SyncResult> {
-        const { vault } = this.app;
-        if (FeishuTaskSync.activeVaults.has(vault)) {
-            return { pushed: 0, pulled: 0, conflicted: 0, skipped: 1, errors: [], details: [] };
-        }
-        FeishuTaskSync.activeVaults.add(vault);
-        try {
-            return await run();
-        } finally {
-            FeishuTaskSync.activeVaults.delete(vault);
-        }
+    protected async exclusive(run: () => Promise<SyncResult>): Promise<SyncResult> {
+        return SyncManager.withProtocolLock(this.app.vault, run, () => ({
+            pushed: 0, pulled: 0, conflicted: 0, skipped: 1, errors: [], details: [],
+        }));
     }
-
     private async runSync(): Promise<SyncResult> {
         const result: SyncResult = { pushed: 0, pulled: 0, conflicted: 0, skipped: 0, errors: [], details: [] };
         const onProgress = this.options.onProgress;
@@ -191,16 +163,9 @@ export class FeishuTaskSync {
             const matches = await this.reconcileTasks(feishuTasks, obsidianTasks, result);
 
             // 3. 检测变更
-            const changes = this.detectChanges(matches);
-
-            Logger.info('FeishuTaskSync', `Detected ${changes.length} pending changes`);
-
-            // 应用推送过滤（仅限制 push-create 和 push-update）
-            if (this.options.pushFilter?.enabled) {
-                const before = changes.length;
-                this.filterPushChanges(changes);
-                Logger.info('FeishuTaskSync', `Push filter: ${before} → ${changes.length} changes (filtered ${before - changes.length})`);
-            }
+            const records = new Map(this.state.getAllGuids().map(guid => [guid, this.state.getRecord(guid)!]));
+            const changes = planChanges(matches, this.options, records);
+            this.initializeFieldBaselines(matches, records);
 
             // 4. 应用变更
             const total = changes.length;
@@ -209,17 +174,19 @@ export class FeishuTaskSync {
                 const change = changes[i];
                 onProgress?.(`🔄 飞书同步: ${this.changeLabel(change.type)} ${i + 1}/${total}`);
                 try {
-                    const direction = await this.applyChange(change, result);
+                    const outcome = await this.applyChange(change, result);
+                    const direction = outcome.direction;
                     const taskDesc = change.obsidianTask?.description || change.feishuTask?.summary || 'unknown';
                     const isConflict = change.type === 'conflict';
                     result.details.push({
                         type: change.type,
                         label: isConflict
-                            ? (direction === 'pull' ? '拉取更新' : '推送更新')
+                            ? (direction === 'merge' ? '合并更新' : direction === 'pull' ? '拉取更新' : '推送更新')
                             : this.changeLabel(change.type),
                         taskDescription: taskDesc,
-                        success: true,
-                        conflictResolution: isConflict ? direction : undefined,
+                        success: !outcome.skippedReason,
+                        skippedReason: outcome.skippedReason,
+                        conflictResolution: isConflict && !outcome.skippedReason ? direction : undefined,
                     });
                 } catch (error) {
                     const taskDesc = change.obsidianTask?.description || change.feishuTask?.summary || 'unknown';
@@ -248,6 +215,7 @@ export class FeishuTaskSync {
             if (result.pushed > 0) parts.push(`推送${result.pushed}`);
             if (result.pulled > 0) parts.push(`拉取${result.pulled}`);
             if (result.conflicted > 0) parts.push(`冲突${result.conflicted}`);
+            if (result.skipped > 0) parts.push('跳过' + result.skipped);
             const summary = parts.length > 0 ? parts.join('/') : '无变更';
             onProgress?.(`✅ 飞书同步完成: ${summary}`);
 
@@ -265,7 +233,7 @@ export class FeishuTaskSync {
     /**
      * 获取变更类型的中文标签
      */
-    private changeLabel(type: string): string {
+    protected changeLabel(type: string): string {
         const labels: Record<string, string> = {
             'push-create': '推送新建',
             'push-update': '推送更新',
@@ -317,7 +285,7 @@ export class FeishuTaskSync {
             const feishuTasksToPull = matches
                 .filter(m => m.matchType === 'feishu-only' && this.options.syncDirection !== 'export-only')
                 .map(m => m.feishuTask!)
-                .filter(t => this.isSelfTask(t))
+                .filter(t => isSelfTask(t, this.options))
                 .filter(t => t.due?.timestamp && !this.state.getRecord(t.guid))
                 .sort((a, b) => {
                     const timeA = parseInt(a.due?.timestamp || '0', 10);
@@ -334,12 +302,13 @@ export class FeishuTaskSync {
                 const task = obTasksToPush[i];
                 onProgress?.(`🧪 测试同步: 推送 OB→飞书 ${i + 1}/${obTasksToPush.length}`);
                 try {
-                    await this.pushCreate(task, result);
+                    const skippedReason = await this.pushCreate(task, result);
                     result.details.push({
                         type: 'push-create',
                         label: '推送新建',
                         taskDescription: task.description || 'unknown',
-                        success: true,
+                        success: !skippedReason,
+                        skippedReason,
                     });
                 } catch (error) {
                     const msg = `[push-create] "${task.description}": ${error instanceof Error ? error.message : String(error)}`;
@@ -392,6 +361,7 @@ export class FeishuTaskSync {
             const parts: string[] = [];
             if (result.pushed > 0) parts.push(`推送${result.pushed}`);
             if (result.pulled > 0) parts.push(`拉取${result.pulled}`);
+            if (result.skipped > 0) parts.push('跳过' + result.skipped);
             const summary = parts.length > 0 ? parts.join('/') : '无变更';
             onProgress?.(`✅ 测试同步完成: ${summary}`);
 
@@ -407,14 +377,14 @@ export class FeishuTaskSync {
     }
 
     /** 检查是否应停止同步（手动中止或错误超限） */
-    private shouldStop(result: SyncResult): boolean {
+    protected shouldStop(result: SyncResult): boolean {
         if (this.options.abortSignal?.aborted) return true;
         if (result.errors.length >= 5) return true;
         return false;
     }
 
     /** 生成停止原因描述 */
-    private stopReason(result: SyncResult): string | null {
+    protected stopReason(result: SyncResult): string | null {
         if (this.options.abortSignal?.aborted) return '同步已被用户手动停止';
         if (result.errors.length >= 5) return '错误次数超过 5 次，同步已自动停止';
         return null;
@@ -429,15 +399,15 @@ export class FeishuTaskSync {
         return this.options.enabledFormats?.[0] || 'tasks';
     }
 
-    private async fetchFeishuTasks(): Promise<FeishuTaskRaw[]> {
+    protected async fetchFeishuTasks(): Promise<FeishuTaskRaw[]> {
         // 返回全部飞书任务（用于 GUID 匹配，防止重复创建）
-        // pull 操作的过滤在 detectChanges 中按变更类型处理
+        // pull 操作的过滤在 planChanges 中按变更类型处理
         const allTasks = await this.provider.fetchAllFeishuTasks();
         Logger.info('FeishuTaskSync', `Fetched ${allTasks.length} Feishu tasks (all, for matching)`);
         return allTasks;
     }
 
-    private async fetchObsidianTasks(result: SyncResult): Promise<GCTask[]> {
+    protected async fetchObsidianTasks(result: SyncResult): Promise<GCTask[]> {
         this.unreadable.clear();
         const tasks: GCTask[] = [];
         const files = this.app.vault.getMarkdownFiles();
@@ -481,310 +451,6 @@ export class FeishuTaskSync {
 
     // ==================== 任务匹配 ====================
 
-    /**
-     * 匹配飞书任务与 Obsidian 任务
-     *
-     * 匹配优先级:
-     * 1. GUID 精确匹配: feishuTask.guid === obsidianTask.feishuGuid
-     * 2. 只导出关联，或两端均唯一的完整标题
-     * 3. 未匹配的各自归类为单侧任务
-     */
-    private matchTasks(feishuTasks: FeishuTaskRaw[], obsidianTasks: GCTask[], result: SyncResult): TaskMatch[] {
-        const matches: TaskMatch[] = [];
-        const matchedObsidian = new Set<GCTask>();
-
-        // 建立 feishuGuid → obsidianTask 索引
-        const obsidianByGuid = new Map<string, GCTask>();
-        for (const task of obsidianTasks) {
-            if (task.feishuGuid) {
-                if (obsidianByGuid.has(task.feishuGuid)) throw new Error('Duplicate Feishu GUID in local tasks');
-                obsidianByGuid.set(task.feishuGuid, task);
-            }
-        }
-
-        // 仅导出时不改笔记。按路径与标题找回移动的行，歧义时不能只凭行号认领。
-        const exported = new Map<string, GCTask>();
-        const byTitle = new Map<string, GCTask[]>();
-        for (const task of obsidianTasks) {
-            if (task.feishuGuid) continue;
-            const candidates = byTitle.get(task.description) ?? [];
-            candidates.push(task);
-            byTitle.set(task.description, candidates);
-        }
-        for (const guid of this.state.getAllGuids()) {
-            const record = this.state.getRecord(guid)!;
-            if (record.pending || record.exportedTitle === undefined || obsidianByGuid.has(guid)) continue;
-            const candidates = this.exportCandidates(record, byTitle.get(record.exportedTitle) ?? []);
-            if (candidates.length === 0) {
-                if (!this.unreadable.has(this.exportPath(record))) record.missingLocal = true;
-                continue;
-            }
-            const [candidate] = candidates;
-            if (candidates.length !== 1 || matchedObsidian.has(candidate) ||
-                candidate.tid !== record.exportedTid || (record.missingLocal && !record.exportedTid)) {
-                result.errors.push('Ambiguous export match: ' + record.exportedTitle);
-                for (const item of candidates) matchedObsidian.add(item);
-                for (const [id, item] of exported) {
-                    if (candidates.includes(item)) exported.delete(id);
-                }
-                continue;
-            }
-            exported.set(guid, candidates[0]);
-            matchedObsidian.add(candidates[0]);
-        }
-
-        Logger.info('FeishuTaskSync', `Match: ${feishuTasks.length} feishu, ${obsidianTasks.length} obsidian, ${obsidianByGuid.size} with GUID`);
-
-        const remoteTitles = new Map<string, number>();
-        for (const remote of feishuTasks) {
-            if (this.state.getRecord(remote.guid) || obsidianByGuid.has(remote.guid) || !this.isSelfTask(remote)) continue;
-            remoteTitles.set(remote.summary, (remoteTitles.get(remote.summary) ?? 0) + 1);
-        }
-        for (const feishu of feishuTasks) {
-            // 1. GUID 精确匹配
-            const guidMatch = obsidianByGuid.get(feishu.guid);
-            if (guidMatch) {
-                matches.push({ feishuTask: feishu, obsidianTask: guidMatch, matchType: 'guid' });
-                matchedObsidian.add(guidMatch);
-                continue;
-            }
-
-            // 2. 无 GUID 时，仅匹配两端均唯一的完整标题。
-            // 已有绑定而笔记端缺失时保留记录，不能借相似标题覆盖另一条任务。
-            const record = this.state.getRecord(feishu.guid);
-            if (record) {
-                const local = exported.get(feishu.guid);
-                if (local) matches.push({ feishuTask: feishu, obsidianTask: local, matchType: 'guid' });
-                continue;
-            }
-            if (!this.isSelfTask(feishu)) continue;
-            const candidates = byTitle.get(feishu.summary)?.filter(t => !matchedObsidian.has(t)) ?? [];
-            if (candidates.length) {
-                if (candidates.length !== 1 || remoteTitles.get(feishu.summary) !== 1) {
-                    throw new Error('Ambiguous task title. Check duplicate tasks before syncing.');
-                }
-                const local = candidates[0];
-                matches.push({ feishuTask: feishu, obsidianTask: local, matchType: 'title' });
-                matchedObsidian.add(local);
-                continue;
-            }
-
-            // 3. 仅在飞书存在的任务
-            matches.push({ feishuTask: feishu, obsidianTask: undefined, matchType: 'feishu-only' });
-        }
-
-        // 4. 区分 orphaned（有 GUID 但飞书侧已删除）和 obsidian-only（纯本地任务）
-        for (const task of obsidianTasks) {
-            if (!matchedObsidian.has(task)) {
-                if (task.feishuGuid) {
-                    // 有 GUID 但飞书侧无对应任务 → 飞书中已被删除
-                    matches.push({ obsidianTask: task, matchType: 'orphaned' });
-                } else {
-                    matches.push({ obsidianTask: task, matchType: 'obsidian-only' });
-                }
-            }
-        }
-
-        if (this.options.syncDirection === 'export-only') {
-            const seen = new Set<string>();
-            for (const match of matches) {
-                if (match.matchType !== 'obsidian-only') continue;
-                const task = match.obsidianTask!;
-                const key = JSON.stringify([task.filePath, task.description]);
-                if (seen.has(key)) throw new Error('Ambiguous export match: ' + task.description);
-                seen.add(key);
-            }
-        }
-        return matches;
-    }
-
-    /**
-     * 判断飞书任务是否属于当前用户（用于过滤 pull 操作）
-     */
-    private isSelfTask(feishu: FeishuTaskRaw): boolean {
-        const selfIds = [this.options.creatorOpenId, this.options.creatorUserId].filter(Boolean);
-        if (selfIds.length === 0) return true; // 未配置用户信息时不过滤
-        const assigneeId = feishu.assignee?.id;
-        return !!assigneeId && selfIds.includes(assigneeId);
-    }
-
-
-    // ==================== 变更检测 ====================
-
-    /**
-     * 检测每个匹配对需要的变更
-     */
-    private detectChanges(matches: TaskMatch[]): PendingChange[] {
-        const changes: PendingChange[] = [];
-
-        for (const match of matches) {
-            let change: PendingChange | null = null;
-
-            switch (match.matchType) {
-                case 'guid':
-                case 'title':
-                    change = this.detectMatchedChange(match);
-                    break;
-                case 'feishu-only':
-                    // 仅拉取当前用户的任务，跳过他人的任务
-                    if (match.feishuTask && !this.isSelfTask(match.feishuTask)) {
-                        break;
-                    }
-                    change = { type: 'pull-create', feishuTask: match.feishuTask };
-                    break;
-                case 'orphaned':
-                    // 远端缺失也可能是列表权限变化。保留 GUID，避免下轮重新推送。
-                    break;
-                case 'obsidian-only':
-                    if (match.obsidianTask) {
-                        change = { type: 'push-create', obsidianTask: match.obsidianTask };
-                    }
-                    break;
-            }
-
-            if (change) {
-                if (this.options.syncDirection === 'import-only' && change.type.startsWith('push')) continue;
-                if (this.options.syncDirection === 'export-only' && change.type.startsWith('pull')) continue;
-                changes.push(change);
-            }
-        }
-
-        return changes;
-    }
-
-    /**
-     * 检测已匹配任务的变更方向
-     */
-    private detectMatchedChange(match: TaskMatch): PendingChange | null {
-        const feishu = match.feishuTask!;
-        const obsidian = match.obsidianTask!;
-        const guid = feishu.guid;
-
-        const record = this.state.getRecord(guid);
-
-        if (!record) {
-            // 首次导出只有 GUID 一致才允许覆盖已有远端任务。
-            if (this.options.syncDirection === 'export-only') {
-                if (match.matchType !== 'guid') throw new Error('Unconfirmed export match: ' + feishu.summary);
-                return { type: 'push-update', feishuTask: feishu, obsidianTask: obsidian };
-            }
-            return { type: 'pull-update', feishuTask: feishu, obsidianTask: obsidian };
-        }
-
-        const timeMismatch = this.hasTimePrecisionMismatch(feishu, obsidian);
-        const obsidianChanged = this.hasObsidianChanged(obsidian, record);
-
-        // timeMismatch 只在 OB 未变更时触发 pull（OB 变更时用户意图优先）
-        const feishuChanged = feishu.updated_at !== record.feishuUpdatedAt
-            || this.isFeishuCompleted(feishu) !== record.feishuCompleted
-            || (timeMismatch && !obsidianChanged);
-
-        Logger.debug('FeishuTaskSync', `detectMatchedChange [${feishu.summary || obsidian.description || '?'}]`, {
-            feishu_due: feishu.due ? { ts: feishu.due.timestamp, allDay: feishu.due.is_all_day } : null,
-            ob_dueDate: obsidian.dueDate?.toISOString(),
-            ob_precision: obsidian.datePrecision,
-            feishu_update_time: feishu.updated_at,
-            stored_update_time: record.feishuUpdatedAt,
-            update_time_match: feishu.updated_at === record.feishuUpdatedAt,
-            completed_changed: this.isFeishuCompleted(feishu) !== record.feishuCompleted,
-            timeMismatch,
-            feishuChanged,
-            obsidianChanged,
-        });
-
-        if (feishuChanged && obsidianChanged) {
-            if (this.options.syncDirection === 'import-only') return { type: 'pull-update', feishuTask: feishu, obsidianTask: obsidian };
-            if (this.options.syncDirection === 'export-only') return { type: 'push-update', feishuTask: feishu, obsidianTask: obsidian };
-            return { type: 'conflict', feishuTask: feishu, obsidianTask: obsidian };
-        } else if (feishuChanged) {
-            return { type: 'pull-update', feishuTask: feishu, obsidianTask: obsidian };
-        } else if (obsidianChanged) {
-            return { type: 'push-update', feishuTask: feishu, obsidianTask: obsidian };
-        }
-
-        // 无变更，跳过
-        return null;
-    }
-
-    /**
-     * 判断 Obsidian 任务是否变更（比较内容哈希）
-     */
-    private hasObsidianChanged(task: GCTask, record: SyncRecord): boolean {
-        const currentHash = this.hashTask(task);
-        return currentHash !== record.lastSyncedContent;
-    }
-
-    /**
-     * 计算任务关键字段的内容哈希。
-     *
-     * v2 哈希纳入开始/截止/完成时间与逐字段日期精度；定时任务按分钟归一化，
-     * 全天任务按本地日历日午夜归一化，避免飞书秒级数据造成循环同步。
-     */
-    private hashTask(task: GCTask): string {
-        const startDate = this.normalizedDateKey(task.startDate, task.datePrecision?.startDate);
-        const dueDate = this.normalizedDateKey(task.dueDate, task.datePrecision?.dueDate);
-        const completionDate = this.normalizedDateKey(task.completionDate, task.datePrecision?.completionDate);
-        const precision = [
-            normalizePrecision(task.datePrecision?.startDate),
-            normalizePrecision(task.datePrecision?.dueDate),
-            normalizePrecision(task.datePrecision?.completionDate),
-        ].join('/');
-
-        const parts = [
-            'v2',
-            task.description || '',
-            task.completed ? '1' : '0',
-            task.priority || 'normal',
-            startDate,
-            dueDate,
-            completionDate,
-            precision,
-        ];
-        return parts.join('|');
-    }
-
-    private normalizedDateKey(
-        date: Date | undefined,
-        precision: 'day' | 'time' | undefined
-    ): string {
-        if (!date) return '0';
-        return String(normalizeLocalDate(date, normalizePrecision(precision)).getTime());
-    }
-
-    /**
-     * 判断飞书任务是否实际完成
-     *
-     * feishu.completed 可能为 undefined（v2 API 不一定返回），
-     * 因此同时检查 completed_at 字段：非零值表示已完成。
-     */
-    private isFeishuCompleted(feishu: FeishuTaskRaw): boolean {
-        return feishu.completed === true
-            || (feishu.completed_at != null && feishu.completed_at !== '0');
-    }
-
-    /**
-     * 检测飞书与 OB 任务的日期值或时间精度是否不一致。
-     *
-     * 比较是双向的：本地 day ↔ 远端 timed、本地 timed ↔ 远端 all-day、
-     * 以及同一精度下的时间值差异都会被发现。秒级差异按本地分钟精度忽略。
-     */
-    private hasTimePrecisionMismatch(feishu: FeishuTaskRaw, obsidian: GCTask): boolean {
-        const dueMismatch = !isSameFeishuTime(obsidian.dueDate, obsidian.datePrecision?.dueDate, feishu.due);
-        const startMismatch = !isSameFeishuTime(obsidian.startDate, obsidian.datePrecision?.startDate, feishu.start);
-
-        Logger.debug('FeishuTaskSync', `hasTimePrecisionMismatch [${feishu.summary || obsidian.description || '?'}]`, {
-            feishu_due: feishu.due,
-            feishu_start: feishu.start,
-            ob_dueDate: obsidian.dueDate,
-            ob_startDate: obsidian.startDate,
-            ob_datePrecision: obsidian.datePrecision,
-            dueMismatch,
-            startMismatch,
-        });
-
-        return dueMismatch || startMismatch;
-    }
-
     /** 本地完成时间出站值；历史已完成任务缺少 ✅ 时间时才使用当前时间。 */
     private toLocalCompletionTimestamp(task: GCTask): string {
         if (!task.completed) return '0';
@@ -798,7 +464,7 @@ export class FeishuTaskSync {
      * 完成时间，这种情况在双方均完成时视为等价，后续远端变更会回填本地。
      */
     private isSameCompletion(task: GCTask, feishu: FeishuTaskRaw): boolean {
-        const remoteCompleted = this.isFeishuCompleted(feishu);
+        const remoteCompleted = isFeishuCompleted(feishu);
         if (task.completed !== remoteCompleted) return false;
         if (!task.completed) return true;
         if (!task.completionDate) return true;
@@ -809,64 +475,65 @@ export class FeishuTaskSync {
                 === remoteCompletion.getTime();
     }
 
-    /**
-     * 对 push-create / push-update 变更应用推送过滤
-     * pull 方向变更始终保留，不受过滤影响
-     */
-    private filterPushChanges(changes: PendingChange[]): void {
-        const filter = this.options.pushFilter;
-        if (!filter?.enabled) return;
-
-        // 仅过滤 push-create（入池），push-update（已在池中）不受过滤限制
-        for (let i = changes.length - 1; i >= 0; i--) {
-            const change = changes[i];
-            if (change.type === 'push-create') {
-                const task = change.obsidianTask!;
-                if (!passesPushFilter(task, filter)) {
-                    changes.splice(i, 1);
-                }
-            }
-        }
-    }
-
     // ==================== 变更应用 ====================
 
-    private async applyChange(change: PendingChange, result: SyncResult): Promise<'push' | 'pull' | undefined> {
+    protected async applyChange(change: PendingChange, result: SyncResult): Promise<{ direction?: 'push' | 'pull' | 'merge'; skippedReason?: 'mixed-date-precision' | 'no-fields' | 'unsupported-action' | 'push-filter' }> {
+        if ((change.type === 'push-update' || change.type === 'pull-update') && this.options.syncDirection !== 'import-only' && this.options.syncDirection !== 'export-only') {
+            const remote = change.feishuTask!;
+            const record = this.state.getRecord(remote.guid);
+            if (record?.fields) return this.mergeConflictFields(remote, change.obsidianTask!, record, result, false);
+        }
         switch (change.type) {
             case 'push-create':
-                await this.pushCreate(change.obsidianTask!, result);
-                return 'push';
+                return { direction: 'push', skippedReason: await this.pushCreate(change.obsidianTask!, result) };
             case 'push-update':
-                await this.pushUpdate(change.feishuTask!, change.obsidianTask!, result);
-                return 'push';
+                return { direction: 'push', skippedReason: await this.pushUpdate(change.feishuTask!, change.obsidianTask!, result) };
             case 'pull-create':
                 await this.pullCreate(change.feishuTask!, result);
-                return 'pull';
+                return { direction: 'pull' };
             case 'pull-update':
                 await this.pullUpdate(change.feishuTask!, change.obsidianTask!, result);
-                return 'pull';
+                return { direction: 'pull' };
             case 'conflict':
                 return await this.resolveConflict(change, result);
             default:
                 result.skipped++;
-                return undefined;
+                return { skippedReason: 'unsupported-action' };
         }
     }
 
     /** 用已确认的出站或入站内容建立基线，单独记录写回后的位置。 */
-    private syncRecord(linked: GCTask, updatedAt: string | undefined, sent = linked): SyncRecord {
+    private syncRecord(linked: GCTask, updatedAt: string | undefined, sent = linked, remote?: FeishuTaskRaw): SyncRecord {
         return {
+            fields: remote ? { version: 1, local: localFields(sent), remote: remoteFields(remote) } : undefined,
             exportedTitle: linked.feishuGuid ? undefined : linked.description,
             exportedTid: linked.feishuGuid ? undefined : linked.tid,
             lastSyncAt: new Date().toISOString(),
             obsidianTaskId: SyncStateManager.makeTaskId(linked.filePath, linked.lineNumber),
             feishuUpdatedAt: updatedAt || String(Date.now()),
-            lastSyncedContent: this.hashTask(sent),
+            lastSyncedContent: hashTask(sent),
             feishuCompleted: sent.completed,
         };
     }
 
-    private async reconcileTasks(remote: FeishuTaskRaw[], local: GCTask[], result: SyncResult, test = false): Promise<TaskMatch[]> {
+    protected initializeFieldBaselines(matches: readonly TaskMatch[], records: ReadonlyMap<string, SyncRecord>): void {
+        for (const match of matches) {
+            const local = match.obsidianTask;
+            const remote = match.feishuTask;
+            if (!local || !remote || match.matchType !== 'guid') continue;
+            const record = records.get(remote.guid);
+            if (!record || record.fields || record.pending || record.lastSyncedContent !== hashTask(local)
+                || record.feishuUpdatedAt !== remote.updated_at || record.feishuCompleted !== isFeishuCompleted(remote)) continue;
+            const localSnapshot = localFields(local);
+            const remoteSnapshot = remoteFields(remote);
+            if (toFeishuTaskPayload(local).summary !== remoteSnapshot.title
+                || localSnapshot.start !== remoteSnapshot.start || localSnapshot.due !== remoteSnapshot.due
+                || localSnapshot.completion !== remoteSnapshot.completion
+                || mapObsidianToFeishuPriority(localSnapshot.priority) !== remoteSnapshot.priority) continue;
+            this.state.setRecord(remote.guid, { ...record, fields: { version: 1, local: localSnapshot, remote: remoteSnapshot } });
+        }
+    }
+    protected async reconcileTasks(remote: FeishuTaskRaw[], local: GCTask[], result: SyncResult, test = false): Promise<TaskMatch[]> {
         this.knownGuids = new Set(remote.map(task => task.guid));
         const blockedLocal = new Set<GCTask>();
         const blockedRemote = new Set<FeishuTaskRaw>();
@@ -875,24 +542,15 @@ export class FeishuTaskSync {
             const pending = record.pending;
             if (!pending) continue;
             if (this.shouldStop(result)) return [];
-            const candidates = this.exportCandidates(record, local);
-            const targets = remote.filter(t => t.summary === pending.summary && this.isSelfTask(t)
-                && !this.state.getRecord(t.guid));
-            const [task] = candidates;
-            const [target] = targets;
-            const related = local.filter(t => candidates.includes(t) || (record.exportedTid && t.tid === record.exportedTid) || (!t.feishuGuid &&
-                toFeishuTaskPayload(t).summary === pending.summary) || targets.some(item => item.guid === t.feishuGuid));
-            if (test || candidates.length !== 1 || related.length !== 1 || task.tid !== record.exportedTid ||
-                targets.length !== 1 || !pending.existingGuids || pending.existingGuids.includes(target.guid) ||
-                target.start?.is_all_day !== pending.startAllDay || target.due?.is_all_day !== pending.dueAllDay ||
-                (task.feishuGuid && task.feishuGuid !== target.guid) ||
-                target.start?.timestamp !== pending.start || target.due?.timestamp !== pending.due ||
-                this.isFeishuCompleted(target) !== record.feishuCompleted) {
-                related.forEach(t => blockedLocal.add(t));
-                targets.forEach(t => blockedRemote.add(t));
-                result.errors.push('Cannot confirm pending creation: ' + pending.summary);
+            const records = new Map(this.state.getAllGuids().map(guid => [guid, this.state.getRecord(guid)!]));
+            const recovery = planPendingRecovery(record, local, remote, records, this.options, test);
+            if (recovery.status === 'rejected') {
+                recovery.related.forEach(task => blockedLocal.add(task));
+                recovery.targets.forEach(task => blockedRemote.add(task));
+                result.errors.push(recovery.reason);
                 continue;
             }
+            const { task, target } = recovery;
             if (!task.feishuGuid && this.options.syncDirection !== 'export-only') {
                 Object.assign(task, await this.writeGuidToObsidian(task, target.guid));
                 result.pulled++;
@@ -905,7 +563,10 @@ export class FeishuTaskSync {
             this.state.setRecord(target.guid, recovered);
             this.state.removeRecord(key);
         }
-        const matches = this.matchTasks(remote.filter(t => !blockedRemote.has(t)), local.filter(t => !blockedLocal.has(t)), result);
+        const records = new Map(this.state.getAllGuids().map(guid => [guid, this.state.getRecord(guid)!]));
+        const { matches, errors, missingLocal } = matchTasks(remote.filter(t => !blockedRemote.has(t)), local.filter(t => !blockedLocal.has(t)), records, this.unreadable, this.options);
+        result.errors.push(...errors);
+        for (const guid of missingLocal) this.state.setRecord(guid, { ...records.get(guid)!, missingLocal: true });
         if (this.options.syncDirection === 'import-only') return matches;
 
         const titles = new Set(remote.map(t => t.summary));
@@ -925,14 +586,22 @@ export class FeishuTaskSync {
         });
     }
 
-    private async pushCreate(task: GCTask, result: SyncResult): Promise<void> {
+    private async verifyRemoteVersion(expected: FeishuTaskRaw): Promise<void> {
+        const current = await this.provider.fetchFeishuTask(expected.guid);
+        if (current.guid !== expected.guid || current.updated_at !== expected.updated_at
+            || changedFields(remoteFields(expected), remoteFields(current)).length > 0) {
+            throw new Error('Remote task changed during Feishu synchronization');
+        }
+        if (this.options.abortSignal?.aborted) throw new Error('Synchronization canceled before remote update');
+    }
+    private async pushCreate(task: GCTask, result: SyncResult): Promise<SyncResultDetail['skippedReason']> {
         if (hasMixedFeishuPrecision(task)) {
             result.skipped++;
             Logger.warn(
                 'FeishuTaskSync',
                 `Skip push-create because start/due precisions differ: ${task.filePath}:${task.lineNumber}`
             );
-            return;
+            return 'mixed-date-precision';
         }
 
         const payload = toFeishuTaskPayload(task);
@@ -969,7 +638,7 @@ export class FeishuTaskSync {
         this.knownGuids.add(remoteTask.guid);
         const linked = this.options.syncDirection === 'export-only'
             ? task : await this.writeGuidToObsidian(task, remoteTask.guid);
-        this.state.setRecord(remoteTask.guid, this.syncRecord(linked, remoteTask.updated_at, task));
+        this.state.setRecord(remoteTask.guid, this.syncRecord(linked, remoteTask.updated_at, task, remoteTask));
         this.state.removeRecord(key);
         result.pushed++;
         Logger.info('FeishuTaskSync', `Push created: ${task.description} → ${remoteTask.guid}`);
@@ -980,14 +649,18 @@ export class FeishuTaskSync {
         feishu: FeishuTaskRaw,
         task: GCTask,
         result: SyncResult
-    ): Promise<void> {
+    ): Promise<SyncResultDetail['skippedReason']> {
+        if (this.options.pushFilter?.enabled && !passesPushFilter(task, this.options.pushFilter)) {
+            result.skipped++;
+            return 'push-filter';
+        }
         if (hasMixedFeishuPrecision(task)) {
             result.skipped++;
             Logger.warn(
                 'FeishuTaskSync',
                 `Skip push-update because start/due precisions differ: ${task.filePath}:${task.lineNumber}`
             );
-            return;
+            return 'mixed-date-precision';
         }
 
         // 更新时显式携带 null，才能清除远端开始/截止日期。
@@ -1008,12 +681,13 @@ export class FeishuTaskSync {
         if (Object.keys(payload).length === 0) {
             this.state.setRecord(feishu.guid, this.syncRecord(task, feishu.updated_at));
             result.skipped++;
-            return;
+            return 'no-fields';
         }
 
+        await this.verifyRemoteVersion(feishu);
         const remoteTask = await this.provider.updateFeishuTask(feishu.guid, payload);
 
-        this.state.setRecord(feishu.guid, this.syncRecord(task, remoteTask.updated_at));
+        this.state.setRecord(feishu.guid, this.syncRecord(task, remoteTask.updated_at, task, remoteTask));
 
         result.pushed++;
         Logger.info('FeishuTaskSync', `Push updated: ${task.description}`);
@@ -1025,7 +699,7 @@ export class FeishuTaskSync {
             task_guid: feishu.guid,
             summary: feishu.summary,
             description: feishu.description,
-            completed: this.isFeishuCompleted(feishu),
+            completed: isFeishuCompleted(feishu),
             completed_at: feishu.completed_at,
             due_time: feishu.due,
             start_time: feishu.start,
@@ -1035,13 +709,19 @@ export class FeishuTaskSync {
         const line = this.buildTaskLine(updates);
         const file = await this.getOrCreateTargetFile();
 
+        let createdTask: GCTask | undefined;
         await this.app.vault.process(file, (content: string) => {
             const newline = content.includes('\r\n') ? '\r\n' : '\n';
             const next = content + (content && !content.endsWith('\n') ? newline : '') + line + newline;
             const lines = next.split('\n');
             const inserted = lines.length - 2;
             for (const index of taskBodyLines(lines)) {
-                if (index === inserted) return next;
+                if (index === inserted) {
+                    createdTask = parseSingleTaskLine(lines[index], file.path, file.basename, index + 1,
+                        this.options.enabledFormats, this.options.globalFilter, configuredStatuses(this.app)) ?? undefined;
+                    if (createdTask?.feishuGuid !== feishu.guid) throw new Error('Invalid imported task');
+                    return next;
+                }
                 if (lines[index].includes(feishu.guid) && parseSingleTaskLine(lines[index], file.path)?.feishuGuid === feishu.guid) {
                     throw new Error('Feishu GUID already present in target file: ' + feishu.guid);
                 }
@@ -1050,8 +730,8 @@ export class FeishuTaskSync {
         });
 
         // 基于写回后的真实任务行记录行号和内容哈希，避免序列化差异造成下一轮伪变更。
-        const createdTask = await this.rereadTaskByGuid(file.path, feishu.guid);
-        this.state.setRecord(feishu.guid, this.syncRecord(createdTask, feishu.updated_at));
+        if (!createdTask) throw new Error('Missing imported task receipt');
+        this.state.setRecord(feishu.guid, this.syncRecord(createdTask, feishu.updated_at, createdTask, feishu));
 
         result.pulled++;
         Logger.info('FeishuTaskSync', `Pull created: ${feishu.summary}`);
@@ -1067,7 +747,7 @@ export class FeishuTaskSync {
             task_guid: feishu.guid,
             summary: feishu.summary,
             description: feishu.description,
-            completed: this.isFeishuCompleted(feishu),
+            completed: isFeishuCompleted(feishu),
             completed_at: feishu.completed_at,
             due_time: feishu.due,
             start_time: feishu.start,
@@ -1084,22 +764,25 @@ export class FeishuTaskSync {
         });
 
         const updatedTask = await this.updateObsidianTaskLine(task, updates);
-        this.state.setRecord(feishu.guid, this.syncRecord(updatedTask, feishu.updated_at));
+        this.state.setRecord(feishu.guid, this.syncRecord(updatedTask, feishu.updated_at, updatedTask, feishu));
 
         result.pulled++;
         Logger.info('FeishuTaskSync', `Pull updated: ${feishu.summary}`);
     }
 
     /** 处理冲突，返回解决方向 */
-    private async resolveConflict(change: PendingChange, result: SyncResult): Promise<'push' | 'pull'> {
+    private async resolveConflict(change: PendingChange, result: SyncResult): Promise<{ direction: 'push' | 'pull' | 'merge'; skippedReason?: 'mixed-date-precision' | 'no-fields' | 'unsupported-action' | 'push-filter' }> {
         const { feishuTask: feishu, obsidianTask: task } = change;
-        if (!feishu || !task) return 'push';
+        if (!feishu || !task) throw new Error('Incomplete conflict');
 
+        const record = this.state.getRecord(feishu.guid);
+        if (record?.fields) return this.mergeConflictFields(feishu, task, record, result);
         let resolution: 'push' | 'pull' = 'push';
+        let skippedReason: SyncResultDetail['skippedReason'];
 
         switch (this.options.conflictStrategy) {
             case 'local-win':
-                await this.pushUpdate(feishu, task, result);
+                skippedReason = await this.pushUpdate(feishu, task, result);
                 resolution = 'push';
                 break;
             case 'remote-win':
@@ -1119,18 +802,131 @@ export class FeishuTaskSync {
                     await this.pullUpdate(feishu, task, result);
                     resolution = 'pull';
                 } else {
-                    await this.pushUpdate(feishu, task, result);
+                    skippedReason = await this.pushUpdate(feishu, task, result);
                     resolution = 'push';
                 }
                 break;
             }
         }
 
+        if (skippedReason) return { direction: resolution, skippedReason };
         result.conflicted++;
         Logger.info('FeishuTaskSync', `Conflict resolved via ${this.options.conflictStrategy} (${resolution}): ${task.description}`);
-        return resolution;
+        return { direction: resolution };
     }
 
+    private conflictDirection(feishu: FeishuTaskRaw, task: GCTask, record: SyncRecord): 'push' | 'pull' {
+        if (this.options.conflictStrategy === 'local-win') return 'push';
+        if (this.options.conflictStrategy === 'remote-win') return 'pull';
+        const remote = Number(feishu.updated_at);
+        const local = task.lastModified?.getTime() ?? 0;
+        const last = Date.parse(record.lastSyncAt);
+        if (!Number.isFinite(remote) || !Number.isFinite(local) || !(last > 0 && remote > last && local > last) || remote === local) {
+            throw new Error('Cannot determine the newer task. Check timestamps or choose a conflict strategy.');
+        }
+        return remote > local ? 'pull' : 'push';
+    }
+
+    /** Merge independent changes against each side's last confirmed field snapshot. */
+    private async mergeConflictFields(
+        feishu: FeishuTaskRaw, task: GCTask, record: SyncRecord, result: SyncResult, countConflict = true,
+    ): Promise<{ direction: 'push' | 'pull' | 'merge'; skippedReason?: SyncResultDetail['skippedReason'] }> {
+        const baseline = record.fields!;
+        const local = localFields(task);
+        const remote = remoteFields(feishu);
+        const outbound = toFeishuTaskPayload(task, { includeClearedDates: true });
+        const localChanges = changedFields(baseline.local, local);
+        const remoteChanges = changedFields(baseline.remote, remote);
+        const push: (keyof FieldSnapshot)[] = [];
+        const pull: (keyof FieldSnapshot)[] = [];
+        const fields = new Set([...localChanges, ...remoteChanges]);
+        for (const field of fields) {
+            const both = localChanges.includes(field) && remoteChanges.includes(field);
+            if (both) {
+                const equivalent = field === 'title' ? outbound.summary === remote.title
+                    : field === 'priority' ? mapObsidianToFeishuPriority(local.priority) === remote.priority
+                    : local[field] === remote[field];
+                if (equivalent) continue;
+                (this.conflictDirection(feishu, task, record) === 'push' ? push : pull).push(field);
+            } else {
+                (localChanges.includes(field) ? push : pull).push(field);
+            }
+        }
+        const direction = push.length && pull.length ? 'merge' : pull.length ? 'pull' : 'push';
+        if (push.length && this.options.pushFilter?.enabled && !passesPushFilter(task, this.options.pushFilter)) {
+            result.skipped++;
+            return { direction, skippedReason: 'push-filter' };
+        }
+        const payload: FeishuTaskPayload = {};
+        const patch: GCTaskUpdates = {};
+        const incoming = fromFeishuTask({
+            task_guid: feishu.guid, summary: feishu.summary, completed: isFeishuCompleted(feishu),
+            completed_at: feishu.completed_at, due_time: feishu.due, start_time: feishu.start, priority: feishu.priority,
+        });
+        for (const field of push) {
+            switch (field) {
+                case 'title': payload.summary = outbound.summary; break;
+                case 'start': payload.start = outbound.start; break;
+                case 'due': payload.due = outbound.due; break;
+                case 'completion': payload.completed_at = this.toLocalCompletionTimestamp(task); break;
+                case 'priority': payload.priority = mapObsidianToFeishuPriority(local.priority); break;
+            }
+        }
+        for (const field of pull) {
+            switch (field) {
+                case 'title': patch.description = incoming.description; break;
+                case 'start':
+                    patch.startDate = incoming.startDate;
+                    patch.datePrecision = { ...patch.datePrecision, startDate: incoming.datePrecision?.startDate };
+                    break;
+                case 'due':
+                    patch.dueDate = incoming.dueDate;
+                    patch.datePrecision = { ...patch.datePrecision, dueDate: incoming.datePrecision?.dueDate };
+                    break;
+                case 'completion':
+                    patch.completed = incoming.completed;
+                    patch.completionDate = incoming.completionDate;
+                    patch.datePrecision = { ...patch.datePrecision, completionDate: incoming.datePrecision?.completionDate };
+                    break;
+                case 'priority': patch.priority = mapFeishuToObsidianPriority(remote.priority); break;
+            }
+        }
+        const start = push.includes('start') ? outbound.start : feishu.start;
+        const due = push.includes('due') ? outbound.due : feishu.due;
+        if (start && due && start.is_all_day !== due.is_all_day) {
+            result.skipped++;
+            return { direction, skippedReason: 'mixed-date-precision' };
+        }
+        let confirmedRemote = feishu;
+        let confirmedLocal = task;
+        // After the first side succeeds, checkpoint only the confirmed groups. A restart
+        // can still detect the other side using the pre-merge version and field baseline.
+        if (push.length) {
+            await this.verifyRemoteVersion(feishu);
+            confirmedRemote = await this.provider.updateFeishuTask(feishu.guid, payload);
+            result.pushed++;
+            const nextRemote = remoteFields(confirmedRemote);
+            const partial = { ...record, fields: { version: 1 as const, local: { ...baseline.local }, remote: { ...baseline.remote } } };
+            for (const field of push) {
+                Object.assign(partial.fields.local, { [field]: local[field] });
+                Object.assign(partial.fields.remote, { [field]: nextRemote[field] });
+            }
+            this.state.setRecord(feishu.guid, partial);
+            await this.state.save();
+        }
+        if (pull.length) {
+            if (this.options.abortSignal?.aborted) throw new Error('Synchronization canceled before remaining merge write');
+            confirmedLocal = await this.updateObsidianTaskLine(task, patch);
+            result.pulled++;
+        }
+        this.state.setRecord(feishu.guid, this.syncRecord(confirmedLocal, confirmedRemote.updated_at, confirmedLocal, confirmedRemote));
+        if (!push.length && !pull.length) {
+            result.skipped++;
+            return { direction, skippedReason: 'no-fields' };
+        }
+        if (countConflict) result.conflicted++;
+        return { direction };
+    }
     // ==================== Obsidian 文件操作 ====================
 
     /**
@@ -1174,19 +970,19 @@ export class FeishuTaskSync {
      * 更新 Obsidian 文件中的单行任务。
      *
      * 统一走 updateTaskProperties，复用行漂移校验、文件写锁和未知字段保留；
-     * 更新后重读真实任务行，作为同步状态的内容基线。
+     * 以原子写回返回的真实任务作为同步状态的内容基线。
      */
     private async updateObsidianTaskLine(
         task: GCTask,
         updates: GCTaskUpdates
     ): Promise<GCTask> {
         const taskUpdates = this.toTaskUpdates(task, updates);
-        await updateTaskProperties(this.app, task, taskUpdates, this.options.enabledFormats);
-
-        const expectedGuid = updates.feishuGuid === null
-            ? undefined
-            : (updates.feishuGuid ?? task.feishuGuid);
-        return this.rereadTask(task, expectedGuid);
+        return updateTaskProperties(this.app, task, taskUpdates, this.options.enabledFormats, latest => {
+            if (latest.feishuGuid !== task.feishuGuid || latest.tid !== task.tid || hashTask(latest) !== hashTask(task)) {
+                throw new Error('Task changed during Feishu synchronization');
+            }
+            return { updates: this.toTaskUpdates(latest, updates) };
+        });
     }
 
     private toTaskUpdates(task: GCTask, updates: GCTaskUpdates): TaskUpdates {
@@ -1244,60 +1040,6 @@ export class FeishuTaskSync {
         }
 
         return Object.keys(merged).length > 0 ? merged : undefined;
-    }
-
-    private async rereadTaskByGuid(filePath: string, guid: string): Promise<GCTask> {
-        const task = await this.findParsedTask(filePath, parsed => parsed.feishuGuid === guid);
-        if (!task) {
-            throw new Error(`Updated task with Feishu GUID ${guid} not found in ${filePath}`);
-        }
-        return task;
-    }
-
-    private async rereadTask(task: GCTask, expectedGuid?: string): Promise<GCTask> {
-        if (expectedGuid) {
-            const byGuid = await this.findParsedTask(
-                task.filePath,
-                parsed => parsed.feishuGuid === expectedGuid
-            );
-            if (byGuid) return byGuid;
-        }
-
-        const fallback = await this.findParsedTask(task.filePath, parsed => {
-            const sameLine = parsed.lineNumber === task.lineNumber;
-            const sameContent = parsed.content === task.content || parsed.description === task.description;
-            return sameLine || sameContent;
-        });
-        if (!fallback) {
-            throw new Error(`Updated task not found after write: ${task.filePath}:${task.lineNumber}`);
-        }
-        return fallback;
-    }
-
-    private async findParsedTask(
-        filePath: string,
-        predicate: (task: GCTask) => boolean
-    ): Promise<GCTask | undefined> {
-        const file = this.app.vault.getAbstractFileByPath(filePath);
-        if (!(file instanceof TFile)) {
-            throw new Error(`File not found: ${filePath}`);
-        }
-
-        const content = await this.app.vault.read(file);
-        const lines = content.split('\n');
-        for (const index of taskBodyLines(lines)) {
-            const parsed = parseSingleTaskLine(
-                lines[index],
-                file.path,
-                file.basename,
-                index + 1,
-                this.options.enabledFormats,
-                this.options.globalFilter,
-                configuredStatuses(this.app)
-            );
-            if (parsed && predicate(parsed)) return parsed;
-        }
-        return undefined;
     }
 
     /**

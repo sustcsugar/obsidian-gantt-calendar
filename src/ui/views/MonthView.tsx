@@ -1,11 +1,12 @@
-import { Fragment, useMemo, useCallback, useEffect, useRef, type JSX } from 'react';
+import { Fragment, useMemo, useCallback, useEffect, useRef, useState, useLayoutEffect, type JSX } from 'react';
 import { AnimatePresence, motion, type Variants } from 'motion/react';
+import { MonthPanel } from './MonthPanel';
 import { taskKey } from '../utils/taskKey';
 import type { DragEvent as ReactDragEvent } from 'react';
 import { Notice } from 'obsidian';
 import { generateMonthCalendar } from '../../calendar/calendarGenerator';
 import type { GCTask } from '../../types';
-import { resolveAnchorDateField } from '../../types';
+import { resolveAnchorDateField, getTaskDateField } from '../../types';
 import { MonthViewConfig } from '../../components/TaskCard';
 import { MonthViewClasses, setCssProps } from '../../utils/bem';
 import { usePlugin, useApp } from '../pluginContext';
@@ -28,14 +29,16 @@ const SPAN_ROW_PX = 20;
 /** 横跨条带与格内内容之间的间隙 */
 const SPAN_STRIP_GAP_PX = 4;
 /**
- * 横跨条带顶部让位：日期头部高度（格 padding-top 8px + 日号 22px + gap 2px）。
+ * 横跨条带顶部让位：日期头部高度。
  * 条带从此偏移开始，不遮挡日号/农历
  */
 const SPAN_HEADER_OFFSET_PX = 32;
 
 /** dataTransfer.taskId（filePath:lineNumber）→ 任务查找 */
 function findTaskById(tasks: GCTask[], taskId: string): GCTask | null {
-	const [filePath, lineNum] = taskId.split(':');
+	const split = taskId.lastIndexOf(':');
+	const filePath = taskId.slice(0,split);
+	const lineNum = taskId.slice(split+1);
 	const lineNumber = parseInt(lineNum, 10);
 	return tasks.find((t) => t.filePath === filePath && t.lineNumber === lineNumber) || null;
 }
@@ -43,7 +46,7 @@ function findTaskById(tasks: GCTask[], taskId: string): GCTask | null {
 /**
  * React 月视图（时间线语义版）
  * 7 列 × N 周网格；跨日区间任务渲染为每周行顶部的横跨条（周内钳制 + 延续箭头 + 时刻标注，
- * 行数受 taskLimit 上限防撑高格子），单日/定时任务在锚日格内显示卡片（同受 taskLimit）；
+ * 按周连续占位），单日任务填充剩余空行；
  * 拖放语义与周/日/侧栏画布对齐。
  */
 export function MonthView(): JSX.Element {
@@ -89,8 +92,23 @@ export function MonthView(): JSX.Element {
 	const startField = plugin.settings.ganttStartField || 'startDate';
 	const endField = plugin.settings.ganttEndField || 'dueDate';
 	const enabledFormats = plugin.settings.enabledTaskFormats || [];
-	// 任务数量上限：同时约束格内卡片数与每周横跨条行数（月视图无滚动，防撑高格子）
-	const taskLimit = plugin.settings.monthViewTaskLimit || 5;
+	const [taskLimit, setLimit] = useState(0);
+	const [panel, setPanel] = useState<{ anchor: HTMLElement; date: Date; week: number; col: number } | null>(null);
+	const closePanel = useCallback(() => setPanel(null), []);
+	useLayoutEffect(() => {
+		setPanel(null);
+		const cell = viewRef.current?.querySelector<HTMLElement>('[data-date]');
+		if (!cell) return;
+		const measure = () => {
+			const height = cell.getBoundingClientRect().height;
+			if (height) setLimit(Math.max(0, Math.floor((height - SPAN_HEADER_OFFSET_PX - SPAN_STRIP_GAP_PX - 1) / SPAN_ROW_PX)));
+		};
+		measure();
+		if (typeof ResizeObserver === 'undefined') return;
+		const observer = new ResizeObserver(measure);
+		observer.observe(cell);
+		return () => observer.disconnect();
+	}, [monthKey, startOnMonday]);
 
 	// 月视图统一使用 timeline 变体：格内卡片与横跨条同一视觉语言
 	const config = useMemo(() => ({
@@ -162,6 +180,8 @@ export function MonthView(): JSX.Element {
 		const target = new Date(targetDate);
 		target.setHours(0, 0, 0, 0);
 		const interval = getTaskInterval(sourceTask, startField, endField);
+		const start = getTaskDateField(sourceTask, startField);
+		const end = getTaskDateField(sourceTask, endField);
 		const updates: Partial<Record<DateFieldType, Date>> = {};
 		let precision: Partial<Record<DateFieldType, 'day' | 'time'>> = {};
 
@@ -174,16 +194,18 @@ export function MonthView(): JSX.Element {
 				updates[startField] = atMinutes(target, anchorMin);
 				updates[endField] = atMinutes(target, anchorMin + durationMin);
 				precision = { [startField]: 'time', [endField]: 'time' };
-			} else if (interval) {
-				// 区间任务 = 整段平移 Δ 天（开始日锚定目标日，各端点保时/保天精度）
-				const dayMsOf = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
-				const deltaMs = target.getTime() - dayMsOf(interval.start);
-				const newStart = new Date(interval.start.getTime() + deltaMs);
-				const newEnd = new Date(interval.end.getTime() + deltaMs);
-				const startIsTime = sourceTask.datePrecision?.[startField] === 'time';
-				const endIsTime = sourceTask.datePrecision?.[endField] === 'time';
-				updates[startField] = startIsTime ? newStart : atMinutes(newStart, 0);
-				updates[endField] = endIsTime ? newEnd : atMinutes(newEnd, 0);
+			} else if (start && end && start <= end) {
+				// Shift source endpoints by local calendar days. The layout interval
+				// may have an exclusive end and day-only spans have no timed interval.
+				const ordinal = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+				const days = (ordinal(target) - ordinal(start)) / 86400000;
+				const shift = (date: Date) => {
+					const result = new Date(date);
+					result.setDate(result.getDate() + days);
+					return result;
+				};
+				updates[startField] = shift(start);
+				updates[endField] = shift(end);
 				precision = { ...sourceTask.datePrecision };
 			} else {
 				// 全天单字段：锚定字段（回退链，无锚点时写 gantt 终点字段）平移到目标日（day 精度）；
@@ -196,11 +218,12 @@ export function MonthView(): JSX.Element {
 			const taskToUpdate = { ...sourceTask, datePrecision: { ...sourceTask.datePrecision, ...precision } };
 			await updateTaskProperties(app, taskToUpdate, updates, enabledFormats);
 			await plugin.taskCache.refreshFile(sourceTask.filePath);
+			closePanel();
 		} catch (error) {
 			Logger.error('MonthView', 'Error updating task date:', error);
 			new Notice(i18n.t('views.dayView.updateDateFailed'));
 		}
-	}, [app, startField, endField, enabledFormats, dragLookupTasks, plugin]);
+	}, [app, startField, endField, enabledFormats, dragLookupTasks, plugin, closePanel]);
 
 	if (!monthData) {
 		return <div ref={viewRef} className="gc-view gc-view--month" />;
@@ -210,13 +233,16 @@ export function MonthView(): JSX.Element {
 	const labelsMonFirst = i18n.t('views.monthView.weekdaysMon') as unknown as string[];
 	const weekdayLabels = startOnMonday ? labelsMonFirst : labelsSunFirst;
 
+	const detail = panel && monthModel[panel.week]?.days[panel.col];
 	const monthFontSize = plugin.settings.monthLunarFontSize || 10;
 
 	return (
 		<div className="gc-month-anim">
+			{panel && detail && <MonthPanel key={panel.date.getTime()} {...panel} day={detail} close={closePanel} config={config} refresh={handleCardRefresh} />}
 			<AnimatePresence initial={false} custom={slideDir} mode="popLayout">
 				<motion.div
 					key={monthKey}
+					style={{gridTemplateRows: `auto repeat(${monthData.weeks.length}, minmax(0,1fr))`}}
 					ref={viewRef}
 					className="gc-view gc-view--month"
 					custom={slideDir}
@@ -236,8 +262,8 @@ export function MonthView(): JSX.Element {
 			{monthData.weeks.map((week, weekIndex) => {
 				const weekRow = weekIndex + 2;
 				const weekModel = monthModel[weekIndex];
-				// 横跨条带高度（含空行 0），格内内容以 padding-top 让位
-				const stripH = (weekModel?.spanLaneCount ?? 0) * SPAN_ROW_PX + SPAN_STRIP_GAP_PX;
+				// 横条和格内卡片共用行高与起点
+				const stripH = weekModel.spanLaneCount * SPAN_ROW_PX;
 				return (
 					<Fragment key={week.weekNumber}>
 						<div
@@ -250,18 +276,16 @@ export function MonthView(): JSX.Element {
 						    max-height 钳到周行内：行高固定（minmax(0,1fr)）时极端配置下裁切而非溢出到下一周 */}
 						<div
 							className={MonthViewClasses.elements.spanStrip}
-							style={{ gridRow: `${weekRow}`, gridColumn: '2 / -1', marginTop: `${SPAN_HEADER_OFFSET_PX}px`, height: `${stripH}px`, maxHeight: `calc(100% - ${SPAN_HEADER_OFFSET_PX}px)` }}
+							style={{ gridRow: `${weekRow}`, gridColumn: '2 / -1', marginTop: `${SPAN_HEADER_OFFSET_PX + SPAN_STRIP_GAP_PX}px`, height: `${stripH}px`, maxHeight: `calc(100% - ${SPAN_HEADER_OFFSET_PX}px)` }}
 						>
 							{(weekModel?.spanBars ?? []).map((bar) => (
 								<div
 									key={`span-${taskKey(bar.task)}`}
-									className={`${MonthViewClasses.elements.spanBar}${bar.continuesBefore ? ` ${MonthViewClasses.modifiers.spanBarContinuesBefore}` : ''}${bar.continuesAfter ? ` ${MonthViewClasses.modifiers.spanBarContinuesAfter}` : ''}${bar.stackedIndex > 0 ? ` ${MonthViewClasses.modifiers.spanBarStacked}` : ''}`}
+									className={`${MonthViewClasses.elements.spanBar}${bar.continuesBefore ? ` ${MonthViewClasses.modifiers.spanBarContinuesBefore}` : ''}${bar.continuesAfter ? ` ${MonthViewClasses.modifiers.spanBarContinuesAfter}` : ''}`}
 										style={{
 											left: `calc(${(bar.startCol / 7) * 100}% + 1px)`,
 											width: `calc(${((bar.endCol - bar.startCol + 1) / 7) * 100}% - 2px)`,
-											// 超出行数上限叠加到最后一行：+3px 下沉偏移 + 阴影提示（与周视图全天条同视觉）
-											top: `${bar.lane * SPAN_ROW_PX + (bar.stackedIndex > 0 ? 3 : 0)}px`,
-											zIndex: bar.stackedIndex > 0 ? 3 : 1,
+											top: `${bar.lane * SPAN_ROW_PX}px`,
 										}}
 								>
 									<TaskCard
@@ -283,10 +307,8 @@ export function MonthView(): JSX.Element {
 								day.isToday ? MonthViewClasses.modifiers.today : '',
 							].filter(Boolean).join(' ');
 							const key = toISOStringLocal(day.date);
-							const dayTasks = weekModel?.cells.get(key) || [];
-							const displayTasks = dayTasks.slice(0, taskLimit);
-							const hasMore = dayTasks.length > taskLimit;
-
+							const layout = weekModel.days[dayIndex];
+							const label = i18n.t('views.monthView.overflow', {count: layout.hidden});
 							const lunarEl = day.lunarText && plugin.settings.showLunar
 								? (
 									<div
@@ -306,6 +328,7 @@ export function MonthView(): JSX.Element {
 									role="button"
 									tabIndex={0}
 									onKeyDown={(e) => {
+										if (e.target !== e.currentTarget) return;
 										if (e.key === 'Enter' || e.key === ' ') {
 											e.preventDefault();
 											setCurrentDate(day.date);
@@ -330,22 +353,20 @@ export function MonthView(): JSX.Element {
 									<div className={MonthViewClasses.elements.dayHeader}>
 										<div className={MonthViewClasses.elements.dayNumber}>{day.day.toString()}</div>
 										{lunarEl}
+										{layout.hidden > 0 && <button type="button" className={MonthViewClasses.elements.taskMore}
+											title={label} aria-label={label} aria-expanded={panel?.date.getTime() === day.date.getTime()}
+											onClick={e => {
+												e.stopPropagation();
+												const anchor = e.currentTarget;
+												setPanel(panel?.anchor === anchor ? null : {anchor, date: day.date, week: weekIndex, col: dayIndex});
+											}}>+{layout.hidden}</button>}
 									</div>
-									<div className={MonthViewClasses.elements.tasks} style={{ paddingTop: `${stripH}px` }}>
-										{displayTasks.map((t) => (
-											<TaskCard
-												key={taskKey(t)}
-												task={t}
-												config={config}
-												targetDate={day.date}
-												onRefresh={handleCardRefresh}
-											/>
-										))}
-										{hasMore ? (
-											<div className={MonthViewClasses.elements.taskMore}>
-												{i18n.t('common.more', { count: dayTasks.length - taskLimit })}
+									<div className={MonthViewClasses.elements.tasks}>
+										{layout.cards.map(({task, lane}) => (
+											<div key={taskKey(task)} className={MonthViewClasses.elements.slot} style={{top: lane * SPAN_ROW_PX}}>
+												<TaskCard task={task} config={config} targetDate={day.date} onRefresh={handleCardRefresh}/>
 											</div>
-										) : null}
+										))}
 									</div>
 								</div>
 							);

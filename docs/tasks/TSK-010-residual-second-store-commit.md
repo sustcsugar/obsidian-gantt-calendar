@@ -39,3 +39,13 @@ Related: TSK-001, TSK-048
 > **147** T42 P2 命令/表单路径残留空转刷新 ← TSK-010：右键命令与表单保存后的 `onRefresh`/`onSuccess` 不再触发只有 `updateSeq++` 的刷新
 >
 > **I20** \| TSK-010 \| [命令与表单路径仍残留一次多余提交](TSK-010-residual-second-store-commit.md) \| open \| P2 \| 写回 \| TODO T42, TSK-001, perf-100x 报告 §2.3 \|
+
+## 双格式专项实施交接 · 2026-12-19
+
+- 规格与验收 · [A02 / AC-A02](../plans/2026-12-19-task-format-data-architecture-spec.md)。
+- 专项写入范围 · src/tasks/refreshAfterSave.ts、src/TaskStore.ts、calendarStore.ts、命令/表单与移动端调用方。
+- 公开测试入口 · tests/taskUpdater.test.ts、calendarHierarchy.test.ts、mobileV3.test.ts；实际保存入口。
+- 通过条件 · 落盘后注入 refresh 失败，只重试读取、不再提交或生成周期实例；区分已保存待刷新与未提交，记录通知及 React 提交数。
+- 专项前置 · TSK-160、TSK-166。仅约束本节新增验收，原目标与历史证据继续适用。
+- 剩余阻塞及解除 · TSK-160/166 为新增一致性验收的前置，原有计数调查可先做。
+- 证据 · 专项调查与规格第 2、4 节，新增验收尚未实施，先补行为测试。

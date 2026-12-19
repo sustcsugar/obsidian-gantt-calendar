@@ -10,9 +10,8 @@ import { FeishuUserApi } from '../../data-layer/sources/api/providers/feishu/Fei
 import { FeishuTaskApi } from '../../data-layer/sources/api/providers/feishu/FeishuTaskApi';
 import type { FeishuTaskList } from '../../data-layer/sources/api/providers/feishu/FeishuTypes';
 import { FeishuProvider, ConfigUpdateData } from '../../data-layer/sources/api/providers/FeishuProvider';
-import { syncConfirmation, syncOptions, TEST_SYNC_LIMIT } from '../../data-layer/feishu-sync/syncOptions';
-import { FeishuTaskSync } from '../../data-layer/feishu-sync/FeishuTaskSync';
-import { SyncStateManager } from '../../data-layer/feishu-sync/syncState';
+import { syncConfirmation, TEST_SYNC_LIMIT } from '../../data-layer/feishu-sync/syncOptions';
+import { createFeishuSyncService } from '../../data-layer/feishu-sync/syncService';
 import { Logger } from '../../utils/logger';
 import { FileSuggest } from '../components';
 import { PushFilterConfig, DEFAULT_PUSH_FILTER } from '../../utils/taskFilter';
@@ -1043,15 +1042,14 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				return;
 			}
 
-			const stateManager = new SyncStateManager(this.plugin.app);
-			const syncEngine = new FeishuTaskSync(this.plugin.app, provider, stateManager,
-				syncOptions(this.plugin.settings, syncConfig, controller.signal));
+			const syncEngine = createFeishuSyncService(this.plugin.app, provider, this.plugin.settings, syncConfig, controller.signal);
 
 			const result = await syncEngine.testSync(TEST_SYNC_LIMIT);
 
 			const parts: string[] = [];
 			if (result.pushed > 0) parts.push(result.pushed + ' ' + i18n.t('modals.syncResult.pushed'));
 			if (result.pulled > 0) parts.push(result.pulled + ' ' + i18n.t('modals.syncResult.pulled'));
+			if (result.skipped > 0) parts.push(result.skipped + ' ' + i18n.t('modals.syncResult.skipped'));
 			const summary = parts.length > 0 ? parts.join(', ') : i18n.t('modals.syncResult.noChange');
 
 			// Show detailed result modal when changes exist

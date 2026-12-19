@@ -34,7 +34,7 @@ export class TaskStatusSettingsBuilder extends BaseBuilder {
 						container: grid,
 						plugin: this.plugin,
 						status,
-						onColorChange: async () => { await this.saveAndRefreshViews(); },
+						onColorChange: () => this.plugin.savePalette(),
 					}).render();
 				});
 			});
@@ -68,7 +68,7 @@ export class TaskStatusSettingsBuilder extends BaseBuilder {
 							container: grid,
 							plugin: this.plugin,
 							status,
-							onColorChange: async () => { await this.saveAndRefreshViews(); },
+							onColorChange: () => this.plugin.savePalette(),
 							onEdit: () => {
 								new EditCustomStatusModal(this.plugin.app, this.plugin, status, () => {
 									this.onRefreshSettings?.();

@@ -24,3 +24,13 @@ Related: TSK-013, TSK-015
 > **23** - 基线 D15「父任务已被筛选隐藏」与 D5 推导端标注已由 TSK-013 在甘特补齐。旧版 `task-progress` 硬编码、表单内联校验、`resolveTid` 重复定义、选择器手写任务键和设置注释错位也已处理。
 >
 > **24** - 基线方案 §6.2 约定父子变更不放进 TaskUpdates，原实现并入 `updates.metadataFields`。后续核对实施记录与当前关系写入路径。
+
+## 双格式专项实施交接 · 2026-12-19
+
+- 规格与验收 · [A03 / AC-A03](../plans/2026-12-19-task-format-data-architecture-spec.md)。
+- 专项写入范围 · src/tasks/taskHierarchyUpdater.ts、taskMetadata.ts、taskUpdater.ts（确需时）。
+- 公开测试入口 · tests/calendarHierarchy.test.ts、ganttCreateChild.test.ts、taskUpdater.test.ts；assignParent/clearParent。
+- 通过条件 · 两种父子格式组合及混合子改挂解除，跨文件失败可重试，无环和重复 tid，非目标排期保持原文。
+- 专项前置 · TSK-105、TSK-160。仅约束本节新增验收，原目标与历史证据继续适用。
+- 剩余阻塞及解除 · TSK-105/160 为新增契约验收前置；原有关系验收照常。
+- 证据 · 专项调查与规格第 2、4 节，新增验收尚未实施，先补行为测试。

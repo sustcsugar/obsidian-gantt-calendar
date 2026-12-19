@@ -1,4 +1,4 @@
-import { dateId, move, grid, daily, library, sidebarExpired, swipeUnit, inlineTags } from '../src/ui/mobile/model';
+import { dateId, marks, move, grid, daily, library, sidebarExpired, swipeUnit, inlineTags } from '../src/ui/mobile/model';
 import type { GCTask } from '../src/types';
 
 const today = new Date(2027, 0, 31);
@@ -34,11 +34,22 @@ test('agenda excludes cancelled, avoids double counting late and ignores creatio
 test('combine library scope, path, tag and priority without losing orphan rows',()=>{
  const a=task('A',{priority:'high',tags:['design'],parentTid:'missing'});
  const data=[a,task('B',{dueDate:today}),task('C',{completed:true}),task('D',{cancelled:true})];
- expect(library(data,today,1,'daily/','design','high',0,true).map(x=>x.task)).toEqual([a]);
- expect(library(data,today,3,'','','',0,true)[0].task.description).toBe('C');
- expect(library(data,today,4,'','','',0,true)[0].task.description).toBe('D');
+ expect(library(data,today,1,'daily/','design','high',0).map(x=>x.task)).toEqual([a]);
+ expect(library(data,today,3,'','','',0)[0].task.description).toBe('C');
+ expect(library(data,today,4,'','','',0)[0].task.description).toBe('D');
 });
 test('inline tags are scoped per line and leave link fragments alone',()=>{
  expect(inlineTags('Review #test #项目/设计 #test')).toEqual({text:'Review',tags:['test','项目/设计']});
  expect(inlineTags('See [[note#Heading]] #123').tags).toEqual([]);
+});
+
+test('mobile agenda includes interior days of intervals once, including swipe previews',()=>{
+ const startDate=move(today,-2,'day'),dueDate=move(today,2,'day');
+ const span=task('span',{startDate,dueDate});
+ const overlap=task('explicit',{startDate,dueDate,scheduledDate:today,completed:true});
+ const rows=[span,overlap,task('cancelled',{startDate,dueDate,cancelled:true})];
+ expect(daily(rows,today,today)).toEqual({open:[span],done:[overlap],late:[]});
+ expect(daily(rows,move(today,3,'day'),today).open).toEqual([]);
+ expect(marks(rows,today).get(dateId(today))).toBe(true);
+ expect(marks([overlap],today).get(dateId(move(today,1,'day')))).toBe(false);
 });

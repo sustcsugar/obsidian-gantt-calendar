@@ -1,3 +1,4 @@
+import { bindTaskPalette } from './ui/taskPalette';
 import { ItemView, WorkspaceLeaf } from 'obsidian';
 import { createElement } from 'react';
 import type { IPluginContext } from './types';
@@ -50,7 +51,8 @@ export class GCSidebarView extends ItemView {
 
 		// 骨架先行：以空任务集挂载 React，布局恢复不再被本视图拖住
 		if (!this.unmountReact) {
-			this.unmountReact = mountReact(
+			const releasePalette = bindTaskPalette(this.contentEl.ownerDocument, this.plugin.settings);
+			const unmount = mountReact(
 				this.contentEl,
 				createElement(
 					PluginContext.Provider,
@@ -62,6 +64,7 @@ export class GCSidebarView extends ItemView {
 					)
 				)
 			);
+			this.unmountReact = () => { releasePalette(); unmount(); };
 		}
 
 		// 订阅先行：保证首扫完成的通知不早于订阅而丢失
@@ -92,7 +95,7 @@ export class GCSidebarView extends ItemView {
 	}
 
 	/**
-	 * 设置变更后触发 React 整体重挂载（重新读取设置）
+	 * 通知常驻面板重新读取卡片配置，保留搜索和滚动状态
 	 */
 	public refreshSettings(): void {
 		useCalendarStore.getState().bumpSettings();

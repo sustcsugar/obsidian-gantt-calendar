@@ -1,3 +1,4 @@
+import { refreshTaskPalette } from './src/ui/taskPalette';
 import { Plugin, Notice, Platform, setIcon } from 'obsidian';
 import { GCMainView, GC_VIEW_ID } from './src/GCMainView';
 import { GCSidebarView, GC_SIDEBAR_VIEW_ID } from './src/GCSidebarView';
@@ -58,11 +59,13 @@ export default class GanttCalendarPlugin extends Plugin {
 		// 避免水合触发的首次 set 被当成变更写回）；
 		// 后续筛选变更经订阅防抖写回 data.json
 		useCalendarStore.getState().hydrateViewFilters(this.settings.viewFilters);
+		useCalendarStore.setState({ listPrefs: this.settings.listPrefs ?? {} });
 		useCalendarStore.getState().hydrateGanttCollapsed(this.settings.ganttCollapsedTids);
 		useCalendarStore.getState().setGanttColumnWidth(this.settings.ganttColumnWidth);
 		this.viewFiltersUnsubscribe = useCalendarStore.subscribe((state, prev) => {
-			if (state.viewFilters !== prev.viewFilters || state.ganttCollapsedTids !== prev.ganttCollapsedTids || state.ganttColumnWidth !== prev.ganttColumnWidth) {
+			if (state.listPrefs !== prev.listPrefs || state.viewFilters !== prev.viewFilters || state.ganttCollapsedTids !== prev.ganttCollapsedTids || state.ganttColumnWidth !== prev.ganttColumnWidth) {
 				this.settings.ganttColumnWidth = state.ganttColumnWidth;
+				this.settings.listPrefs = state.listPrefs;
 				this.settings.viewFilters = state.viewFilters;
 				this.settings.ganttCollapsedTids = state.ganttCollapsedTids;
 				this.preferencesDirty = true;
@@ -147,7 +150,14 @@ export default class GanttCalendarPlugin extends Plugin {
 
 	// ===== 公共方法 =====
 
+	savePalette(): void {
+		refreshTaskPalette(this.settings);
+		this.preferencesDirty = true;
+		this.scheduleViewFiltersSave();
+	}
+
 	async saveSettings(): Promise<void> {
+		refreshTaskPalette(this.settings);
 		if (this.settings.enableTaskHierarchy && this.taskCache?.getStatus().initialized) {
 			useCalendarStore.getState().pruneGanttCollapsed();
 		}
@@ -182,10 +192,10 @@ export default class GanttCalendarPlugin extends Plugin {
 	}
 
 	private async flushPreferences(): Promise<void> {
-		const { viewFilters, ganttCollapsedTids, ganttColumnWidth } = this.settings;
+		const { listPrefs, viewFilters, ganttCollapsedTids, ganttColumnWidth } = this.settings;
 		try {
 			await this.settingsManager.saveSettings(this.settings);
-			if (viewFilters === this.settings.viewFilters && ganttCollapsedTids === this.settings.ganttCollapsedTids && ganttColumnWidth === this.settings.ganttColumnWidth) {
+			if (listPrefs === this.settings.listPrefs && viewFilters === this.settings.viewFilters && ganttCollapsedTids === this.settings.ganttCollapsedTids && ganttColumnWidth === this.settings.ganttColumnWidth) {
 				this.preferencesDirty = false;
 			}
 		} catch (error) {

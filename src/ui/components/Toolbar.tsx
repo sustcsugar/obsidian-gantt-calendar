@@ -11,6 +11,7 @@ import type GanttCalendarPlugin from '../../../main';
 import type { TaskStatus } from '../../tasks/taskStatus';
 import { DEFAULT_TASK_STATUSES } from '../../tasks/taskStatus';
 import { Icon } from './Icon';
+import { useListMode } from './TreeList';
 import { TagTreeFilter } from './TagTreeFilter';
 import { DropdownMenu, type MenuItemDef, type DropdownMenuSection } from './DropdownMenu';
 import type { DateFieldType, GanttCalendarSettings } from '../../settings/types';
@@ -44,6 +45,8 @@ export function ToolbarBar(): JSX.Element {
 	const setTagFilter = useCalendarStore((s) => s.setTagFilter);
 	const setSort = useCalendarStore((s) => s.setSort);
 	const setTasks = useCalendarStore((s) => s.setTasks);
+	// 任务视图：层级/平铺切换与筛选、排序同属控制条右侧
+	const listMode = useListMode('task');
 
 	const showButtonText = plugin.settings.showViewNavButtonText ?? true;
 	const startOnMonday = !!plugin.settings.startOnMonday;
@@ -207,9 +210,14 @@ export function ToolbarBar(): JSX.Element {
 		sections.push(...statusMenuSections());
 		// 排序
 		sections.push(...sortMenuSections());
-		// 任务视图专属：时间字段 + 日期范围
+		// 任务视图专属：时间字段 + 日期范围 + 层级/平铺
 		if (viewType === 'task') {
 			sections.push(...fieldMenuSections(), ...dateRangeMenuSections());
+			if (listMode.enabled) {
+				sections.push({
+					items: [{ key: '__listMode__', icon: listMode.icon, title: listMode.label, checked: listMode.tree, onClick: listMode.toggle }],
+				});
+			}
 		}
 		// 动作
 		sections.push({
@@ -288,6 +296,11 @@ export function ToolbarBar(): JSX.Element {
 										)}
 									</DropdownMenu>
 								</div>
+								{listMode.enabled && (
+									<div className={ToolbarClasses.components.navButtons.group}>
+										<ToolbarBtn icon={listMode.icon} label={listMode.label} title={listMode.label} ariaPressed={listMode.tree} onClick={listMode.toggle} />
+									</div>
+								)}
 							</>
 						)}
 						<div className={ToolbarClasses.components.navButtons.group}>
@@ -526,16 +539,22 @@ interface ToolbarBtnProps {
 	text?: string;
 	label: string;
 	ariaExpanded?: boolean;
+	/** 开关型按钮：true 表示当前处于开启状态（如层级列表）。 */
+	ariaPressed?: boolean;
+	/** 可选的原生悬停提示；仅在图标本身不足以说明时提供。 */
+	title?: string;
 	onClick: (e: ReactMouseEvent, anchor: HTMLElement) => void;
 	extra?: string;
 }
 
-function ToolbarBtn({ icon, text, label, ariaExpanded, onClick, extra }: ToolbarBtnProps): JSX.Element {
+function ToolbarBtn({ icon, text, label, ariaExpanded, ariaPressed, title, onClick, extra }: ToolbarBtnProps): JSX.Element {
 	return (
 		<button
 			className={`${ToolbarClasses.components.navButtons.btn}${extra ? ` ${extra}` : ''}`}
 			aria-label={label}
 			aria-expanded={ariaExpanded}
+			aria-pressed={ariaPressed}
+			title={title}
 			onClick={(e) => onClick(e, e.currentTarget)}
 		>
 			{icon ? <Icon icon={icon} /> : text}

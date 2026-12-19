@@ -19,7 +19,22 @@
  * 集中管理所有 BEM block 名称，确保命名统一且易于维护
  */
 export const BLOCKS = {
+	TREE_ENTRY: 'tree-entry',
+	TREE_LINE: 'tree-line',
+	TREE_ARROW: 'tree-arrow',
+	TREE_SLOT: 'tree-slot',
+	TREE_BODY: 'tree-body',
+	TREE_CONTEXT: 'tree-context',
+	TREE_INFO: 'tree-info',
+	TREE_ACTIONS: 'tree-actions',
+	TREE_CONTROLS: 'tree-controls',
+	TREE_SCROLL: 'tree-scroll',
+	TREE_TASK: 'tree-task',
+	TREE_MOBILE: 'tree-mobile',
+	TREE_SIDEBAR: 'tree-sidebar',
+
 	MOBILE: 'mobile',
+	MONTH_PANEL: 'month-panel',
 	/** 视图容器 */
 	VIEW: 'view',
 	/** 日视图 */
@@ -802,6 +817,12 @@ export const YearViewClasses = {
 /**
  * 月视图类名常量
  */
+export const MonthPanelClasses = {
+	block: bem(BLOCKS.MONTH_PANEL),
+	bar: bem(BLOCKS.MONTH_PANEL, 'bar'),
+	scroll: bem(BLOCKS.MONTH_PANEL, 'scroll'),
+};
+
 export const MonthViewClasses = {
 	block: bem(BLOCKS.MONTH_VIEW),
 
@@ -819,6 +840,7 @@ export const MonthViewClasses = {
 		dayNumber: bem(BLOCKS.MONTH_VIEW, 'day-number'),
 		lunarText: bem(BLOCKS.MONTH_VIEW, 'lunar-text'),
 		tasks: bem(BLOCKS.MONTH_VIEW, 'tasks'),
+		slot: bem(BLOCKS.MONTH_VIEW, 'slot'),
 		taskItem: bem(BLOCKS.MONTH_VIEW, 'task-item'),
 		taskMore: bem(BLOCKS.MONTH_VIEW, 'task-more'),
 		// 跨日横跨条带
@@ -1294,3 +1316,19 @@ export function setCssProps(el: HTMLElement, props: Record<string, string | numb
 	}
 }
 
+
+export const TreeClasses = {
+	entry: bem(BLOCKS.TREE_ENTRY),
+	line: bem(BLOCKS.TREE_LINE),
+	arrow: bem(BLOCKS.TREE_ARROW),
+	slot: bem(BLOCKS.TREE_SLOT),
+	body: bem(BLOCKS.TREE_BODY),
+	context: bem(BLOCKS.TREE_CONTEXT),
+	info: bem(BLOCKS.TREE_INFO),
+	actions: bem(BLOCKS.TREE_ACTIONS),
+	controls: bem(BLOCKS.TREE_CONTROLS),
+	scroll: bem(BLOCKS.TREE_SCROLL),
+	task: bem(BLOCKS.TREE_TASK),
+	mobile: bem(BLOCKS.TREE_MOBILE),
+	sidebar: bem(BLOCKS.TREE_SIDEBAR),
+} as const;

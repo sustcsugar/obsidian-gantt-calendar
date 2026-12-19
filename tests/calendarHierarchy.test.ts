@@ -1,7 +1,8 @@
 /** @jest-environment jsdom */
 
+import { refreshTaskPalette } from "../src/ui/taskPalette";
 import { i18n } from '../src/i18n/i18n';
-import { GanttClasses, SidebarClasses, TaskCardClasses, YearViewClasses, TooltipClasses, MonthViewClasses } from '../src/utils/bem';
+import { GanttClasses, SidebarClasses, TaskCardClasses, ToolbarClasses, TreeClasses, YearViewClasses, TooltipClasses, MonthPanelClasses, MonthViewClasses } from '../src/utils/bem';
 import { initModalHost, destroyModalHost } from '../src/ui/modals/modalHost';
 import { act, type ComponentProps } from 'react';
 import { App, TFile, WorkspaceLeaf } from 'obsidian';
@@ -127,7 +128,7 @@ async function mount() {
 	await cache.initialize('');
 	plugin = {
 		app: host.app, taskCache: cache,
-		settings: { ...DEFAULT_SETTINGS, defaultView: 'gantt', globalTaskFilter: '', enableDailyNote: false, monthViewTaskLimit: 1 },
+		settings: { ...DEFAULT_SETTINGS, defaultView: 'gantt', globalTaskFilter: '', enableDailyNote: false },
 		saveSettings: async () => {},
 		refreshCalendarViews: () => {},
 	};
@@ -238,7 +239,16 @@ test('默认待办从首次挂载到重开保留完成子孙，根完成只改�
 });
 
 describe('显式清空筛选后逐视图操作', () => {
+	let cellHeight = 80;
 	beforeEach(async () => {
+		// jsdom has no layout engine. Simulate space for two complete month rows.
+		cellHeight = 80;
+		const bounds = (element: HTMLElement) => window.Element.prototype.getBoundingClientRect.call(element);
+		jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
+			const rect = bounds(this);
+			if (this.classList.contains(MonthViewClasses.elements.dayCell)) rect.height = cellHeight;
+			return rect;
+		});
 		const store = useCalendarStore.getState();
 		for (const scope of ['day', 'week', 'month', 'year', 'gantt'] as const) {
 			store.setStatusFilter(scope, { selectedStatuses: [] });
@@ -423,6 +433,95 @@ describe('显式清空筛选后逐视图操作', () => {
 		return document.getElementsByClassName(TooltipClasses.block)[0].textContent;
 	}
 
+	test('T02 日期右上角 +8 打开全部十二项，清空隐藏数后保持打开，Esc 聚焦日期', async () => {
+		cellHeight = 118;
+		await switchTo('month');
+		const extra = Array.from({length:12}, (_,i) => '- [ ] 合成任务' + i + ' #发布 📅 2026-12-20');
+		await editWork([initial[work], ...extra].join('\n'));
+		const more = day(20).getElementsByClassName(MonthViewClasses.elements.taskMore)[0] as HTMLElement;
+		expect(more.textContent).toBe('+8');
+		await click(more);
+		const panel = document.querySelector<HTMLElement>('.' + MonthPanelClasses.block)!;
+		expect(panel.getElementsByClassName(TaskCardClasses.block)).toHaveLength(12);
+		await editWork([initial[work], extra[0]].join('\n'));
+		expect(panel.isConnected).toBe(true);
+		expect(more.isConnected).toBe(false);
+		const hiddenMenu = document.body.createDiv();
+		hiddenMenu.setAttribute('role', 'menu');
+		hiddenMenu.hidden = true;
+		await act(async () => {
+			document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		});
+		expect(panel.isConnected).toBe(false);
+		expect(document.activeElement).toBe(day(20));
+	});
+
+	test('T02 月浮层取消拖动恢复原位，跨日改期平移两个端点', async () => {
+		await switchTo('month');
+		await editWork(host.notes[work] + '\n- [ ] 额外任务 #发布 📅 2026-12-16\n- [ ] 校对 #发布 📅 2026-12-16');
+		await click(day(16).getElementsByClassName(MonthViewClasses.elements.taskMore)[0] as HTMLElement);
+		const panel = document.querySelector<HTMLElement>('.' + MonthPanelClasses.block)!;
+		const source = Array.from(panel.querySelectorAll<HTMLElement>('[draggable="true"]')).find(el => el.textContent?.includes('复核'))!;
+		const scroll = panel.getElementsByClassName(MonthPanelClasses.scroll)[0];
+		scroll.scrollTop = 42;
+		const transfer = new Map<string,string>();
+		const dataTransfer = {
+			types: ['taskid'],
+			setData: (k: string,v: string) => transfer.set(k,v),
+			getData: (k: string) => transfer.get(k),
+		};
+		const drag = async (el: HTMLElement, type: string) => act(async () => {
+			el.dispatchEvent(Object.assign(new window.Event(type,{bubbles:true}),{dataTransfer}));
+			await jest.advanceTimersByTimeAsync(200);
+		});
+		await drag(source,'dragstart');
+		expect(panel.dataset.dragging).toBe('true');
+		await drag(source,'dragend');
+		expect(panel.dataset.dragging).toBe('false');
+		expect(scroll.scrollTop).toBe(42);
+		const before = host.notes[work];
+		await drag(source,'dragstart');
+		await drag(day(20),'drop');
+		const [modified, ...rest] = host.notes[work].split('\n');
+		expect(modified).toContain('🛫 2026-12-20 📅 2026-12-21');
+		expect(modified).toContain('[parent:: bbbbbbbb]');
+		expect(rest).toEqual(before.split('\n').slice(1));
+	});
+
+	test('层级与平铺切换位于任务视图工具栏和侧栏筛选栏，列表控件行不再重复', async () => {
+		await switchTo('task');
+		const treeLabel = i18n.t('views.listMode.tree');
+		const flatLabel = i18n.t('views.listMode.flat');
+		const toggle = (root: ParentNode) => Array.from(root.querySelectorAll<HTMLButtonElement>('button'))
+			.find((b) => b.getAttribute('aria-label') === treeLabel || b.getAttribute('aria-label') === flatLabel)!;
+		const toolbarToggle = () => toggle(document.querySelector('.' + ToolbarClasses.block)!);
+		expect(toolbarToggle().getAttribute('aria-pressed')).toBe('true');
+		expect(document.getElementsByClassName(TreeClasses.controls)[0].textContent).not.toContain(treeLabel);
+		expect(document.getElementsByClassName(TreeClasses.arrow).length).toBeGreaterThan(0);
+		await click(toolbarToggle());
+		expect(toolbarToggle().getAttribute('aria-label')).toBe(flatLabel);
+		expect(toolbarToggle().getAttribute('aria-pressed')).toBe('false');
+		expect(useCalendarStore.getState().listPrefs.task?.flat).toBe(true);
+		expect(document.getElementsByClassName(TreeClasses.arrow).length).toBe(0);
+		const sidebar = new GCSidebarView({} as WorkspaceLeaf, plugin);
+		sidebar.contentEl = document.body.createDiv();
+		try {
+			await act(() => sidebar.onOpen());
+			const tab = Array.from(sidebar.contentEl.querySelectorAll('span')).find((el) =>
+				el.textContent?.includes(i18n.t('sidebar.tabTitles.taskList')))!;
+			await click(tab);
+			const sidebarToggle = () => toggle(sidebar.contentEl.querySelector('.' + SidebarClasses.elements.filterBar)!);
+			expect(sidebarToggle().getAttribute('aria-label')).toBe(treeLabel);
+			expect(sidebar.contentEl.querySelector('.' + TreeClasses.controls)!.textContent).not.toContain(treeLabel);
+			await click(sidebarToggle());
+			expect(useCalendarStore.getState().listPrefs.sidebar?.flat).toBe(true);
+			expect(sidebar.contentEl.getElementsByClassName(TreeClasses.arrow).length).toBe(0);
+			expect(toolbarToggle().getAttribute('aria-label')).toBe(flatLabel);
+		} finally {
+			await act(() => sidebar.onClose());
+		}
+	});
+
 	test('V03 甘特改挂后月卡提示同步，解除再撤销恢复分支', async () => {
 		await reparent();
 		await switchTo('month');
@@ -442,6 +541,14 @@ describe('显式清空筛选后逐视图操作', () => {
 		await switchTo('month');
 		await editWork(host.notes[work] + '\n- [ ] 额外任务 #发布 📅 2026-12-18\n- [ ] 校对 #发布 📅 2026-12-18');
 		expect(day(18).getElementsByClassName(MonthViewClasses.elements.taskMore)).toHaveLength(1);
+		const more = day(18).getElementsByClassName(MonthViewClasses.elements.taskMore)[0] as HTMLElement;
+		await click(more);
+		const panel = document.querySelector<HTMLElement>('.' + MonthPanelClasses.block)!;
+		expect(panel.textContent).toContain('额外任务');
+		expect(panel.textContent).toContain('校对');
+		expect(panel.querySelector('[draggable="true"]')).toBeTruthy();
+		await click(more);
+		expect(document.querySelector('.' + MonthPanelClasses.block)).toBeNull();
 		await click(day(18));
 		expect(card('打包')).toBeDefined();
 		expect(card('额外任务')).toBeDefined();
@@ -867,6 +974,47 @@ describe('显式清空筛选后逐视图操作', () => {
 		expect(host.notes).toEqual(initial);
 	});
 
+	test('树形列表每行保留箭头槽位，叶子用占位，子项内容相对父项缩进一级', async () => {
+		await switchTo('task');
+		const entries = Array.from(document.getElementsByClassName(TreeClasses.entry));
+		expect(entries.length).toBeGreaterThan(2);
+		for (const entry of entries) {
+			const slot = entry.getElementsByClassName(TreeClasses.slot);
+			expect(slot).toHaveLength(1);
+			// 槽位位于缩进之后、正文之前，箭头只能出现在槽位内
+			expect(entry.firstElementChild).toBe(entry.getElementsByClassName(TreeClasses.line)[0] ?? slot[0]);
+			expect(slot[0].nextElementSibling?.classList.contains(TreeClasses.body)).toBe(true);
+			for (const arrow of entry.getElementsByClassName(TreeClasses.arrow)) expect(arrow.parentElement).toBe(slot[0]);
+		}
+		expect(document.querySelector('.' + TreeClasses.slot + ' .' + TreeClasses.arrow)).not.toBeNull();
+		expect(document.querySelector('.' + TreeClasses.slot + ':empty')).not.toBeNull();
+	});
+
+	test('任务树保留跨文件祖先上下文，切换平铺与视图不丢独立折叠状态', async () => {
+		plugin.settings.taskViewDateRangeMode = 'all';
+		await switchTo('task');
+		const branch = () => document.querySelector<HTMLElement>('.gc-tree-task .gc-tree-arrow')!;
+		const modeLabels = [i18n.t('views.listMode.tree'), i18n.t('views.listMode.flat')];
+		const mode = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.' + ToolbarClasses.block + ' button'))
+			.find((b) => modeLabels.includes(b.getAttribute('aria-label') ?? ''))!;
+		expect(document.querySelector('.gc-tree-context')?.textContent).toContain('编写说明');
+		expect(document.querySelector('.gc-tree-task')?.textContent).toContain('2/3');
+		expect(card('复核')).toBeDefined();
+		await click(branch());
+		expect(card('复核')).toBeUndefined();
+		expect(useCalendarStore.getState().listPrefs.task.collapsed).toEqual(['aaaaaaaa']);
+		await click(mode());
+		expect(card('复核')).toBeDefined();
+		await click(mode());
+		await switchTo('gantt');
+		expectAligned(5);
+		await switchTo('task');
+		expect(card('复核')).toBeUndefined();
+		await click(branch());
+		expect(card('复核')).toBeDefined();
+		expect(host.notes).toEqual(initial);
+	});
+
 	test.each(['day', 'week', 'month', 'task'])('%s 通过快捷选择器改挂，无需完整编辑表单', async type => {
 		if (type === 'task') plugin.settings.taskViewDateRangeMode = 'all';
 		await switchTo(type);
@@ -935,4 +1083,35 @@ describe('显式清空筛选后逐视图操作', () => {
 			unsubscribe();
 		}
 	});
+});
+
+test('两个常驻侧栏页面复用实时配色，任务和滚动容器不重新挂载', async () => {
+	await mount();
+	const sidebar = new GCSidebarView({} as WorkspaceLeaf, plugin);
+	sidebar.contentEl = document.body.createDiv();
+	try {
+		await act(() => sidebar.onOpen());
+		const tabs = sidebar.contentEl.getElementsByClassName(SidebarClasses.elements.tabBtn);
+		await click(tabs[0] as HTMLElement);
+		const cards = Array.from(sidebar.contentEl.getElementsByClassName(TaskCardClasses.block))
+			.filter(el => el.textContent?.includes('复核')) as HTMLElement[];
+		expect(cards).toHaveLength(2);
+		const variable = cards[0].style.getPropertyValue('--task-bg-color').slice(4,-1);
+		plugin.settings.taskStatuses = plugin.settings.taskStatuses.map(status => status.key === 'todo'
+			? { ...status, lightColors: { backgroundColor: '#989898', textColor: '#111111' } } : status);
+		refreshTaskPalette(plugin.settings);
+		expect(document.body.style.getPropertyValue(variable)).toBe('#989898');
+		await click(tabs[1] as HTMLElement);
+		for (const card of cards) {
+			expect(card.isConnected).toBe(true);
+			expect(card.style.getPropertyValue('--task-bg-color')).toBe('var(' + variable + ')');
+		}
+		expect(cards[0].querySelector('input')).not.toBeNull();
+		plugin.settings.sidebarShowCheckbox = false;
+		act(() => sidebar.refreshSettings());
+		for (const card of cards) expect(card.querySelector('input')).toBeNull();
+		expect(host.notes[work]).toBe(initial[work]);
+	} finally {
+		await act(() => sidebar.onClose());
+	}
 });

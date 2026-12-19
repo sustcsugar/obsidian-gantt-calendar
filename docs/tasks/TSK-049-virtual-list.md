@@ -25,3 +25,13 @@ Related: TSK-006, TSK-088, TSK-090
 ## 进展
 
 - 2026-12-15 · open → open · 先分别测量列表窗口化、日期范围索引和过滤成本。原计划与全量审查对引入虚拟列表依赖意见不同，暂不预选库。
+
+## 双格式专项实施交接 · 2026-12-19
+
+- 规格与验收 · [D12 / AC-D12](../plans/2026-12-19-task-format-data-architecture-spec.md)。
+- 专项写入范围 · src/data-layer/TaskRepository.ts、任务列表/筛选与标签索引调用方；只有性能证据才改变索引。
+- 公开测试入口 · tests/bench/pipeline.bench.ts、timelineWindowPrefilter.test.ts、合成仓库查询；getTasksByDateRange 等公开入口。
+- 通过条件 · 日期范围、标签、关系、搜索与直接遍历等价，记录成本及内存，变更时索引同步。
+- 专项前置 · TSK-166。仅约束本节新增验收，原目标与历史证据继续适用。
+- 剩余阻塞及解除 · TSK-166 批量仓库提交契约；原列表虚拟化范围不变。
+- 证据 · 专项调查与规格第 2、4 节，新增验收尚未实施，先补行为测试。

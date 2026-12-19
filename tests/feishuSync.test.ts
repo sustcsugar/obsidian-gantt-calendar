@@ -1,10 +1,16 @@
 /** @jest-environment jsdom */
+import { SyncManager } from '../src/data-layer/sync/syncManager';
+import { EventBus } from '../src/data-layer/EventBus';
+import type { IDataSource } from '../src/data-layer/IDataSource';
+import type { GCTask } from '../src/types';
+import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 import { FeishuTaskApi } from '../src/data-layer/sources/api/providers/feishu/FeishuTaskApi';
 import { syncFeishuTasks } from '../src/commands/feishuCommands';
 import { FeishuProvider } from '../src/data-layer/sources/api/providers/FeishuProvider';
 import { App, TFile } from 'obsidian';
-import { FeishuTaskSync } from '../src/data-layer/feishu-sync/FeishuTaskSync';
-import { SyncStateManager } from '../src/data-layer/feishu-sync/syncState';
+import { FeishuSyncCoordinator } from '../src/data-layer/sync/feishuSyncCoordinator';
+import { FeishuTaskSync, type FeishuSyncOptions } from '../src/data-layer/feishu-sync/FeishuTaskSync';
+import { SyncStateManager, type SyncRecord } from '../src/data-layer/feishu-sync/syncState';
 
 jest.mock('obsidian', () => ({
 	...jest.requireActual<typeof import('obsidian')>('obsidian'),
@@ -24,7 +30,7 @@ jest.mock('../src/ui/modals/SyncResultDialog', () => ({ showSyncResultModal: jes
 
 const date = { timestamp: String(new Date(2026, 11, 17).getTime()), is_all_day: true };
 const original = '- [ ] Alpha 📅 2026-12-17';
-function fixture(direction: 'import-only' | 'export-only' | 'bidirectional', conflictStrategy: 'local-win' | 'newest-win' = 'local-win') {
+function fixture(direction: 'import-only' | 'export-only' | 'bidirectional', conflictStrategy: 'local-win' | 'remote-win' | 'newest-win' = 'local-win', candidate = true) {
 	const file = Object.assign(new TFile(), { path: 'p.md', basename: 'p' });
 	const notes = { text: original };
 	const remote = [{ guid: 'r1', summary: 'Beta', updated_at: '1', due: date, completed_at: '0' }];
@@ -52,6 +58,7 @@ function fixture(direction: 'import-only' | 'export-only' | 'bidirectional', con
 	} as unknown as App;
 	const provider = {
 		fetchAllFeishuTasks: jest.fn(async () => [...remote]),
+		fetchFeishuTask: jest.fn(async (guid: string) => ({ ...remote.find(t => t.guid === guid)! })),
 		createFeishuTask: jest.fn(async (payload: { summary: string }) => {
 			const created = { ...remote[0], ...payload, guid: 'r' + (remote.length + 1), updated_at: '2' };
 			remote.push(created);
@@ -60,8 +67,8 @@ function fixture(direction: 'import-only' | 'export-only' | 'bidirectional', con
 		updateFeishuTask: jest.fn(async (guid: string, fields: object) =>
 			Object.assign(remote.find(t => t.guid === guid)!, fields, { updated_at: '3' })),
 	};
-	const engine = (abortSignal?: AbortSignal) => new FeishuTaskSync(app, provider as never, new SyncStateManager(app), {
-		targetFile: file.path, abortSignal, conflictStrategy, enabledFormats: ['tasks'], syncDirection: direction,
+	const engine = (abortSignal?: AbortSignal, pushFilter?: FeishuSyncOptions['pushFilter']) => new (candidate ? FeishuSyncCoordinator : FeishuTaskSync)(app, provider as never, new SyncStateManager(app), {
+		targetFile: file.path, abortSignal, pushFilter, conflictStrategy, enabledFormats: ['tasks'], syncDirection: direction,
 	});
 	return { engine, notes, provider, process, remote, disk, adapter, app };
 }
@@ -567,4 +574,377 @@ it('TSK-066 已删除任务的同名替代项有冲突时仍可同步其他任�
 	expect(result.pushed).toBe(1);
 	expect(provider.updateFeishuTask).not.toHaveBeenCalled();
 	expect(remote.map(t => t.summary)).toEqual(['Beta', 'Alpha', 'Other']);
+});
+
+it.each(['sync', 'testSync'] as const)('FS-01 %s mixed precision is skipped without a successful detail', async run => {
+	const { engine, notes, provider } = fixture('export-only');
+	notes.text = '- [ ] Alpha 🛫 2026-12-16 📅 2026-12-17 13:00';
+	const result = await engine()[run]();
+	expect(provider.createFeishuTask).not.toHaveBeenCalled();
+	expect(result).toMatchObject({ pushed: 0, pulled: 0, skipped: 1, errors: [] });
+	expect(result.details).toHaveLength(1);
+	expect(result.details[0]).toMatchObject({ type: 'push-create', success: false });
+});
+
+it('FS-01 mixed precision update is skipped without a successful detail', async () => {
+	const { engine, notes, provider } = fixture('bidirectional');
+	await engine().sync();
+	notes.text = notes.text.replace('Alpha', 'Alpha 🛫 2026-12-16').replace('📅 2026-12-17', '📅 2026-12-17 13:00');
+	const result = await engine().sync();
+	expect(provider.updateFeishuTask).not.toHaveBeenCalled();
+	expect(result).toMatchObject({ pushed: 0, pulled: 0, skipped: 1, errors: [] });
+	expect(result.details).toHaveLength(1);
+	expect(result.details[0]).toMatchObject({ type: 'push-update', success: false });
+});
+
+it('FS-02 rejects a concurrent edit of the target field before pull writeback', async () => {
+	const { engine, notes, remote, process } = fixture('import-only');
+	await engine().sync();
+	Object.assign(remote[0], { due: { ...date, timestamp: String(new Date(2026, 11, 22).getTime()) }, updated_at: '4' });
+	let concurrentText = '';
+	process.mockImplementationOnce(async (_, edit) => {
+		const lines = notes.text.split('\n');
+		notes.text = lines.map(line => line.includes('Beta') ? line.replace('2026-12-17', '2026-12-19') : line).join('\n');
+		concurrentText = notes.text;
+		notes.text = edit(notes.text);
+		return notes.text;
+	});
+	const result = await engine().sync();
+	expect(concurrentText).toContain('Beta');
+	expect(result.pulled).toBe(0);
+	expect(result.errors).toHaveLength(1);
+	expect(notes.text).toBe(concurrentText);
+});
+
+it('FS-01 skipped conflict does not count as resolved', async () => {
+	const { engine, notes, remote, provider } = fixture('bidirectional');
+	await engine().sync();
+	notes.text = notes.text.split('\n').map(line => line.includes('Beta') ? line.replace('📅 2026-12-17', '🛫 2026-12-16 📅 2026-12-17 13:00') : line).join('\n');
+	Object.assign(remote[0], { summary: 'Cloud Beta', updated_at: '4' });
+	const result = await engine().sync();
+	expect(provider.updateFeishuTask).not.toHaveBeenCalled();
+	expect(result).toMatchObject({ pushed: 0, pulled: 0, skipped: 1, conflicted: 0, errors: [] });
+	expect(result.details).toMatchObject([{ type: 'conflict', success: false, skippedReason: 'mixed-date-precision' }]);
+});
+
+it('FS-02 imported task baseline describes the committed line, not an edit after the append', async () => {
+	const { engine, notes, process, provider, remote } = fixture('bidirectional');
+	process.mockImplementationOnce(async (_, edit) => {
+		notes.text = edit(notes.text);
+		notes.text = notes.text.replace('Beta', 'Local Beta');
+		return notes.text;
+	});
+	const first = await engine().sync();
+	expect(first.errors).toEqual([]);
+	expect(notes.text).toContain('Local Beta');
+	expect(await engine().sync()).toMatchObject({ pushed: 1, errors: [] });
+	expect(provider.updateFeishuTask).toHaveBeenCalledWith(remote[0].guid, expect.objectContaining({ summary: 'Local Beta' }));
+	expect(await engine().sync()).toMatchObject({ pushed: 0, pulled: 0, errors: [] });
+});
+
+it('FS-04 persists confirmed field snapshots and rejects an unsupported snapshot version', async () => {
+	const { engine, disk, provider } = fixture('bidirectional');
+	await engine().sync();
+	const path = '.feishu-sync-state.json';
+	const state = JSON.parse(disk.get(path)!) as Record<string, SyncRecord>;
+	expect(state.r1.fields).toMatchObject({ version: 1, local: { title: 'Beta' }, remote: { title: 'Beta' } });
+	expect(await engine().sync()).toMatchObject({ pushed: 0, pulled: 0, errors: [] });
+	const malformed = { ...state.r1, fields: { ...state.r1.fields, version: 999 } };
+	const invalidState = { ...state, r1: malformed };
+	disk.set(path, JSON.stringify(invalidState));
+	provider.fetchAllFeishuTasks.mockClear();
+	expect((await engine().sync()).errors).toHaveLength(1);
+	expect(provider.fetchAllFeishuTasks).not.toHaveBeenCalled();
+	expect(JSON.parse(disk.get(path)!) as unknown).toMatchObject({ r1: { fields: { version: 999 } } });
+});
+
+it('FS-04 merges independent title and due changes, then restarts without repeating writes', async () => {
+	const { engine, notes, remote, provider } = fixture('bidirectional');
+	await engine().sync();
+	notes.text = notes.text.replace('Beta', 'Local Beta');
+	Object.assign(remote[0], { due: { ...date, timestamp: String(new Date(2026, 11, 22).getTime()) }, updated_at: '4' });
+	const result = await engine().sync();
+	expect(result).toMatchObject({ pushed: 1, pulled: 1, conflicted: 1, errors: [] });
+	expect(notes.text).toContain('Local Beta');
+	expect(notes.text.split('\n').find(line => line.includes('Local Beta'))).toContain('2026-12-22');
+	expect(remote[0]).toMatchObject({ summary: 'Local Beta', due: { timestamp: String(new Date(2026, 11, 22).getTime()) } });
+	expect(provider.updateFeishuTask).toHaveBeenLastCalledWith('r1', { summary: 'Local Beta' });
+	expect(await engine().sync()).toMatchObject({ pushed: 0, pulled: 0, errors: [] });
+});
+
+it('FS-04 partial merge resumes the remaining pull without repeating a confirmed push', async () => {
+	const { engine, notes, remote, provider, process } = fixture('bidirectional');
+	await engine().sync();
+	notes.text = notes.text.replace('Beta', 'Local Beta');
+	Object.assign(remote[0], { due: { ...date, timestamp: String(new Date(2026, 11, 22).getTime()) }, updated_at: '4' });
+	process.mockRejectedValueOnce(new Error('write interrupted'));
+	const failed = await engine().sync();
+	expect(failed).toMatchObject({ pushed: 1, pulled: 0 });
+	expect(failed.errors).toHaveLength(1);
+	expect(await engine().sync()).toMatchObject({ pushed: 0, pulled: 1, errors: [] });
+	expect(notes.text.split('\n').find(line => line.includes('Local Beta'))).toContain('2026-12-22');
+	expect(provider.updateFeishuTask).toHaveBeenCalledTimes(1);
+	expect(await engine().sync()).toMatchObject({ pushed: 0, pulled: 0, errors: [] });
+});
+
+it('FS-04 local-win applies only to the overlapping title and retains the remote independent due date', async () => {
+	const { engine, notes, remote } = fixture('bidirectional');
+	await engine().sync();
+	notes.text = notes.text.replace('Beta', 'Local Beta');
+	Object.assign(remote[0], { summary: 'Remote Beta', due: { ...date, timestamp: String(new Date(2026, 11, 22).getTime()) }, updated_at: '4' });
+	expect(await engine().sync()).toMatchObject({ pushed: 1, pulled: 1, conflicted: 1, errors: [] });
+	expect(notes.text.split('\n').find(line => line.includes('Local Beta'))).toContain('2026-12-22');
+	expect(remote[0].summary).toBe('Local Beta');
+});
+
+it('FS-04 remote-only due changes preserve unchanged Markdown links in the title', async () => {
+	const { engine, notes, remote } = fixture('bidirectional');
+	notes.text = '- [ ] [Alpha](https://example.invalid/a) 📅 2026-12-17';
+	await engine().sync();
+	const alpha = remote.find(task => task.summary === 'Alpha')!;
+	Object.assign(alpha, { due: { ...date, timestamp: String(new Date(2026, 11, 22).getTime()) }, updated_at: '9' });
+	expect(await engine().sync()).toMatchObject({ pushed: 0, pulled: 1, errors: [] });
+	expect(notes.text).toContain('[Alpha](https://example.invalid/a)');
+	expect(notes.text).toContain('2026-12-22');
+});
+
+it('FS-04 upgrades an unchanged legacy record only from confirmed equivalent snapshots', async () => {
+	const { engine, disk, provider } = fixture('bidirectional');
+	await engine().sync();
+	const path = '.feishu-sync-state.json';
+	const legacy = JSON.parse(disk.get(path)!) as Record<string, SyncRecord>;
+	delete legacy.r1.fields;
+	disk.set(path, JSON.stringify(legacy));
+	expect(await engine().sync()).toMatchObject({ pushed: 0, pulled: 0, errors: [] });
+	expect(JSON.parse(disk.get(path)!) as unknown).toMatchObject({ r1: { fields: { version: 1, local: { title: 'Beta' }, remote: { title: 'Beta' } } } });
+	expect(provider.updateFeishuTask).not.toHaveBeenCalled();
+});
+
+it('FS-02 rejects a stale remote update after a new remote version appears', async () => {
+	const { engine, notes, remote, provider } = fixture('bidirectional');
+	await engine().sync();
+	notes.text = notes.text.replace('Alpha', 'Local Alpha');
+	provider.fetchFeishuTask.mockImplementationOnce(async guid => {
+		const index = remote.findIndex(task => task.guid === guid);
+		remote[index] = { ...remote[index], summary: 'Concurrent remote', updated_at: 'new-version' };
+		return { ...remote[index] };
+	});
+	const result = await engine().sync();
+	expect(result).toMatchObject({ pushed: 0, pulled: 0 });
+	expect(result.errors).toHaveLength(1);
+	expect(provider.updateFeishuTask).not.toHaveBeenCalled();
+	expect(notes.text).toContain('Local Alpha');
+	expect(remote.find(task => task.summary === 'Concurrent remote')).toBeDefined();
+});
+
+it('FS-05 shared service replays manual and settings sync with one persisted state', async () => {
+	const { app, engine, provider, notes } = fixture('bidirectional');
+	const { createFeishuSyncService } = await import('../src/data-layer/feishu-sync/syncService');
+	const settings = { enabledTaskFormats: ['tasks'] } as never;
+	const config = { syncDirection: 'bidirectional', conflictResolution: 'local-win', feishuSyncTargetFile: 'p.md' } as never;
+	const service = () => createFeishuSyncService(app, provider as never, settings, config, new AbortController().signal);
+	expect(await service().testSync()).toMatchObject({ pushed: 1, pulled: 1, errors: [] });
+	expect(await engine().sync()).toMatchObject({ pushed: 0, pulled: 0, errors: [] });
+	expect(await service().sync()).toMatchObject({ pushed: 0, pulled: 0, errors: [] });
+	expect(notes.text).toContain('Beta');
+	expect(provider.createFeishuTask).toHaveBeenCalledTimes(1);
+});
+
+it('FS-03 push filter blocks an already associated outbound update', async () => {
+	const { engine, notes, provider } = fixture('bidirectional');
+	await engine().sync();
+	notes.text = notes.text.replace('Alpha', 'Local Alpha');
+	const result = await engine(undefined, { enabled: true, paths: ['other.md'], completionStatus: 'all', sinceDate: '' }).sync();
+	expect(result).toMatchObject({ pushed: 0, skipped: 1, errors: [] });
+	expect(result.details).toMatchObject([{ success: false, skippedReason: 'push-filter' }]);
+	expect(provider.updateFeishuTask).not.toHaveBeenCalled();
+});
+
+it.each(['import-only', 'export-only', 'bidirectional'] as const)('FS-05 %s service replay is equivalent to the previous direct entry', async syncDirection => {
+	const previous = fixture(syncDirection, 'local-win', false);
+	const next = fixture(syncDirection);
+	const { createFeishuSyncService } = await import('../src/data-layer/feishu-sync/syncService');
+	const settings = { enabledTaskFormats: ['tasks'] } as never;
+	const config = { syncDirection, conflictResolution: 'local-win', feishuSyncTargetFile: 'p.md' } as never;
+	const service = () => createFeishuSyncService(next.app, next.provider as never, settings, config, new AbortController().signal);
+	for (const run of ['testSync', 'sync', 'sync'] as const) {
+		expect(await service()[run]()).toEqual(await previous.engine()[run]());
+		expect(next.notes.text).toEqual(previous.notes.text);
+		expect(next.remote).toEqual(previous.remote);
+	}
+	const withoutClock = (disk: Map<string, string>) => JSON.parse(disk.get('.feishu-sync-state.json')!, (key: string, value: unknown) => key === 'lastSyncAt' ? undefined : value) as unknown;
+	expect(withoutClock(next.disk)).toEqual(withoutClock(previous.disk));
+	expect(next.provider.createFeishuTask.mock.calls).toEqual(previous.provider.createFeishuTask.mock.calls);
+	expect(next.provider.updateFeishuTask.mock.calls).toEqual(previous.provider.updateFeishuTask.mock.calls);
+});
+
+it.each(['import-only', 'export-only', 'bidirectional'] as const)('TSK-057 Feishu and generic migration replay %s on independent fixtures', async syncDirection => {
+    const legacy = fixture(syncDirection);
+    const makeTask = (id: string, title: string): GCTask => ({
+        sourceId: id, filePath: 'p.md', fileName: 'p', lineNumber: 1, description: title,
+        content: title, completed: false, priority: 'normal', dueDate: new Date(2026, 11, 17),
+    });
+    const localTasks = [makeTask('l1', 'Alpha')];
+    const remoteTasks = [makeTask('r1', 'Beta')];
+    const endpoint = (sourceId: string, tasks: GCTask[]) => ({
+        sourceId, isReadOnly: false, sourceName: sourceId,
+        getTasks: async () => tasks.map(task => ({ ...task })),
+        createTask: jest.fn(async (input: GCTask) => {
+            const sourceId = 'created:' + tasks.length;
+            tasks.push({ ...input, sourceId });
+            return sourceId;
+        }),
+        updateTask: jest.fn(), onChange: jest.fn(),
+    });
+    const local = endpoint('markdown', localTasks);
+    const remote = endpoint('api-fixture', remoteTasks);
+    let saved: string | undefined;
+    const storage = { load: async () => saved, save: async (value: string) => { saved = value; } };
+    const generic = () => {
+        const manager = new SyncManager(new EventBus(), { enabledSources: {}, syncDirection, syncInterval: 0, conflictResolution: 'local-win' }, storage);
+        manager.registerDataSource(local as unknown as IDataSource);
+        manager.registerDataSource(remote as unknown as IDataSource);
+        return manager;
+    };
+    for (let round = 0; round < 2; round++) {
+        const legacyResult = await legacy.engine().sync();
+        const result = await generic().sync();
+        expect(result.success).toBe(true);
+        expect(result.stats.created).toBe(legacyResult.pushed + legacyResult.pulled);
+        const legacyLocal = legacy.notes.text.split('\n').map(line => parseSingleTaskLine(line, 'p.md')?.description).filter(Boolean).sort();
+        expect(localTasks.map(task => task.description).sort()).toEqual(legacyLocal);
+        expect(remoteTasks.map(task => task.description).sort()).toEqual(legacy.remote.map(task => task.summary).sort());
+    }
+    expect(local.createTask).toHaveBeenCalledTimes(legacy.notes.text.includes('Beta') ? 1 : 0);
+    expect(remote.createTask).toHaveBeenCalledTimes(legacy.provider.createFeishuTask.mock.calls.length);
+});
+
+describe('TSK-057 independent legacy and unified coordinator replay', () => {
+    const callOrder = (f: ReturnType<typeof fixture>) => [
+        ...Object.entries(f.provider), ...Object.entries(f.adapter), ['process', f.process] as const,
+    ].flatMap(([name, mock]) => jest.isMockFunction(mock) ? mock.mock.invocationCallOrder.map(order => ({ name, order })) : [])
+        .sort((a, b) => a.order - b.order).map(item => item.name);
+    const persisted = (disk: Map<string, string>) => JSON.parse(disk.get('.feishu-sync-state.json') ?? '{}',
+        (key: string, value: unknown) => key === 'lastSyncAt' ? undefined : value) as unknown;
+
+    it.each(['import-only', 'export-only', 'bidirectional'] as const)('%s compares changes, conflicts, cancellation, retry and rollback', async direction => {
+        const legacy = fixture(direction, 'local-win', false);
+        const unified = fixture(direction, 'local-win', true);
+        const assertSame = async (run: 'sync' | 'testSync' = 'sync', signal?: AbortSignal) => {
+            expect(await unified.engine(signal)[run]()).toEqual(await legacy.engine(signal)[run]());
+            expect(unified.notes.text).toBe(legacy.notes.text);
+            expect(unified.remote).toEqual(legacy.remote);
+            expect(persisted(unified.disk)).toEqual(persisted(legacy.disk));
+            expect(unified.provider.createFeishuTask.mock.calls).toEqual(legacy.provider.createFeishuTask.mock.calls);
+            expect(unified.provider.updateFeishuTask.mock.calls).toEqual(legacy.provider.updateFeishuTask.mock.calls);
+            expect(unified.process.mock.calls.length).toEqual(legacy.process.mock.calls.length);
+            expect(callOrder(unified)).toEqual(callOrder(legacy));
+        };
+        await assertSame('testSync');
+        await assertSame();
+        for (const f of [legacy, unified]) {
+            f.notes.text = f.notes.text.replace('Alpha', 'Local Alpha');
+            const beta = f.remote.find(task => task.summary === 'Beta')!;
+            Object.assign(beta, { due: { ...date, timestamp: String(new Date(2026, 11, 22).getTime()) }, updated_at: '4' });
+        }
+        await assertSame();
+        for (const f of [legacy, unified]) {
+            f.notes.text += '\n- [ ] Gamma 📅 2026-12-19';
+            f.remote.push({ guid: 'r99', summary: 'Delta', due: date, updated_at: '5', completed_at: '0' });
+        }
+        const canceled = new AbortController();
+        canceled.abort();
+        await assertSame('sync', canceled.signal);
+        await assertSame();
+        await assertSame('testSync');
+        const rollback = new FeishuTaskSync(unified.app, unified.provider as never, new SyncStateManager(unified.app), {
+            targetFile: 'p.md', enabledFormats: ['tasks'], conflictStrategy: 'local-win', syncDirection: direction,
+        });
+        expect(await rollback.sync()).toEqual(await legacy.engine().sync());
+        expect(unified.notes.text).toBe(legacy.notes.text);
+        expect(persisted(unified.disk)).toEqual(persisted(legacy.disk));
+    });
+
+    it('compares response loss, pending recovery and partial merge checkpoints after restart', async () => {
+        const legacy = fixture('bidirectional', 'local-win', false);
+        const unified = fixture('bidirectional', 'local-win', true);
+        for (const f of [legacy, unified]) {
+            f.provider.createFeishuTask.mockImplementationOnce(async payload => {
+                f.remote.push({ ...f.remote[0], ...payload, guid: 'r2', updated_at: '2' });
+                throw new Error('lost response');
+            });
+        }
+        const replay = async () => {
+            expect(await unified.engine().sync()).toEqual(await legacy.engine().sync());
+            expect(unified.notes.text).toBe(legacy.notes.text);
+            expect(unified.remote).toEqual(legacy.remote);
+            expect(persisted(unified.disk)).toEqual(persisted(legacy.disk));
+            expect(callOrder(unified)).toEqual(callOrder(legacy));
+        };
+        await replay();
+        await replay();
+        for (const f of [legacy, unified]) {
+            f.notes.text = f.notes.text.replace('Beta', 'Local Beta');
+            Object.assign(f.remote[0], { due: { ...date, timestamp: String(new Date(2026, 11, 22).getTime()) }, updated_at: '4' });
+            f.process.mockRejectedValueOnce(new Error('local write interrupted'));
+        }
+        await replay();
+        await replay();
+        await replay();
+    });
+});
+
+it('TSK-057 old and migrated entry share the same vault exclusion lock', async () => {
+    const f = fixture('bidirectional', 'local-win', true);
+    let release!: () => void;
+    const barrier = new Promise<void>(resolve => { release = resolve; });
+    f.provider.fetchAllFeishuTasks.mockImplementationOnce(async () => { await barrier; return [...f.remote]; });
+    const old = new FeishuTaskSync(f.app, f.provider as never, new SyncStateManager(f.app), {
+        targetFile: 'p.md', enabledFormats: ['tasks'], conflictStrategy: 'local-win', syncDirection: 'bidirectional',
+    });
+    const first = f.engine().sync();
+    expect(await old.testSync()).toMatchObject({ pushed: 0, pulled: 0, skipped: 1, errors: [] });
+    release();
+    expect(await first).toMatchObject({ pushed: 1, pulled: 1, errors: [] });
+    expect(f.provider.createFeishuTask).toHaveBeenCalledTimes(1);
+    expect(await old.sync()).toMatchObject({ pushed: 0, pulled: 0, errors: [] });
+});
+
+it('TSK-057 compares overlapping conflict and a failed state rotation on independent engines', async () => {
+    const previous = fixture('bidirectional', 'local-win', false);
+    const candidate = fixture('bidirectional', 'local-win', true);
+    const state = (f: ReturnType<typeof fixture>) => JSON.parse(f.disk.get('.feishu-sync-state.json') ?? '{}',
+        (key: string, value: unknown) => key === 'lastSyncAt' ? undefined : value) as unknown;
+    expect(await candidate.engine().sync()).toEqual(await previous.engine().sync());
+    for (const f of [previous, candidate]) {
+        f.notes.text = f.notes.text.replace('Beta', 'Local wins');
+        Object.assign(f.remote[0], { summary: 'Remote title', updated_at: '7' });
+    }
+    expect(await candidate.engine().sync()).toEqual(await previous.engine().sync());
+    expect(candidate.remote[0].summary).toBe('Local wins');
+    expect(candidate.notes.text).toBe(previous.notes.text);
+    expect(state(candidate)).toEqual(state(previous));
+    for (const f of [previous, candidate]) f.adapter.rename.mockRejectedValueOnce(new Error('state rotation failed'));
+    expect(await candidate.engine().sync()).toEqual(await previous.engine().sync());
+    expect(state(candidate)).toEqual(state(previous));
+    expect(await candidate.engine().sync()).toEqual(await previous.engine().sync());
+    expect(state(candidate)).toEqual(state(previous));
+});
+
+it.each(['remote-win', 'newest-win'] as const)('TSK-057 %s overlapping title conflict replays on both coordinators', async strategy => {
+    const previous = fixture('bidirectional', strategy, false);
+    const candidate = fixture('bidirectional', strategy, true);
+    expect(await candidate.engine().sync()).toEqual(await previous.engine().sync());
+    const now = Date.now() + 60_000;
+    for (const f of [previous, candidate]) {
+        const file = f.app.vault.getMarkdownFiles()[0];
+        Object.assign(file, { stat: { mtime: now, ctime: now, size: 100 } });
+        f.notes.text = f.notes.text.replace('Beta', 'Local title');
+        Object.assign(f.remote[0], { summary: 'Remote title', updated_at: String(now + 60_000) });
+    }
+    expect(await candidate.engine().sync()).toEqual(await previous.engine().sync());
+    expect(candidate.notes.text).toContain('Remote title');
+    expect(candidate.notes.text).toBe(previous.notes.text);
+    expect(candidate.remote).toEqual(previous.remote);
+    expect(await candidate.engine().sync()).toEqual(await previous.engine().sync());
 });

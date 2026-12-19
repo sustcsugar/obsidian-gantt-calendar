@@ -309,3 +309,57 @@
 		grid-template-rows: auto repeat(6, auto);
 	}
 }
+
+/* Task trees share the scroll viewport across flat and grouped modes. */
+.gc-tree-controls, .gc-tree-info, .gc-tree-actions {
+ display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+ padding:4px; color:var(--text-muted); font-size:var(--font-ui-smaller);
+}
+.gc-tree-controls small { margin-inline-start:auto; }
+.gc-tree-scroll.gc-tree-scroll { flex:1 1 auto; min-height:0; overflow:auto; gap:0; container-type:inline-size; }
+.gc-sidebar__content > div:has(.gc-tree-scroll) { display:flex; flex-direction:column; height:100%; }
+/* 每级缩进 = 深度 × 步长 + 一个箭头槽位；槽位对叶子和分支同宽，子项内容总比父项缩进一级。
+   步长按最深层压缩，使深度 × 步长 + 槽位不超过容器 30%。 */
+.gc-tree-entry {
+ --gc-step:min(var(--tree-step), calc(30% / (var(--tree-levels) + 1)));
+ /* 槽位必须是固定长度：它同时用作箭头宽度，百分比在箭头所在的 20px 容器里会解析成极小值 */
+ --gc-slot:var(--tree-step);
+ position:relative;
+ display:flex;
+ align-items:flex-start;
+ padding-inline-start:calc(var(--tree-depth) * var(--gc-step));
+ padding-block:3px;
+}
+.gc-tree-mobile .gc-tree-entry { --gc-slot:44px; }
+.gc-tree-slot { flex:0 0 var(--gc-slot); display:flex; justify-content:center; }
+.gc-tree-line {
+ position:absolute;
+ /* 竖线对准父项箭头槽位中心；横线引到本行箭头（分支）或正文（叶子） */
+ inset-inline-start:calc((var(--tree-depth) - 1) * var(--gc-step) + var(--gc-slot) / 2);
+ top:0;
+ height:100%;
+ width:calc(var(--gc-step) - var(--gc-slot) / 2 + 4px);
+ border-inline-start:1px solid var(--background-modifier-border);
+}
+.gc-tree-line[data-leaf=true] { width:calc(var(--gc-step) + var(--gc-slot) / 2); }
+.gc-tree-line::after { content:""; position:absolute; top:18px; width:100%; border-top:1px solid var(--background-modifier-border); }
+.gc-tree-line[data-last=true] { height:18px; }
+.gc-tree-body { flex:1; min-width:0; overflow-wrap:anywhere; }
+.gc-tree-entry[data-parent] .gc-task-card__text { font-weight:600; }
+.gc-tree-entry[data-preview] .gc-tree-line { border-inline-start-style:dashed; }
+.gc-tree-entry[data-preview] .gc-tree-body { opacity:.8; }
+/* 箭头与槽位同宽（主列表 20px/图标 16px，侧栏 14px/图标 14px），不额外撑开缩进 */
+.gc-tree-arrow { width:var(--gc-slot); box-sizing:border-box; padding:0; margin-block-start:4px; display:flex; align-items:center; justify-content:center; --icon-size:14px; }
+.gc-tree-task .gc-tree-arrow { --icon-size:16px; }
+.gc-tree-mobile .gc-tree-arrow { min-width:44px; min-height:44px; margin-block-start:-8px; }
+.gc-tree-arrow svg { transition:transform 120ms ease-out; }
+.gc-tree-arrow[aria-expanded=true] svg { transform:rotate(90deg); }
+.gc-tree-info progress { width:64px; }
+.gc-tree-info:empty { display:none; }
+.gc-tree-context.gc-tree-context { color:var(--text-muted); box-shadow:none; background:transparent; white-space:normal; height:auto; max-width:100%; }
+@container (max-width:400px) { .gc-tree-info progress { display:none; } }
+@media (prefers-reduced-motion: reduce) { .gc-tree-arrow svg { transition:none; } }
+@keyframes gc-tree-appear { from { opacity:.5; } to { opacity:1; } }
+@media (prefers-reduced-motion: no-preference) {
+ .gc-tree-entry[data-enter=true] { animation:gc-tree-appear 120ms ease-out; }
+}

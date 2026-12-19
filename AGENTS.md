@@ -12,7 +12,7 @@
 
 ## 安全与审查
 
-长期示例维护在 [example-vault](example-vault/00%20从这里开始.md)，用 `npm run example` 生成独立体验副本。仅在副本试写，提交前核对合成内容和配置白名单。
+[example-vault](example-vault/00%20从这里开始.md) 即体验库，构建和监听重建成功后自动同步插件。提交前核对课程引用、图谱、排期与配置白名单。破坏性测试仅在工具创建的验收库中进行。
 
 - 禁止自动提交、推送、发布或回复外部议题。保护未提交内容、真实笔记与凭证。破坏性测试仅限工具创建的验收库。
 - 任务属性走 [updateTaskProperties](src/tasks/taskUpdater.ts)，关系走[层级写回](src/tasks/taskHierarchyUpdater.ts)。不得绕过保护直接拼改笔记。缓存和同步保留路径与行号，渲染身份仅在内存使用。

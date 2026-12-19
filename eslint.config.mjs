@@ -98,6 +98,8 @@ export default [
 				afterAll: "readonly",
 				jest: "readonly",
 				setImmediate: "readonly",
+				// 监听 unhandledRejection 以断言"无未处理拒绝"（tests/eventBus.test.ts）
+				process: "readonly",
 				test: "readonly",
 				fit: "readonly",
 				xit: "readonly",

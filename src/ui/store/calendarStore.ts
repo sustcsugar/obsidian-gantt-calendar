@@ -89,6 +89,8 @@ interface CalendarStoreState {
 
 	/** 甘特图中已折叠的父任务 tid（按仓库保存，独立于视图筛选） */
 	ganttCollapsedTids: string[];
+	listPrefs: Record<string, { flat?: boolean; collapsed?: string[]; sort?: string }>;
+	updateListPrefs: (view:string, patch:{flat?:boolean;collapsed?:string[];sort?:string}) => void;
 	ganttColumnWidth: number;
 	setGanttColumnWidth: (width?: number) => void;
 
@@ -200,6 +202,10 @@ export const useCalendarStore = create<CalendarStoreState>((set) => ({
 	settingsVersion: 0,
 	ganttScroll: null,
 	ganttCollapsedTids: [],
+	listPrefs: {},
+	updateListPrefs: (view, patch) => set((s) => ({
+		listPrefs: { ...s.listPrefs, [view]: { ...s.listPrefs[view], ...patch } },
+	})),
 	ganttColumnWidth: 240,
 	setGanttColumnWidth: (width) => set({ ganttColumnWidth:
 		typeof width === 'number' && Number.isFinite(width) && width >= 100 ? Math.round(width) : 240 }),
@@ -242,7 +248,14 @@ export const useCalendarStore = create<CalendarStoreState>((set) => ({
 	pruneGanttCollapsed: () => set((s) => {
 		if (!s.hierarchy) return s;
 		const kept = s.ganttCollapsedTids.filter((tid) => s.hierarchy?.byTid.get(tid)?.hasChildren);
-		return kept.length === s.ganttCollapsedTids.length ? s : { ganttCollapsedTids: kept };
+		let listPrefs = s.listPrefs;
+		for (const [name,pref] of Object.entries(s.listPrefs)) {
+			const collapsed = pref.collapsed?.filter(id=>s.hierarchy?.byTid.has(id));
+			if (collapsed?.length !== pref.collapsed?.length) {
+				listPrefs = {...listPrefs,[name]:{...pref,collapsed}};
+			}
+		}
+		return kept.length === s.ganttCollapsedTids.length && listPrefs === s.listPrefs ? s : { ganttCollapsedTids: kept,listPrefs };
 	}),
 	expandGanttAncestors: (ancestors) => set((s) => {
 		const kept = s.ganttCollapsedTids.filter((tid) => !ancestors.has(tid));

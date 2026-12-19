@@ -1,6 +1,7 @@
 import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 import { serializeTask } from '../src/tasks/taskSerializer';
 import type { TaskFormatType } from '../src/tasks/taskSerializerSymbols';
+import { priorityLevelToDataview, priorityLevelToEmoji, parsePriorityFromDataview, parsePriorityFromEmoji } from '../src/tasks/taskSerializerSymbols';
 import { App } from 'obsidian';
 
 // 模拟 App（serializeTask 需要读插件设置）
@@ -122,5 +123,55 @@ describe('taskSerializer round-trip', () => {
         const result = roundTrip(line, 'tasks');
         expect(result).toContain('🛫 2026-08-20');
         expect(result).toContain('📅 2026-08-25');
+    });
+});
+
+/**
+ * TSK-103 F02 · 优先级与六日期的跨格式转换入口必须与序列化器逐字一致
+ *
+ * priorityLevelToDataview 之前直接返回 Tasks 的 emoji 符号表，违反自身文档契约；
+ * 转换入口一旦被格式迁移或同步采用，就会把 ⏫ 写进 Dataview 字段位置。
+ */
+describe('TSK-103 F02 · 优先级与六日期跨格式往返', () => {
+    const levels = ['highest', 'high', 'medium', 'normal', 'low', 'lowest'] as const;
+    const dates = [
+        ['createdDate', '➕ 2026-12-19'], ['startDate', '🛫 2026-12-19'], ['scheduledDate', '⏳ 2026-12-19'],
+        ['dueDate', '📅 2026-12-19'], ['cancelledDate', '❌ 2026-12-19'], ['completionDate', '✅ 2026-12-19'],
+    ] as const;
+
+    it.each(levels)('%s：转换函数输出与序列化器实际写出的 Dataview 优先级逐字一致', level => {
+        const tasksLine = `- [ ] 甲 ${priorityLevelToEmoji(level)}`.trimEnd();
+        const parsed = parseSingleTaskLine(tasksLine, 'notes/p.md', 'p.md', 1, ['tasks'])!;
+        const serialized = serializeTask(appWithPlugins, parsed, {}, 'dataview');
+        const field = `[priority:: ${level}]`;
+        expect(priorityLevelToDataview(level)).toBe(field);
+        if (level === 'normal') return; // normal 按既有省略约定不输出
+        expect(serialized).toContain(field);
+        expect(serialized).not.toMatch(/[🔺⏫🔼🔽⏬]/u);
+    });
+
+    it.each(levels)('%s：转换结果可被 Dataview 解析入口原样读回', level => {
+        expect(parsePriorityFromDataview(priorityLevelToDataview(level).slice('[priority:: '.length, -1))).toBe(level);
+        expect(parsePriorityFromEmoji(priorityLevelToEmoji(level))).toBe(level);
+    });
+
+    it.each(dates)('%s：Tasks 日期 → Dataview 字段 → 再读回同一日期', (field, emojiDate) => {
+        const parsed = parseSingleTaskLine(`- [ ] 甲 ${emojiDate}`, 'notes/p.md', 'p.md', 1, ['tasks'])!;
+        const serialized = serializeTask(appWithPlugins, parsed, {}, 'dataview');
+        // 序列化器不输出列表符，由调用方拼接缩进与 "- "
+        const back = parseSingleTaskLine('- ' + serialized, 'notes/p.md', 'p.md', 1, ['dataview'])!;
+        expect(back[field]?.getTime()).toBe(parsed[field]?.getTime());
+        expect(serialized).toMatch(/\[(created|start|scheduled|due|cancelled|completion):: 2026-12-19\]/);
+    });
+
+    it('high 在 Tasks 与 Dataview 之间往返两次语义不变', () => {
+        const tasks = parseSingleTaskLine('- [ ] 甲 ⏫ 📅 2026-12-19', 'notes/p.md', 'p.md', 1, ['tasks'])!;
+        const asDataview = serializeTask(appWithPlugins, tasks, {}, 'dataview');
+        expect(asDataview).toContain('[priority:: high]');
+        const dv = parseSingleTaskLine('- ' + asDataview, 'notes/p.md', 'p.md', 1, ['dataview'])!;
+        expect(dv.priority).toBe('high');
+        const asTasks = serializeTask(appWithPlugins, dv, {}, 'tasks');
+        expect(asTasks).toContain('⏫');
+        expect(parseSingleTaskLine('- ' + asTasks, 'notes/p.md', 'p.md', 1, ['tasks'])!.priority).toBe('high');
     });
 });

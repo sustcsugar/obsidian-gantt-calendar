@@ -5,7 +5,7 @@
  * 下面任务的 stableId 必须原样沿用，否则 React 会卸载重挂、甘特会整图重建。
  */
 
-import { assignStableIds, resetStableIdSequence } from '../src/data-layer/taskIdentity';
+import { assignStableIds, fingerprintTask, resetStableIdSequence } from '../src/data-layer/taskIdentity';
 import type { GCTask } from '../src/types';
 
 function task(lineNumber: number, description: string): GCTask {
@@ -72,5 +72,37 @@ describe('assignStableIds', () => {
 		const second = assignStableIds(first, [task(1, '甲'), task(2, '甲')]);
 		expect(ids(second)).toEqual(ids(first));
 		expect(new Set(ids(second)).size).toBe(2);
+	});
+});
+
+/**
+ * TSK-154 · 指纹必须覆盖消费者实际读取的字段
+ *
+ * 增量发布靠指纹判断"有没有变"。`[X]` 与 `[x]` 业务状态相同（都是 done），
+ * 但甘特适配器、撤销校验和同名定位都读原文 checkboxSymbol；指纹不显式覆盖它，
+ * 一旦 content 被规范化或消费者改读独立字段，变化就会静默丢失。
+ */
+describe('fingerprintTask · TSK-154', () => {
+	it('复选框原文符号不同即指纹不同，即使业务状态与正文都相同', () => {
+		const base = { ...task(1, '甲'), completed: true, status: 'done' as const };
+		expect(fingerprintTask({ ...base, checkboxSymbol: 'X' }))
+			.not.toBe(fingerprintTask({ ...base, checkboxSymbol: 'x' }));
+	});
+
+	it('标签、父子引用、飞书身份、时间精度与隐藏元数据变化都会改变指纹', () => {
+		const base = { ...task(1, '甲'), dueDate: new Date(2026, 11, 19) };
+		const print = fingerprintTask(base);
+		expect(fingerprintTask({ ...base, tags: ['a'] })).not.toBe(print);
+		expect(fingerprintTask({ ...base, tid: 't1' })).not.toBe(print);
+		expect(fingerprintTask({ ...base, parentTid: 'p1' })).not.toBe(print);
+		expect(fingerprintTask({ ...base, feishuGuid: 'g1' })).not.toBe(print);
+		expect(fingerprintTask({ ...base, datePrecision: { dueDate: 'time' } })).not.toBe(print);
+		expect(fingerprintTask({ ...base, metadataFields: [{ key: 'custom', value: 'x' }] })).not.toBe(print);
+	});
+
+	it('仅改复选框符号的行内编辑仍沿用 stableId', () => {
+		const first = assignStableIds([], [{ ...task(1, '甲'), completed: true, status: 'done', checkboxSymbol: 'X' }, task(2, '乙')]);
+		const second = assignStableIds(first, [{ ...task(1, '甲'), completed: true, status: 'done', checkboxSymbol: 'x' }, task(2, '乙')]);
+		expect(ids(second)).toEqual(ids(first));
 	});
 });

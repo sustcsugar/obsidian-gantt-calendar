@@ -145,7 +145,7 @@ export function computeNodeStats(node: HierarchyNode): GroupStats {
 	const cached = groupStats.get(node);
 	if (cached) return cached;
 	const summary = summarizeLeaves([node]).get(node);
-	return summary ? toGroupStats(summary, node.hasChildren)
+	return summary ? (groupStats.get(node) ?? toGroupStats(summary, node.hasChildren))
 		: { leafTotal: 0, leafDone: 0, progress: 0, hasChildren: node.hasChildren };
 }
 

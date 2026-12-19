@@ -6,12 +6,14 @@
 
 import type { SyncConfiguration } from './syncTypes';
 import type { DataSourceConfig } from '../types';
+import type { App } from 'obsidian';
+import type { MarkdownDataSource } from '../MarkdownDataSource';
+import { vaultVersionStorage } from './versionStorage';
 import { SyncManager } from './syncManager';
 import { EventBus } from '../EventBus';
 import { Logger } from '../../utils/logger';
 
 // API 数据源
-import { FeishuProvider } from '../sources/api/providers/FeishuProvider';
 import { MicrosoftTodoProvider } from '../sources/api/providers/MicrosoftTodoProvider';
 
 // CalDAV 数据源
@@ -23,16 +25,22 @@ import { CalDAVDataSource, CalDAVDataSourceConfig } from '../sources/caldav/CalD
 /**
  * 创建同步管理器
  */
-export function createSyncManager(config: SyncConfiguration): SyncManager | null {
-	if (!config.enabledSources?.api && !config.enabledSources?.caldav) {
+export function createSyncManager(config: SyncConfiguration, app?: App, markdown?: MarkdownDataSource): SyncManager | null {
+	// 飞书由共享同步服务接管，通用管理器只注册其他数据源。
+	const genericApiEnabled = config.enabledSources?.api && config.api?.provider !== 'feishu';
+	if (!genericApiEnabled && !config.enabledSources?.caldav) {
 		return null;
 	}
 
 	const eventBus = new EventBus();
-	const syncManager = new SyncManager(eventBus, config);
+	const syncManager = new SyncManager(eventBus, config, app ? vaultVersionStorage(app) : undefined);
+	if (markdown) {
+		markdown.setSyncTargetFile(config.markdownTargetFile);
+		syncManager.registerDataSource(markdown);
+	}
 
 	// 注册 API 数据源
-	if (config.enabledSources?.api && config.api) {
+	if (genericApiEnabled && config.api) {
 		registerAPIDataSource(syncManager, config);
 	}
 
@@ -77,14 +85,6 @@ function registerAPIDataSource(
 		};
 
 		switch (apiConfig.provider) {
-			case 'feishu':
-				if (apiConfig.appId && apiConfig.appSecret) {
-					const feishuProvider = new FeishuProvider(baseConfig);
-					syncManager.registerDataSource(feishuProvider);
-					Logger.info('SyncFactory', 'Feishu data source registered');
-				}
-				break;
-
 			case 'microsoft-todo':
 				if (apiConfig.accessToken) {
 					const msTodoProvider = new MicrosoftTodoProvider(baseConfig);
