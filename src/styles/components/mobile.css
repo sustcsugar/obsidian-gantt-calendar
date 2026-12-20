@@ -41,35 +41,39 @@
 .gc-mobile__top-left,.gc-mobile__top-right {
  display:flex;align-items:center;min-width:0;flex-wrap:nowrap;
 }
-.gc-mobile__top-left {flex:1 1 auto}
+.gc-mobile__top-left {flex:0 1 auto}
 .gc-mobile__top-right {flex:0 0 auto}
 .gc-mobile__top[data-main-top] button {
- flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;
+ flex:0 0 36px;width:36px;min-width:36px;height:44px;min-height:44px;padding:0;
 }
 .gc-mobile__top[data-main-top] button[data-today] {
- flex:0 0 auto;width:auto;min-width:44px;height:44px;min-height:44px;padding-inline:6px;
+ flex:0 0 auto;width:auto;min-width:36px;height:44px;min-height:44px;padding-inline:4px;
  font-size:13px;
 }
 .gc-mobile__top[data-main-top] .gc-mobile__title {
- position:relative;flex:1 1 44px;min-width:44px;max-width:120px;height:44px;
+ position:relative;flex:0 1 auto;min-width:0;max-width:none;height:44px;
  display:flex;align-items:center;justify-content:center;overflow:hidden;
- padding:0 2px;font-size:13px;font-weight:650;text-align:center;text-overflow:ellipsis;white-space:nowrap;
+ padding:0 6px;font-size:13px;font-weight:650;text-align:center;text-overflow:ellipsis;white-space:nowrap;
 }
 .gc-mobile__top[data-main-top] .gc-mobile__title input {inset:0;width:100%;height:100%}
-.gc-mobile__mode-track {
- position:relative;display:block;width:30px;height:18px;border-radius:999px;
- background:var(--background-modifier-border);
+.gc-mobile__top[data-main-top] .gc-mobile__mode-switch {
+ flex:0 0 46px;width:46px;min-width:46px;
+ box-sizing:border-box;padding:3px;gap:2px;border-radius:10px;
+ background-color:color-mix(in srgb,var(--background-secondary) 35%,var(--text-muted,#888888) 5%);
+ box-shadow:inset 0 1px 2px rgba(0,0,0,.1);
 }
-.gc-mobile__mode-thumb {
- position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;
- background:var(--background-primary);box-shadow:0 0 0 1px var(--background-modifier-border);
+.gc-mobile__mode-icon {
+ display:inline-flex;align-items:center;justify-content:center;
+ width:19px;height:34px;border-radius:6px;color:var(--text-muted);
 }
-.gc-mobile__mode-switch[aria-checked=true] .gc-mobile__mode-track {background:var(--accent)}
-.gc-mobile__mode-switch[aria-checked=true] .gc-mobile__mode-thumb {
- transform:translateX(12px);background:var(--text-on-accent);box-shadow:none;
+.gc-mobile__mode-icon svg {width:16px;height:16px}
+.gc-mobile__mode-switch[aria-checked=false] .gc-mobile__mode-icon[data-mode-icon=calendar],
+.gc-mobile__mode-switch[aria-checked=true] .gc-mobile__mode-icon[data-mode-icon=list] {
+ color:var(--text-on-accent);background:var(--accent);
+ box-shadow:0 1px 2px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.15);
 }
 @media(prefers-reduced-motion:no-preference){
- .gc-mobile__mode-track,.gc-mobile__mode-thumb {transition:background-color .14s ease-out,transform .14s ease-out}
+ .gc-mobile__mode-icon {transition:color .14s ease-out,background-color .14s ease-out,box-shadow .14s ease-out}
 }
 .gc-mobile__menu {flex-wrap:wrap;border-block:1px solid var(--line)}
 .gc-mobile__calendar {background:var(--surface);border-radius:0 0 18px 18px;flex:none;touch-action:none}
@@ -121,12 +125,17 @@
  .gc-mobile__title {font-size:14px}
  .gc-mobile__top[data-main-top] {padding-inline:2px}
  .gc-mobile__top[data-main-top] button {
-  flex-basis:32px;width:32px;min-width:32px;height:44px;min-height:44px;padding:0;
+  flex-basis:30px;width:30px;min-width:30px;height:44px;min-height:44px;padding:0;
  }
+ .gc-mobile__top[data-main-top] .gc-mobile__mode-switch {
+  flex:0 0 42px;width:42px;min-width:42px;padding:2px;gap:1px;border-radius:9px;
+ }
+ .gc-mobile__top[data-main-top] .gc-mobile__mode-icon {width:18px;height:30px}
+ .gc-mobile__top[data-main-top] .gc-mobile__mode-icon svg {width:13px;height:13px}
  .gc-mobile__top[data-main-top] button[data-today] {
-  flex:0 0 auto;width:auto;min-width:32px;padding-inline:3px;font-size:12px;
+  flex:0 0 auto;width:auto;min-width:30px;padding-inline:3px;font-size:12px;
  }
- .gc-mobile__top[data-main-top] .gc-mobile__title {min-width:32px;padding:0 1px;font-size:12px}
+ .gc-mobile__top[data-main-top] .gc-mobile__title {min-width:0;padding:0 5px;font-size:12px}
  .gc-mobile__page,.gc-mobile__scroll {padding-inline:7px}
  .gc-mobile__row button {min-width:34px}
  .gc-mobile__tabs button {font-size:12px}

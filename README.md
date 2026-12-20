@@ -140,7 +140,7 @@ The screenshot connects the [release plan](example-vault/项目/发布列车.md)
 
 ### On your phone
 
-Pull down the week to expand the month, then slide up to collapse it. Swipe the calendar to change weeks or months and the task area to change days. Use the task library to find work across dates, the right sidebar for today and the bottom sheet to edit a description. **Gantt is desktop only.** The screenshots are from desktop. Phone gestures were not retested on a physical device for this guide.
+Pull down the week to expand the month, then slide up to collapse it. Swipe the calendar to change weeks or months and the task area to change days. Use the task library to find work across dates, the right sidebar for today and the bottom sheet to edit a description. The top title row uses a compact, slightly recessed two-icon calendar/list toggle to switch between the calendar and the task library, highlighting the active mode, with create right beside it; controls stay tightly grouped without stretching to fill the row (empty space is left between the left and right groups). Calendar mode shows the month as `YYYY-MM` fitted to its text with the previous and next arrows immediately beside it, and the library's filter, sort, flat/tree, search and `⋯` menu keys share the same row. **Gantt is desktop only.** The screenshots are from desktop. Phone gestures were not retested on a physical device for this guide.
 
 ## Task syntax
 

@@ -108,11 +108,12 @@ test('mobile agenda and sidebar do not share navigation state',async()=>{
   ]);
  }finally{act(()=>root.unmount());host.remove();}
 });
-test('mobile main title row replaces the dock with an accessible mode switch and contextual create action',async()=>{
+test('mobile main title row replaces the dock with an icon mode toggle, month stepper and contextual create action',async()=>{
  const host=document.body.createDiv(),root=createRoot(host);
  const now=getTodayInTimezone();
+ const date=new Date(now.getFullYear(),0,15);
  useCalendarStore.setState({
-  tasksReady:true,currentDate:now,tasks:[],viewType:'day',
+  tasksReady:true,currentDate:date,tasks:[],viewType:'day',
   listPrefs:{mobile:{sort:'1',flat:true}},
  });
  const click=async(selector:string)=>act(async()=>host.querySelector<HTMLButtonElement>(selector)!.click());
@@ -122,7 +123,7 @@ test('mobile main title row replaces the dock with an accessible mode switch and
   const left=top.querySelector<HTMLElement>('.gc-mobile__top-left')!;
   expect(host.querySelector('.gc-mobile__dock')).toBeNull();
   expect(Array.from(left.querySelectorAll<HTMLElement>('[data-title-action]'),node=>node.dataset.titleAction)).toEqual([
-   'mode','create','date','prev','next','more',
+   'mode','create','prev','date','next','more',
   ]);
   expect(Array.from(top.querySelectorAll<HTMLElement>('.gc-mobile__top-right [data-title-action]'),node=>node.dataset.titleAction)).toEqual([
    'today','side',
@@ -130,11 +131,20 @@ test('mobile main title row replaces the dock with an accessible mode switch and
   const mode=top.querySelector<HTMLButtonElement>('[role=switch]')!;
   expect(mode.getAttribute('aria-label')).toBe('任务模式');
   expect(mode.getAttribute('aria-checked')).toBe('false');
-  expect(top.querySelector('.gc-mobile__title input[type=date]')).toBeTruthy();
+  expect(Array.from(mode.querySelectorAll<HTMLElement>('[data-mode-icon]'),node=>node.dataset.modeIcon)).toEqual([
+   'calendar','list',
+  ]);
+  expect(mode.querySelector('.gc-mobile__mode-track,.gc-mobile__mode-thumb')).toBeNull();
+  const title=top.querySelector<HTMLElement>('.gc-mobile__title')!;
+  const dateInput=title.querySelector<HTMLInputElement>('input[type=date]')!;
+  expect(title.textContent?.trim()).toBe(`${date.getFullYear()}-01`);
+  expect(dateInput.value).toBe(`${date.getFullYear()}-01-15`);
+  expect(left.querySelector('[data-title-action=prev]')!.nextElementSibling).toBe(title);
+  expect(title.nextElementSibling).toBe(left.querySelector('[data-title-action=next]'));
 
   openCreate.mockClear();
   await click('[data-title-action=create]');
-  expect(openCreate).toHaveBeenCalledWith(expect.objectContaining({targetDate:now,unscheduled:false}));
+  expect(openCreate).toHaveBeenCalledWith(expect.objectContaining({targetDate:date,unscheduled:false}));
 
   await click('[data-title-action=next]');
   const moved=useCalendarStore.getState().currentDate;
@@ -159,11 +169,24 @@ test('mobile main title row replaces the dock with an accessible mode switch and
   useCalendarStore.setState({listPrefs:{}});
  }
 });
-test('mobile title row owns 44px controls and compresses to 32px only at 350px or narrower',()=>{
+test('mobile title row uses a recessed mode group, compact non-stretching controls and single-line month stepper',()=>{
  const css=readFileSync('src/styles/components/mobile.css','utf8');
  expect(css).not.toMatch(/\.gc-mobile__dock\s*\{/);
- expect(css).toMatch(/\.gc-mobile__top\[data-main-top\] button\s*\{[^}]*width:44px/s);
- expect(css).toMatch(/@container \(max-width:350px\)[\s\S]*?\.gc-mobile__top\[data-main-top\] button\s*\{[^}]*width:32px[^}]*height:44px/s);
+ expect(css).not.toMatch(/\.gc-mobile__mode-(track|thumb)\s*\{/);
+ expect(css).toMatch(/\.gc-mobile__mode-icon\s*\{/);
+ expect(css).toMatch(/\.gc-mobile__top\[data-main-top\] \.gc-mobile__mode-switch\s*\{[^}]*box-sizing:border-box[^}]*background-color:color-mix\(in srgb,var\(--background-secondary\) 35%,var\(--text-muted,#888888\) 5%\)[^}]*box-shadow:inset 0 1px 2px rgba\(0,0,0,\.1\)/s);
+ expect(css).toMatch(/\.gc-mobile__mode-switch\[aria-checked=false\][^{]*\[data-mode-icon=calendar\][^{]*\{[^}]*background:var\(--accent\)/s);
+ expect(css).toMatch(/\.gc-mobile__mode-switch\[aria-checked=false\][^{]*\[data-mode-icon=calendar\][^{]*\{[^}]*color:var\(--text-on-accent\)/s);
+ expect(css).toMatch(/\.gc-mobile__mode-switch\[aria-checked=true\][^{]*\[data-mode-icon=list\][^{]*\{[^}]*background:var\(--accent\)/s);
+ expect(css).toMatch(/\.gc-mobile__mode-switch\[aria-checked=true\][^{]*\[data-mode-icon=list\][^{]*\{[^}]*color:var\(--text-on-accent\)/s);
+ expect(css).toMatch(/\.gc-mobile__top\[data-main-top\] button\s*\{[^}]*width:36px[^}]*height:44px/s);
+ expect(css).toMatch(/\.gc-mobile__top\[data-main-top\] \.gc-mobile__mode-switch\s*\{[^}]*width:46px/s);
+ expect(css).toMatch(/@container \(max-width:350px\)[\s\S]*?\.gc-mobile__top\[data-main-top\] button\s*\{[^}]*width:30px[^}]*height:44px/s);
+ expect(css).toMatch(/@container \(max-width:350px\)[\s\S]*?\.gc-mobile__top\[data-main-top\] \.gc-mobile__mode-switch\s*\{[^}]*width:42px/s);
+ expect(css).toMatch(/\.gc-mobile__top-left\s*\{[^}]*flex:0 1 auto/s);
+ expect(css).toMatch(/\.gc-mobile__top\[data-main-top\] \.gc-mobile__title\s*\{[^}]*flex:0 1 auto[^}]*min-width:0[^}]*max-width:none[^}]*padding:0 6px/s);
+ expect(css).not.toMatch(/\.gc-mobile__top\[data-main-top\] \.gc-mobile__title\s*\{[^}]*max-width:120px/s);
+ expect(css).toMatch(/@container \(max-width:350px\)[\s\S]*?\.gc-mobile__top\[data-main-top\] \.gc-mobile__title\s*\{[^}]*min-width:0[^}]*padding:0 5px[^}]*font-size:12px/s);
 });
 test('mobile library filters, sorts, changes hierarchy and keeps temporary layers exclusive',async()=>{
  const host=document.body.createDiv(),root=createRoot(host);

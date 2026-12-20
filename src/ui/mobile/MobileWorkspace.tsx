@@ -301,8 +301,11 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 									className={mobile('mode-switch')}
 									onClick={() => switchSpace(!library)}
 								>
-									<span className={mobile('mode-track')} aria-hidden="true">
-										<span className={mobile('mode-thumb')} />
+									<span className={mobile('mode-icon')} data-mode-icon="calendar" aria-hidden="true">
+										<Icon icon="calendar" />
+									</span>
+									<span className={mobile('mode-icon')} data-mode-icon="list" aria-hidden="true">
+										<Icon icon="list" />
 									</span>
 								</button>
 								<button
@@ -350,8 +353,16 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 									</>
 								) : (
 									<>
+										<button
+											type="button"
+											aria-label={label('prev')}
+											data-title-action="prev"
+											onClick={() => step(-1)}
+										>
+											<Icon icon="chevron-left" />
+										</button>
 										<label className={mobile('title')} data-title-action="date">
-											{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short' })}
+											{dateId(date).slice(0, 7)}
 											<input
 												type="date"
 												aria-label={label('dates')}
@@ -362,14 +373,6 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 												}}
 											/>
 										</label>
-										<button
-											type="button"
-											aria-label={label('prev')}
-											data-title-action="prev"
-											onClick={() => step(-1)}
-										>
-											<Icon icon="chevron-left" />
-										</button>
 										<button
 											type="button"
 											aria-label={label('next')}
