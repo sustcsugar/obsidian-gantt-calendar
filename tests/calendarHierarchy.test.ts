@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
 
+import { readFileSync } from 'fs';
 import { refreshTaskPalette } from "../src/ui/taskPalette";
 import { i18n } from '../src/i18n/i18n';
 import { GanttClasses, SidebarClasses, TaskCardClasses, ToolbarClasses, TreeClasses, YearViewClasses, TooltipClasses, MonthPanelClasses, MonthViewClasses } from '../src/utils/bem';
@@ -974,20 +975,208 @@ describe('显式清空筛选后逐视图操作', () => {
 		expect(host.notes).toEqual(initial);
 	});
 
-	test('树形列表每行保留箭头槽位，叶子用占位，子项内容相对父项缩进一级', async () => {
+	test('树形列表：序号列固定不缩进，仅卡片按级缩进，树线连接父子，分支进度进卡片', async () => {
+		plugin.settings.taskViewDateRangeMode = 'all';
 		await switchTo('task');
 		const entries = Array.from(document.getElementsByClassName(TreeClasses.entry));
 		expect(entries.length).toBeGreaterThan(2);
+		expect(document.getElementsByClassName(TreeClasses.line).length).toBeGreaterThan(0);
+		// 序号在最外层列，每行连续编号，位于缩进内容之外
+		const leading = (entry: Element) => entry.getElementsByClassName(TreeClasses.leading)[0];
+		const numbers = entries.map((entry) => leading(entry).textContent?.trim());
+		expect(numbers).toEqual(entries.map((_, i) => String(i + 1)));
 		for (const entry of entries) {
-			const slot = entry.getElementsByClassName(TreeClasses.slot);
-			expect(slot).toHaveLength(1);
-			// 槽位位于缩进之后、正文之前，箭头只能出现在槽位内
-			expect(entry.firstElementChild).toBe(entry.getElementsByClassName(TreeClasses.line)[0] ?? slot[0]);
-			expect(slot[0].nextElementSibling?.classList.contains(TreeClasses.body)).toBe(true);
-			for (const arrow of entry.getElementsByClassName(TreeClasses.arrow)) expect(arrow.parentElement).toBe(slot[0]);
+			const content = entry.getElementsByClassName(TreeClasses.content)[0];
+			expect(leading(entry).nextElementSibling).toBe(content);
+			expect(entry.getElementsByClassName(TreeClasses.slot)).toHaveLength(1);
+			for (const arrow of entry.getElementsByClassName(TreeClasses.arrow)) expect(arrow.parentElement).toBe(entry.getElementsByClassName(TreeClasses.slot)[0]);
+			// 树线直接放在行容器内，跨过行内边距连续绘制，也不进入箭头槽位
+			const lines = Array.from(entry.getElementsByClassName(TreeClasses.line));
+			for (const line of lines) expect(line.parentElement).toBe(entry);
+			expect(lines.length > 0).toBe(Number((entry as HTMLElement).style.getPropertyValue('--tree-depth')) > 0);
 		}
-		expect(document.querySelector('.' + TreeClasses.slot + ' .' + TreeClasses.arrow)).not.toBeNull();
-		expect(document.querySelector('.' + TreeClasses.slot + ':empty')).not.toBeNull();
+		// 分支进度显示在父项卡片内、描述之后；任务下方不再渲染信息行
+		const parent = entries.find((e) => e.hasAttribute('data-parent') && e.textContent?.includes('发布 1.7'))!;
+		const progress = parent.querySelector('.' + TaskCardClasses.block + ' .' + TaskCardClasses.elements.progress)!;
+		expect(progress.textContent).toBe('2/3');
+		expect(parent.querySelector('.gc-task-card__text')!.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(document.querySelector('.gc-tree-info')).toBeNull();
+		expect(parent.querySelector('.gc-tree-info')).toBeNull();
+		// 侧栏：没有序号列，进度同样进入卡片而不是任务下方
+		const sidebar = new GCSidebarView({} as WorkspaceLeaf, plugin);
+		sidebar.contentEl = document.body.createDiv();
+		try {
+			await act(() => sidebar.onOpen());
+			const tab = Array.from(sidebar.contentEl.querySelectorAll('span')).find((el) =>
+				el.textContent?.includes(i18n.t('sidebar.tabTitles.taskList')))!;
+			await click(tab);
+			const side = Array.from(sidebar.contentEl.getElementsByClassName(TreeClasses.entry));
+			expect(side.every((e) => e.getElementsByClassName(TreeClasses.content)[0].parentElement === e)).toBe(true);
+			expect(sidebar.contentEl.getElementsByClassName(TreeClasses.line).length).toBeGreaterThan(0);
+			expect(sidebar.contentEl.querySelector('.gc-tree-info')).toBeNull();
+			const sideParent = side.find((e) => e.textContent?.includes('发布 1.7'))!;
+			expect(sideParent.querySelector('.' + TaskCardClasses.elements.progress)?.textContent).toBe('2/3');
+		} finally {
+			await act(() => sidebar.onClose());
+		}
+	});
+
+	test('父子关系异常和搜索提示显示在任务卡片内，隐藏项可展开且不触发卡片跳转', async () => {
+		plugin.settings.taskViewDateRangeMode = 'all';
+		await editWork([
+			initial[work],
+			'- [ ] 失联任务 %%[parent:: gone]%% 📅 2026-12-17',
+			'- [ ] 检索父项 %%[tid:: zzzzzzzz]%% 📅 2026-12-17',
+			'- [ ] 检索子项甲 %%[parent:: zzzzzzzz]%% 📅 2026-12-16',
+			'- [ ] 检索子项乙 %%[parent:: zzzzzzzz]%% 📅 2026-12-18',
+		].join('\n'));
+		await switchTo('task');
+		const orphan = cards().find((el) => el.textContent?.includes('失联任务'))!;
+		expect(orphan).toBeDefined();
+		const warning = orphan.querySelector('.gc-task-card__relation-warning');
+		expect(warning).not.toBeNull();
+		expect(warning?.getAttribute('title')).toBe(i18n.t('views.listMode.relationWarning'));
+		expect(document.querySelector('.gc-tree-info')).toBeNull();
+		expect(orphan.parentElement?.querySelector('.gc-tree-info')).toBeNull();
+
+		const sidebar = new GCSidebarView({} as WorkspaceLeaf, plugin);
+		sidebar.contentEl = document.body.createDiv();
+		const leaf = { view: { file: host.vault.getAbstractFileByPath(work) }, openFile: jest.fn().mockResolvedValue(undefined) };
+		Object.assign(host.app, { workspace: { getLeavesOfType: () => [], getLeaf: () => leaf, revealLeaf: jest.fn(), setActiveLeaf: jest.fn() } });
+		const sideCards = () => Array.from(sidebar.contentEl.getElementsByClassName(TaskCardClasses.block));
+		const search = (value: string) => act(async () => {
+			const input = sidebar.contentEl.querySelector<HTMLInputElement>('input[placeholder="' + i18n.t('sidebar.taskList.searchPlaceholder') + '"]')!;
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			await jest.advanceTimersByTimeAsync(350);
+		});
+		try {
+			await act(() => sidebar.onOpen());
+			const tab = Array.from(sidebar.contentEl.querySelectorAll('span')).find((el) =>
+				el.textContent?.includes(i18n.t('sidebar.tabTitles.taskList')))!;
+			await click(tab);
+			// 侧栏 showWarning=false 仍显示结构关系异常，且提示位于卡片内部
+			const sideOrphan = sideCards().find((el) => el.textContent?.includes('失联任务'))!;
+			expect(sideOrphan).toBeDefined();
+			expect(sideOrphan.querySelector('.gc-task-card__relation-warning')).not.toBeNull();
+			expect(sidebar.contentEl.querySelector('.gc-tree-info')).toBeNull();
+
+			// 描述命中在卡片内高亮；按文件名命中不展示来源文件名
+			await search('失联');
+			const hitCard = sideCards().find((el) => el.textContent?.includes('失联任务'))!;
+			expect(hitCard.querySelector('.gc-task-card__search-hit')?.textContent).toBe('失联');
+			expect(hitCard.closest('.' + TreeClasses.entry)?.querySelector('.gc-tree-info')).toBeNull();
+			await search('work.md');
+			const fileHit = sideCards().find((el) => el.textContent?.includes('复核'))!;
+			expect(fileHit).toBeDefined();
+			expect(fileHit.textContent).not.toContain('work.md');
+			expect(fileHit.querySelector('.gc-task-card__search-hit')).toBeNull();
+
+			// 搜索父项时，隐藏子任务的查看按钮在卡片内，点击只展开分支而不触发卡片跳转
+			await search('检索父项');
+			const parentCard = sideCards().find((el) => el.textContent?.includes('检索父项'))!;
+			expect(parentCard).toBeDefined();
+			expect(sideCards().some((el) => el.textContent?.includes('检索子项甲'))).toBe(false);
+			const reveal = parentCard.querySelector<HTMLButtonElement>('.gc-task-card__reveal')!;
+			expect(reveal).not.toBeNull();
+			expect(reveal.textContent).toBe('+2');
+			expect(reveal.getAttribute('aria-label')).toBe(i18n.t('views.listMode.showHidden', { count: 2 }));
+			expect(parentCard.closest('.' + TreeClasses.entry)?.querySelector('.gc-tree-info')).toBeNull();
+			await act(async () => { reveal.click(); await jest.advanceTimersByTimeAsync(200); });
+			expect(sideCards().some((el) => el.textContent?.includes('检索子项甲'))).toBe(true);
+			expect(sideCards().some((el) => el.textContent?.includes('检索子项乙'))).toBe(true);
+			expect(leaf.openFile).not.toHaveBeenCalled();
+		} finally {
+			await act(() => sidebar.onClose());
+		}
+	});
+
+	test('树形列表把树线对齐父项，并在多层嵌套保留祖先延续线，末项收线', async () => {
+		plugin.settings.taskViewDateRangeMode = 'week';
+		act(() => useCalendarStore.getState().setStatusFilter('task', { selectedStatuses: [] }));
+		await switchTo('task');
+		const entries = Array.from(document.getElementsByClassName(TreeClasses.entry));
+		const entryFor = (text: string) => entries.find((entry) => entry.textContent?.includes(text))!;
+		const lines = (entry: Element) => Array.from(entry.getElementsByClassName(TreeClasses.line)) as HTMLElement[];
+		const depths = (entry: Element) => lines(entry).map((line) => Number(line.dataset.lineDepth));
+
+		for (const entry of entries) {
+			const depth = Number((entry as HTMLElement).style.getPropertyValue('--tree-depth'));
+			if (depth === 0) {
+				expect(lines(entry)).toHaveLength(0);
+				continue;
+			}
+			// 每个子项都画出当前父项连接线，并在祖先仍有后续兄弟时延续外层树线
+			const rowLines = lines(entry);
+			expect(rowLines.length).toBeGreaterThan(0);
+			expect(depths(entry).at(-1)).toBe(depth - 1);
+			for (const [index, line] of rowLines.entries()) {
+				expect(line.getAttribute('aria-hidden')).toBe('true');
+				expect(line.style.getPropertyValue('--tree-line-depth')).toBe(line.dataset.lineDepth);
+				const current = index === rowLines.length - 1;
+				expect(line.hasAttribute('data-current')).toBe(current);
+				expect(line.hasAttribute('data-continuation')).toBe(!current);
+				if (!current) {
+					expect(line.hasAttribute('data-last')).toBe(false);
+					expect(line.hasAttribute('data-leaf')).toBe(false);
+				}
+			}
+		}
+
+		expect(lines(entryFor('发布 1.7'))).toHaveLength(0);
+
+		const writing = lines(entryFor('编写说明'));
+		expect(writing.map((line) => Number(line.dataset.lineDepth))).toEqual([0]);
+		expect(writing[0].dataset.last).toBe('false');
+		expect(writing[0].hasAttribute('data-leaf')).toBe(false);
+
+		const draft = lines(entryFor('草稿'));
+		expect(draft.map((line) => Number(line.dataset.lineDepth))).toEqual([0, 1]);
+		expect(draft[0].dataset.continuation).toBe('true');
+		expect(draft[1].dataset.current).toBe('true');
+		expect(draft[1].dataset.last).toBe('false');
+		expect(draft[1].dataset.leaf).toBe('true');
+
+		const review = lines(entryFor('复核'));
+		expect(review.map((line) => Number(line.dataset.lineDepth))).toEqual([0, 1]);
+		expect(review[0].dataset.continuation).toBe('true');
+		expect(review[1].dataset.last).toBe('true');
+		expect(review[1].dataset.leaf).toBe('true');
+
+		const pack = lines(entryFor('打包'));
+		expect(pack.map((line) => Number(line.dataset.lineDepth))).toEqual([0]);
+		expect(pack[0].dataset.last).toBe('true');
+		expect(pack[0].dataset.leaf).toBe('true');
+	});
+
+	test('树形几何规则共用缩进和连接线终点，序号列固定宽度且不再区分叶线宽度', () => {
+		const css = readFileSync('src/styles/base.css', 'utf8');
+		const cssWithoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+		const rules = Array.from(cssWithoutComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)).map((match) => ({
+			selector: match[1].trim(),
+			body: match[2].replace(/\s+/g, ' ').replace(/:\s+/g, ':').trim(),
+		}));
+		const body = (selector: string) => {
+			const rule = rules.find((candidate) => candidate.selector === selector);
+			expect(rule).toBeDefined();
+			return rule!.body;
+		};
+
+		expect(body('.gc-tree-task')).toContain('--tree-leading:32px');
+		expect(body('.gc-task-view__index')).toContain('width:var(--tree-leading, 32px)');
+		expect(body('.gc-task-view__index')).toContain('min-width:var(--tree-leading, 32px)');
+		expect(body('.gc-tree-leading')).toContain('flex:0 0 var(--tree-leading, 0px)');
+		expect(body('.gc-tree-leading')).toContain('width:var(--tree-leading, 0px)');
+		expect(body('.gc-tree-leading')).toContain('min-width:var(--tree-leading, 0px)');
+		expect(body('.gc-tree-entry')).toContain('--tree-indent:calc(var(--tree-depth) * var(--gc-step))');
+		expect(body('.gc-tree-entry')).toContain('--tree-card-left:calc(var(--tree-leading, 0px) + var(--tree-indent) + var(--gc-slot))');
+		expect(body('.gc-tree-content')).toContain('padding-inline-start:var(--tree-indent)');
+		expect(body('.gc-tree-line')).toContain('width:calc(var(--tree-card-left) - var(--tree-line-left))');
+		expect(body('.gc-tree-line')).toContain('box-sizing:border-box');
+		expect(body('.gc-tree-line[data-continuation]')).toContain('width:1px');
+		expect(body('.gc-tree-line[data-continuation]::after')).toContain('content:none');
+		expect(css).not.toContain('.gc-tree-line[data-leaf=true]');
+		expect(body('.gc-tree-mobile .gc-tree-entry')).toContain('--tree-card-left:var(--tree-indent)');
 	});
 
 	test('任务树保留跨文件祖先上下文，切换平铺与视图不丢独立折叠状态', async () => {
@@ -997,8 +1186,16 @@ describe('显式清空筛选后逐视图操作', () => {
 		const modeLabels = [i18n.t('views.listMode.tree'), i18n.t('views.listMode.flat')];
 		const mode = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.' + ToolbarClasses.block + ' button'))
 			.find((b) => modeLabels.includes(b.getAttribute('aria-label') ?? ''))!;
-		expect(document.querySelector('.gc-tree-context')?.textContent).toContain('编写说明');
+		const contextButton = document.querySelector('.gc-tree-context')!;
+		expect(contextButton.textContent).toContain('编写说明');
+		expect(contextButton.parentElement?.classList.contains('gc-tree-context-row')).toBe(true);
+		expect(contextButton.parentElement?.querySelector('.gc-tree-status')?.textContent).toContain('1/2');
+		expect(contextButton.querySelector('.gc-tree-status')).toBeNull();
 		expect(document.querySelector('.gc-tree-task')?.textContent).toContain('2/3');
+		const crossFileChild = Array.from(document.getElementsByClassName(TreeClasses.entry)).find((entry) =>
+			entry.textContent?.includes('复核'))!;
+		expect(crossFileChild.querySelector('.gc-tree-info')).toBeNull();
+		expect(crossFileChild.querySelector('[title="' + work + '"]')).toBeNull();
 		expect(card('复核')).toBeDefined();
 		await click(branch());
 		expect(card('复核')).toBeUndefined();

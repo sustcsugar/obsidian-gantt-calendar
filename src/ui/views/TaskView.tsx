@@ -103,13 +103,23 @@ export function TaskView(): JSX.Element {
 			query=""
 			className={VIEW_CLASS}
 			empty={<div className={TaskViewClasses.elements.empty}>{i18n.t('views.taskView.noTasks')}</div>}
-			renderTask={(task, index) => (
-				<div className={TaskViewClasses.elements.row}>
-					<span className={TaskViewClasses.elements.index} aria-hidden="true">
-						{index + 1}
-					</span>
-					<TaskCard task={task} config={config} onRefresh={handleCardRefresh} />
-				</div>
+			// 序号列固定在行首、不随层级缩进；分支进度随卡片渲染在描述之后
+			renderLeading={(row) => (
+				<span className={TaskViewClasses.elements.index} aria-hidden="true">
+					{row.index + 1}
+				</span>
+			)}
+			renderTask={(task, _index, row, meta) => (
+				<TaskCard
+					task={task}
+					config={config}
+					onRefresh={handleCardRefresh}
+					progress={row.stats}
+					relationWarning={row.warning}
+					searchHit={meta.searchHit}
+					hiddenCount={row.hidden}
+					onRevealHidden={meta.onRevealHidden}
+				/>
 			)}
 		/>
 	);

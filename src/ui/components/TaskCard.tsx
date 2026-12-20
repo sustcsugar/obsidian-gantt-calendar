@@ -39,6 +39,16 @@ export interface ReactTaskCardProps {
 	onRefresh?: () => void;
 	/** 容器自管触屏长按手势时，禁用卡片内置长按菜单（如时间画布拖动） */
 	disableLongPressMenu?: boolean;
+	/** 父任务的分支进度（已完成叶子/叶子总数），显示在描述之后；传入缓存对象以保持 memo 有效 */
+	progress?: { leafDone: number; leafTotal: number };
+	/** 父子关系异常（孤儿、循环、重复 ID 等），不受普通警告开关隐藏 */
+	relationWarning?: boolean;
+	/** 描述或标签中的搜索命中片段 */
+	searchHit?: string;
+	/** 当前分支被折叠或筛掉的隐藏子项数 */
+	hiddenCount?: number;
+	/** 点击隐藏项提示时展开分支 */
+	onRevealHidden?: () => void;
 }
 
 const PRIORITY_ICONS: Record<string, string> = {
@@ -71,7 +81,7 @@ function formatDateForDisplay(date: Date, precision?: 'day' | 'time'): string {
 // memo：tasks 数组引用每次刷新都会变化，但未变化的任务卡片
 //（props 中 task/config/回调均稳定）应跳过重渲染——
 // 调用方需用 useCallback 稳定 onRefresh，否则 memo 无效
-export const TaskCard = memo(function TaskCard({ task, config, targetDate, onClick, onRefresh, disableLongPressMenu }: ReactTaskCardProps): JSX.Element {
+export const TaskCard = memo(function TaskCard({ task, config, targetDate, onClick, onRefresh, disableLongPressMenu, progress, relationWarning, searchHit, hiddenCount, onRevealHidden }: ReactTaskCardProps): JSX.Element {
 	const plugin = usePlugin();
 	const app = useApp();
 	const virtual = isVirtualTask(task);
@@ -376,6 +386,36 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 		</span>
 	) : null;
 
+	// 结构关系异常、搜索命中与隐藏子项提示都渲染在卡片内部，不再另起任务下方信息行
+	const relationWarningBadge = relationWarning ? (
+		<span
+			className={TaskCardClasses.elements.relationWarning}
+			title={i18n.t('views.listMode.relationWarning')}
+		>
+			⚠
+		</span>
+	) : null;
+	const searchHitBadge = searchHit ? (
+		<span className={TaskCardClasses.elements.searchHit}>
+			<mark>{searchHit}</mark>
+		</span>
+	) : null;
+	const revealHidden = hiddenCount && hiddenCount > 0 && onRevealHidden ? (
+		<button
+			type="button"
+			className={TaskCardClasses.elements.reveal}
+			aria-label={i18n.t('views.listMode.showHidden', { count: hiddenCount })}
+			onPointerDown={(e) => e.stopPropagation()}
+			onClick={(e) => {
+				e.stopPropagation();
+				onRevealHidden();
+			}}
+		>
+			+{hiddenCount}
+		</button>
+	) : null;
+	const hasCardStatus = !!(progress || relationWarningBadge || searchHitBadge || revealHidden);
+
 	// ===== 组装 =====
 	const hasQuickActions = menuSections[0]?.items.some(item => item.key === 'chooseParent');
 	const cardContent = (
@@ -424,7 +464,20 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 					onClick={(e) => e.stopPropagation()}
 				/>
 			) : null}
-			{description}
+			{hasCardStatus ? (
+				<div className={TaskCardClasses.elements.heading}>
+					{description}
+					{progress ? (
+						<span className={TaskCardClasses.elements.progress} title={i18n.t('views.listMode.progress', { done: progress.leafDone, total: progress.leafTotal })}>
+							<progress max={progress.leafTotal} value={progress.leafDone} />
+							<span>{progress.leafDone}/{progress.leafTotal}</span>
+						</span>
+					) : null}
+					{relationWarningBadge}
+					{searchHitBadge}
+					{revealHidden}
+				</div>
+			) : description}
 			{config.showTicktick ? (
 				<>
 					{task.ticktick ? <div className={TaskCardClasses.elements.ticktick}>{task.ticktick}</div> : null}

@@ -1333,7 +1333,10 @@
   "views": {
     "listMode": {
       "tree": "Tree list",
-      "flat": "Flat list"
+      "flat": "Flat list",
+      "progress": "Subtasks done {{done}}/{{total}}",
+      "relationWarning": "Invalid relation or duplicate ID",
+      "showHidden": "Show hidden +{{count}}"
     },
     "yearView": {
       "months": [

@@ -8,6 +8,7 @@ import { taskUndo } from '../src/tasks/taskUndo';
 import { deleteTask } from '../src/contextMenu/commands/deleteTask';
 import { showConfirmDialog } from '../src/ui/modals/ConfirmDialog';
 import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
+import { buildTaskHierarchy } from '../src/tasks/hierarchy/taskHierarchy';
 import { i18n } from '../src/i18n/i18n';
 import type { GCTask } from '../src/types';
 
@@ -230,4 +231,23 @@ it.each(['---\ntitle: new\n---\nbody', '~~~\nbody\n~~~', 'unrelated\nreplacement
 	files[task.filePath] = text;
 	expect(await taskUndo.undo()).toBe(false);
 	expect(files[task.filePath]).toBe(text);
+});
+
+it('删除父任务不级联删除子任务，子任务保留 parent 字段并标记为孤儿，撤销后恢复', async () => {
+	const parentLine = '- [ ] 父任务 %%[tid:: p1]%% 📅 2026-12-17';
+	const childLine = '- [ ] 子任务 %%[parent:: p1]%% 📅 2026-12-18';
+	const original = parentLine + '\n' + childLine;
+	const files = { 'notes/p.md': original };
+	const { app } = makeApp(files);
+	mockedConfirm.mockResolvedValue(true);
+	await deleteTask(app, makeTask(parentLine, 1), jest.fn());
+	// 只删除父任务所在行，子任务行与 parent 字段原样保留
+	expect(files['notes/p.md']).toBe(childLine);
+	const remaining = parseSingleTaskLine(childLine, 'notes/p.md', 'p.md', 1)!;
+	expect(remaining.parentTid).toBe('p1');
+	const index = buildTaskHierarchy([remaining]);
+	expect(index.byKey.get('notes/p.md:1')?.orphan).toBe(true);
+	// 撤销后恢复原文件，父子字段都还在
+	expect(await taskUndo.undo()).toBe(true);
+	expect(files['notes/p.md']).toBe(original);
 });

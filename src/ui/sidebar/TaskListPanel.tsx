@@ -413,7 +413,17 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 							: i18n.t('sidebar.taskList.noTasks')}
 					</div>
 				}
-				renderTask={(task) => <TaskCard task={task} config={config} />}
+				renderTask={(task, _index, row, meta) => (
+					<TaskCard
+						task={task}
+						config={config}
+						progress={row.stats}
+						relationWarning={row.warning}
+						searchHit={meta.searchHit}
+						hiddenCount={row.hidden}
+						onRevealHidden={meta.onRevealHidden}
+					/>
+				)}
 			/>
 		</>
 	);

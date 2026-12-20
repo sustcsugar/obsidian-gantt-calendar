@@ -26,7 +26,9 @@
 
 ## 静态规则与人工审查
 
-[ESLint 配置](../../eslint.config.mjs)加载[本地规则](../../scripts/project-rules.mjs)。先运行 `npm run check:rules` 验证[违规与豁免样例](../../scripts/check-rules.mjs)，再运行 `npm run lint`。审查者仍需对照历史取舍，在涉及的模块和视图中验证预期行为。
+[ESLint 配置](../../eslint.config.mjs)以 [eslint-plugin-obsidianmd](https://github.com/obsidianmd/eslint-plugin) 官方 `recommended` 为基线，采用 flat config 的 `defineConfig` 与 `globalIgnores`，再叠加[本地规则](../../scripts/project-rules.mjs)。官方推荐集已包含 ESLint core、typescript-eslint、obsidianmd 以及 import/security/depend/json 规则，无需重复叠加基础推荐集。`npm run lint` 必须从项目根执行 `eslint .`，让规则同时检查插件源码、`package.json`、`manifest.json` 与 `LICENSE`；不要缩窄为只检查 `src`。构建产物、文档、示例库、嵌套 worktree 以及不在 `tsconfig.json` 中的 Node 工具和配置由 `globalIgnores` 排除；测试源码继续参与检查并补齐 Jest 全局。规则覆盖要带 `files`，避免 `@typescript-eslint/*` 规则落到 JSON 或 LICENSE。
+
+升级插件或规则时，先对照[官方配置说明](https://github.com/obsidianmd/eslint-plugin/blob/master/docs/configuration.md)调整 `recommended` 与 `projectService`，再运行 `npm run check:rules` 验证[违规与豁免样例](../../scripts/check-rules.mjs)和 `npm run lint`。error 必须清零；warning 不阻断，但涉及本次变更的提示仍须人工复核，不能为了清零机械改写。审查者还需对照历史取舍，在涉及的模块和视图中验证预期行为。
 
 | 变更 | 规则与人工复核 |
 |---|---|

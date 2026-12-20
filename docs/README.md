@@ -20,6 +20,7 @@
 |---|---|---|
 | 月视图、实时配色与层级列表 | [行为与验收](plans/2026-12-19-calendar-list-spec.md) | [TSK-174](tasks/TSK-174-calendar-list-ux.md) |
 | 移动端日程、侧栏、任务库和表单 | [V3 设计与验收](plans/2026-12-19-mobile-v3-spec.md) | [入口](tasks/TSK-145-mobile-shell.md) · [日程](tasks/TSK-146-mobile-agenda.md) · [任务库](tasks/TSK-147-mobile-library.md) · [表单](tasks/TSK-148-mobile-form.md) |
+| 手机端紧凑任务行、标题栏入口与滚动惯性（增量） | [增量行为与验收（草案）](plans/2026-12-20-mobile-compact-workspace-spec.md) | [入口](tasks/TSK-145-mobile-shell.md) · [日程](tasks/TSK-146-mobile-agenda.md) · [任务库](tasks/TSK-147-mobile-library.md) |
 | 工程协作、文档归档与验证证据 | [四阶段规格](plans/2026-12-15-engineering-governance-spec.md) | [TSK-125](tasks/TSK-125-engineering-governance.md) |
 | 飞书同步可靠性与引擎收敛 | [实施规格](plans/2026-12-18-feishu-sync-quality-spec.md) | [TSK-057](tasks/TSK-057-sync-engine.md) |
 | 双格式适配、任务数据层与任务管理架构 | [专项实施规格（草案）](plans/2026-12-19-task-format-data-architecture-spec.md) | [字段定义](tasks/TSK-103-field-table.md) · [诊断](tasks/TSK-104-field-errors.md) · [原文保真](tasks/TSK-105-field-range.md) |

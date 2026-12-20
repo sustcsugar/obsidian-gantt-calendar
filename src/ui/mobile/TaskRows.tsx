@@ -68,7 +68,14 @@ export const priorityName = (name:string) => {
 export const rowKey=(t:GCTask)=>t.stableId ?? t.filePath+':'+t.lineNumber;
 const pending = new Set<string>();
 
-export function MobileRow({task:t,date,onScheduled}:{task:GCTask;date?:Date;onScheduled?:(day:Date)=>void}){
+export interface MobileRowStatus {
+ progress?: { leafDone: number; leafTotal: number };
+ relationWarning?: boolean;
+ searchHit?: string;
+ hiddenCount?: number;
+ onRevealHidden?: () => void;
+}
+export function MobileRow({task:t,date,onScheduled,progress,relationWarning,searchHit,hiddenCount,onRevealHidden}:{task:GCTask;date?:Date;onScheduled?:(day:Date)=>void}&MobileRowStatus){
  const plugin=usePlugin(), {app,settings,taskCache}=plugin;
  const [busy,setBusy]=useState(false);
  const formats=settings.enabledTaskFormats;
@@ -102,6 +109,8 @@ export function MobileRow({task:t,date,onScheduled}:{task:GCTask;date?:Date;onSc
  const time=fields.filter(f=>t.datePrecision?.[f]==='time').reverse().map(f=>formatDate(t[f]!,'HH:mm')).join(' – ');
  const stamp=!date&&(t.dueDate??t.scheduledDate??t.startDate);
  const detail=[stamp?formatDate(stamp,'MM-dd'):'',time,t.repeat?'↻':''].filter(Boolean).join(' · ');
+ const revealCount=hiddenCount&&hiddenCount>0&&onRevealHidden?hiddenCount:0;
+ const hasStatus=!!(progress||relationWarning||searchHit||revealCount);
  return <ContextMenuTrigger sections={[{items:actions}]}>
   <div className={mobile('row')} data-done={t.completed} data-priority={t.priority} style={t.status?{
     ...taskPaletteStyle(t.status),
@@ -114,6 +123,15 @@ export function MobileRow({task:t,date,onScheduled}:{task:GCTask;date?:Date;onSc
    <button className={mobile('text')} onClick={()=>virtual?source():edit()}>
     <span>{t.description}</span>{detail&&<small>{detail}</small>}
    </button>
+   {hasStatus&&<span className={mobile('status')}>
+    {progress&&<span className={mobile('stats')} title={i18n.t('views.listMode.progress',{done:progress.leafDone,total:progress.leafTotal})}>
+     <progress max={progress.leafTotal} value={progress.leafDone}/><small>{progress.leafDone}/{progress.leafTotal}</small>
+    </span>}
+    {relationWarning&&<span className={mobile('warning')} role="img" aria-label={i18n.t('views.listMode.relationWarning')} title={i18n.t('views.listMode.relationWarning')}>⚠</span>}
+    {searchHit&&<span className={mobile('hit')}><mark>{searchHit}</mark></span>}
+    {revealCount>0&&onRevealHidden&&<button type="button" className={mobile('reveal')} aria-label={i18n.t('views.listMode.showHidden',{count:revealCount})}
+      onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();onRevealHidden();}}>+{revealCount}</button>}
+   </span>}
    {!virtual&&!date&&unscheduled(t)&&<button aria-label={label('dates')} onClick={()=>edit('dueDate')}><Icon icon="calendar-plus"/></button>}
    {!virtual&&t.priority&&t.priority!=='normal'&&<button data-flag aria-label={priorityName(t.priority)} onClick={()=>edit('priority')}><Icon icon="flag"/></button>}
    {!virtual&&!!t.tags?.length&&<button aria-label={t.tags.join(', ')} onClick={()=>edit('tags')}><Icon icon="tag"/></button>}

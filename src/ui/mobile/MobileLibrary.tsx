@@ -50,6 +50,8 @@ export function MobileLibrary({tasks,today,active}:{tasks:GCTask[];today:Date;ac
     </select>
    </div>
    <TreeList view="mobile" tasks={tasks} filtered={result} query={search} className={mobile('scroll')}
-     empty={<p>{label('empty')}</p>} onCount={setCount} renderTask={task=><MobileRow task={task} onScheduled={setScheduled}/>}/>
+     empty={<p>{label('empty')}</p>} onCount={setCount} renderTask={(task, _index, row, meta) =>
+       <MobileRow task={task} onScheduled={setScheduled} progress={row.stats} relationWarning={row.warning}
+         searchHit={meta.searchHit} hiddenCount={row.hidden} onRevealHidden={meta.onRevealHidden}/>}/>
  </>;
 }

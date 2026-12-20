@@ -243,16 +243,15 @@
 }
 
 /* ==================== Task View 序号列 ==================== */
-/* BEM命名: gc-task-view__row / gc-task-view__index
-   与甘特图序号列（muted / 居中 / 小字号 / 中等字重）保持同一视觉语言 */
-.gc-task-view__row {
-	display: flex;
-	align-items: flex-start;
-	gap: 8px;
-}
+/* 序号渲染在层级列表的行首固定列（gc-tree-leading），所有层级共用同一列，不随缩进移动。
+   宽度由 .gc-tree-task 的 --tree-leading 统一提供，树线的偏移也依赖它。 */
+.gc-tree-task { --tree-leading:32px; }
 
 .gc-task-view__index {
-	flex: 0 0 32px;
+	flex: 0 0 var(--tree-leading, 32px);
+	width: var(--tree-leading, 32px);
+	min-width: var(--tree-leading, 32px);
+	box-sizing: border-box;
 	/* 13px = 卡片 1px 边框 + 10px 内边距 + 与首行文字行盒的半高差，
 	   使序号垂直居中于任务标题首行（卡片首行行高 1.4 倍 font-sm） */
 	padding-top: 13px;
@@ -266,14 +265,8 @@
 }
 
 /* 行悬停时序号提亮，强化"序号 ↔ 卡片"的同一行归属 */
-.gc-task-view__row:hover .gc-task-view__index {
+.gc-tree-entry:hover .gc-task-view__index {
 	color: var(--text-normal);
-}
-
-/* 卡片占满序号列之外的宽度；min-width:0 允许长内容收缩而非撑破行 */
-.gc-task-view__row .gc-task-card {
-	flex: 1 1 0;
-	min-width: 0;
 }
 
 
@@ -311,53 +304,77 @@
 }
 
 /* Task trees share the scroll viewport across flat and grouped modes. */
-.gc-tree-controls, .gc-tree-info, .gc-tree-actions {
+.gc-tree-controls, .gc-tree-actions {
  display:flex; align-items:center; flex-wrap:wrap; gap:6px;
  padding:4px; color:var(--text-muted); font-size:var(--font-ui-smaller);
 }
 .gc-tree-controls small { margin-inline-start:auto; }
 .gc-tree-scroll.gc-tree-scroll { flex:1 1 auto; min-height:0; overflow:auto; gap:0; container-type:inline-size; }
 .gc-sidebar__content > div:has(.gc-tree-scroll) { display:flex; flex-direction:column; height:100%; }
-/* 每级缩进 = 深度 × 步长 + 一个箭头槽位；槽位对叶子和分支同宽，子项内容总比父项缩进一级。
-   步长按最深层压缩，使深度 × 步长 + 槽位不超过容器 30%。 */
+/* 行 = [行首固定列] + [缩进内容]。缩进放在内容容器上，序号列因此不受层级影响。
+   缩进、卡片左缘和树线共用同一组变量，避免两条位置公式各自漂移。
+   每级缩进为树线留出箭头槽位；步长按最深层压缩，使深度 × 步长 + 槽位不超过容器 30%。 */
 .gc-tree-entry {
  --gc-step:min(var(--tree-step), calc(30% / (var(--tree-levels) + 1)));
- /* 槽位必须是固定长度：它同时用作箭头宽度，百分比在箭头所在的 20px 容器里会解析成极小值 */
  --gc-slot:var(--tree-step);
+ --tree-indent:calc(var(--tree-depth) * var(--gc-step));
+ --tree-card-left:calc(var(--tree-leading, 0px) + var(--tree-indent) + var(--gc-slot));
  position:relative;
  display:flex;
  align-items:flex-start;
- padding-inline-start:calc(var(--tree-depth) * var(--gc-step));
  padding-block:3px;
 }
-.gc-tree-mobile .gc-tree-entry { --gc-slot:44px; }
-.gc-tree-slot { flex:0 0 var(--gc-slot); display:flex; justify-content:center; }
+.gc-tree-mobile .gc-tree-entry { --gc-slot:44px; --tree-indent:calc(var(--gc-slot) + 8px + var(--tree-depth) * var(--gc-step)); --tree-card-left:var(--tree-indent); }
+/* 浅色树状连接线：竖线对准父项箭头槽位中心；当前线统一横到缩进后的卡片左缘。
+   祖先延续线只画竖线，末项在连接点收线。 */
 .gc-tree-line {
+ --tree-line-left:calc(var(--tree-leading, 0px) + var(--tree-line-depth, 0) * var(--gc-step) + var(--gc-slot) / 2);
  position:absolute;
- /* 竖线对准父项箭头槽位中心；横线引到本行箭头（分支）或正文（叶子） */
- inset-inline-start:calc((var(--tree-depth) - 1) * var(--gc-step) + var(--gc-slot) / 2);
+ inset-inline-start:var(--tree-line-left);
  top:0;
  height:100%;
- width:calc(var(--gc-step) - var(--gc-slot) / 2 + 4px);
+ width:calc(var(--tree-card-left) - var(--tree-line-left));
+ box-sizing:border-box;
  border-inline-start:1px solid var(--background-modifier-border);
+ pointer-events:none;
 }
-.gc-tree-line[data-leaf=true] { width:calc(var(--gc-step) + var(--gc-slot) / 2); }
-.gc-tree-line::after { content:""; position:absolute; top:18px; width:100%; border-top:1px solid var(--background-modifier-border); }
+.gc-tree-line::after { content:""; position:absolute; top:18px; inset-inline-start:0; width:100%; border-top:1px solid var(--background-modifier-border); }
 .gc-tree-line[data-last=true] { height:18px; }
+.gc-tree-line[data-continuation] { width:1px; }
+.gc-tree-line[data-continuation]::after { content:none; }
+.gc-tree-entry[data-preview] .gc-tree-line[data-current] { border-inline-start-style:dashed; }
+.gc-tree-entry[data-preview] .gc-tree-body { opacity:.8; }
+.gc-tree-leading {
+ flex:0 0 var(--tree-leading, 0px);
+ width:var(--tree-leading, 0px);
+ min-width:var(--tree-leading, 0px);
+ box-sizing:border-box;
+ display:flex;
+}
+.gc-tree-content { flex:1; min-width:0; box-sizing:border-box; display:flex; align-items:flex-start; padding-inline-start:var(--tree-indent); }
+.gc-tree-slot { flex:0 0 var(--gc-slot); display:flex; justify-content:flex-start; }
 .gc-tree-body { flex:1; min-width:0; overflow-wrap:anywhere; }
 .gc-tree-entry[data-parent] .gc-task-card__text { font-weight:600; }
-.gc-tree-entry[data-preview] .gc-tree-line { border-inline-start-style:dashed; }
-.gc-tree-entry[data-preview] .gc-tree-body { opacity:.8; }
-/* 箭头与槽位同宽（主列表 20px/图标 16px，侧栏 14px/图标 14px），不额外撑开缩进 */
+/* 箭头与槽位同宽（主列表 20px/图标 16px，侧栏 14px/图标 14px），不撑开缩进 */
 .gc-tree-arrow { width:var(--gc-slot); box-sizing:border-box; padding:0; margin-block-start:4px; display:flex; align-items:center; justify-content:center; --icon-size:14px; }
 .gc-tree-task .gc-tree-arrow { --icon-size:16px; }
+/* 手机端 44px 触控箭头固定在行首列，树线与卡片从箭头右侧留 8px 后按层级缩进；
+   树线列对齐父项卡片左缘，横线连到子项卡片，不压住 44px 箭头。 */
+.gc-tree-mobile .gc-tree-content { position:relative; padding-inline-start:var(--tree-indent); }
+.gc-tree-mobile .gc-tree-slot { position:absolute; inset-block-start:0; inset-inline-start:0; flex:0 0 var(--gc-slot); }
 .gc-tree-mobile .gc-tree-arrow { min-width:44px; min-height:44px; margin-block-start:-8px; }
+.gc-tree-mobile .gc-tree-line { --tree-line-left:calc(var(--gc-slot) + 4px + var(--tree-line-depth, 0) * var(--gc-step)); }
 .gc-tree-arrow svg { transition:transform 120ms ease-out; }
 .gc-tree-arrow[aria-expanded=true] svg { transform:rotate(90deg); }
-.gc-tree-info progress { width:64px; }
-.gc-tree-info:empty { display:none; }
-.gc-tree-context.gc-tree-context { color:var(--text-muted); box-shadow:none; background:transparent; white-space:normal; height:auto; max-width:100%; }
-@container (max-width:400px) { .gc-tree-info progress { display:none; } }
+.gc-tree-context.gc-tree-context { color:var(--text-muted); box-shadow:none; background:transparent; white-space:normal; height:auto; max-width:100%; flex:0 1 auto; min-width:0; }
+/* 跨文件祖先上下文行：描述、分支进度、关系异常与隐藏项按钮同行内联，不再另起任务下方信息行 */
+.gc-tree-context-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px; min-width:0; color:var(--text-muted); font-size:var(--font-ui-smaller); }
+.gc-tree-status { display:inline-flex; align-items:center; gap:4px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.gc-tree-status progress { width:64px; height:4px; margin:0; }
+.gc-tree-context-row > button { min-height:0; height:auto; padding:0 4px; font-size:var(--font-ui-smaller); }
+.gc-tree-context-row__warning { color:var(--color-orange); cursor:help; }
+.gc-tree-context-row__reveal { border-radius:999px; background:var(--background-modifier-hover); color:var(--text-accent); }
+@container (max-width:400px) { .gc-tree-status progress { display:none; } }
 @media (prefers-reduced-motion: reduce) { .gc-tree-arrow svg { transition:none; } }
 @keyframes gc-tree-appear { from { opacity:.5; } to { opacity:1; } }
 @media (prefers-reduced-motion: no-preference) {

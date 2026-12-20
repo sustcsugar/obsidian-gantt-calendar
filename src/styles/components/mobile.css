@@ -170,3 +170,19 @@
 .gc-mobile__root [data-parent=true] .gc-mobile__text span {
  font-weight:600;
 }
+
+/* 移动行内联提示：分支进度、关系异常、搜索命中与隐藏项展开都留在行内，不再另起任务下方信息行 */
+.gc-mobile__status {
+ display:inline-flex;align-items:center;gap:4px;flex:none;
+ margin-inline-start:2px;color:var(--text-muted);
+}
+.gc-mobile__stats {display:inline-flex;align-items:center;gap:3px;font-size:var(--gc-font-xxs);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gc-mobile__stats progress {width:28px;height:4px;margin:0}
+.gc-mobile__warning {color:var(--color-orange);font-size:13px;line-height:1}
+.gc-mobile__hit {min-width:0;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--gc-font-xxs)}
+.gc-mobile__hit mark {padding:0 2px;border-radius:3px;background:color-mix(in srgb,var(--interactive-accent) 22%,transparent);color:var(--text-normal)}
+.gc-mobile__root .gc-mobile__row button.gc-mobile__reveal {
+ min-width:0;min-height:28px;height:28px;padding:0 8px;
+ border-radius:999px;background:var(--background-modifier-hover);
+ color:var(--text-accent);font-size:var(--gc-font-xxs);white-space:nowrap;
+}

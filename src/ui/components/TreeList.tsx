@@ -13,11 +13,19 @@ import { usePlugin } from '../pluginContext';
 import { i18n, isChineseLanguage } from '../../i18n/i18n';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
 import { useCalendarStore } from '../store/calendarStore';
-import { matchingField, projectList, type ListRow } from '../utils/listProjection';
+import { projectList, visibleSearchHit, type ListRow } from '../utils/listProjection';
 import { WindowList } from './WindowList';
 import { Icon } from './Icon';
 
 export type ListView = 'task' | 'mobile' | 'sidebar';
+
+/** 交给视图卡片的行级提示，全部显示在卡片内部，不再另起任务下方信息行 */
+export interface TreeRenderMeta {
+	/** 描述或标签中的搜索命中片段；按文件路径命中时不渲染来源文件名 */
+	searchHit?: string;
+	/** 分支存在隐藏子项时点击提示展开 */
+	onRevealHidden?: () => void;
+}
 
 interface Props {
 	view: ListView;
@@ -25,7 +33,10 @@ interface Props {
 	filtered: GCTask[];
 	query: string;
 	className: string;
-	renderTask: (task: GCTask, index: number) => ReactNode;
+	/** 第三参为投影行、第四参为行级提示，视图据此把进度与提示渲染进卡片 */
+	renderTask: (task: GCTask, index: number, row: ListRow, meta: TreeRenderMeta) => ReactNode;
+	/** 行首固定列（如任务视图序号），不随层级缩进 */
+	renderLeading?: (row: ListRow) => ReactNode;
 	onCount?: (n: number) => void;
 	empty?: ReactNode;
 	active?: boolean;
@@ -40,6 +51,11 @@ function path(row: ListRow) {
 }
 function copy(zh: string, en: string) {
 	return isChineseLanguage() ? zh : en;
+}
+function ancestors(row: ListRow) {
+	const chain: ListRow[] = [];
+	for (let parent = row.parent; parent; parent = parent.parent) chain.push(parent);
+	return chain.reverse();
 }
 interface Session {
 	query: string;
@@ -89,6 +105,7 @@ export function TreeList({
 	empty,
 	active = true,
 	showModeToggle = true,
+	renderLeading,
 }: Props) {
 	const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
 	const consumed = useRef('');
@@ -188,11 +205,23 @@ export function TreeList({
 	}
 	function render(row: ListRow) {
 		const t = row.task;
+		// 当前行画出父项连接线；仍在延续的祖先分支各占一列，避免外层树线随子项缩进
+		const lines = row.depth === 0 ? [] : [
+			...ancestors(row)
+				.filter((ancestor) => ancestor.depth > 0 && !ancestor.last)
+				.map((ancestor) => ({
+					key: 'ancestor:' + ancestor.key,
+					depth: ancestor.depth - 1,
+					continuation: true,
+					current: false,
+				})),
+			{ key: 'current:' + row.key, depth: row.depth - 1, continuation: false, current: true },
+		];
 		const expanded = !collapsed.has(row.id) && !row.hidden;
 		const label = row.hidden
 			? copy('隐藏子任务', 'Hidden subtasks') + ' ' + row.hidden
 			: copy('展开或折叠', 'Toggle') + ' ' + t.description;
-		const hit = search && !row.context && matchingField(t, search);
+		const searchHit = search && !row.context ? visibleSearchHit(t, search) : undefined;
 		return (
 			<div
 				className={TreeClasses.entry}
@@ -207,7 +236,21 @@ export function TreeList({
 					} as CSSProperties
 				}
 			>
-				{row.parent && <span className={TreeClasses.line} data-last={row.last} data-leaf={row.branch ? undefined : true} aria-hidden="true" />}
+					{lines.map((line) => (
+						<span
+							key={line.key}
+							className={TreeClasses.line}
+							aria-hidden="true"
+							data-line-depth={line.depth}
+							data-current={line.current || undefined}
+							data-continuation={line.continuation || undefined}
+							data-last={line.current ? String(row.last) : undefined}
+							data-leaf={line.current && !row.branch ? 'true' : undefined}
+							style={{ '--tree-line-depth': line.depth } as CSSProperties}
+						/>
+					))}
+				{renderLeading && <span className={TreeClasses.leading}>{renderLeading(row)}</span>}
+				<div className={TreeClasses.content}>
 				{/* 每行固定留出箭头槽位：父项箭头与子项占位同宽，子项内容因此比父项缩进一级 */}
 				<span className={TreeClasses.slot}>
 					{row.branch && (
@@ -258,51 +301,51 @@ export function TreeList({
 				</span>
 				<div className={TreeClasses.body} title={row.depth ? path(row) : undefined}>
 					{row.context ? (
-						<button
-							className={TreeClasses.context}
-							onClick={() => void openFileInExistingLeaf(plugin.app, t.filePath, t.lineNumber)}
-						>
-							{t.description}
-						</button>
-					) : (
-						renderTask(t, row.index)
-					)}
-					{(row.stats || row.warning || row.parent || hit || row.hidden > 0) && (
-						<div className={TreeClasses.info}>
+						<div className={TreeClasses.contextRow}>
+							<button
+								className={TreeClasses.context}
+								onClick={() => void openFileInExistingLeaf(plugin.app, t.filePath, t.lineNumber)}
+							>
+								{t.description}
+							</button>
+							{row.stats && (
+								<span
+									className={TreeClasses.status}
+									title={i18n.t('views.listMode.progress', {
+										done: row.stats.leafDone,
+										total: row.stats.leafTotal,
+									})}
+								>
+									<progress max={row.stats.leafTotal} value={row.stats.leafDone} />
+									<span>
+										{row.stats.leafDone}/{row.stats.leafTotal}
+									</span>
+								</span>
+							)}
 							{row.warning && (
 								<span
-									title={copy('父子关系无效或标识重复', 'Invalid relation or duplicate ID')}
+									className={TreeClasses.warning}
+									title={i18n.t('views.listMode.relationWarning')}
 								>
 									⚠
 								</span>
 							)}
-							{hit && (
-								<mark>
-									{hit.slice(
-										hit.toLowerCase().indexOf(search),
-										hit.toLowerCase().indexOf(search) + search.length,
-									)}
-								</mark>
-							)}
-							{row.parent && row.parent.task.filePath !== t.filePath && (
-								<span title={t.filePath}>{t.filePath.split('/').pop()}</span>
-							)}
-							{row.stats && (
-								<>
-									{view === 'task' && (
-										<progress max={row.stats.leafTotal} value={row.stats.leafDone} />
-									)}
-									<span>
-										{row.stats.leafDone}/{row.stats.leafTotal}
-									</span>
-								</>
-							)}
 							{row.hidden > 0 && (
-								<button onClick={() => toggle(row)}>
-									{copy('查看隐藏项', 'Show hidden')} +{row.hidden}
+								<button
+									type="button"
+									className={TreeClasses.reveal}
+									aria-label={i18n.t('views.listMode.showHidden', { count: row.hidden })}
+									onClick={() => toggle(row)}
+								>
+									+{row.hidden}
 								</button>
 							)}
 						</div>
+					) : (
+						renderTask(t, row.index, row, {
+							searchHit,
+							onRevealHidden: row.hidden > 0 ? () => toggle(row) : undefined,
+						})
 					)}
 					{menu === row.key && (
 						<div className={TreeClasses.actions}>
@@ -318,6 +361,7 @@ export function TreeList({
 							<button onClick={() => setMenu('')}>×</button>
 						</div>
 					)}
+				</div>
 				</div>
 			</div>
 		);

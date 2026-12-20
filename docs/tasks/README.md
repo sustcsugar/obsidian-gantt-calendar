@@ -4,6 +4,7 @@
 
 ## 2026-12
 
+- [TSK-194 按最新官方指引升级 ESLint 审查](TSK-194-official-eslint.md) · P2 · done · verified
 - [TSK-057 迁移旧同步引擎](TSK-057-sync-engine.md) · P1 · done · verified
 - [TSK-150 用示例库重写中英文 README 并展示当前功能](TSK-150-readme-tour.md) · P2 · done · verified
 - [TSK-152 扩建 GPGPU 调研与学习示例库，更新双语导览和全屏实拍](TSK-152-gpgpu-atlas.md) · P1 · done · verified

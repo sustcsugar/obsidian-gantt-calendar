@@ -20,12 +20,15 @@
  */
 export const BLOCKS = {
 	TREE_ENTRY: 'tree-entry',
+	TREE_LEADING: 'tree-leading',
+	TREE_CONTENT: 'tree-content',
 	TREE_LINE: 'tree-line',
 	TREE_ARROW: 'tree-arrow',
 	TREE_SLOT: 'tree-slot',
 	TREE_BODY: 'tree-body',
 	TREE_CONTEXT: 'tree-context',
-	TREE_INFO: 'tree-info',
+	TREE_CONTEXT_ROW: 'tree-context-row',
+	TREE_STATUS: 'tree-status',
 	TREE_ACTIONS: 'tree-actions',
 	TREE_CONTROLS: 'tree-controls',
 	TREE_SCROLL: 'tree-scroll',
@@ -148,6 +151,16 @@ export const TaskCardClasses = {
 	elements: {
 		checkbox: bem(BLOCKS.TASK_CARD, 'checkbox'),
 		text: bem(BLOCKS.TASK_CARD, 'text'),
+		/** 分支进度（完成叶子/叶子总数），渲染在描述之后 */
+		progress: bem(BLOCKS.TASK_CARD, 'progress'),
+		/** 描述 + 进度的包裹行 */
+		heading: bem(BLOCKS.TASK_CARD, 'heading'),
+		/** 任务卡片内的父子关系异常提示 */
+		relationWarning: bem(BLOCKS.TASK_CARD, 'relation-warning'),
+		/** 任务卡片内的搜索命中片段 */
+		searchHit: bem(BLOCKS.TASK_CARD, 'search-hit'),
+		/** 任务卡片内的隐藏子项计数与展开按钮 */
+		reveal: bem(BLOCKS.TASK_CARD, 'reveal'),
 		tags: bem(BLOCKS.TASK_CARD, 'tags'),
 		priority: bem(BLOCKS.TASK_CARD, 'priority'),
 		priorityBadge: bem(BLOCKS.TASK_CARD, 'priority-badge'),
@@ -1319,12 +1332,20 @@ export function setCssProps(el: HTMLElement, props: Record<string, string | numb
 
 export const TreeClasses = {
 	entry: bem(BLOCKS.TREE_ENTRY),
+	/** 行首固定列（任务视图序号），不参与缩进 */
+	leading: bem(BLOCKS.TREE_LEADING),
+	/** 缩进容器：按深度留白，内含箭头槽位与正文 */
+	content: bem(BLOCKS.TREE_CONTENT),
+	/** 树状父子连接线；当前行及仍有后续兄弟的祖先各占一列 */
 	line: bem(BLOCKS.TREE_LINE),
 	arrow: bem(BLOCKS.TREE_ARROW),
 	slot: bem(BLOCKS.TREE_SLOT),
 	body: bem(BLOCKS.TREE_BODY),
 	context: bem(BLOCKS.TREE_CONTEXT),
-	info: bem(BLOCKS.TREE_INFO),
+	contextRow: bem(BLOCKS.TREE_CONTEXT_ROW),
+	status: bem(BLOCKS.TREE_STATUS),
+	warning: bem(BLOCKS.TREE_CONTEXT_ROW, 'warning'),
+	reveal: bem(BLOCKS.TREE_CONTEXT_ROW, 'reveal'),
 	actions: bem(BLOCKS.TREE_ACTIONS),
 	controls: bem(BLOCKS.TREE_CONTROLS),
 	scroll: bem(BLOCKS.TREE_SCROLL),

@@ -227,6 +227,87 @@
 	text-overflow: ellipsis;
 }
 
+/* 带分支进度时：描述与进度同在一行，描述按内容收缩，进度紧跟其后 */
+.gc-task-card__heading {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.gc-task-card__heading .gc-task-card__text {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.gc-task-card__progress {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: var(--gc-font-xxs);
+	line-height: 1.2;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.gc-task-card__progress progress {
+	width: 48px;
+	height: 4px;
+	margin: 0;
+}
+
+/* 卡片内联提示：关系异常、搜索命中与隐藏项展开，不另起任务下方信息行 */
+.gc-task-card__relation-warning {
+	flex: none;
+	color: var(--color-orange);
+	font-size: var(--gc-font-xs);
+	line-height: 1;
+	cursor: help;
+}
+
+.gc-task-card__search-hit {
+	flex: none;
+	min-width: 0;
+	max-width: 40%;
+	font-size: var(--gc-font-xxs);
+	color: var(--text-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.gc-task-card__search-hit mark {
+	padding: 0 2px;
+	border-radius: 3px;
+	background: color-mix(in srgb, var(--interactive-accent) 22%, transparent);
+	color: var(--text-normal);
+}
+
+button.gc-task-card__reveal {
+	flex: none;
+	min-width: 0;
+	min-height: 0;
+	height: 18px;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--background-modifier-hover);
+	box-shadow: none;
+	color: var(--text-accent);
+	font-size: var(--gc-font-xxs);
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+button.gc-task-card__reveal:hover {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
 /* Task Card Modifiers */
 .gc-task-card--task,
 .gc-task-card--day {

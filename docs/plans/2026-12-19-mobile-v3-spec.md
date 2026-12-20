@@ -1,5 +1,7 @@
 # 移动端 V3 交互与验收实施规格
 
+> 2026-12-20 增量草案：[移动端紧凑工作区与标题栏入口实施规格](2026-12-20-mobile-compact-workspace-spec.md)。手机截图反馈涉及的底栏、创建入口、任务行密度与任务库控件布局以该增量讨论；其余 V3 约定继续有效。
+
 按[侧栏](../tasks/TSK-145-mobile-shell.md)、[日程](../tasks/TSK-146-mobile-agenda.md)、[任务库](../tasks/TSK-147-mobile-library.md)、[表单与验收](../tasks/TSK-148-mobile-form.md)跟踪实施。
 
 2026-12-19 定稿。本文记录目标，实际进度以[任务索引](../../TODO.md)为准。原型里的模拟数据、设备外框、演示按钮和故障开关不进入插件。

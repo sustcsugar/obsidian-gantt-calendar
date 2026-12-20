@@ -68,6 +68,7 @@
 - [TSK-168 收敛桌面移动甘特命令的任务操作契约](docs/tasks/TSK-168-task-operation-entry-contract.md) · P1 · open · needs-regression
 - [TSK-170 适配 Tasks 圆括号字段并保留高级任务属性](docs/tasks/TSK-170-tasks-native-field-syntax.md) · P1 · open · unverified
 - [TSK-173 验证 Tasks Dataview 原生插件联合使用行为](docs/tasks/TSK-173-native-plugin-joint-acceptance.md) · P1 · open · unverified
+- [TSK-195 手机紧凑任务行与零缩进](docs/tasks/TSK-195-mobile-compact-rows.md) · P1 · ready-for-agent · unverified
 - [TSK-008 量测月模型逐周遍历成本并验证分桶收益](docs/tasks/TSK-008-month-model-per-week-rescan.md) · P2 · open · needs-regression
 - [TSK-009 减少重复修改读取并核验空文件扫描成本](docs/tasks/TSK-009-parse-no-mtime-gate-no-negative-cache.md) · P2 · open · reproduced
 - [TSK-010 核实命令和表单保存的实际提交次数](docs/tasks/TSK-010-residual-second-store-commit.md) · P2 · open · needs-regression

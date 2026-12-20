@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-misused-promises -- 动态 settings API 回调中使用 async 函数 */
+/* eslint-disable obsidianmd/no-misused-promises -- 动态 settings API 回调中使用 async 函数 */
 import { Setting, SettingGroup, Notice, Platform, requestUrl, TextComponent } from 'obsidian';
 import { showConfirmDialog } from '../../ui/modals/ConfirmDialog';
 import { BaseBuilder } from './BaseBuilder';
@@ -1308,4 +1308,4 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		}
 	}
 }
-/* eslint-enable @typescript-eslint/no-misused-promises -- 末尾：恢复对 settings 回调中 async 函数的检查 */
+/* eslint-enable obsidianmd/no-misused-promises -- 末尾：恢复对 settings 回调中 async 函数的检查 */

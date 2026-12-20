@@ -1333,7 +1333,10 @@
   "views": {
     "listMode": {
       "tree": "层级列表",
-      "flat": "平铺列表"
+      "flat": "平铺列表",
+      "progress": "子任务完成 {{done}}/{{total}}",
+      "relationWarning": "父子关系无效或标识重复",
+      "showHidden": "查看隐藏项 +{{count}}"
     },
     "yearView": {
       "months": [

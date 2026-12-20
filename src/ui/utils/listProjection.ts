@@ -30,6 +30,15 @@ export function matchingField(t: GCTask, search: string) {
 	);
 }
 
+/** 卡片内的搜索命中片段：只匹配可见的描述与标签，不把来源文件名带进任务卡片 */
+export function visibleSearchHit(t: GCTask, search: string) {
+	for (const value of [t.description, ...(t.tags ?? []).map((tag) => '#' + tag)]) {
+		const at = value?.toLowerCase().indexOf(search) ?? -1;
+		if (at >= 0) return value.slice(at, at + search.length);
+	}
+	return undefined;
+}
+
 export function projectList(
 	index: TaskHierarchyIndex | null,
 	all: GCTask[],

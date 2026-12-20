@@ -43,7 +43,7 @@
 		"diff": "^9.0.0",
 		"esbuild": "0.17.3",
 		"eslint": "^9.39.4",
-		"eslint-plugin-obsidianmd": "^0.4.2",
+		"eslint-plugin-obsidianmd": "^0.6.0",
 		"github-slugger": "^2.0.0",
 		"jest": "^30.4.0",
 		"jest-environment-jsdom": "^30.4.1",

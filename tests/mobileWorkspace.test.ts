@@ -106,6 +106,36 @@ test('mobile library keeps siblings under their cross-file parent and remembers 
   expect(host.querySelector<HTMLSelectElement>('.gc-mobile__progress select')!.value).toBe('1');
  }finally{act(()=>root.unmount());host.remove();}
 });
+test('mobile tree rows show relation warnings and hidden children inside the row',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const treePlugin={...plugin,settings:{...plugin.settings,enableTaskHierarchy:true}};
+ const parent:GCTask={fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] Plan',description:'Plan',completed:false,priority:'normal',tid:'parent'};
+ const child:GCTask={...parent,description:'Research',filePath:'R.md',lineNumber:2,content:'- [ ] Research',tid:'child',parentTid:'parent'};
+ const orphan:GCTask={...parent,description:'Lost',filePath:'L.md',lineNumber:1,content:'- [ ] Lost',tid:'lost',parentTid:'gone'};
+ useCalendarStore.setState({tasksReady:true,viewType:'task'});
+ useCalendarStore.getState().setTasks([child,parent,orphan]);
+ try{
+  await act(async()=>root.render(createElement(PluginContext.Provider,{value:treePlugin},createElement(MobileWorkspace))));
+  const rows=()=>Array.from(host.querySelectorAll('.gc-mobile__row'));
+  const rowFor=(name:string)=>rows().find(row=>row.textContent?.includes(name))!;
+  // 关系异常提示在孤儿任务行内，不再出现任务下方的信息行，也不显示来源文件名
+  expect(rowFor('Lost').querySelector('.gc-mobile__status .gc-mobile__warning')).toBeTruthy();
+  expect(host.querySelector('.gc-tree-info')).toBeNull();
+  expect(host.textContent).not.toContain('demo.md');
+  // 搜索父项时，隐藏子项按钮在父项行内，点击只展开分支
+  const search=host.querySelector<HTMLInputElement>('input[type=search]')!;
+  await act(async()=>{
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(search,'Plan');
+   search.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  expect(rows()).toHaveLength(1);
+  const reveal=rowFor('Plan').querySelector<HTMLButtonElement>('.gc-mobile__status .gc-mobile__reveal')!;
+  expect(reveal).toBeTruthy();
+  expect(reveal.textContent).toBe('+1');
+  await act(async()=>reveal.click());
+  expect(rowFor('Research')).toBeTruthy();
+ }finally{act(()=>root.unmount());host.remove();}
+});
 test('mobile calendar marker, agenda and day sidebar agree on an interior day',async()=>{
  const host=document.body.createDiv(),root=createRoot(host);
  const now=getTodayInTimezone();

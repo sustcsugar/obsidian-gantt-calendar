@@ -1,6 +1,6 @@
 import { buildTaskHierarchy } from '../src/tasks/hierarchy/taskHierarchy';
 import { computeNodeStats } from '../src/tasks/hierarchy/aggregate';
-import { projectList } from '../src/ui/utils/listProjection';
+import { matchingField, projectList, visibleSearchHit } from '../src/ui/utils/listProjection';
 import { virtualTaskMetadata } from '../src/tasks/virtualTaskGenerator';
 import type { GCTask } from '../src/types';
 
@@ -66,4 +66,35 @@ test('tag search retains ancestor context, flat search only shows hits', () => {
 	expect(
 		projectList(idx, data, data, '#cuda', new Set(), new Set(), true).rows.map((row) => row.task),
 	).toEqual([tag]);
+});
+
+test('deleted parent leaves its children as warned roots with the subtree intact', () => {
+	const orphan = make(5, 'gone');
+	const grandchild = make(6, '5');
+	const data = [orphan, grandchild];
+	const rows = projectList(
+		buildTaskHierarchy(data),
+		data,
+		data,
+		'',
+		new Set(),
+		new Set(),
+		false,
+	).rows;
+	expect(rows.map((r) => r.task)).toEqual([orphan, grandchild]);
+	expect(rows.map((r) => r.depth)).toEqual([0, 1]);
+	expect(rows[0].warning).toBe(true);
+	expect(rows[0].branch).toBe(true);
+	// 祖父链路已断，孙任务仍在孤儿分支内正常成树
+	expect(rows[1].parent?.task).toBe(orphan);
+	expect(rows[0].stats).toMatchObject({ leafDone: 0, leafTotal: 1 });
+});
+
+test('search filters by source path while card hints only show description or tags', () => {
+	const sample = { ...d, description: '复核报告', filePath: 'notes/work.md', tags: ['发布'] };
+	expect(matchingField(sample, 'work.md')).toContain('work.md');
+	expect(visibleSearchHit(sample, 'work.md')).toBeUndefined();
+	expect(visibleSearchHit(sample, '复核')).toBe('复核');
+	expect(visibleSearchHit(sample, '#发布')).toBe('#发布');
+	expect(visibleSearchHit(sample, '发布')).toBe('发布');
 });
