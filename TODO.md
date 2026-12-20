@@ -101,6 +101,7 @@
 - [TSK-191 侧栏改用 settingsVersion 后切换语言时标签不刷新](docs/tasks/TSK-191-sidebar-locale-refresh.md) · P2 · needs-triage · reproduced
 - [TSK-192 月视图 +N 胶囊在窄主面板被日期头裁切](docs/tasks/TSK-192-month-overflow-pill-narrow.md) · P2 · needs-triage · reproduced
 - [TSK-193 层级列表上下文根排序与搜索隐藏数两处偏差](docs/tasks/TSK-193-tree-projection-order-count.md) · P2 · needs-triage · reproduced
+- [TSK-196 删除父任务后子任务的层级处置策略待决](docs/tasks/TSK-196-delete-parent-child-policy.md) · P2 · needs-triage · unverified
 - [TSK-079 #47 派生版授权条件待维护者确认](docs/tasks/TSK-079-derivative.md) · unknown · needs-info · unverified
 - [TSK-080 #46 评估依赖日期级联](docs/tasks/TSK-080-cascade.md) · unknown · needs-triage · unverified
 - [TSK-084 #43 确认计划日回填方式](docs/tasks/TSK-084-scheduled-default.md) · unknown · needs-info · unverified
