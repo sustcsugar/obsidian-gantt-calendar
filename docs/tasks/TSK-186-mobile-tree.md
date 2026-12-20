@@ -47,3 +47,5 @@ Related: TSK-174
 - 真实前置 · 保留 `Depends-On: TSK-184`；新增 `Depends-On: TSK-195`：行尾箭头与零缩进结构必须由 TSK-195 先落地，最终本票的行尾触控验收才能执行。TSK-184、TSK-195 当前分别为 partial、ready-for-agent，故本票继续保持 partial，不能标记就绪或完成。与 TSK-147 共享部分文件时按合入顺序协调，不另造业务依赖。
 - ADR 同步 · 需要修订 [ADR-003](../adr/ADR-003.md)：明确手机主工作区是零缩进、无引用/树线、无左侧箭槽、父项箭头行尾的例外；桌面任务视图、侧栏、平板与手机右侧栏继续遵守原文。该 ADR 修订由 TSK-195 在实施变更中同步完成，本轮只改任务票，不修改 ADR。
 - 剩余阻塞及解除 · TSK-184 与 TSK-195 完成并附证据，且真机触控/读屏/减弱动画矩阵通过后回填本页。第一动作：在 TSK-195 新结构上补“行尾箭头热区/不串触/长按路径”失败测试，再实施触控调整。
+
+- 2026-12-20 · partial → partial · 本会话实现已合入 `master` 未提交工作区并接入 TSK-195 的紧凑零缩进行：长按状态绑定 `pointerId`，忽略无关指针、多指取消、`pointercancel` 后清理消费状态；行尾箭头菜单在外部点击/Escape 时关闭并归还焦点，递归操作后重置交互，`resize`/`orientationchange` 清理长按、菜单、消费与多指状态；菜单隔离触摸/contextmenu 冒泡，避免触发外层行菜单。新增 `src/ui/utils/useTreeListHost.ts` 承载宿主监听并兼容弹出窗口。触控回归测试通过；`npm run verify` 沙箱外 12 步全通过（73 suites / 952 tests）。保持 partial / needs-regression：真实 Obsidian 手机端的触控、长按、取消、多指、旋转、读屏与减少动态效果仍未取证，TSK-184/195 最终设备验收尚未完成。

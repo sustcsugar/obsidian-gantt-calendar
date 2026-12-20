@@ -57,3 +57,5 @@ Related: TSK-174
 - 可观察验收 · 桌面任务视图与侧栏继续遵守 ADR-003：按层级缩进、树状连接线/延续线、箭头列、固定序号列、父项加粗与进度、独立折叠与批量展开、模式偏好持久化均不回退；手机主工作区零缩进不改写桌面向导或数据语义。保留当前未提交的层级视觉改动。
 - 真实前置 · 原有 `Depends-On: TSK-177` 保留；TSK-177 仍 partial，故本票不能因本增量改标完成或就绪。与 TSK-195 只共享 `TreeList`/CSS 写入面，不把 TSK-195 列为业务前置，但 TSK-195 合入后必须重跑本票回归。
 - 剩余阻塞及解除 · TSK-177 最终验收与桌面设备矩阵完成前继续 partial。ADR-003 仍按桌面/侧栏原规则决定；手机主工作区零缩进例外由 TSK-195 在 ADR 中显式限定。
+
+- 2026-12-20 · partial → partial · TSK-195 与 TSK-186 合入 `master` 未提交工作区后，已重跑共享 `TreeList` 回归：`tests/calendarHierarchy.test.ts`、`tests/listProjection.test.ts` 及完整 `npm run verify` 均通过（12 步，73 suites / 952 tests）。桌面任务视图与侧栏继续使用按层级缩进、树状连接线/祖先延续线、左侧箭头槽、固定序号列与独立折叠偏好；手机主工作区零缩进例外未外溢。保持 partial / needs-regression：仍待真实桌面 Obsidian 重载与设备矩阵，且 `Depends-On: TSK-177` 仍为 partial。

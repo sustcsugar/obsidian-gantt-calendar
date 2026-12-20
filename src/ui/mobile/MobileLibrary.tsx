@@ -1,57 +1,168 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCalendarStore } from '../store/calendarStore';
 import { dateId } from './model';
 import type { GCTask } from '../../types';
-import { i18n } from '../../i18n/i18n';
-import { Icon } from '../components/Icon';
-import { label,mobile, priorityName, MobileRow } from './TaskRows';
-import { TreeList } from '../components/TreeList';
-import { library,priorities } from './model';
+import { label, mobile, priorityName, MobileRow } from './TaskRows';
+import { useListMode, TreeList } from '../components/TreeList';
+import { library, priorities } from './model';
 
-export function MobileLibrary({tasks,today,active}:{tasks:GCTask[];today:Date;active:boolean}){
- const [tab,setTab]=useState(0),[search,setSearch]=useState(''),[tag,setTag]=useState(''),[priority,setPriority]=useState('');
- const sort=useCalendarStore(s=>Number(s.listPrefs.mobile?.sort??0));
- const setSort=(value:number)=>useCalendarStore.getState().updateListPrefs('mobile',{sort:String(value)});
- const [filters,setFilters]=useState(false),[count,setCount]=useState(0);
- const [scheduled,setScheduled]=useState<Date|null>(null);
- useEffect(()=>{
-  if(!scheduled)return;
-  const timer=window.setTimeout(()=>setScheduled(null),5500);
-  return ()=>window.clearTimeout(timer);
- },[scheduled]);
- const tags=useMemo(()=>active?[...new Set(tasks.flatMap(t=>t.tags??[]))].sort():[],[tasks,active]);
- const result=useMemo(()=>active?library(tasks,today,tab,'',tag,priority,sort).map(row=>row.task):[],
-  [tasks,today,tab,tag,priority,sort,active]);
- if(!active)return null;
- return <>
-  {scheduled&&<button data-scheduled onClick={()=>{useCalendarStore.setState({currentDate:scheduled,viewType:'day'});setScheduled(null);}}>{label('show')} · {dateId(scheduled)}</button>}
-  <div className={mobile('tools')}>
-   <input type="search" placeholder={label('search')} aria-label={label('search')} value={search} onChange={e=>setSearch(e.target.value)}/>
-   <button aria-expanded={filters} aria-label={label('filter')} onClick={()=>setFilters(!filters)}><Icon icon="list-filter"/></button>
-  </div>
-  <div className={mobile('tabs')}>{['all','unscheduled','late','done','cancelled'].map((k,j)=>
-   <button key={k} aria-pressed={tab===j} onClick={()=>{setTab(j);}}>{label(k)}</button>)}</div>
-
-   {filters&&<div className={mobile('filters')}>
-    <select value={priority} aria-label={label('byPriority')} onChange={e=>setPriority(e.target.value)}>
-     <option value="">{label('all')}</option>
-     {priorities.map(p=><option key={p} value={p}>{priorityName(p)}</option>)}
-    </select>
-    <select value={tag} aria-label={i18n.t('taskForm.tags')} onChange={e=>setTag(e.target.value)}>
-     <option value="">{i18n.t('taskForm.tags')}</option>
-     {tags.map(t=><option key={t} value={t}>#{t}</option>)}
-    </select>
-
-    <button onClick={()=>{setPriority('');setTag('');setSearch('');setSort(0);}}>{label('reset')}</button>
-   </div>}
-   <div className={mobile('progress')}><small>{count} {tag&&'#'+tag} {priority&&priorityName(priority)}</small>
-    <select value={sort} aria-label={label('filter')} onChange={e=>setSort(Number(e.target.value))}>
-     {['byDate','byPriority','byCreated'].map((k,j)=><option key={k} value={j}>{label(k)}</option>)}
-    </select>
-   </div>
-   <TreeList view="mobile" tasks={tasks} filtered={result} query={search} className={mobile('scroll')}
-     empty={<p>{label('empty')}</p>} onCount={setCount} renderTask={(task, _index, row, meta) =>
-       <MobileRow task={task} onScheduled={setScheduled} progress={row.stats} relationWarning={row.warning}
-         searchHit={meta.searchHit} hiddenCount={row.hidden} onRevealHidden={meta.onRevealHidden}/>}/>
- </>;
+export interface MobileLibraryBatch {
+	maxDepth: number;
+	depth: (level: number) => void;
 }
+
+export interface MobileLibraryController {
+	active: boolean;
+	tasks: GCTask[];
+	today: Date;
+	tab: number;
+	setTab: (tab: number) => void;
+	search: string;
+	setSearch: (search: string) => void;
+	tag: string;
+	setTag: (tag: string) => void;
+	priority: string;
+	setPriority: (priority: string) => void;
+	sort: number;
+	setSort: (sort: number) => void;
+	tags: string[];
+	result: GCTask[];
+	count: number;
+	setCount: (count: number) => void;
+	filterActive: boolean;
+	resetFilters: () => void;
+	treeEnabled: boolean;
+	flat: boolean;
+	tree: boolean;
+	toggleTree: () => void;
+	batch: MobileLibraryBatch | null;
+	setBatch: (batch: MobileLibraryBatch | null) => void;
+}
+
+/** 任务库筛选、排序、层级与树投影共用的受控状态；标题行和列表必须读取同一份状态。 */
+export function useMobileLibraryController(
+	tasks: GCTask[],
+	today: Date,
+	active: boolean,
+): MobileLibraryController {
+	const [tab, setTab] = useState(0);
+	const [search, setSearch] = useState('');
+	const [tag, setTag] = useState('');
+	const [priority, setPriority] = useState('');
+	const [count, setCount] = useState(0);
+	const [batch, setBatch] = useState<MobileLibraryBatch | null>(null);
+	const sort = useCalendarStore((s) => Number(s.listPrefs.mobile?.sort ?? 0));
+	const setSort = useCallback(
+		(value: number) => useCalendarStore.getState().updateListPrefs('mobile', { sort: String(value) }),
+		[],
+	);
+	const mode = useListMode('mobile');
+	const tags = useMemo(
+		() => (active ? [...new Set(tasks.flatMap((task) => task.tags ?? []))].sort() : []),
+		[tasks, active],
+	);
+	const result = useMemo(
+		() =>
+			active
+				? library(tasks, today, tab, '', tag, priority, sort).map((row) => row.task)
+				: [],
+		[tasks, today, tab, tag, priority, sort, active],
+	);
+	const filterActive = tab !== 0 || !!tag || !!priority;
+	const resetFilters = useCallback(() => {
+		setTab(0);
+		setTag('');
+		setPriority('');
+	}, []);
+	return {
+		active,
+		tasks,
+		today,
+		tab,
+		setTab,
+		search,
+		setSearch,
+		tag,
+		setTag,
+		priority,
+		setPriority,
+		sort,
+		setSort,
+		tags,
+		result,
+		count,
+		setCount,
+		filterActive,
+		resetFilters,
+		treeEnabled: mode.enabled,
+		flat: mode.flat,
+		tree: mode.tree,
+		toggleTree: mode.toggle,
+		batch,
+		setBatch,
+	};
+}
+
+export function MobileLibrary({
+	controller,
+	compact = false,
+}: {
+	controller: MobileLibraryController;
+	compact?: boolean;
+}) {
+	const [scheduled, setScheduled] = useState<Date | null>(null);
+	useEffect(() => {
+		if (!scheduled) return;
+		const timer = window.setTimeout(() => setScheduled(null), 5500);
+		return () => window.clearTimeout(timer);
+	}, [scheduled]);
+	if (!controller.active) return null;
+	return (
+		<>
+			{scheduled && (
+				<button
+					data-scheduled
+					onClick={() => {
+						useCalendarStore.setState({ currentDate: scheduled, viewType: 'day' });
+						setScheduled(null);
+					}}
+				>
+					{label('show')} · {dateId(scheduled)}
+				</button>
+			)}
+			<TreeList
+				view="mobile"
+				tasks={controller.tasks}
+				filtered={controller.result}
+				query={controller.search}
+				className={mobile('scroll')}
+				compact={compact}
+				showControls={false}
+				onCount={controller.setCount}
+				onBatch={controller.setBatch}
+				empty={<p>{controller.search.trim() ? label('noResults') : label('empty')}</p>}
+				renderTask={(task, _index, row, meta) => (
+					<MobileRow
+						task={task}
+						row={row}
+						trailing={meta.trailing}
+						compact={compact}
+						query={controller.search}
+						progress={row.stats}
+						relationWarning={row.warning}
+						searchHit={meta.searchHit}
+						hiddenCount={row.hidden}
+						onRevealHidden={meta.onRevealHidden}
+						onScheduled={setScheduled}
+					/>
+				)}
+			/>
+		</>
+	);
+}
+
+export function mobilePriorityName(priority: string) {
+	return priorityName(priority);
+}
+
+export { priorities };

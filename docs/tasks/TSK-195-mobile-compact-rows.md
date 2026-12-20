@@ -1,10 +1,10 @@
 # TSK-195 手机紧凑任务行与零缩进
 
-Status: ready-for-agent
+Status: partial
 Priority: P1
 Area: 移动端
 Related: TSK-145,TSK-146,TSK-147,TSK-182,TSK-186
-Verification: unverified
+Verification: needs-regression
 
 ## 目标与来源
 
@@ -32,3 +32,5 @@ Verification: unverified
 - 真实前置 · 无 `Depends-On`，拆票完成即可实施。复用 TSK-145/146/147/182/186 已存在或正在实现的移动壳、日程、任务库与树组件，不把它们各自的 partial 历史缺口当作本票硬前置。与 TSK-145/147/186 共享 `TreeList`/`TaskRows`/`mobile.css`，属于并行写入冲突，按实际合入顺序串行并重跑回归；业务上用 `Related` 关联。TSK-186 最终行尾触控验收依赖本票落地。
 - 剩余阻塞及解除 · 无已知产品待决项，自动化与 Chrome 可先做；真实设备布局/触控证据属于最终验收条件。实施时必须同步修订 [ADR-003](../adr/ADR-003.md)，记录手机主工作区零缩进、无父子引用/树线、无左侧箭槽、父项箭头行尾的范围例外，并明确桌面、侧栏、平板与手机右侧栏维持原规则。本轮只登记任务票，不修改 ADR 或实现。
 - 第一动作 · 先补 AC-1/AC-2 的失败行为/样式测试，确认现有 54px 行高、缩进、引用/树线和 44px 左槽分别由哪条断言捕获，再在现有未提交改动上增量实现。
+
+- 2026-12-20 · ready-for-agent → partial · 本会话实现已合入 `master` 未提交工作区：日历模式与任务库模式共享紧凑任务行，行盒最小 44px、背景贴合、无多余内层 padding 与缩进；所有层级复选框、标题和日期共用左缘，不画树线、不保留左侧箭头槽，父项箭头移到行尾、叶子不占位，桌面/侧栏/平板/手机右侧栏继续使用原规则；ADR-003 已同步加入手机主工作区例外。`npm run verify` 沙箱外 12 步全通过（73 suites / 952 tests；lint 0 error / 67 warning；build、test:visual、bench:gantt、bench:browser 均通过）。保持 partial / needs-regression：真实 Obsidian 手机端 320/390/430、横竖屏、安全区、可读性与触控热区验收尚未完成。

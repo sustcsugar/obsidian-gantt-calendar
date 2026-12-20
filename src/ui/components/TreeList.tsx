@@ -1,8 +1,10 @@
-import { TreeClasses } from '../../utils/bem';
+import { TreeClasses, BLOCKS, bem } from '../../utils/bem';
+import { useTreeListHost } from '../utils/useTreeListHost';
 import {
 	useMemo,
 	useEffect,
 	useLayoutEffect,
+	useCallback,
 	useState,
 	useRef,
 	type ReactNode,
@@ -25,6 +27,8 @@ export interface TreeRenderMeta {
 	searchHit?: string;
 	/** 分支存在隐藏子项时点击提示展开 */
 	onRevealHidden?: () => void;
+	/** 紧凑模式下移到任务行尾的分支箭头 */
+	trailing?: ReactNode;
 }
 
 interface Props {
@@ -42,6 +46,12 @@ interface Props {
 	active?: boolean;
 	/** 列表控件行是否渲染层级/平铺切换；任务视图和侧栏改由各自的控制栏提供。 */
 	showModeToggle?: boolean;
+	/** 手机主工作区的紧凑树：零缩进、无树线与左侧槽位，箭头交给任务行尾操作区。 */
+	compact?: boolean;
+	/** 手机标题行接管列表控件时隐藏 TreeList 的内部控件行；桌面与侧栏保持默认显示。 */
+	showControls?: boolean;
+	/** 将手机标题行需要的批量层级 API 交给宿主；未提供时保持原内部控件行为。 */
+	onBatch?: (api: { maxDepth: number; depth: (n: number) => void } | null) => void;
 }
 
 function path(row: ListRow) {
@@ -73,6 +83,9 @@ function sessionFor(plugin: object, view: string) {
 }
 const emptyIds: string[] = [];
 const rowKey = (r: ListRow) => r.key;
+function eventPointerId(event: { pointerId?: number }) {
+	return typeof event.pointerId === 'number' ? event.pointerId : 0;
+}
 
 /** 层级/平铺偏好的读写入口，供列表控件行、任务视图工具栏和侧栏筛选栏共用。 */
 export function useListMode(view: ListView) {
@@ -105,18 +118,24 @@ export function TreeList({
 	empty,
 	active = true,
 	showModeToggle = true,
+	compact = false,
+	showControls = true,
+	onBatch,
 	renderLeading,
 }: Props) {
-	const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
-	const consumed = useRef('');
+	const hold = useRef<{ timer: number; x: number; y: number; pointerId: number } | null>(null);
+	const consumed = useRef<{ key: string; pointerId: number } | null>(null);
+	const blockedByMultiTouch = useRef(false);
+	const menuRef = useRef<HTMLDivElement | null>(null);
+	const arrowRefs = useRef(new Map<string, HTMLButtonElement>());
 	function cancelHold() {
 		if (hold.current) window.clearTimeout(hold.current.timer);
 		hold.current = null;
 	}
-	useEffect(() => cancelHold, []);
 	const plugin = usePlugin();
 	const { enabled, flat, tree, prefs, setPrefs, toggle: toggleMode, label: modeLabel } = useListMode(view);
 	const index = useCalendarStore((s) => s.hierarchy);
+	const compactTree = compact && view === 'mobile';
 	const search = query.trim().toLowerCase();
 	const session = useMemo(() => sessionFor(plugin, view), [plugin, view]);
 	const [temp, setTemp] = useState(() => ({ query: session.query, ids: session.ids }));
@@ -135,6 +154,24 @@ export function TreeList({
 	const stored = prefs?.collapsed ?? emptyIds;
 	const current = search ? (temp.query === search ? temp.ids : emptyIds) : stored;
 	const [local, setLocal] = useState<string[]>([]);
+	function resetInteraction() {
+		cancelHold();
+		blockedByMultiTouch.current = false;
+		consumed.current = null;
+		setMenu('');
+	}
+	function closeInteraction(restoreFocus: boolean) {
+		resetInteraction();
+		if (restoreFocus) arrowRefs.current.get(menu)?.focus();
+	}
+	useTreeListHost({
+		menu,
+		menuRef,
+		onReset: resetInteraction,
+		onOutside: () => closeInteraction(false),
+		onEscape: () => closeInteraction(true),
+	});
+	useEffect(() => cancelHold, []);
 	const collapsed = useMemo(
 		() => new Set(search ? current : [...current, ...local]),
 		[current, local, search],
@@ -152,6 +189,9 @@ export function TreeList({
 		onCount?.(count);
 	}, [count, onCount]);
 	useEffect(() => {
+		cancelHold();
+		blockedByMultiTouch.current = false;
+		consumed.current = null;
 		setMenu('');
 		setReveals({ query: search, ids: new Set() });
 	}, [search, active]);
@@ -181,6 +221,8 @@ export function TreeList({
 		}
 	}
 	function toggle(row: ListRow, recursive = false, close = !collapsed.has(row.id)) {
+		consumed.current = null;
+		blockedByMultiTouch.current = false;
 		setMenu('');
 		const next = new Set(collapsed);
 		if ((row.hidden && !close) || (row.hidden && !recursive)) {
@@ -203,6 +245,12 @@ export function TreeList({
 	function depth(n: number) {
 		save(new Set(branches.filter((r) => r.depth >= n - 1).map((r) => r.id)));
 	}
+	const depthRef = useRef(depth);
+	depthRef.current = depth;
+	const runDepth = useCallback((n: number) => depthRef.current(n), []);
+	useEffect(() => {
+		onBatch?.(enabled && !flat ? { maxDepth, depth: runDepth } : null);
+	}, [enabled, flat, maxDepth, onBatch, runDepth]);
 	function render(row: ListRow) {
 		const t = row.task;
 		// 当前行画出父项连接线；仍在延续的祖先分支各占一列，避免外层树线随子项缩进
@@ -222,11 +270,94 @@ export function TreeList({
 			? copy('隐藏子任务', 'Hidden subtasks') + ' ' + row.hidden
 			: copy('展开或折叠', 'Toggle') + ' ' + t.description;
 		const searchHit = search && !row.context ? visibleSearchHit(t, search) : undefined;
+		const arrow = row.branch && (
+			<button
+				ref={(element) => {
+					if (element) arrowRefs.current.set(row.key, element);
+					else arrowRefs.current.delete(row.key);
+				}}
+				className={TreeClasses.arrow + ' clickable-icon'}
+				title={label}
+				aria-label={label}
+				aria-expanded={expanded}
+				onPointerDown={(e) => {
+					e.stopPropagation();
+					const pointerId = eventPointerId(e);
+					if (hold.current) {
+						if (hold.current.pointerId !== pointerId) {
+							cancelHold();
+							blockedByMultiTouch.current = true;
+						}
+						return;
+					}
+					if (blockedByMultiTouch.current || consumed.current?.key === row.key) return;
+					cancelHold();
+					consumed.current = null;
+					if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+					hold.current = {
+						pointerId,
+						x: e.clientX,
+						y: e.clientY,
+						timer: window.setTimeout(() => {
+							hold.current = null;
+							consumed.current = { key: row.key, pointerId };
+							setMenu(row.key);
+						}, 500),
+					};
+				}}
+				onPointerMove={(e) => {
+					const h = hold.current;
+					if (h && h.pointerId === eventPointerId(e) && Math.hypot(h.x - e.clientX, h.y - e.clientY) > 10) cancelHold();
+				}}
+				onPointerCancel={(e) => {
+					const pointerId = eventPointerId(e);
+					if (hold.current?.pointerId === pointerId) {
+						cancelHold();
+						blockedByMultiTouch.current = false;
+					}
+					if (consumed.current?.key === row.key && consumed.current.pointerId === pointerId) consumed.current = null;
+				}}
+				onPointerUp={(e) => {
+					if (hold.current?.pointerId === eventPointerId(e)) cancelHold();
+					blockedByMultiTouch.current = false;
+				}}
+				onPointerLeave={(e) => {
+					const pointerId = eventPointerId(e);
+					if (hold.current?.pointerId === pointerId) cancelHold();
+					else if (consumed.current?.key === row.key && consumed.current.pointerId === pointerId) consumed.current = null;
+					blockedByMultiTouch.current = false;
+				}}
+				onClick={(e) => {
+					e.stopPropagation();
+					if (consumed.current?.key === row.key) {
+						consumed.current = null;
+						return;
+					}
+					toggle(row, e.altKey);
+				}}
+				onContextMenu={(e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					if (hold.current) consumed.current = { key: row.key, pointerId: hold.current.pointerId };
+					cancelHold();
+					blockedByMultiTouch.current = false;
+					setMenu(row.key);
+				}}
+			>
+				<Icon icon="chevron-right" />
+			</button>
+		);
+		const contextInfo = [
+			row.warning ? '⚠' : '',
+			row.stats ? `${row.stats.leafDone}/${row.stats.leafTotal}` : '',
+			row.hidden > 0 ? `+${row.hidden}` : '',
+		].filter(Boolean).join(' · ');
 		return (
 			<div
 				className={TreeClasses.entry}
 				data-parent={row.branch || undefined}
 				data-preview={row.preview || undefined}
+				data-compact-tree={compactTree ? 'true' : undefined}
 				data-enter={(entering && row.parent?.id === entering && rows.length <= 100) || undefined}
 				style={
 					{
@@ -236,119 +367,99 @@ export function TreeList({
 					} as CSSProperties
 				}
 			>
-					{lines.map((line) => (
-						<span
-							key={line.key}
-							className={TreeClasses.line}
-							aria-hidden="true"
-							data-line-depth={line.depth}
-							data-current={line.current || undefined}
-							data-continuation={line.continuation || undefined}
-							data-last={line.current ? String(row.last) : undefined}
-							data-leaf={line.current && !row.branch ? 'true' : undefined}
-							style={{ '--tree-line-depth': line.depth } as CSSProperties}
-						/>
-					))}
+				{!compactTree && lines.map((line) => (
+					<span
+						key={line.key}
+						className={TreeClasses.line}
+						aria-hidden="true"
+						data-line-depth={line.depth}
+						data-current={line.current || undefined}
+						data-continuation={line.continuation || undefined}
+						data-last={line.current ? String(row.last) : undefined}
+						data-leaf={line.current && !row.branch ? 'true' : undefined}
+						style={{ '--tree-line-depth': line.depth } as CSSProperties}
+					/>
+				))}
 				{renderLeading && <span className={TreeClasses.leading}>{renderLeading(row)}</span>}
 				<div className={TreeClasses.content}>
-				{/* 每行固定留出箭头槽位：父项箭头与子项占位同宽，子项内容因此比父项缩进一级 */}
-				<span className={TreeClasses.slot}>
-					{row.branch && (
-						<button
-							className={TreeClasses.arrow + ' clickable-icon'}
-							title={label}
-							aria-label={label}
-							aria-expanded={expanded}
-							onPointerDown={(e) => {
-								cancelHold();
-								consumed.current = '';
-								if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
-								hold.current = {
-									x: e.clientX,
-									y: e.clientY,
-									timer: window.setTimeout(() => {
-										hold.current = null;
-										consumed.current = row.key;
-										setMenu(row.key);
-									}, 500),
-								};
-							}}
-							onPointerMove={(e) => {
-								const h = hold.current;
-								if (h && Math.hypot(h.x - e.clientX, h.y - e.clientY) > 10) cancelHold();
-							}}
-							onPointerCancel={cancelHold}
-							onPointerUp={cancelHold}
-							onPointerLeave={cancelHold}
-							onClick={(e) => {
-								if (consumed.current === row.key) {
-									consumed.current = '';
-									return;
-								}
-								toggle(row, e.altKey);
-							}}
+					{/* 每行固定留出箭头槽位：父项箭头与子项占位同宽，子项内容因此比父项缩进一级 */}
+					{!compactTree && <span className={TreeClasses.slot}>{arrow}</span>}
+					<div className={TreeClasses.body} title={row.depth ? path(row) : undefined}>
+						{row.context ? (
+							compactTree ? (
+								<div className={bem(BLOCKS.MOBILE, 'row') + ' ' + TreeClasses.compactContext}>
+									<button
+										className={TreeClasses.context + ' ' + bem(BLOCKS.MOBILE, 'text')}
+										onClick={() => void openFileInExistingLeaf(plugin.app, t.filePath, t.lineNumber)}
+									>
+										<span>{t.description}</span>
+										{contextInfo && <small>{contextInfo}</small>}
+									</button>
+									{arrow}
+								</div>
+							) : (
+								<div className={TreeClasses.contextRow}>
+									<button
+										className={TreeClasses.context}
+										onClick={() => void openFileInExistingLeaf(plugin.app, t.filePath, t.lineNumber)}
+									>
+										{t.description}
+									</button>
+									{row.stats && (
+										<span
+											className={TreeClasses.status}
+											title={i18n.t('views.listMode.progress', {
+												done: row.stats.leafDone,
+												total: row.stats.leafTotal,
+											})}
+										>
+											<progress max={row.stats.leafTotal} value={row.stats.leafDone} />
+											<span>
+												{row.stats.leafDone}/{row.stats.leafTotal}
+											</span>
+										</span>
+									)}
+									{row.warning && (
+										<span
+											className={TreeClasses.warning}
+											title={i18n.t('views.listMode.relationWarning')}
+										>
+											⚠
+										</span>
+									)}
+									{row.hidden > 0 && (
+										<button
+											type="button"
+											className={TreeClasses.reveal}
+											aria-label={i18n.t('views.listMode.showHidden', { count: row.hidden })}
+											onClick={() => toggle(row)}
+										>
+											+{row.hidden}
+										</button>
+									)}
+								</div>
+							)
+						) : (
+							renderTask(t, row.index, row, {
+								searchHit,
+								onRevealHidden: row.hidden > 0 ? () => toggle(row) : undefined,
+								trailing: compactTree ? arrow : undefined,
+							})
+						)}
+					{menu === row.key && (
+						<div
+							ref={menuRef}
+							className={TreeClasses.actions}
+							role="menu"
+							onPointerDown={(e) => e.stopPropagation()}
+							onPointerMove={(e) => e.stopPropagation()}
+							onPointerUp={(e) => e.stopPropagation()}
+							onPointerCancel={(e) => e.stopPropagation()}
 							onContextMenu={(e) => {
 								e.preventDefault();
 								e.stopPropagation();
-								if (hold.current) consumed.current = row.key;
-								cancelHold();
-								setMenu(row.key);
 							}}
 						>
-							<Icon icon="chevron-right" />
-						</button>
-					)}
-				</span>
-				<div className={TreeClasses.body} title={row.depth ? path(row) : undefined}>
-					{row.context ? (
-						<div className={TreeClasses.contextRow}>
-							<button
-								className={TreeClasses.context}
-								onClick={() => void openFileInExistingLeaf(plugin.app, t.filePath, t.lineNumber)}
-							>
-								{t.description}
-							</button>
-							{row.stats && (
-								<span
-									className={TreeClasses.status}
-									title={i18n.t('views.listMode.progress', {
-										done: row.stats.leafDone,
-										total: row.stats.leafTotal,
-									})}
-								>
-									<progress max={row.stats.leafTotal} value={row.stats.leafDone} />
-									<span>
-										{row.stats.leafDone}/{row.stats.leafTotal}
-									</span>
-								</span>
-							)}
-							{row.warning && (
-								<span
-									className={TreeClasses.warning}
-									title={i18n.t('views.listMode.relationWarning')}
-								>
-									⚠
-								</span>
-							)}
-							{row.hidden > 0 && (
-								<button
-									type="button"
-									className={TreeClasses.reveal}
-									aria-label={i18n.t('views.listMode.showHidden', { count: row.hidden })}
-									onClick={() => toggle(row)}
-								>
-									+{row.hidden}
-								</button>
-							)}
-						</div>
-					) : (
-						renderTask(t, row.index, row, {
-							searchHit,
-							onRevealHidden: row.hidden > 0 ? () => toggle(row) : undefined,
-						})
-					)}
-					{menu === row.key && (
-						<div className={TreeClasses.actions}>
 							<small>
 								{path(row)} · {t.filePath}
 							</small>
@@ -358,7 +469,19 @@ export function TreeList({
 							<button onClick={() => toggle(row, true, true)}>
 								{copy('折叠分支', 'Collapse branch')}
 							</button>
-							<button onClick={() => setMenu('')}>×</button>
+							<button
+								aria-label={copy('关闭菜单', 'Close menu')}
+								onClick={(e) => {
+									e.stopPropagation();
+									cancelHold();
+									blockedByMultiTouch.current = false;
+									consumed.current = null;
+									setMenu('');
+									arrowRefs.current.get(row.key)?.focus();
+								}}
+							>
+								×
+							</button>
 						</div>
 					)}
 				</div>
@@ -368,7 +491,7 @@ export function TreeList({
 	}
 	return (
 		<>
-			{enabled && (
+			{showControls && enabled && (
 				<div className={TreeClasses.controls}>
 					{showModeToggle && (
 						<button aria-pressed={tree} title={modeLabel} onClick={toggleMode}>
@@ -402,7 +525,7 @@ export function TreeList({
 				items={rows}
 				itemKey={rowKey}
 				renderItem={render}
-				className={[className, TreeClasses.scroll, TreeClasses[view]].join(' ')}
+				className={[className, TreeClasses.scroll, TreeClasses[view], compactTree ? TreeClasses.mobileCompact : ''].filter(Boolean).join(' ')}
 				scrollRef={ref}
 			/>
 		</>

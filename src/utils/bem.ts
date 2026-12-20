@@ -1336,6 +1336,9 @@ export const TreeClasses = {
 	leading: bem(BLOCKS.TREE_LEADING),
 	/** 缩进容器：按深度留白，内含箭头槽位与正文 */
 	content: bem(BLOCKS.TREE_CONTENT),
+	/** 手机紧凑树：取消深度缩进、树线与左侧箭头槽位，箭头交给任务行尾操作区 */
+	mobileCompact: bem(BLOCKS.TREE_MOBILE, undefined, 'compact'),
+	compactContext: bem(BLOCKS.TREE_MOBILE, 'compact-context'),
 	/** 树状父子连接线；当前行及仍有后续兄弟的祖先各占一列 */
 	line: bem(BLOCKS.TREE_LINE),
 	arrow: bem(BLOCKS.TREE_ARROW),

@@ -34,6 +34,7 @@ test('agenda excludes cancelled, avoids double counting late and ignores creatio
 test('combine library scope, path, tag and priority without losing orphan rows',()=>{
  const a=task('A',{priority:'high',tags:['design'],parentTid:'missing'});
  const data=[a,task('B',{dueDate:today}),task('C',{completed:true}),task('D',{cancelled:true})];
+ expect(library(data,today,1,'','','',0).map(x=>x.task.description)).toEqual(['A']);
  expect(library(data,today,1,'daily/','design','high',0).map(x=>x.task)).toEqual([a]);
  expect(library(data,today,3,'','','',0)[0].task.description).toBe('C');
  expect(library(data,today,4,'','','',0)[0].task.description).toBe('D');

@@ -1,12 +1,14 @@
-import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import type { GCTask } from '../../types';
 import { usePlugin } from '../pluginContext';
 import { AgendaList, label, mobile } from './TaskRows';
 import { dateId, grid, marks, move, swipeUnit, type Unit } from './model';
+import { attachAgendaTouchGuard } from './agendaTouchGuard';
 
+type Axis='x'|'y'|'native';
 interface Drag {
  id:number; x:number; y:number; calendar:boolean; scroll:number; started:number;
- axis?:'x'|'y'; offset:number; delta:number;
+ axis?:Axis; offset:number; delta:number;
 }
 interface Props {
  tasks:GCTask[]; date:Date; today:Date; expanded:boolean;
@@ -14,15 +16,18 @@ interface Props {
  navigate:(date:Date,unit?:Unit)=>void;
  anchor:number;
  positions:Map<string,number>;
+ compact?:boolean;
 }
 
-export function MobileAgenda({tasks,date,today,expanded,onFold,navigate,anchor,positions}:Props){
+export function MobileAgenda({tasks,date,today,expanded,onFold,navigate,anchor,positions,compact=false}:Props){
  const monday=!!usePlugin().settings.startOnMonday;
  const drag=useRef<Drag|null>(null),block=useRef(0);
  const [settling,setSettling]=useState(false);
  const animation=useRef<number | null>(null);
  useLayoutEffect(()=>()=>{if(animation.current!==null)window.clearTimeout(animation.current);},[]);
- const list=useRef<HTMLDivElement>(null);
+ const list=useRef<HTMLDivElement>(null),track=useRef<HTMLDivElement>(null);
+ const expandedRef=useRef(expanded),settlingRef=useRef(settling);
+ expandedRef.current=expanded;settlingRef.current=settling;
  const [shift,setShift]=useState(0),[amount,setAmount]=useState<number|null>(null);
  const [calendar,setCalendar]=useState(false);
  const dots=useMemo(()=>marks(tasks,date),[tasks,date]);
@@ -37,12 +42,22 @@ export function MobileAgenda({tasks,date,today,expanded,onFold,navigate,anchor,p
   el.scrollTop=positions.get(key)??0;
   return ()=>{positions.set(key,el.scrollTop);};
  },[key,positions]);
+ useEffect(()=>{
+  const el=track.current;
+  if(!el)return;
+  const guard=attachAgendaTouchGuard(el,{
+   isSettling:()=>settlingRef.current,
+   scrollTop:()=>list.current?.scrollTop??0,
+   expanded:()=>expandedRef.current,
+  });
+  return ()=>guard.dispose();
+ },[]);
 
  function finish(e:PointerEvent,cancel=false){
   const d=drag.current;
   if(!d||(!cancel&&e.pointerId!==d.id))return;
   drag.current=null;
-  if(d.axis||cancel)block.current=performance.now()+250;
+  if(d.axis==='x'||d.axis==='y')block.current=performance.now()+250;
   if(!cancel&&d.axis==='x'){
    const pass=Math.abs(d.delta)>0.23||Math.abs(d.delta)>0.09&&performance.now()-d.started<250;
    const settle=()=>{
@@ -77,13 +92,19 @@ export function MobileAgenda({tasks,date,today,expanded,onFold,navigate,anchor,p
     const dx=e.clientX-d.x,dy=e.clientY-d.y;
     if(!d.axis){
      if(Math.max(Math.abs(dx),Math.abs(dy))<=10)return;
-     d.axis=Math.abs(dx)>Math.abs(dy)*1.15?'x':'y';
-     e.currentTarget.setPointerCapture(e.pointerId);
+     if(Math.abs(dx)>Math.abs(dy)*1.15){
+      d.axis='x';
+      e.currentTarget.setPointerCapture(e.pointerId);
+     }else{
+      const atTop=(list.current?.scrollTop??0)<=0;
+      if(!d.calendar&&!(atTop&&(expanded?dy<0:dy>0))){d.axis='native';return;}
+      d.axis='y';
+     }
     }
     if(d.axis==='x'){
      d.delta=Math.max(-1,Math.min(1,dx/e.currentTarget.clientWidth));
      setShift(d.delta);
-    }else{
+    }else if(d.axis==='y'){
      const distance=Number(expanded)*210+dy-(d.calendar?0:d.scroll);
      d.offset=Math.max(0,Math.min(1,distance/210));
      setAmount(d.offset);
@@ -119,12 +140,12 @@ export function MobileAgenda({tasks,date,today,expanded,onFold,navigate,anchor,p
    </div>
    <button className={mobile('handle')} aria-label={label('fold')} aria-expanded={expanded} onClick={()=>onFold(!expanded)}/>
   </div>
-  <div className={mobile('track')} data-settling={settling} {...handlers(false)}>
+  <div ref={track} className={mobile('track')} data-settling={settling} {...handlers(false)}>
    <div className={mobile('page')} ref={list} style={{transform:transform(calendar?0:shift)}}>
-    <AgendaList tasks={tasks} date={date} today={today}/>
+    <AgendaList tasks={tasks} date={date} today={today} compact={compact}/>
    </div>
    {!calendar&&shift!==0&&<div className={mobile('page')} inert style={{transform:transform(neighbor)}}>
-    <AgendaList tasks={tasks} date={adjacent} today={today}/>
+    <AgendaList tasks={tasks} date={adjacent} today={today} compact={compact}/>
    </div>}
   </div>
  </>;

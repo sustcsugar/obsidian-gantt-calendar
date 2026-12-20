@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { taskPaletteStyle } from '../taskPalette';
 import { Notice } from 'obsidian';
 import { resolveAnchorDateField, type GCTask } from '../../types';
@@ -16,6 +16,7 @@ import { openEditTaskModal, openCreateTaskModal } from '../modals/TaskFormModal'
 import { useCalendarStore } from '../store/calendarStore';
 import { dateFields, daily, dateId, unscheduled } from './model';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
+import type { ListRow } from '../utils/listProjection';
 
 export const mobile = (name:string) => bem(BLOCKS.MOBILE,name);
 const labels: Record<string,()=>string> = {
@@ -28,11 +29,20 @@ const labels: Record<string,()=>string> = {
 	cancelled: () => i18n.t('mobile.cancelled'),
 	all: () => i18n.t('mobile.all'),
 	empty: () => i18n.t('mobile.empty'),
+	noResults: () => i18n.t('mobile.noResults'),
 	search: () => i18n.t('mobile.search'),
+	searchFiltered: () => i18n.t('mobile.searchFiltered'),
+	clearSearch: () => i18n.t('mobile.clearSearch'),
 	byDate: () => i18n.t('mobile.byDate'),
 	byCreated: () => i18n.t('mobile.byCreated'),
 	byPriority: () => i18n.t('mobile.byPriority'),
+	sort: () => i18n.t('mobile.sort'),
 	tree: () => i18n.t('mobile.tree'),
+	treeMode: () => i18n.t('mobile.treeMode'),
+	flatMode: () => i18n.t('mobile.flatMode'),
+	levels: () => i18n.t('mobile.levels'),
+	collapseAll: () => i18n.t('mobile.collapseAll'),
+	expandAll: () => i18n.t('mobile.expandAll'),
 	filter: () => i18n.t('mobile.filter'),
 	side: () => i18n.t('mobile.side'),
 	main: () => i18n.t('mobile.main'),
@@ -75,7 +85,39 @@ export interface MobileRowStatus {
  hiddenCount?: number;
  onRevealHidden?: () => void;
 }
-export function MobileRow({task:t,date,onScheduled,progress,relationWarning,searchHit,hiddenCount,onRevealHidden}:{task:GCTask;date?:Date;onScheduled?:(day:Date)=>void}&MobileRowStatus){
+interface MobileRowProps extends MobileRowStatus {
+ task:GCTask;
+ date?:Date;
+ onScheduled?:(day:Date)=>void;
+ compact?:boolean;
+ trailing?:ReactNode;
+ row?:ListRow;
+ /** 只用于当前搜索命中的高亮；不改变任务文本与过滤规则。 */
+ query?:string;
+}
+
+function highlighted(text:string,query?:string){
+ const needle=query?.trim().toLowerCase();
+ if(!needle)return text;
+ const at=text.toLowerCase().indexOf(needle);
+ if(at<0)return text;
+ return <>{text.slice(0,at)}<mark>{text.slice(at,at+needle.length)}</mark>{text.slice(at+needle.length)}</>;
+}
+
+export function MobileRow({
+ task:t,
+ date,
+ onScheduled,
+ compact=false,
+ trailing,
+ row,
+ query,
+ progress,
+ relationWarning,
+ searchHit,
+ hiddenCount,
+ onRevealHidden,
+}:MobileRowProps){
  const plugin=usePlugin(), {app,settings,taskCache}=plugin;
  const [busy,setBusy]=useState(false);
  const formats=settings.enabledTaskFormats;
@@ -109,10 +151,25 @@ export function MobileRow({task:t,date,onScheduled,progress,relationWarning,sear
  const time=fields.filter(f=>t.datePrecision?.[f]==='time').reverse().map(f=>formatDate(t[f]!,'HH:mm')).join(' – ');
  const stamp=!date&&(t.dueDate??t.scheduledDate??t.startDate);
  const detail=[stamp?formatDate(stamp,'MM-dd'):'',time,t.repeat?'↻':''].filter(Boolean).join(' · ');
- const revealCount=hiddenCount&&hiddenCount>0&&onRevealHidden?hiddenCount:0;
- const hasStatus=!!(progress||relationWarning||searchHit||revealCount);
+
+ const compactInfo:ReactNode[] = detail?[detail]:[];
+ const stats=row?.stats ?? progress;
+ const warning=row?.warning || relationWarning;
+ const hidden=row?.hidden ?? hiddenCount ?? 0;
+ if(compact){
+  if(stats)compactInfo.push(<span key="stats" data-tree-stats>{stats.leafDone}/{stats.leafTotal}</span>);
+  if(warning)compactInfo.push(
+   <span key="warning" role="img" aria-label={i18n.t('views.listMode.relationWarning')} title={i18n.t('views.listMode.relationWarning')}>⚠</span>
+  );
+  if(searchHit)compactInfo.push(<span key="hit" className={mobile('hit')}><mark>{searchHit}</mark></span>);
+ }
+ const info=compact
+  ?compactInfo.length?<small>{compactInfo.map((part,i)=><Fragment key={i}>{i>0?' · ':null}{part}</Fragment>)}</small>:null
+  :detail?<small>{detail}</small>:null;
+ const revealCount=!compact&&hiddenCount&&hiddenCount>0&&onRevealHidden?hiddenCount:0;
+ const hasStatus=!compact&&!!(progress||relationWarning||searchHit||revealCount);
  return <ContextMenuTrigger sections={[{items:actions}]}>
-  <div className={mobile('row')} data-done={t.completed} data-priority={t.priority} style={t.status?{
+  <div className={mobile('row')} data-compact-row={compact?'true':undefined} data-done={t.completed} data-priority={t.priority} style={t.status?{
     ...taskPaletteStyle(t.status),
     backgroundColor:'var(--task-bg-color, var(--background-primary))',
     color:'var(--task-text-color, var(--text-normal))'
@@ -121,8 +178,17 @@ export function MobileRow({task:t,date,onScheduled,progress,relationWarning,sear
     <Icon icon={t.completed?'check-square':'square'}/>
    </button>
    <button className={mobile('text')} onClick={()=>virtual?source():edit()}>
-    <span>{t.description}</span>{detail&&<small>{detail}</small>}
+    <span>{compact?highlighted(t.description,query):t.description}</span>{info}
    </button>
+   {compact&&hidden>0&&onRevealHidden&&(
+    <button
+     type="button"
+     className={mobile('reveal')}
+     aria-label={i18n.t('views.listMode.showHidden',{count:hidden})}
+     onPointerDown={e=>e.stopPropagation()}
+     onClick={e=>{e.stopPropagation();onRevealHidden();}}
+    >+{hidden}</button>
+   )}
    {hasStatus&&<span className={mobile('status')}>
     {progress&&<span className={mobile('stats')} title={i18n.t('views.listMode.progress',{done:progress.leafDone,total:progress.leafTotal})}>
      <progress max={progress.leafTotal} value={progress.leafDone}/><small>{progress.leafDone}/{progress.leafTotal}</small>
@@ -135,14 +201,15 @@ export function MobileRow({task:t,date,onScheduled,progress,relationWarning,sear
    {!virtual&&!date&&unscheduled(t)&&<button aria-label={label('dates')} onClick={()=>edit('dueDate')}><Icon icon="calendar-plus"/></button>}
    {!virtual&&t.priority&&t.priority!=='normal'&&<button data-flag aria-label={priorityName(t.priority)} onClick={()=>edit('priority')}><Icon icon="flag"/></button>}
    {!virtual&&!!t.tags?.length&&<button aria-label={t.tags.join(', ')} onClick={()=>edit('tags')}><Icon icon="tag"/></button>}
+   {trailing}
   </div>
  </ContextMenuTrigger>;
 }
 
-export function AgendaList({tasks,date,today}:{tasks:GCTask[];date:Date;today:Date}){
+export function AgendaList({tasks,date,today,compact=false}:{tasks:GCTask[];date:Date;today:Date;compact?:boolean}){
  const [hideLate,setHideLate]=useState(false),[showDone,setShowDone]=useState(false);
  const {late,open,done}=useMemo(()=>daily(tasks,date,today),[tasks,date,today]);
- const rows=(items:GCTask[],selected?:Date)=><div className={mobile('group')}>{items.map(t=><MobileRow key={rowKey(t)} task={t} date={selected}/>)}</div>;
+ const rows=(items:GCTask[],selected?:Date)=><div className={mobile('group')}>{items.map(t=><MobileRow key={rowKey(t)} task={t} date={selected} compact={compact}/>)}</div>;
  return <>
   {!!late.length&&<><button className={mobile('late')} aria-expanded={!hideLate} onClick={()=>setHideLate(!hideLate)}>
    <Icon icon={hideLate?'chevron-right':'chevron-down'}/>{label('late')} · {late.length}</button>{!hideLate&&rows(late)}</>}
