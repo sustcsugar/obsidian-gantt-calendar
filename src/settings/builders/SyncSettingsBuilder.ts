@@ -1,4 +1,3 @@
-/* eslint-disable obsidianmd/no-misused-promises -- 动态 settings API 回调中使用 async 函数 */
 import { Setting, SettingGroup, Notice, Platform, requestUrl, TextComponent } from 'obsidian';
 import { showConfirmDialog } from '../../ui/modals/ConfirmDialog';
 import { BaseBuilder } from './BaseBuilder';
@@ -32,6 +31,17 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		super(config);
 	}
 
+	private runAsync(action: () => Promise<void>): void {
+		try {
+			const pending = action();
+			void pending.catch(error => {
+				Logger.error('SyncSettingsBuilder', 'Settings action failed', error);
+			});
+		} catch (error) {
+			Logger.error('SyncSettingsBuilder', 'Settings action failed', error);
+		}
+	}
+
 	render(): void {
 		const syncConfig = this.getSyncConfiguration();
 
@@ -54,8 +64,10 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					.setDesc(i18n.t('settings.sync.taskList.description'))
 					.addButton(button => button
 						.setButtonText(i18n.t('settings.sync.taskList.buttonText'))
-						.onClick(async () => {
-							await this.fetchFeishuTaskLists();
+						.onClick(() => {
+							this.runAsync(async () => {
+								await this.fetchFeishuTaskLists();
+							});
 						}))
 			);
 
@@ -82,9 +94,11 @@ export class SyncSettingsBuilder extends BaseBuilder {
 						cb.inputEl.addClass(SettingsClasses.elements.syncTargetInput);
 						cb.setPlaceholder('gantt-calendar-feishu-sync.md')
 							.setValue(syncConfig.feishuSyncTargetFile || 'gantt-calendar-feishu-sync.md')
-							.onChange(async (value: string) => {
-								this.updateSyncConfig({ feishuSyncTargetFile: value || 'gantt-calendar-feishu-sync.md' });
-								await this.saveAndRefreshViews();
+							.onChange((value: string) => {
+								this.runAsync(async () => {
+									this.updateSyncConfig({ feishuSyncTargetFile: value || 'gantt-calendar-feishu-sync.md' });
+									await this.saveAndRefreshViews();
+								});
 							});
 					})
 			);
@@ -100,9 +114,11 @@ export class SyncSettingsBuilder extends BaseBuilder {
 							'export-only': i18n.t('settings.sync.direction.options.exportOnly')
 						})
 						.setValue(syncConfig.syncDirection)
-						.onChange(async (value) => {
-							this.updateSyncConfig({ syncDirection: value as 'bidirectional' | 'import-only' | 'export-only' });
-							await this.saveAndRefreshViews();
+						.onChange((value) => {
+							this.runAsync(async () => {
+								this.updateSyncConfig({ syncDirection: value as 'bidirectional' | 'import-only' | 'export-only' });
+								await this.saveAndRefreshViews();
+							});
 						}))
 			);
 
@@ -117,9 +133,11 @@ export class SyncSettingsBuilder extends BaseBuilder {
 							'newest-win': i18n.t('settings.sync.conflictResolution.options.newestWin'),
 						})
 						.setValue(syncConfig.conflictResolution)
-						.onChange(async (value) => {
-							this.updateSyncConfig({ conflictResolution: value as 'local-win' | 'remote-win' | 'newest-win' });
-							await this.saveAndRefreshViews();
+						.onChange((value) => {
+							this.runAsync(async () => {
+								this.updateSyncConfig({ conflictResolution: value as 'local-win' | 'remote-win' | 'newest-win' });
+								await this.saveAndRefreshViews();
+							});
 						}))
 			);
 
@@ -130,9 +148,11 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					.addSlider(slider => slider
 						.setLimits(0, 120, 5)
 						.setValue(syncConfig.syncInterval)
-						.onChange(async (value: number) => {
-							this.updateSyncConfig({ syncInterval: value });
-							await this.saveAndRefreshViews();
+						.onChange((value: number) => {
+							this.runAsync(async () => {
+								this.updateSyncConfig({ syncInterval: value });
+								await this.saveAndRefreshViews();
+							});
 						}))
 			);
 
@@ -144,29 +164,33 @@ export class SyncSettingsBuilder extends BaseBuilder {
 						.setButtonText(i18n.t('settings.sync.syncNow.button'))
 						.setClass('mod-cta')
 						.setDisabled(!syncConfig.api?.tasklistGuid)
-						.onClick(async () => {
-							const confirmed = await showConfirmDialog(
-								this.plugin.app,
-								i18n.t('settings.sync.syncNow.confirmTitle'),
-								syncConfirmation(this.getSyncConfiguration().syncDirection, false),
-								{ confirmText: i18n.t('settings.sync.syncNow.confirmText'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
-							);
-							if (!confirmed) return;
-							await this.runManualSync();
+						.onClick(() => {
+							this.runAsync(async () => {
+								const confirmed = await showConfirmDialog(
+									this.plugin.app,
+									i18n.t('settings.sync.syncNow.confirmTitle'),
+									syncConfirmation(this.getSyncConfiguration().syncDirection, false),
+									{ confirmText: i18n.t('settings.sync.syncNow.confirmText'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
+								);
+								if (!confirmed) return;
+								await this.runManualSync();
+							});
 						}))
 					.addButton(button => button
 						.setButtonText(i18n.t('settings.sync.testSync.button'))
 						.setTooltip(i18n.t('settings.sync.testSync.tooltip'))
 						.setDisabled(!syncConfig.api?.tasklistGuid)
-						.onClick(async () => {
-							const confirmed = await showConfirmDialog(
-								this.plugin.app,
-								i18n.t('settings.sync.testSync.confirmTitle'),
-								syncConfirmation(this.getSyncConfiguration().syncDirection, true),
-								{ confirmText: i18n.t('settings.sync.testSync.confirmText'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
-							);
-							if (!confirmed) return;
-							await this.runTestSync();
+						.onClick(() => {
+							this.runAsync(async () => {
+								const confirmed = await showConfirmDialog(
+									this.plugin.app,
+									i18n.t('settings.sync.testSync.confirmTitle'),
+									syncConfirmation(this.getSyncConfiguration().syncDirection, true),
+									{ confirmText: i18n.t('settings.sync.testSync.confirmText'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
+								);
+								if (!confirmed) return;
+								await this.runTestSync();
+							});
 						}))
 			);
 		});
@@ -266,31 +290,35 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			const selectBtn = btnRow.createEl('button');
 			if (isSelected) {
 				selectBtn.textContent = i18n.t('settings.sync.taskListCards.deselect');
-				selectBtn.onclick = async () => {
-					if (!syncConfig.api) syncConfig.api = {} as NonNullable<SyncConfiguration['api']>;
-					syncConfig.api.tasklistGuid = '';
-					await this.saveAndRefreshAll();
-					new Notice(i18n.t('settings.sync.taskListCards.deselectNotice'));
+				selectBtn.onclick = () => {
+					this.runAsync(async () => {
+						if (!syncConfig.api) syncConfig.api = {} as NonNullable<SyncConfiguration['api']>;
+						syncConfig.api.tasklistGuid = '';
+						await this.saveAndRefreshAll();
+						new Notice(i18n.t('settings.sync.taskListCards.deselectNotice'));
+					});
 				};
 			} else {
 				selectBtn.textContent = i18n.t('settings.sync.taskListCards.select');
-				selectBtn.onclick = async () => {
-					const switching = !!selectedGuid;
-					if (switching) {
-							const confirmed = await showConfirmDialog(
-								this.plugin.app,
-								i18n.t('settings.sync.taskListCards.switchConfirmTitle'),
-								i18n.t('settings.sync.taskListCards.switchConfirmMessage', { name: tl.name }),
-								{ confirmText: i18n.t('settings.sync.taskListCards.switchConfirmButton'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
-							);
-						if (!confirmed) return;
-					}
-					if (!syncConfig.api) syncConfig.api = {} as NonNullable<SyncConfiguration['api']>;
-					syncConfig.api.tasklistGuid = tl.guid;
-					await this.saveAndRefreshAll();
-					const msg = i18n.t('settings.sync.taskListCards.switchNotice', { name: tl.name });
-					const suffix = switching ? i18n.t('settings.sync.taskListCards.switchNoticeFullSync') : '';
-					new Notice(msg + suffix);
+				selectBtn.onclick = () => {
+					this.runAsync(async () => {
+						const switching = !!selectedGuid;
+						if (switching) {
+								const confirmed = await showConfirmDialog(
+									this.plugin.app,
+									i18n.t('settings.sync.taskListCards.switchConfirmTitle'),
+									i18n.t('settings.sync.taskListCards.switchConfirmMessage', { name: tl.name }),
+									{ confirmText: i18n.t('settings.sync.taskListCards.switchConfirmButton'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
+								);
+							if (!confirmed) return;
+						}
+						if (!syncConfig.api) syncConfig.api = {} as NonNullable<SyncConfiguration['api']>;
+						syncConfig.api.tasklistGuid = tl.guid;
+						await this.saveAndRefreshAll();
+						const msg = i18n.t('settings.sync.taskListCards.switchNotice', { name: tl.name });
+						const suffix = switching ? i18n.t('settings.sync.taskListCards.switchNoticeFullSync') : '';
+						new Notice(msg + suffix);
+					});
 				};
 			}
 
@@ -298,8 +326,10 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			const testBtn = btnRow.createEl('button');
 			testBtn.textContent = i18n.t('settings.sync.taskListCards.testWrite');
 			testBtn.title = i18n.t('settings.sync.taskListCards.testWriteTitle');
-			testBtn.onclick = async () => {
-				await this.testSyncToTasklist(tl.guid, tl.name);
+			testBtn.onclick = () => {
+				this.runAsync(async () => {
+					await this.testSyncToTasklist(tl.guid, tl.name);
+				});
 			};
 
 			// Clear tasks
@@ -307,15 +337,17 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			clearBtn.textContent = i18n.t('settings.sync.taskListCards.clearTasks');
 			clearBtn.title = i18n.t('settings.sync.taskListCards.clearTasksTitle');
 			clearBtn.className = 'mod-warning';
-			clearBtn.onclick = async () => {
+			clearBtn.onclick = () => {
+				this.runAsync(async () => {
 					const confirmed = await showConfirmDialog(
 						this.plugin.app,
 						i18n.t('settings.sync.taskListCards.clearConfirmTitle'),
 						i18n.t('settings.sync.taskListCards.clearConfirmMessage', { name: tl.name }),
 						{ confirmText: i18n.t('settings.sync.taskListCards.clearConfirmButton'), cancelText: i18n.t('settings.sync.syncNow.cancelText'), isDestructive: true }
 					);
-				if (!confirmed) return;
-				await this.clearFeishuTasklistTasks(tl.guid, tl.name);
+					if (!confirmed) return;
+					await this.clearFeishuTasklistTasks(tl.guid, tl.name);
+				});
 			};
 		});
 	}
@@ -348,11 +380,13 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			.addText(text => text
 				.setPlaceholder('Your app ID')
 				.setValue(syncConfig.api?.clientId || syncConfig.api?.appId || '')
-					.onChange(async (value: string) => {
-						this.updateSyncConfig({
-							api: { ...syncConfig.api, clientId: value, appId: value }
+					.onChange((value: string) => {
+						this.runAsync(async () => {
+							this.updateSyncConfig({
+								api: { ...syncConfig.api, clientId: value, appId: value }
+							});
+							await this.saveAndRefreshViews();
 						});
-						await this.saveAndRefreshViews();
 					}))
 		);
 
@@ -363,11 +397,13 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			.addText(text => text
 				.setPlaceholder('Your app secret')
 				.setValue(syncConfig.api?.clientSecret || syncConfig.api?.appSecret || '')
-					.onChange(async (value: string) => {
-						this.updateSyncConfig({
-							api: { ...syncConfig.api, clientSecret: value, appSecret: value }
+					.onChange((value: string) => {
+						this.runAsync(async () => {
+							this.updateSyncConfig({
+								api: { ...syncConfig.api, clientSecret: value, appSecret: value }
+							});
+							await this.saveAndRefreshViews();
 						});
-						await this.saveAndRefreshViews();
 					}))
 				.then(setting => {
 					const inputEl = setting.controlEl.querySelector('input');
@@ -384,11 +420,13 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			.addText(text => text
 				.setPlaceholder('Enter redirect URL')
 				.setValue(syncConfig.api?.redirectUri || FeishuOAuth.getDefaultRedirectUri())
-					.onChange(async (value: string) => {
-						this.updateSyncConfig({
-							api: { ...syncConfig.api, redirectUri: value }
+					.onChange((value: string) => {
+						this.runAsync(async () => {
+							this.updateSyncConfig({
+								api: { ...syncConfig.api, redirectUri: value }
+							});
+							await this.saveAndRefreshViews();
 						});
-						await this.saveAndRefreshViews();
 					}))
 		);
 
@@ -404,18 +442,20 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				.addButton(button => button
 					.setButtonText(i18n.t('settings.sync.oauth.getToken'))
 					.setClass('mod-cta')
-					.onClick(async () => {
-						if (!this.pendingAuthCode || this.pendingAuthCode.length < 10) {
-							new Notice(i18n.t('settings.sync.oauth.invalidCodeNotice'));
-							return;
-						}
-						await this.exchangeFeishuAuthCode(syncConfig, this.pendingAuthCode);
-						this.pendingAuthCode = '';
-						const nameEl = setting.nameEl;
-						const inputEl = nameEl?.parentElement?.querySelector('input');
-						if (inputEl) {
-							inputEl.value = '';
-						}
+					.onClick(() => {
+						this.runAsync(async () => {
+							if (!this.pendingAuthCode || this.pendingAuthCode.length < 10) {
+								new Notice(i18n.t('settings.sync.oauth.invalidCodeNotice'));
+								return;
+							}
+							await this.exchangeFeishuAuthCode(syncConfig, this.pendingAuthCode);
+							this.pendingAuthCode = '';
+							const nameEl = setting.nameEl;
+							const inputEl = nameEl?.parentElement?.querySelector('input');
+							if (inputEl) {
+								inputEl.value = '';
+							}
+						});
 					}))
 		);
 
@@ -428,7 +468,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 						.addExtraButton(button => button
 							.setIcon('user')
 							.setTooltip(i18n.t('settings.sync.oauth.testConnectionTooltip'))
-							.onClick(() => this.testFeishuConnection(syncConfig)))
+							.onClick(() => this.runAsync(() => this.testFeishuConnection(syncConfig))))
 				);
 			}
 
@@ -443,7 +483,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 						.setIcon('copy')
 						.setTooltip(i18n.t('settings.sync.oauth.copyTokenTooltip'))
 						.onClick(() => {
-							void navigator.clipboard.writeText(syncConfig.api?.accessToken ?? '');
+							this.runAsync(() => navigator.clipboard.writeText(syncConfig.api?.accessToken ?? ''));
 							new Notice(i18n.t('settings.sync.oauth.copiedNotice'));
 						}))
 			);
@@ -463,7 +503,13 @@ export class SyncSettingsBuilder extends BaseBuilder {
 						.addButton(btn => btn
 							.setButtonText(i18n.t('settings.sync.oauth.refresh'))
 							.setTooltip(isExpired ? i18n.t('settings.sync.oauth.reauthorize') : i18n.t('settings.sync.oauth.tryRefreshToken'))
-							.onClick(() => isExpired ? this.initiateFeishuOAuth(syncConfig) : this.refreshFeishuToken(syncConfig)))
+							.onClick(() => {
+								if (isExpired) {
+									this.initiateFeishuOAuth(syncConfig);
+								} else {
+									this.runAsync(() => this.refreshFeishuToken(syncConfig));
+								}
+							}))
 				);
 			}
 		}
@@ -494,20 +540,22 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					.addButton(button => button
 						.setButtonText(i18n.t('settings.sync.oauth.resetAuth.button'))
 						.setDestructive()
-						.onClick(async () => {
-							this.updateSyncConfig({
-								api: {
-									...syncConfig.api,
-									accessToken: undefined,
-									refreshToken: undefined,
-									tokenExpireAt: undefined,
-									userId: undefined,
-									userName: undefined,
-								}
+						.onClick(() => {
+							this.runAsync(async () => {
+								this.updateSyncConfig({
+									api: {
+										...syncConfig.api,
+										accessToken: undefined,
+										refreshToken: undefined,
+										tokenExpireAt: undefined,
+										userId: undefined,
+										userName: undefined,
+									}
+								});
+								await this.saveAndRefreshViews();
+								await this.saveAndRefreshAll();
+								new Notice(i18n.t('settings.sync.oauth.resetAuth.notice'));
 							});
-							await this.saveAndRefreshViews();
-							await this.saveAndRefreshAll();
-							new Notice(i18n.t('settings.sync.oauth.resetAuth.notice'));
 						}))
 			);
 		}
@@ -781,12 +829,14 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					.setDesc(i18n.t('settings.sync.pushFilter.enabled.description'))
 					.addToggle(toggle => toggle
 						.setValue(pushFilter.enabled)
-						.onChange(async (value: boolean) => {
-							if (!syncConfig.pushFilter) {
-								syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
-							}
-							syncConfig.pushFilter.enabled = value;
-							await this.saveAndRefreshViews();
+						.onChange((value: boolean) => {
+							this.runAsync(async () => {
+								if (!syncConfig.pushFilter) {
+									syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
+								}
+								syncConfig.pushFilter.enabled = value;
+								await this.saveAndRefreshViews();
+							});
 						}))
 			);
 
@@ -800,12 +850,14 @@ export class SyncSettingsBuilder extends BaseBuilder {
 							'incomplete-only': i18n.t('settings.sync.pushFilter.completionStatus.options.incompleteOnly'),
 						})
 						.setValue(pushFilter.completionStatus || 'all')
-						.onChange(async (value: string) => {
-							if (!syncConfig.pushFilter) {
-								syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
-							}
-							syncConfig.pushFilter.completionStatus = value as 'all' | 'incomplete-only';
-							await this.saveAndRefreshViews();
+						.onChange((value: string) => {
+							this.runAsync(async () => {
+								if (!syncConfig.pushFilter) {
+									syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
+								}
+								syncConfig.pushFilter.completionStatus = value as 'all' | 'incomplete-only';
+								await this.saveAndRefreshViews();
+							});
 						}))
 			);
 
@@ -816,11 +868,13 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					.addText(text => {
 						text.inputEl.type = 'date';
 						text.setValue(pushFilter.sinceDate || '');
-						text.onChange(async (value: string) => {
-							if (!syncConfig.pushFilter) { syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER }; }
-							syncConfig.pushFilter.sinceDate = value;
-							updateActiveBtn();
-							await this.plugin.saveSettings();
+						text.onChange((value: string) => {
+							this.runAsync(async () => {
+								if (!syncConfig.pushFilter) { syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER }; }
+								syncConfig.pushFilter.sinceDate = value;
+								updateActiveBtn();
+								await this.plugin.saveSettings();
+							});
 						});
 					});
 				const dateInputEl = dateSetting.components[0] as TextComponent;
@@ -838,72 +892,84 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					.addButton(btn => {
 						btn.setButtonText(i18n.t('settings.sync.pushFilter.dateFilter.all'));
 						quickBtns.push(btn.buttonEl);
-						btn.onClick(async () => {
-							if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
-							syncConfig.pushFilter.sinceDate = '';
-							if (dateInputEl?.inputEl) dateInputEl.inputEl.value = '';
-							updateActiveBtn(btn.buttonEl);
-							await this.plugin.saveSettings();
+						btn.onClick(() => {
+							this.runAsync(async () => {
+								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
+								syncConfig.pushFilter.sinceDate = '';
+								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = '';
+								updateActiveBtn(btn.buttonEl);
+								await this.plugin.saveSettings();
+							});
 						});
 					})
 					.addButton(btn => {
 						btn.setButtonText(i18n.t('settings.sync.pushFilter.dateFilter.lastWeek'));
 						quickBtns.push(btn.buttonEl);
-						btn.onClick(async () => {
-							if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
-							const d = new Date(); d.setDate(d.getDate() - 7);
-							syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
-							if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
-							updateActiveBtn(btn.buttonEl);
-							await this.plugin.saveSettings();
+						btn.onClick(() => {
+							this.runAsync(async () => {
+								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
+								const d = new Date(); d.setDate(d.getDate() - 7);
+								syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
+								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
+								updateActiveBtn(btn.buttonEl);
+								await this.plugin.saveSettings();
+							});
 						});
 					})
 					.addButton(btn => {
 						btn.setButtonText(i18n.t('settings.sync.pushFilter.dateFilter.lastMonth'));
 						quickBtns.push(btn.buttonEl);
-						btn.onClick(async () => {
-							if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
-							const d = new Date(); d.setDate(d.getDate() - 30);
-							syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
-							if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
-							updateActiveBtn(btn.buttonEl);
-							await this.plugin.saveSettings();
+						btn.onClick(() => {
+							this.runAsync(async () => {
+								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
+								const d = new Date(); d.setDate(d.getDate() - 30);
+								syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
+								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
+								updateActiveBtn(btn.buttonEl);
+								await this.plugin.saveSettings();
+							});
 						});
 					})
 					.addButton(btn => {
 						btn.setButtonText(i18n.t('settings.sync.pushFilter.dateFilter.last3Months'));
 						quickBtns.push(btn.buttonEl);
-						btn.onClick(async () => {
-							if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
-							const d = new Date(); d.setDate(d.getDate() - 90);
-							syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
-							if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
-							updateActiveBtn(btn.buttonEl);
-							await this.plugin.saveSettings();
+						btn.onClick(() => {
+							this.runAsync(async () => {
+								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
+								const d = new Date(); d.setDate(d.getDate() - 90);
+								syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
+								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
+								updateActiveBtn(btn.buttonEl);
+								await this.plugin.saveSettings();
+							});
 						});
 					})
 					.addButton(btn => {
 						btn.setButtonText(i18n.t('settings.sync.pushFilter.dateFilter.last6Months'));
 						quickBtns.push(btn.buttonEl);
-						btn.onClick(async () => {
-							if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
-							const d = new Date(); d.setDate(d.getDate() - 180);
-							syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
-							if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
-							updateActiveBtn(btn.buttonEl);
-							await this.plugin.saveSettings();
+						btn.onClick(() => {
+							this.runAsync(async () => {
+								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
+								const d = new Date(); d.setDate(d.getDate() - 180);
+								syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
+								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
+								updateActiveBtn(btn.buttonEl);
+								await this.plugin.saveSettings();
+							});
 						});
 					})
 					.addButton(btn => {
 						btn.setButtonText(i18n.t('settings.sync.pushFilter.dateFilter.lastYear'));
 						quickBtns.push(btn.buttonEl);
-						btn.onClick(async () => {
-							if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
-							const d = new Date(); d.setDate(d.getDate() - 365);
-							syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
-							if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
-							updateActiveBtn(btn.buttonEl);
-							await this.plugin.saveSettings();
+						btn.onClick(() => {
+							this.runAsync(async () => {
+								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
+								const d = new Date(); d.setDate(d.getDate() - 365);
+								syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
+								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
+								updateActiveBtn(btn.buttonEl);
+								await this.plugin.saveSettings();
+							});
 						});
 					});
 				// Initial state: highlight "All" when no date filter
@@ -919,12 +985,14 @@ export class SyncSettingsBuilder extends BaseBuilder {
 						text.setPlaceholder(i18n.t('settings.sync.pushFilter.pathFilter.placeholder'))
 							.setValue(pushFilter.paths.join(String.fromCharCode(10)));
 						text.inputEl.rows = 3;
-						text.onChange(async (value: string) => {
-							if (!syncConfig.pushFilter) {
-								syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
-							}
-							syncConfig.pushFilter.paths = value.split(String.fromCharCode(10)).map((p: string) => p.trim()).filter((p: string) => p.length > 0);
-							await this.saveAndRefreshViews();
+						text.onChange((value: string) => {
+							this.runAsync(async () => {
+								if (!syncConfig.pushFilter) {
+									syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
+								}
+								syncConfig.pushFilter.paths = value.split(String.fromCharCode(10)).map((p: string) => p.trim()).filter((p: string) => p.length > 0);
+								await this.saveAndRefreshViews();
+							});
 						});
 					})
 			);
@@ -1025,14 +1093,16 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				},
 		});
 
-			provider.setConfigUpdateCallback(async (data: ConfigUpdateData) => {
-				const api = syncConfig.api;
-				if (api) {
-					if (data.accessToken) api.accessToken = data.accessToken;
-					if (data.refreshToken) api.refreshToken = data.refreshToken;
-					if (data.tokenExpireAt) api.tokenExpireAt = data.tokenExpireAt;
-				}
-				await this.plugin.saveSettings();
+			provider.setConfigUpdateCallback((data: ConfigUpdateData) => {
+				this.runAsync(async () => {
+					const api = syncConfig.api;
+					if (api) {
+						if (data.accessToken) api.accessToken = data.accessToken;
+						if (data.refreshToken) api.refreshToken = data.refreshToken;
+						if (data.tokenExpireAt) api.tokenExpireAt = data.tokenExpireAt;
+					}
+					await this.plugin.saveSettings();
+				});
 			});
 
 			try {
@@ -1166,14 +1236,16 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				},
 			});
 
-			provider.setConfigUpdateCallback(async (data: ConfigUpdateData) => {
-				const api = syncConfig.api;
-				if (api) {
-					if (data.accessToken) api.accessToken = data.accessToken;
-					if (data.refreshToken) api.refreshToken = data.refreshToken;
-					if (data.tokenExpireAt) api.tokenExpireAt = data.tokenExpireAt;
-				}
-				await this.plugin.saveSettings();
+			provider.setConfigUpdateCallback((data: ConfigUpdateData) => {
+				this.runAsync(async () => {
+					const api = syncConfig.api;
+					if (api) {
+						if (data.accessToken) api.accessToken = data.accessToken;
+						if (data.refreshToken) api.refreshToken = data.refreshToken;
+						if (data.tokenExpireAt) api.tokenExpireAt = data.tokenExpireAt;
+					}
+					await this.plugin.saveSettings();
+				});
 			});
 
 			new Notice(i18n.t('settings.sync.testWrite.creating', { name: tasklistName }), 5000);
@@ -1271,14 +1343,16 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				},
 			});
 
-			provider.setConfigUpdateCallback(async (data: ConfigUpdateData) => {
-				const api = syncConfig.api;
-				if (api) {
-					if (data.accessToken) api.accessToken = data.accessToken;
-					if (data.refreshToken) api.refreshToken = data.refreshToken;
-					if (data.tokenExpireAt) api.tokenExpireAt = data.tokenExpireAt;
-				}
-				await this.plugin.saveSettings();
+			provider.setConfigUpdateCallback((data: ConfigUpdateData) => {
+				this.runAsync(async () => {
+					const api = syncConfig.api;
+					if (api) {
+						if (data.accessToken) api.accessToken = data.accessToken;
+						if (data.refreshToken) api.refreshToken = data.refreshToken;
+						if (data.tokenExpireAt) api.tokenExpireAt = data.tokenExpireAt;
+					}
+					await this.plugin.saveSettings();
+				});
 			});
 
 			let deleted = 0;
@@ -1308,4 +1382,3 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		}
 	}
 }
-/* eslint-enable obsidianmd/no-misused-promises -- 末尾：恢复对 settings 回调中 async 函数的检查 */

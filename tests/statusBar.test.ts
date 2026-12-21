@@ -1,3 +1,5 @@
+/** @jest-environment jsdom */
+
 import { StatusBarPresenter } from '../src/statusBar/statusBarPresenter';
 import type { GCTask } from '../src/types';
 

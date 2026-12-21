@@ -26,7 +26,7 @@ export interface StatusBarPresenterOptions {
 }
 
 export class StatusBarPresenter {
-	private timer: ReturnType<typeof setTimeout> | null = null;
+	private timer: number | null = null;
 	private lastText: string | null = null;
 	private lastTasks: readonly GCTask[] | null = null;
 	private lastCounts: StatusBarTaskCounts = { total: 0, incomplete: 0 };
@@ -44,7 +44,7 @@ export class StatusBarPresenter {
 
 	scheduleUpdate(): void {
 		if (this.timer !== null) return;
-		this.timer = setTimeout(() => {
+		this.timer = window.setTimeout(() => {
 			this.timer = null;
 			this.renderNow();
 		}, this.debounceMs);
@@ -52,7 +52,7 @@ export class StatusBarPresenter {
 
 	cancelScheduledUpdate(): void {
 		if (this.timer === null) return;
-		clearTimeout(this.timer);
+		window.clearTimeout(this.timer);
 		this.timer = null;
 	}
 

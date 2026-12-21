@@ -229,7 +229,6 @@ export class ConflictResolver {
         const merged: GCTask = { ...local };
 
         for (const rule of this.fieldMergeRules) {
-            const localVal = local[rule.field];
             const remoteVal = remote[rule.field];
 
             // 如果语义相同，跳过；Date 与 datePrecision 不能比较对象引用

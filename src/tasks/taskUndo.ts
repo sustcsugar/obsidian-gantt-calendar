@@ -17,12 +17,12 @@ export interface UndoNotice {
 export type UndoNoticeFactory = (message: string, timeout?: number) => UndoNotice;
 export type UndoButtonFactory = () => HTMLButtonElement;
 
-/** Node 测试环境下没有 document；生产环境仍创建真实按钮。 */
+/** Node 测试环境下没有 document；生产环境通过 Obsidian 全局 createEl 创建真实按钮。 */
 function createDefaultUndoButton(): HTMLButtonElement {
 	if (typeof document === 'undefined') {
 		return {} as unknown as HTMLButtonElement;
 	}
-	return document.createElement('button');
+	return createEl('button');
 }
 
 interface RelationshipSnapshot {
