@@ -290,6 +290,7 @@
  margin:0;
 }
 /* 完成退场：对号先停留，然后行收起由下一行接管空间；减少动态效果时由协调器直接采用最终态。 */
+.gc-mobile__row-shell {display:contents}
 .gc-mobile__root[data-compact-rows=true] .gc-mobile__row[data-leaving=true] {
  height:0;
  min-height:0;
@@ -305,12 +306,37 @@
  overflow:hidden;
  pointer-events:none;
 }
+/* 侧栏维持共享行高，行高可变；用单行网格轨道从内容高度收到 0，下一行平滑上移接管。 */
+.gc-mobile__root[data-sidebar=true] .gc-mobile__row-shell {
+ display:grid;
+ grid-template-rows:1fr;
+ min-height:54px;
+ overflow:hidden;
+}
+.gc-mobile__root[data-sidebar=true] .gc-mobile__row-shell .gc-mobile__row {
+ min-height:0;
+}
+.gc-mobile__root[data-sidebar=true] .gc-mobile__row-shell:has(.gc-mobile__row[data-leaving=true]) {
+ grid-template-rows:0fr;
+ min-height:0;
+}
+.gc-mobile__root[data-sidebar=true] .gc-mobile__row-shell:has(.gc-mobile__row[data-leaving=true]) .gc-mobile__row {
+ overflow:hidden;
+ pointer-events:none;
+ border-bottom-width:0;
+}
 @media(prefers-reduced-motion:no-preference){
  .gc-mobile__root[data-compact-rows=true] .gc-mobile__row {
   transition:height 220ms ease-in,border-bottom-width 220ms ease-in;
  }
  .gc-mobile__root[data-compact-rows=true] .gc-tree-mobile--compact .gc-tree-entry {
   transition:height 220ms ease-in;
+ }
+ .gc-mobile__root[data-sidebar=true] .gc-mobile__row-shell {
+  transition:grid-template-rows 220ms ease-in,min-height 220ms ease-in;
+ }
+ .gc-mobile__root[data-sidebar=true] .gc-mobile__row-shell .gc-mobile__row {
+  transition:border-bottom-width 220ms ease-in;
  }
 }
 

@@ -1036,9 +1036,9 @@ function completeInCache(current: GCTask[], task: GCTask, completed: boolean): G
    : candidate,
  );
 }
-async function renderCompletionWorkspace(provider: IPluginContext) {
+async function renderCompletionWorkspace(provider: IPluginContext, sidebar = false) {
  const host = document.body.createDiv(), root = createRoot(host);
- await act(async () => root.render(createElement(PluginContext.Provider, { value: provider }, createElement(MobileWorkspace))));
+ await act(async () => root.render(createElement(PluginContext.Provider, { value: provider }, createElement(MobileWorkspace, { sidebar }))));
  return { host, root };
 }
 function rowContaining(host: HTMLElement, text: string) {
@@ -1085,6 +1085,129 @@ test('phone calendar shows the check immediately, holds, then collapses the comp
   expect(alpha.isConnected).toBe(false);
   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
   expect(host.querySelector('.gc-mobile__row')?.textContent).toContain('Beta');
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('mobile sidebar shows the check, holds, then collapses and removes the completed row', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const tasks: GCTask[] = [completionTask(1, { description: 'Alpha', dueDate: date }), completionTask(2, { description: 'Beta', dueDate: date })];
+ let current = tasks;
+ updateCompletion.mockImplementation(async (_app, task, completed) => {
+  current = completeInCache(current, task, completed);
+  return current.find(candidate => candidate.lineNumber === task.lineNumber)!;
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks, viewType: 'day', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current), true);
+ try {
+  const workspace = host.querySelector<HTMLElement>('.gc-mobile__root')!;
+  expect(workspace.dataset.sidebar).toBe('true');
+  expect(workspace.dataset.compactRows).toBe('false');
+  const alpha = rowContaining(host, 'Alpha');
+  const toggle = alpha.querySelector<HTMLButtonElement>('button')!;
+  expect(alpha.dataset.compactRow).toBeUndefined();
+  expect(alpha.closest('.gc-mobile__row-shell')).not.toBeNull();
+  await act(async () => { toggle.click(); });
+  expect(updateCompletion).toHaveBeenCalledTimes(1);
+  expect(alpha.dataset.done).toBe('true');
+  expect(alpha.dataset.leaving).toBeUndefined();
+  expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  expect(toggle.disabled).toBe(true);
+  await act(async () => { jest.advanceTimersByTime(179); });
+  expect(alpha.dataset.leaving).toBeUndefined();
+  await act(async () => { jest.advanceTimersByTime(1); });
+  expect(alpha.dataset.leaving).toBe('true');
+  expect(alpha.isConnected).toBe(true);
+  await act(async () => { jest.advanceTimersByTime(219); });
+  expect(alpha.isConnected).toBe(true);
+  await act(async () => { jest.advanceTimersByTime(1); });
+  expect(alpha.isConnected).toBe(false);
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
+  expect(rowContaining(host, 'Beta').dataset.leaving).toBeUndefined();
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('mobile sidebar restores the unchecked row and notices once when completion fails', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const task = completionTask(1, { description: 'Alpha', dueDate: date });
+ updateCompletion.mockRejectedValueOnce(new Error('disk full'));
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks: [task], viewType: 'day', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => [task]), true);
+ try {
+  const row = rowContaining(host, 'Alpha');
+  await clickRowToggle(row);
+  expect(notice).toHaveBeenCalledTimes(1);
+  expect(row.dataset.done).toBe('false');
+  expect(row.dataset.leaving).toBeUndefined();
+  expect(row.querySelector<HTMLButtonElement>('button')!.disabled).toBe(false);
+  await act(async () => { jest.advanceTimersByTime(600); });
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
+  expect(row.dataset.leaving).toBeUndefined();
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('mobile sidebar adopts the completed state immediately under reduced motion', async () => {
+ jest.useFakeTimers();
+ const originalMatchMedia = window.matchMedia;
+ Object.assign(window, { matchMedia: () => ({ matches: true, addListener() {}, removeListener() {} }) });
+ const date = getTodayInTimezone();
+ const tasks: GCTask[] = [completionTask(1, { description: 'Alpha', dueDate: date }), completionTask(2, { description: 'Beta', dueDate: date })];
+ let current = tasks;
+ updateCompletion.mockImplementation(async (_app, task, completed) => {
+  current = completeInCache(current, task, completed);
+  return current.find(candidate => candidate.lineNumber === task.lineNumber)!;
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks, viewType: 'day', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current), true);
+ try {
+  const alpha = rowContaining(host, 'Alpha');
+  await clickRowToggle(alpha);
+  expect(updateCompletion).toHaveBeenCalledTimes(1);
+  expect(alpha.isConnected).toBe(false);
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
+  expect(host.textContent).toContain('Beta');
+ } finally {
+  Object.assign(window, { matchMedia: originalMatchMedia });
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('navigating the mobile sidebar clears a pending completion exit', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const tasks: GCTask[] = [completionTask(1, { description: 'Alpha', dueDate: date }), completionTask(2, { description: 'Beta', dueDate: date })];
+ let current = tasks;
+ updateCompletion.mockImplementation(async (_app, task, completed) => {
+  current = completeInCache(current, task, completed);
+  return current.find(candidate => candidate.lineNumber === task.lineNumber)!;
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks, viewType: 'day', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current), true);
+ try {
+  const alpha = rowContaining(host, 'Alpha');
+  await clickRowToggle(alpha);
+  expect(alpha.dataset.done).toBe('true');
+  const top = host.querySelector<HTMLElement>('[data-sidebar-top]')!;
+  await act(async () => top.querySelector<HTMLButtonElement>('button')!.click());
+  const today = host.querySelector<HTMLButtonElement>('[data-today]')!;
+  expect(today).not.toBeNull();
+  await act(async () => today.click());
+  expect(rowContaining(host, 'Beta')).toBeTruthy();
+  expect(host.textContent).not.toContain('Alpha');
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  expect(host.querySelectorAll('.gc-mobile__row[data-leaving=true]')).toHaveLength(0);
+  expect(rowContaining(host, 'Beta').isConnected).toBe(true);
  } finally {
   act(() => root.unmount());
   host.remove();
@@ -1405,6 +1528,19 @@ test('completion motion CSS collapses compact rows and tree entries only under r
  expect(media.some(block => block.includes('.gc-tree-entry') && block.includes('transition:height 220ms'))).toBe(true);
  const outside = css.replace(/@media\(prefers-reduced-motion:no-preference\)\{(?:[^{}]|\{[^{}]*\})*\}/g, '');
  expect(outside).not.toContain('transition:height 220ms');
+});
+test('sidebar completion motion collapses variable-height rows with a grid track without compacting them', () => {
+ const css = readFileSync('src/styles/components/mobile.css', 'utf8');
+ expect(css).toMatch(/\.gc-mobile__row-shell\s*\{[^}]*display:\s*contents/s);
+ expect(css).toMatch(/\.gc-mobile__root\[data-sidebar=true\] \.gc-mobile__row-shell \{[^}]*display:\s*grid;[^}]*grid-template-rows:\s*1fr;/s);
+ expect(css).toMatch(/\.gc-mobile__root\[data-sidebar=true\] \.gc-mobile__row-shell:has\(\.gc-mobile__row\[data-leaving=true\]\) \{[^}]*grid-template-rows:\s*0fr;/s);
+ expect(css).toMatch(/\.gc-mobile__root\[data-sidebar=true\] \.gc-mobile__row-shell:has\(\.gc-mobile__row\[data-leaving=true\]\) \.gc-mobile__row \{[^}]*overflow:\s*hidden;[^}]*pointer-events:\s*none/s);
+ const media = css.match(/@media\(prefers-reduced-motion:no-preference\)\{(?:[^{}]|\{[^{}]*\})*\}/g) ?? [];
+ const sidebarShellMedia = media.filter(block => block.includes('[data-sidebar=true] .gc-mobile__row-shell'));
+ expect(sidebarShellMedia.some(block => /transition:[^;]*grid-template-rows 220ms/.test(block))).toBe(true);
+ expect(sidebarShellMedia.some(block => /transition:[^;]*min-height 220ms/.test(block))).toBe(true);
+ const outside = css.replace(/@media\(prefers-reduced-motion:no-preference\)\{(?:[^{}]|\{[^{}]*\})*\}/g, '');
+ expect(outside).not.toContain('transition:grid-template-rows 220ms');
 });
 test('virtualized phone library still plays the completion exit before removing the row', async () => {
  jest.useFakeTimers();

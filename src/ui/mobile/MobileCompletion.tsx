@@ -21,7 +21,7 @@ export { taskKey };
 
 /** 先让用户看到已勾选与对号，再给下一行上移接管留出可观察的停顿。 */
 export const COMPLETION_HOLD_MS = 180;
-/** 紧凑行从 44px 收到 0 的时长；与 mobile.css 的 transition 保持一致。 */
+/** 退场收起的时长；与 mobile.css 中紧凑行和侧栏行轨道的 transition 保持一致。 */
 export const COMPLETION_LEAVE_MS = 220;
 
 type Phase = 'writing' | 'holding' | 'leaving';

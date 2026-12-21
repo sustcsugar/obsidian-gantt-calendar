@@ -44,6 +44,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const compact = !sidebar && isPhoneNow();
 	const libraryTab = useRef(0);
 	const completion = useMobileCompletionController(tasks, () => {
+		if (sidebar) return true;
 		if (!compact) return false;
 		if (!library) return true;
 		return libraryTab.current === 1 || libraryTab.current === 2;
