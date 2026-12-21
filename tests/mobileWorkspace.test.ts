@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App, Platform } from 'obsidian';
+import { App, Notice, Platform } from 'obsidian';
 import { TaskFormModal, openCreateTaskModal } from '../src/ui/modals/TaskFormModal';
 import { installObsidianDom } from './harness/obsidianDom';
 import type { IPluginContext, GCTask } from '../src/types';
@@ -14,9 +14,20 @@ import { PluginContext } from '../src/ui/pluginContext';
 import { useCalendarStore } from '../src/ui/store/calendarStore';
 import { initializeI18n } from '../src/i18n/i18n';
 import { getTodayInTimezone } from '../src/dateUtils/timezone';
+import * as taskUpdater from '../src/tasks/taskUpdater';
+import * as recurringTaskCompleter from '../src/tasks/recurringTaskCompleter';
 
+jest.mock('obsidian', () => ({
+ ...jest.requireActual<typeof import('obsidian')>('obsidian'),
+ Notice: jest.fn(),
+}));
 jest.mock('../src/utils/dailyNoteHelper', () => ({ createTaskInDailyNote: jest.fn() }));
-jest.mock('../src/tasks/taskUpdater', () => ({ ...jest.requireActual<typeof import('../src/tasks/taskUpdater')>('../src/tasks/taskUpdater'), refreshTaskView: jest.fn() }));
+jest.mock('../src/tasks/taskUpdater', () => ({
+ ...jest.requireActual<typeof import('../src/tasks/taskUpdater')>('../src/tasks/taskUpdater'),
+ refreshTaskView: jest.fn(),
+ updateTaskCompletion: jest.fn(),
+}));
+jest.mock('../src/tasks/recurringTaskCompleter', () => ({ completeRecurringTask: jest.fn() }));
 jest.mock('../src/ui/modals/TaskFormModal', () => ({
  ...jest.requireActual<typeof import('../src/ui/modals/TaskFormModal')>('../src/ui/modals/TaskFormModal'),
  openCreateTaskModal: jest.fn(),
@@ -25,6 +36,9 @@ jest.mock('../src/ui/modals/TaskFormModal', () => ({
 const plugin={app:new App(),settings:{enableTaskHierarchy:false,startOnMonday:true}} as IPluginContext;
 const submit=jest.mocked(createTaskInDailyNote);
 const openCreate=jest.mocked(openCreateTaskModal);
+const updateCompletion=jest.mocked(taskUpdater.updateTaskCompletion);
+const completeRecurring=jest.mocked(recurringTaskCompleter.completeRecurringTask);
+const notice=jest.mocked(Notice);
 beforeEach(async()=>{
  installObsidianDom();
  await initializeI18n('zh');
@@ -32,6 +46,9 @@ beforeEach(async()=>{
  Object.assign(Platform,{isMobile:true,isPhone:true});
  submit.mockReset();
  openCreate.mockReset();
+ updateCompletion.mockReset();
+ completeRecurring.mockReset();
+ notice.mockClear();
 });
 afterEach(()=>{Object.assign(Platform,{isMobile:false,isPhone:false});useCalendarStore.setState({listPrefs:{}});});
 function mobilePointer(type:string,props:Record<string,unknown>={}){
@@ -988,4 +1005,435 @@ test('mobile compact row shows only date/time metadata and no source filename fo
   expect(row.textContent).not.toContain('research.md');
   expect(row.querySelector('mark')).toBeNull();
  } finally { act(() => root.unmount()); host.remove(); }
+});
+
+function completionTask(i: number, overrides: Partial<GCTask> = {}): GCTask {
+ return {
+  fileName: 'demo',
+  filePath: 'demo.md',
+  lineNumber: i,
+  content: '- [ ] Task ' + i,
+  description: 'Task ' + i,
+  completed: false,
+  priority: 'normal',
+  ...overrides,
+ };
+}
+function completionPluginFor(current: () => GCTask[]) {
+ const taskCache = {
+  refreshFile: jest.fn().mockResolvedValue(undefined),
+  getAllTasks: () => current(),
+  initialize: jest.fn().mockResolvedValue(undefined),
+  onUpdate: jest.fn(),
+  offUpdate: jest.fn(),
+ };
+ return { ...plugin, taskCache } as IPluginContext;
+}
+function completeInCache(current: GCTask[], task: GCTask, completed: boolean): GCTask[] {
+ return current.map(candidate =>
+  candidate.filePath === task.filePath && candidate.lineNumber === task.lineNumber
+   ? { ...candidate, completed }
+   : candidate,
+ );
+}
+async function renderCompletionWorkspace(provider: IPluginContext) {
+ const host = document.body.createDiv(), root = createRoot(host);
+ await act(async () => root.render(createElement(PluginContext.Provider, { value: provider }, createElement(MobileWorkspace))));
+ return { host, root };
+}
+function rowContaining(host: HTMLElement, text: string) {
+ return Array.from(host.querySelectorAll<HTMLElement>('.gc-mobile__row')).find(row => row.textContent?.includes(text))!;
+}
+async function clickRowToggle(row: HTMLElement) {
+ const button = row.querySelector<HTMLButtonElement>('button')!;
+ await act(async () => { button.click(); });
+}
+async function openLibraryTab(host: HTMLElement, tab: string) {
+ await act(async () => host.querySelector<HTMLButtonElement>('[data-title-action=filter]')!.click());
+ await act(async () => host.querySelector<HTMLButtonElement>('[data-filter-tab=' + tab + ']')!.click());
+ await act(async () => host.querySelector<HTMLButtonElement>('[data-title-action=filter]')!.click());
+}
+
+test('phone calendar shows the check immediately, holds, then collapses the completed row before removal', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const tasks: GCTask[] = [completionTask(1, { description: 'Alpha', dueDate: date }), completionTask(2, { description: 'Beta', dueDate: date })];
+ let current = tasks;
+ updateCompletion.mockImplementation(async (_app, task, completed) => {
+  current = completeInCache(current, task, completed);
+  return current.find(candidate => candidate.lineNumber === task.lineNumber)!;
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks, viewType: 'day', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current));
+ try {
+  const alpha = rowContaining(host, 'Alpha');
+  const toggle = alpha.querySelector<HTMLButtonElement>('button')!;
+  await act(async () => { toggle.click(); });
+  expect(updateCompletion).toHaveBeenCalledTimes(1);
+  expect(alpha.dataset.done).toBe('true');
+  expect(alpha.dataset.leaving).toBeUndefined();
+  expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  expect(toggle.disabled).toBe(true);
+  await act(async () => { jest.advanceTimersByTime(179); });
+  expect(alpha.dataset.leaving).toBeUndefined();
+  await act(async () => { jest.advanceTimersByTime(1); });
+  expect(alpha.dataset.leaving).toBe('true');
+  expect(alpha.isConnected).toBe(true);
+  await act(async () => { jest.advanceTimersByTime(219); });
+  expect(alpha.isConnected).toBe(true);
+  await act(async () => { jest.advanceTimersByTime(1); });
+  expect(alpha.isConnected).toBe(false);
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
+  expect(host.querySelector('.gc-mobile__row')?.textContent).toContain('Beta');
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('phone completion ignores duplicate taps while the write is in flight', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const task = completionTask(1, { description: 'Alpha', dueDate: date });
+ let current = [task];
+ updateCompletion.mockImplementation(async (_app, target, completed) => {
+  current = completeInCache(current, target, completed);
+  return current[0];
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks: [task], viewType: 'day', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current));
+ try {
+  const toggle = host.querySelector<HTMLButtonElement>('.gc-mobile__row button')!;
+  await act(async () => { toggle.click(); toggle.click(); });
+  expect(updateCompletion).toHaveBeenCalledTimes(1);
+  expect(host.querySelector<HTMLElement>('.gc-mobile__row')!.dataset.done).toBe('true');
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('phone completion restores the unchecked row and notices once when the write fails', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const task = completionTask(1, { description: 'Alpha', dueDate: date });
+ updateCompletion.mockRejectedValueOnce(new Error('disk full'));
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks: [task], viewType: 'day', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => [task]));
+ try {
+  const row = host.querySelector<HTMLElement>('.gc-mobile__row')!;
+  await clickRowToggle(row);
+  expect(notice).toHaveBeenCalledTimes(1);
+  expect(row.dataset.done).toBe('false');
+  expect(row.dataset.leaving).toBeUndefined();
+  expect(row.querySelector<HTMLButtonElement>('button')!.disabled).toBe(false);
+  await act(async () => { jest.advanceTimersByTime(600); });
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
+  expect(row.dataset.leaving).toBeUndefined();
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('phone completion adopts the final state immediately under reduced motion', async () => {
+ jest.useFakeTimers();
+ const originalMatchMedia = window.matchMedia;
+ Object.assign(window, { matchMedia: () => ({ matches: true, addListener() {}, removeListener() {} }) });
+ const date = getTodayInTimezone();
+ const tasks: GCTask[] = [completionTask(1, { description: 'Alpha', dueDate: date }), completionTask(2, { description: 'Beta', dueDate: date })];
+ let current = tasks;
+ updateCompletion.mockImplementation(async (_app, task, completed) => {
+  current = completeInCache(current, task, completed);
+  return current.find(candidate => candidate.lineNumber === task.lineNumber)!;
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks, viewType: 'day', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current));
+ try {
+  const alpha = rowContaining(host, 'Alpha');
+  await clickRowToggle(alpha);
+  expect(updateCompletion).toHaveBeenCalledTimes(1);
+  expect(alpha.isConnected).toBe(false);
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
+  expect(host.textContent).toContain('Beta');
+ } finally {
+  Object.assign(window, { matchMedia: originalMatchMedia });
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('phone library all tab keeps the completed row without an exit animation', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const task = completionTask(1, { description: 'Alpha' });
+ let current = [task];
+ updateCompletion.mockImplementation(async (_app, target, completed) => {
+  current = completeInCache(current, target, completed);
+  return current[0];
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks: [task], viewType: 'task', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current));
+ try {
+  const row = host.querySelector<HTMLElement>('.gc-mobile__row')!;
+  await clickRowToggle(row);
+  expect(updateCompletion).toHaveBeenCalledTimes(1);
+  expect(row.dataset.done).toBe('true');
+  expect(row.dataset.leaving).toBeUndefined();
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  expect(row.isConnected).toBe(true);
+  expect(row.dataset.done).toBe('true');
+  expect(row.dataset.leaving).toBeUndefined();
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('phone library unscheduled and late tabs play the exit animation before removing the row', async () => {
+ jest.useFakeTimers();
+ const today = getTodayInTimezone();
+ const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+ const unscheduled = completionTask(1, { description: 'Unscheduled' });
+ const late = completionTask(2, { description: 'Late', dueDate: yesterday });
+ let current = [unscheduled, late];
+ updateCompletion.mockImplementation(async (_app, task, completed) => {
+  current = completeInCache(current, task, completed);
+  return current.find(candidate => candidate.lineNumber === task.lineNumber)!;
+ });
+ for (const [tab, description] of [['unscheduled', 'Unscheduled'], ['late', 'Late']] as const) {
+  current = [unscheduled, late];
+  useCalendarStore.setState({ tasksReady: true, currentDate: today, tasks: [unscheduled, late], viewType: 'task', listPrefs: {} });
+  const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current));
+  try {
+   await openLibraryTab(host, tab);
+   const row = rowContaining(host, description);
+   await clickRowToggle(row);
+   expect(row.dataset.done).toBe('true');
+   await act(async () => { jest.advanceTimersByTime(180); });
+   expect(row.dataset.leaving).toBe('true');
+   await act(async () => { jest.advanceTimersByTime(220); });
+   expect(row.isConnected).toBe(false);
+   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(0);
+  } finally {
+   act(() => root.unmount());
+   host.remove();
+  }
+ }
+ jest.useRealTimers();
+});
+test('unchecking a done-tab task removes it immediately without a completion exit animation', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const task = completionTask(1, { description: 'Done task', completed: true });
+ let current = [task];
+ updateCompletion.mockImplementation(async (_app, target, completed) => {
+  current = completeInCache(current, target, completed);
+  return current[0];
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks: [task], viewType: 'task', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current));
+ try {
+  await openLibraryTab(host, 'done');
+  const row = rowContaining(host, 'Done task');
+  await clickRowToggle(row);
+  expect(updateCompletion).toHaveBeenCalledTimes(1);
+  expect(updateCompletion.mock.calls[0][2]).toBe(false);
+  expect(row.isConnected).toBe(false);
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(0);
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('switching library tabs clears a pending completion exit so the completed row stays in all tasks', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const task = completionTask(1, { description: 'Unscheduled' });
+ let current = [task];
+ updateCompletion.mockImplementation(async (_app, target, completed) => {
+  current = completeInCache(current, target, completed);
+  return current[0];
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks: [task], viewType: 'task', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current));
+ try {
+  await openLibraryTab(host, 'unscheduled');
+  const row = rowContaining(host, 'Unscheduled');
+  await clickRowToggle(row);
+  expect(row.dataset.done).toBe('true');
+  expect(row.dataset.leaving).toBeUndefined();
+  await openLibraryTab(host, 'all');
+  const kept = rowContaining(host, 'Unscheduled');
+  expect(kept.dataset.done).toBe('true');
+  expect(kept.dataset.leaving).toBeUndefined();
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  expect(rowContaining(host, 'Unscheduled').isConnected).toBe(true);
+  expect(rowContaining(host, 'Unscheduled').dataset.leaving).toBeUndefined();
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('switching from calendar to task mode clears a pending completion exit', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const task = completionTask(1, { description: 'Alpha', dueDate: date });
+ let current = [task];
+ updateCompletion.mockImplementation(async (_app, target, completed) => {
+  current = completeInCache(current, target, completed);
+  return current[0];
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks: [task], viewType: 'day', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current));
+ try {
+  const calendarRow = rowContaining(host, 'Alpha');
+  await clickRowToggle(calendarRow);
+  expect(calendarRow.dataset.done).toBe('true');
+  expect(calendarRow.dataset.leaving).toBeUndefined();
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-title-action=mode]')!.click());
+  expect(useCalendarStore.getState().viewType).toBe('task');
+  const libraryRow = rowContaining(host, 'Alpha');
+  expect(libraryRow.dataset.done).toBe('true');
+  expect(libraryRow.dataset.leaving).toBeUndefined();
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  expect(rowContaining(host, 'Alpha').isConnected).toBe(true);
+  expect(rowContaining(host, 'Alpha').dataset.leaving).toBeUndefined();
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('a stale completion write completing after navigation does not republish tasks to the store', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+ const tasks: GCTask[] = [completionTask(1, { description: 'Alpha', dueDate: date })];
+ let release: ((value: GCTask) => void) | undefined;
+ updateCompletion.mockImplementationOnce(() => new Promise<GCTask>(resolve => { release = resolve; }));
+ const notify = jest.fn();
+ const originalNotify = useCalendarStore.getState().notifyTasksUpdated;
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks, viewType: 'day', listPrefs: {}, notifyTasksUpdated: notify });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => [{ ...tasks[0], completed: true }]));
+ try {
+  const row = host.querySelector<HTMLElement>('.gc-mobile__row')!;
+  await clickRowToggle(row);
+  expect(row.dataset.done).toBe('true');
+  await act(async () => { useCalendarStore.getState().setCurrentDate(next); });
+  await act(async () => {
+   release?.({ ...tasks[0], completed: true });
+   await Promise.resolve();
+   await Promise.resolve();
+   await Promise.resolve();
+  });
+  expect(notify).not.toHaveBeenCalled();
+  expect(useCalendarStore.getState().tasks).toBe(tasks);
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(0);
+ } finally {
+  useCalendarStore.setState({ notifyTasksUpdated: originalNotify });
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('phone recurring completion exits the source row while the next occurrence stays', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const source = completionTask(1, { description: 'Daily', dueDate: date, repeat: 'every day' });
+ const next = completionTask(2, { description: 'Daily next', dueDate: date });
+ let current = [source];
+ completeRecurring.mockImplementation(async () => {
+  current = [{ ...source, completed: true }, next];
+  return current[0];
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks: [source], viewType: 'day', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current));
+ try {
+  const row = rowContaining(host, 'Daily');
+  await clickRowToggle(row);
+  expect(completeRecurring).toHaveBeenCalledTimes(1);
+  expect(updateCompletion).not.toHaveBeenCalled();
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(2);
+  await act(async () => { jest.advanceTimersByTime(399); });
+  expect(rowContaining(host, 'Daily').dataset.leaving).toBe('true');
+  await act(async () => { jest.advanceTimersByTime(1); });
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
+  expect(host.querySelector('.gc-mobile__row')?.textContent).toContain('Daily next');
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
+});
+test('phone calendar opts out of Obsidian host edge swipes while keeping plugin horizontal day swipes', async () => {
+ const originalMatchMedia = window.matchMedia;
+ Object.assign(window, { matchMedia: () => ({ matches: true, addListener() {}, removeListener() {} }) });
+ const date = getTodayInTimezone();
+ const task = completionTask(1, { description: 'Alpha', dueDate: date });
+ Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+ const { host, root, track } = await renderMobileAgenda([task], date);
+ try {
+  const calendar = host.querySelector<HTMLElement>('.gc-mobile__calendar')!;
+  const page = host.querySelector<HTMLElement>('.gc-mobile__page')!;
+  const row = host.querySelector<HTMLElement>('.gc-mobile__row')!;
+  expect(calendar.getAttribute('data-ignore-swipe')).toBe('true');
+  expect(track.getAttribute('data-ignore-swipe')).toBe('true');
+  expect(row.closest('[data-ignore-swipe=true]')).toBe(track);
+  expect(page.closest('[data-ignore-swipe=true]')).toBe(track);
+  await act(async () => {
+   track.dispatchEvent(mobilePointer('pointerdown', { clientX: 300, clientY: 200 }));
+   track.dispatchEvent(mobilePointer('pointermove', { clientX: 120, clientY: 202 }));
+   track.dispatchEvent(mobilePointer('pointerup', { clientX: 120, clientY: 202 }));
+  });
+  expect(useCalendarStore.getState().currentDate.toDateString()).not.toBe(date.toDateString());
+ } finally {
+  Object.assign(window, { matchMedia: originalMatchMedia });
+  act(() => root.unmount());
+  host.remove();
+ }
+});
+test('completion motion CSS collapses compact rows and tree entries only under reduced-motion-safe transitions', () => {
+ const css = readFileSync('src/styles/components/mobile.css', 'utf8');
+ expect(css).toMatch(/\.gc-mobile__root\[data-compact-rows=true\] \.gc-mobile__row\[data-leaving=true\] \{[^}]*height:0;[^}]*min-height:0;[^}]*overflow:hidden/s);
+ expect(css).toMatch(/\.gc-mobile__root\[data-compact-rows=true\] \.gc-tree-mobile--compact \.gc-tree-entry:has\(\.gc-mobile__row\[data-leaving=true\]\) \{[^}]*height:0;[^}]*min-height:0;[^}]*overflow:hidden/s);
+ const media = css.match(/@media\(prefers-reduced-motion:no-preference\)\{(?:[^{}]|\{[^{}]*\})*\}/g) ?? [];
+ expect(media.some(block => block.includes('.gc-mobile__row') && block.includes('transition:height 220ms'))).toBe(true);
+ expect(media.some(block => block.includes('.gc-tree-entry') && block.includes('transition:height 220ms'))).toBe(true);
+ const outside = css.replace(/@media\(prefers-reduced-motion:no-preference\)\{(?:[^{}]|\{[^{}]*\})*\}/g, '');
+ expect(outside).not.toContain('transition:height 220ms');
+});
+test('virtualized phone library still plays the completion exit before removing the row', async () => {
+ jest.useFakeTimers();
+ const date = getTodayInTimezone();
+ const tasks = Array.from({ length: 205 }, (_, i) => completionTask(i + 1, { description: 'Task ' + i }));
+ let current = tasks;
+ updateCompletion.mockImplementation(async (_app, task, completed) => {
+  current = completeInCache(current, task, completed);
+  return current.find(candidate => candidate.lineNumber === task.lineNumber)!;
+ });
+ useCalendarStore.setState({ tasksReady: true, currentDate: date, tasks, viewType: 'task', listPrefs: {} });
+ const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current));
+ try {
+  await openLibraryTab(host, 'unscheduled');
+  const rendered = host.querySelectorAll('[data-window-row]');
+  expect(rendered.length).toBeGreaterThan(0);
+  expect(rendered.length).toBeLessThan(205);
+  const first = rowContaining(host, 'Task 0');
+  await clickRowToggle(first);
+  expect(first.dataset.done).toBe('true');
+  await act(async () => { jest.advanceTimersByTime(180); });
+  expect(first.dataset.leaving).toBe('true');
+  await act(async () => { jest.advanceTimersByTime(220); });
+  expect(first.isConnected).toBe(false);
+  expect(host.querySelectorAll('[data-window-row]').length).toBeGreaterThan(0);
+  expect(Array.from(host.querySelectorAll<HTMLElement>('.gc-mobile__row')).some(row => row.textContent?.trim() === 'Task 0')).toBe(false);
+ } finally {
+  act(() => root.unmount());
+  host.remove();
+  jest.useRealTimers();
+ }
 });

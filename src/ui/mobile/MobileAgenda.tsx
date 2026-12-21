@@ -132,7 +132,7 @@ export function MobileAgenda({tasks,date,today,expanded,onFold,navigate,anchor,p
   </div>;
  }
  return <>
-  <div className={mobile('calendar')} data-moving={amount!==null} data-settling={settling} {...handlers(true)}>
+  <div className={mobile('calendar')} data-ignore-swipe="true" data-moving={amount!==null} data-settling={settling} {...handlers(true)}>
    <div className={mobile('week')}>{grid(date,monday).slice(0,7).map(d=><span key={d.getDay()}>{d.toLocaleDateString(undefined,{weekday:'narrow'})}</span>)}</div>
    <div className={mobile('clip')} style={{height:42+210*ratio}}>
     {month(date,calendar?shift:0)}
@@ -140,7 +140,7 @@ export function MobileAgenda({tasks,date,today,expanded,onFold,navigate,anchor,p
    </div>
    <button className={mobile('handle')} aria-label={label('fold')} aria-expanded={expanded} onClick={()=>onFold(!expanded)}/>
   </div>
-  <div ref={track} className={mobile('track')} data-settling={settling} {...handlers(false)}>
+  <div ref={track} className={mobile('track')} data-ignore-swipe="true" data-settling={settling} {...handlers(false)}>
    <div className={mobile('page')} ref={list} style={{transform:transform(calendar?0:shift)}}>
     <AgendaList tasks={tasks} date={date} today={today} compact={compact}/>
    </div>

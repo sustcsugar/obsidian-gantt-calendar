@@ -271,7 +271,9 @@
  --tree-indent:0px;
  --gc-slot:0px;
  --tree-card-left:0px;
+ height:44px;
  min-height:44px;
+ box-sizing:border-box;
  padding-block:0;
  align-items:stretch;
 }
@@ -286,6 +288,30 @@
 }
 .gc-mobile__root[data-compact-rows=true] .gc-tree-mobile--compact .gc-tree-mobile__compact-context > button:not(.gc-mobile__text) {
  margin:0;
+}
+/* 完成退场：对号先停留，然后行收起由下一行接管空间；减少动态效果时由协调器直接采用最终态。 */
+.gc-mobile__root[data-compact-rows=true] .gc-mobile__row[data-leaving=true] {
+ height:0;
+ min-height:0;
+ box-sizing:border-box;
+ overflow:hidden;
+ pointer-events:none;
+ border-bottom-width:0;
+ border-bottom-color:transparent;
+}
+.gc-mobile__root[data-compact-rows=true] .gc-tree-mobile--compact .gc-tree-entry:has(.gc-mobile__row[data-leaving=true]) {
+ height:0;
+ min-height:0;
+ overflow:hidden;
+ pointer-events:none;
+}
+@media(prefers-reduced-motion:no-preference){
+ .gc-mobile__root[data-compact-rows=true] .gc-mobile__row {
+  transition:height 220ms ease-in,border-bottom-width 220ms ease-in;
+ }
+ .gc-mobile__root[data-compact-rows=true] .gc-tree-mobile--compact .gc-tree-entry {
+  transition:height 220ms ease-in;
+ }
 }
 
 /* 移动行内联提示：分支进度、关系异常、搜索命中与隐藏项展开都留在行内，不再另起任务下方信息行 */

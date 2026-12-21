@@ -15,6 +15,7 @@ import { label, mobile, priorityName, AgendaList } from './TaskRows';
 import { MobileAgenda } from './MobileAgenda';
 import { MobileLibrary, useMobileLibraryController } from './MobileLibrary';
 import { useMobileDismiss } from './useMobileDismiss';
+import { MobileCompletionContext, useMobileCompletionController } from './MobileCompletion';
 
 const FILTER_TABS = ['all', 'unscheduled', 'late', 'done', 'cancelled'];
 const SORT_KEYS = ['byDate', 'byPriority', 'byCreated'];
@@ -41,7 +42,17 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const anchor = useRef({ key: dateId(date), value: date.getDate() });
 	const library = !sidebar && kind === 'task';
 	const compact = !sidebar && isPhoneNow();
-	const libraryController = useMobileLibraryController(tasks, today, library);
+	const libraryTab = useRef(0);
+	const completion = useMobileCompletionController(tasks, () => {
+		if (!compact) return false;
+		if (!library) return true;
+		return libraryTab.current === 1 || libraryTab.current === 2;
+	});
+	const libraryController = useMobileLibraryController(completion.tasks, today, library);
+	libraryTab.current = libraryController.tab;
+	useEffect(() => {
+		completion.reset();
+	}, [completion.reset, sidebar, library, dateId(date), libraryController.tab]);
 	const { search: librarySearch, setSearch: setLibrarySearch } = libraryController;
 	const navigate = (next: Date, unit?: Unit) => {
 		if (unit !== 'month') anchor.current.value = next.getDate();
@@ -216,7 +227,8 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const batch = libraryController.batch;
 	const batchAll = batch ? Math.max(4, batch.maxDepth + 2) : 4;
 	return (
-		<div ref={root} className={mobile('root')} data-sidebar={sidebar} data-compact-rows={compact ? 'true' : 'false'}>
+		<MobileCompletionContext.Provider value={completion}>
+			<div ref={root} className={mobile('root')} data-sidebar={sidebar} data-compact-rows={compact ? 'true' : 'false'}>
 			{sidebar ? (
 				<div className={mobile('top')} data-sidebar-top>
 					{timeline ? (
@@ -570,7 +582,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 						<DailyTimelinePanel />
 					) : (
 						<div key={dateId(date)} className={mobile('scroll')}>
-							<AgendaList tasks={tasks} date={date} today={today} compact={compact} />
+							<AgendaList tasks={completion.tasks} date={date} today={today} compact={compact} />
 						</div>
 					)}
 					<button className={mobile('fab')} aria-label={label('new')} onClick={create}>
@@ -583,7 +595,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 						<MobileAgenda
 							date={date}
 							today={today}
-							tasks={tasks}
+							tasks={completion.tasks}
 							expanded={expanded}
 							onFold={setExpanded}
 							navigate={navigate}
@@ -595,6 +607,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 					<MobileLibrary controller={libraryController} compact={compact} />
 				</>
 			)}
-		</div>
+			</div>
+		</MobileCompletionContext.Provider>
 	);
 }

@@ -17,6 +17,7 @@ import { useCalendarStore } from '../store/calendarStore';
 import { dateFields, daily, dateId, unscheduled } from './model';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import type { ListRow } from '../utils/listProjection';
+import { taskKey, useMobileCompletion } from './MobileCompletion';
 
 export const mobile = (name:string) => bem(BLOCKS.MOBILE,name);
 const labels: Record<string,()=>string> = {
@@ -75,7 +76,7 @@ export const priorityName = (name:string) => {
 		default: return i18n.t('common.priority.normal');
 	}
 };
-export const rowKey=(t:GCTask)=>t.stableId ?? t.filePath+':'+t.lineNumber;
+export const rowKey = taskKey;
 const pending = new Set<string>();
 
 export interface MobileRowStatus {
@@ -119,9 +120,13 @@ export function MobileRow({
  onRevealHidden,
 }:MobileRowProps){
  const plugin=usePlugin(), {app,settings,taskCache}=plugin;
+ const completion=useMobileCompletion();
  const [busy,setBusy]=useState(false);
  const formats=settings.enabledTaskFormats;
  const key=rowKey(t);
+ const done=completion?completion.isDone(t):t.completed;
+ const leaving=completion?.isLeaving(t)??false;
+ const unavailable=busy||(completion?.isBusy(t)??false);
  const source=()=>void openFileInExistingLeaf(app,t.filePath,t.lineNumber);
  const virtual=isVirtualTask(t);
  const edit=(field?:'priority'|'tags'|'dueDate')=>{
@@ -129,7 +134,9 @@ export function MobileRow({
   openEditTaskModal(app,t,formats,()=>{},true,plugin,false,field,onScheduled);
  };
  const toggle=async()=>{
-  if(virtual||pending.has(key))return;
+  if(virtual)return;
+  if(completion){await completion.toggle(t);return;}
+  if(pending.has(key))return;
   pending.add(key);setBusy(true);
   try{
    if(!t.completed&&t.repeat)await completeRecurringTask(app,t,formats,resolveAnchorDateField(t)??'dueDate');
@@ -169,13 +176,13 @@ export function MobileRow({
  const revealCount=!compact&&hiddenCount&&hiddenCount>0&&onRevealHidden?hiddenCount:0;
  const hasStatus=!compact&&!!(progress||relationWarning||searchHit||revealCount);
  return <ContextMenuTrigger sections={[{items:actions}]}>
-  <div className={mobile('row')} data-compact-row={compact?'true':undefined} data-done={t.completed} data-priority={t.priority} style={t.status?{
+  <div className={mobile('row')} data-compact-row={compact?'true':undefined} data-done={done} data-leaving={leaving?'true':undefined} data-priority={t.priority} style={t.status?{
     ...taskPaletteStyle(t.status),
     backgroundColor:'var(--task-bg-color, var(--background-primary))',
     color:'var(--task-text-color, var(--text-normal))'
    }:undefined}>
-   <button aria-label={label('toggle')} aria-pressed={t.completed} disabled={busy||virtual} onClick={()=>void toggle()}>
-    <Icon icon={t.completed?'check-square':'square'}/>
+   <button aria-label={label('toggle')} aria-pressed={done} disabled={unavailable||virtual} onClick={()=>void toggle()}>
+    <Icon icon={done?'check-square':'square'}/>
    </button>
    <button className={mobile('text')} onClick={()=>virtual?source():edit()}>
     <span>{compact?highlighted(t.description,query):t.description}</span>{info}

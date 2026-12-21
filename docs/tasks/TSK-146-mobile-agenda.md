@@ -33,3 +33,7 @@ Verification: needs-regression
 - 剩余阻塞及解除 · 代码可先做，真机惯性证据尚未取得；完成对应真机矩阵并回填本页后关闭。不修改 ADR-003。
 
 - 2026-12-20 · partial → partial · 本会话实现已合入 `master` 未提交工作区：日历任务列表恢复浏览器原生纵向滚动与触控惯性（`touch-action: pan-y`、`-webkit-overflow-scrolling: touch`），普通纵轴不再改写 `scrollTop` 或捕获指针；新增 `agendaTouchGuard.ts`，仅在折叠态顶部下拉展开月历、展开态顶部上推先收起月历时对 `touchmove` 做非被动拦截。横滑切日、跨日滚动位置、`pointercancel`、多指与宿主边缘保护保留。`npm run verify` 沙箱外 12 步全通过（73 suites / 952 tests）。保持 partial / needs-regression：真机惯性滑行、触摸停止、旋转、宿主边缘返回、软键盘与读屏仍未验证。
+
+- 2026-12-21 · partial → partial · 2026-12-20 · 追加宿主侧栏手势隔离验收：手机主工作区日历视图横滑日历或任务列表时不得触发 Obsidian 左右侧栏；在 .gc-mobile__calendar 与 .gc-mobile__track 渲染 data-ignore-swipe=true 以终止宿主侧滑判定，保留插件自身横滑切日/切周/切月、纵向原生滚动与触控惯性、边缘保护、跨日滚动位置和手势取消。真机宿主手势矩阵仍待验收。
+
+- 2026-12-21 · partial → partial · 追加宿主侧栏手势隔离证据：日历与任务列表容器 `.gc-mobile__calendar`、`.gc-mobile__track` 均带 `data-ignore-swipe=true`；已核对本机 Obsidian 客户端包在 `touchstart` 沿触摸目标祖先读取 `dataset.ignoreSwipe` 后退出宿主侧滑判定，插件自身的横滑切日/切周/切月仍保留。`tests/mobileWorkspace.test.ts` 断言容器与后代命中隔离属性且插件横滑仍切日；`npm run verify` 沙箱外 12 步全通过（73 suites / 966 tests，Chrome 159.0.8154.110；lint 0 error / 67 warning；build、test:visual、bench:gantt、bench:browser 均通过）。保持 partial / needs-regression：真机仍需确认左右滑日历或任务列表不再拉出 Obsidian 左右侧栏，并回归竖滑惯性、多指、旋转、边缘返回与不同宿主版本。
