@@ -1,337 +1,107 @@
 # Obsidian Gantt Calendar
 
-[English](README.md) · **简体中文**　|　[安装](#安装) · [体验示例库](#体验示例库) · [桌面端一览](#桌面端一览) · [新建与编辑](#新建与编辑) · [手机端](#手机端) · [任务语法](#任务语法) · [设置](#设置) · [飞书同步](#飞书同步) · [常见问题](#常见问题)
+[English](README.md) · **简体中文**　|　[安装](#安装) · [界面截图](#界面截图) · [示例库](#示例库) · [任务语法](#任务语法) · [飞书同步](#飞书同步)
 
-**把散落在不同笔记中的任务放到一张时间表上。** 读论文时记下待验证的问题，在日历里给实验留出时间，再用甘特图跨笔记跟进交付。移动、编辑或勾选任务，都会回写它原来的 Markdown 行。
+[![Obsidian 1.13+](https://img.shields.io/badge/Obsidian-1.13%2B-7C3AED?logo=obsidian&logoColor=white&style=flat-square)](https://obsidian.md)
+[![最新版本](https://img.shields.io/badge/dynamic/json?label=version&query=%24.version&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsustcsugar%2Fobsidian-gantt-calendar%2Fmaster%2Fmanifest.json&color=blue&style=flat-square)](https://github.com/sustcsugar/obsidian-gantt-calendar/releases)
+[![Verify](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/workflows/verify.yml/badge.svg?branch=master)](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/workflows/verify.yml)
+[![MIT 许可](https://img.shields.io/badge/license-MIT-2EA44F?style=flat-square)](LICENSE)
 
-![全屏桌面甘特图，展示嵌套的学习与内核交付任务、进度汇总和日期条。](docs/images/desktop/gantt.png)
+**写进笔记，放进日程，看见全局。**
 
-**六大桌面视图 + 两个侧栏工作区** · 仅在桌面端提供的甘特图 · 手机日程与任务库 · Tasks 与 Dataview 语法 · 跨笔记父子关系 · 可选飞书同步
+任务留在原笔记。把散落在各处的任务汇入日历、甘特图和手机视图；拖动、编辑或勾选后，改动会直接写回原来的 Markdown 行。
 
-## 体验示例库
+![全屏甘特图：跨笔记分层任务、进度汇总和日期条。](docs/images/desktop/gantt.png)
 
-[Flow Lab](example-vault/00%20Start%20Here.md) 是一座英文 GPGPU 通识课程库。**46 篇笔记、88 条带标记任务、4 幅矢量插图与 10 张 Mermaid 图**，从一次像素运算讲到训练集群。研究结论都附有出处，项目排期为虚构示例。点击截图可查看全尺寸界面。
+**六大桌面视图** · 任务列表与每日时间线侧栏 · 手机日程与任务库 · Tasks + Dataview · 跨笔记层级 · 周期任务 · 可选飞书同步
 
-![示例库首页与当天的每日时间线并排显示，学习路线从十分钟练习延伸到一个学期。](docs/images/desktop/note.png)
+## 核心能力
 
-| 目标 | 阅读路径 | 在 Gantt Calendar 里试一试 |
-| --- | --- | --- |
-| 梳理技术来历与产业现状 | [调查报告](example-vault/01%20Research/GPGPU%20Survey.md) · [历史年表](example-vault/01%20Research/Timeline.md) · [市场账本](example-vault/01%20Research/Market%20Ledger.md) | 在侧栏搜索 `denominator`，并把一次数据复核排进日历 |
-| 手边没有显卡也能开始 | [从像素到并行](example-vault/02%20Foundations/From%20Pixels%20to%20Parallelism.md) · [Python 实验](example-vault/03%20Engineering/Experiments%20Without%20a%20GPU.md) | 在当天日记里记下第一个失败样本 |
-| 规划一个学期 | [学习地图](example-vault/Learning%20Map.md) · [书架与网课](example-vault/05%20Study/Books%20and%20Courses.md) · [复习卡片](example-vault/05%20Study/Review%20Cards.md) | 展开 `Build parallel intuition`，把一条叶任务挪到下周 |
-| 优化真实内核 | [测量协议](example-vault/03%20Engineering/Measurement%20Protocol.md) · [开源阅读地图](example-vault/03%20Engineering/Open%20Source%20Reading%20Map.md) · [毕业设计](example-vault/05%20Study/Capstone.md) | 沿着 `Deliver the streaming compute kernel` 查看实现与验证工作 |
+| 能力 | 能做什么 |
+| --- | --- |
+| **一套日程，六种视图** | 日、周、月、年、任务视图与甘特图共用同一个任务索引，也写回同一份 Markdown 原文。 |
+| **直接操作** | 就地拖动、缩放、勾选或编辑任务；快速创建与编辑面板还提供批量粘贴、周期预览、外部修改保护和真实快照撤销。 |
+| **两种任务语法** | Tasks emoji 与 Dataview 行内字段可以单独或混合使用，支持优先级、标签、自定义状态和周期任务。 |
+| **跨笔记层级** | 父子任务可以位于不同笔记；甘特图汇总父任务日期与进度，但不改写原计划日期。 |
+| **桌面与手机** | 桌面端可停靠任务列表与每日时间线侧栏；手机端有日程、可搜索任务库和完整编辑器。甘特图仅桌面端提供。 |
+| **按工作方式设置** | 日记、时区与时间格式、农历节气节日、年视图热力图、甘特日期字段、任务卡片内容与自定义状态。 |
 
-> **截图说明。** 本页对应当前源码，已发布版本可能不同。桌面截图使用 Obsidian 1.15.1 en-US 与示例库的独立英文副本。全窗口为 `1680 × 1050` 逻辑像素（`week.png` 为 `1680 × 1600`），按 1.5× 缩放。手机截图来自 Obsidian 桌面端的移动模拟，视口为 `390 × 844`，并非实体设备；实体触屏验收仍待完成。核心任务功能可以离线使用。双链、折叠答案与嵌入图请在 Obsidian 中打开示例库阅读。
+## 界面截图
+
+桌面截图使用 Obsidian 1.15.1 en-US 与独立英文示例库，窗口为 `1680 × 1050`（`week.png` 为 `1680 × 1600`，均按 1.5× 截取）。手机截图来自 Obsidian 桌面端的移动模拟，视口为 `390 × 844`，并非实体设备；实体触屏验收仍待完成。点击缩略图可查看原尺寸。
+
+### 桌面端
+
+| 日视图 | 周视图 | 月视图 |
+| :---: | :---: | :---: |
+| [![日视图：小时时间线旁打开当日日记。](docs/images/desktop/day.png)](docs/images/desktop/day.png) | [![周视图：全天任务与七列小时网格。](docs/images/desktop/week.png)](docs/images/desktop/week.png) | [![月视图：跨日任务条与溢出标记。](docs/images/desktop/month.png)](docs/images/desktop/month.png) |
+| **年视图** | **任务视图** | **日期范围** |
+| [![年视图：每日任务数与热力图。](docs/images/desktop/year.png)](docs/images/desktop/year.png) | [![任务视图：列出状态、优先级、日期和标签。](docs/images/desktop/tasks.png)](docs/images/desktop/tasks.png) | [![任务日期范围菜单：全部、日、周、月与六个日期字段。](docs/images/desktop/task-date-filter.png)](docs/images/desktop/task-date-filter.png) |
+| **侧栏** | **创建任务** | **月历溢出** |
+| [![右侧栏中的任务列表与每日时间线，以及旁边的甘特图。](docs/images/desktop/sidebars.png)](docs/images/desktop/sidebars.png) | [![创建任务弹窗：标题、日期、优先级和标签字段。](docs/images/desktop/task-form.png)](docs/images/desktop/task-form.png) | [![日期溢出浮层：列出月格放不下的任务。](docs/images/desktop/month-overflow.png)](docs/images/desktop/month-overflow.png) |
+
+### 手机端
+
+| 日程 | 月历 | 任务库 |
+| :---: | :---: | :---: |
+| [![手机日程：折叠周条与逾期任务。](docs/images/mobile/agenda.png)](docs/images/mobile/agenda.png) | [![手机月历：日期圆点和所选日期的任务列表。](docs/images/mobile/month.png)](docs/images/mobile/month.png) | [![手机任务库：状态标签页与任务行。](docs/images/mobile/library.png)](docs/images/mobile/library.png) |
+| **筛选** | **搜索** | **配套侧栏** |
+| [![手机筛选弹窗：状态、标签与清除筛选。](docs/images/mobile/filter.png)](docs/images/mobile/filter.png) | [![手机搜索结果：高亮匹配文字。](docs/images/mobile/search.png)](docs/images/mobile/search.png) | [![手机配套侧栏：独立日期与逾期列表。](docs/images/mobile/sidebar.png)](docs/images/mobile/sidebar.png) |
+| **任务面板** | **完整编辑器** | **日期选择器** |
+| [![手机紧凑任务面板：标题、日期、标签与优先级。](docs/images/mobile/task-sheet.png)](docs/images/mobile/task-sheet.png) | [![手机完整编辑器：日期、优先级、标签、周期与父任务。](docs/images/mobile/task-editor.png)](docs/images/mobile/task-editor.png) | [![手机日期时间选择器：快捷选项与滚轮。](docs/images/mobile/date-picker.png)](docs/images/mobile/date-picker.png) |
+
+## 示例库
+
+[Flow Lab](example-vault/00%20Start%20Here.md) 是一个全英文 GPGPU 示例课程，也是可直接打开的工作库：**46 篇笔记、88 条带标记任务、4 幅矢量图和 10 张 Mermaid 图**。从 [00 Start Here](example-vault/00%20Start%20Here.md) 和 [Plugin Tour](example-vault/Plugin%20Tour.md) 开始。课程排期与答案是合成示例，研究引用保留出处。
+
+![示例库首页与每日时间线分屏。](docs/images/desktop/note.png)
 
 ## 安装
 
-需要 **Obsidian 1.13.0 或更高版本**。打开 **设置 → 第三方插件 → 浏览**，搜索 **Gantt Calendar**，安装并启用。Tasks 与 Dataview 都是可选的；插件可以解析其中一种，也可以同时支持两种格式。
+需要 **Obsidian 1.13.0 或更高版本**。在 **设置 → 第三方插件 → 浏览** 中搜索 **Gantt Calendar**，安装并启用。Tasks 与 Dataview 均为可选。
 
 <details>
 <summary>手动安装、BRAT 与更新</summary>
 
-- 从同一个 [Release](https://github.com/sustcsugar/obsidian-gantt-calendar/releases) 下载 `main.js`、`manifest.json` 和 `styles.css`，放进库内的 `.obsidian/plugins/gantt-calendar/`。重新加载 Obsidian 并启用插件。
-- 使用 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 时添加 `sustcsugar/obsidian-gantt-calendar`。
-- 更新前先备份笔记与设置。手动更新时只替换以上三个文件，保留本机的 `data.json`。
+- 从同一个 [Release](https://github.com/sustcsugar/obsidian-gantt-calendar/releases) 下载 `main.js`、`manifest.json` 和 `styles.css`，放入库内的 `.obsidian/plugins/gantt-calendar/`。
+- 使用 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 时添加仓库 `sustcsugar/obsidian-gantt-calendar`。
+- 更新前备份笔记与设置。手动更新只替换以上三个文件，保留 `data.json`。
 
 </details>
 
-### 第一个任务
+## 快速开始
 
-在任意 Markdown 笔记中粘贴以下两行，把日期换成今天。打开命令面板，搜索 **Gantt Calendar**，选择 **日视图**。
+把下面两行粘贴到任意笔记，把日期换成今天，再从命令面板运行 **Gantt Calendar: Day**：
 
 ```markdown
 - [ ] 🎯 Run the all-ones input #validation 🔺 🛫 2026-12-19 09:00 📅 2026-12-19 10:30
 - [ ] 🎯 Spot-check the last column #validation #kernel ⏫ 🛫 2026-12-19 09:30 📅 2026-12-19 10:15
 ```
 
-两个时间块会重叠。把第二个拖到 **11:00**，检查源行是否变成 **11:00–11:45**，并保留原来的标签和优先级。再把下边缘拉到中午，再次检查截止时间。
-
-**保留开头的 🎯。** 新安装默认只读 Tasks 语法，并匹配任务文本的开头。可在 **设置 → Gantt Calendar → 任务** 中更换或清空这个前缀，并启用 Dataview 字段。修改全局筛选标记后需要重启 Obsidian。
-
-## 动手体验示例库
-
-先读[插件体验路线](example-vault/Plugin%20Tour.md)。你可以在 GitHub 上阅读[联调日记](example-vault/DailyNotes/2026-12-19.md)，或在仓库根目录用 Node.js 24+ 与 npm 构建插件。
-
-```sh
-npm ci
-npm run build
-```
-
-在 Obsidian 中选择**打开本地仓库**，直接选中 **`example-vault`**。确认来源可信后再启用社区插件。切到 **2026 年 12 月 19 日** 查看示例排期。首次构建会写入一份英文插件配置，启用双格式、任务父子关系、`DailyNotes` 文件夹和 5 个未来周期实例。每次成功构建或 `npm run dev` 监听重建后，插件都会在保留设置与笔记的前提下更新。库已打开时请重新加载插件。编辑会直接修改仓库文件，请勿在这个库里保存凭证。
-
-| 用时 | 从哪里开始 | 试一试 |
-| --- | --- | --- |
-| 2 分钟 | 日视图 → 今天 | 把重叠的两个测试分开，并在日记里记下第一个不一致 |
-| 5 分钟 | 甘特图 → 状态筛选 | 同时勾选待办和进行中，搜索 `Deliver the streaming compute kernel`，展开两级 |
-| 10 分钟 | [Task Workbench](example-vault/Projects/Task%20Workbench.md) → 侧栏任务列表 | 搜索 `bandwidth`，给一个无日期任务排期，并在周视图里核对 |
-
-## 桌面端一览
-
-六个桌面视图共用同一份任务索引，在任一视图里的改动都会回写到同一行 Markdown。页面顶部的甘特图展示了整门课程的排期，下面的截图依次介绍其余视图与侧栏。
-
-### 日视图
-
-![日视图：小时时间轴旁边打开了当天的日记。](docs/images/desktop/day.png)
-
-日视图把当天日记放在小时时间轴旁边。在 **设置 → 视图 → 日视图** 中，**显示 Daily Note** 控制是否显示笔记，**日视图布局** 可选 **左右分屏（任务在左，笔记在右）** 或 **上下分屏（任务在上，笔记在下）**。打开 **使用 Obsidian 日记设置** 时，文件夹和文件名格式会读取核心「日记」插件或 Periodic Notes 的设置；否则请自行设置 **Daily Note 文件夹路径**、**Daily Note 文件名格式**（例如 `yyyy-MM-dd`）与 **Daily Note 模板文件路径**。
-
-### 周视图
-
-![周视图：全天任务行位于七列小时网格上方。](docs/images/desktop/week.png)
-
-点击空白时段即可新建任务。纵向拖动可选择时间范围，单个时间点会变成一小时的时间块。拖动时间块可移动，拖动边缘可调整时长：网格默认吸附 15 分钟，按住 **Alt** 时吸附 5 分钟。不足 24 小时的跨夜任务会在下一列继续显示；只有日期或时长达到 24 小时的范围会进入全天行。
-
-### 月视图
-
-![2026 年 12 月月视图：多日任务条与 +N 溢出标记。](docs/images/desktop/month.png)
-
-多日任务经过整理，让时间跨度保持清晰可读。拖动可改期的卡片即可重新排期；点击空白处会以日视图打开那一天；点击 **+N** 展开当天的溢出列表。在手机上，点击日期会打开当天的日程。
-
-![2026-12-19 的当日溢出弹窗，列出没放进月视图单元格的任务。](docs/images/desktop/month-overflow.png)
-
-**+N** 会弹出所有没放进单元格的任务，每条都带状态复选框、优先级和标签。
-
-### 年视图
-
-![2026 年年视图：每日任务数量与热力图。](docs/images/desktop/year.png)
-
-每一天都会显示落在当天的任务数（已完成 + 未完成）；开启 **启用任务热力图** 后，日期背景会按数量着色。热力图有八种配色：蓝色、绿色、红色、紫色、橙色、青色、粉色、黄色；**热力图3D效果** 可选关闭、轻微突起或明显突起。**显示农历** 与 **显示节日与节气** 会在年、月、周视图加入农历文字与节日高亮，月视图与年视图卡片里的农历字号可在 8–18px 间调整。
-
-### 任务视图
-
-![任务视图：列出全部带标记任务及其状态、优先级、日期和标签。](docs/images/desktop/tasks.png)
-
-任务视图列出每条匹配的任务，并带固定的序号列。你可以按状态、标签和优先级筛选，在平铺列表与父子树之间切换；日期范围菜单只提供 **全部**、**日**、**周**、**月**。树模式下，连接线、缩进、父任务进度条和关系警告会显示任务跨笔记的归属关系。删除前会要求确认；只要写入快照仍然安全，删除就可以撤销。
-
-![任务日期范围菜单：全部、日、周、月与六个日期字段。](docs/images/desktop/task-date-filter.png)
-
-日期范围作用于所选的字段：创建、开始、计划、截止、完成或取消。
-
-### 甘特图
-
-![全屏桌面甘特图：嵌套的学习与内核交付任务、进度汇总和日期条。](docs/images/desktop/gantt.png)
-
-甘特条的范围由 **甘特图起始字段** 到 **甘特图结束字段** 决定，默认是开始日期与截止日期，也可以在 **设置 → 视图 → 甘特图** 中把两者换成六个日期字段中的任意一个。拖动叶任务条或其任一端点即可改期；在搜索框输入文字可定位任务条；行内的 **⋯** 菜单提供关系操作：添加子任务、设置或更改父任务、打开父任务笔记或打开源笔记。完成叶任务与祖先无关；行内会显示叶任务进度，父任务条则由子任务的时间跨度推导而来。父子关系是显式声明的：`%%[tid:: id]%%` 给任务命名，`%%[parent:: id]%%` 把子任务指向它。仅靠 Markdown 缩进不会生效，层级也不等于依赖排期。
-
-### 侧边栏
-
-![右侧边栏中的任务列表与每日时间线标签页，旁边是甘特图。](docs/images/desktop/sidebars.png)
-
-**Task List** 与 **Daily Timeline** 标签页可以放在右侧边栏，也可以放进额外的工作区，并且可以同时打开多个实例。点击任务卡片的行为由 **设置 → 通用 → 点击任务卡片** 决定：**跳转到 Markdown 源文件** 或 **弹出编辑面板**。重复任务实例与甘特图内的任务条始终跳转到源文件。
-
-## 新建与编辑
-
-![甘特图上方的 Create New Task 弹窗，包含标题、日期、优先级与标签字段。](docs/images/desktop/task-form.png)
-
-在任意视图里都可以用同一个表单创建任务。输入标题时可用快捷记号：`#` 标签、`!` 优先级、`@` 日期、`/` 更多字段。**Alt+1** 到 **Alt+6** 可设置优先级。**Enter** 保存；**Ctrl+Enter** 或 **⌘+Enter** 保存并继续，并预填当前的日期、优先级、标签和父任务。在单行任务的空标题里粘贴多行非空文本，会弹出批量预览：**创建 N 个任务** 或 **合并为一条**。如果部分行创建失败，只会重试剩下的行。
-
-| 方面 | 行为 |
-| --- | --- |
-| 日期 | 创建、开始、计划、截止，以及在存在时读取完成与取消日期。范围可按任意顺序输入，但截止早于开始会被拒绝。计划日期独立于开始与截止。带时间点的是定时任务，只有日期的是全天任务。 |
-| 周期 | 在表单中设置重复规则，或在任务里写规则。表单会预览接下来的三个日期。虚拟实例会作为未来实例显示；显示数量设为 `0` 时隐藏它们，同时不改动源行。 |
-| 冲突 | 保存前会重新读取文件和行。如果同一字段已被外部修改，弹窗会提供 **使用笔记值** 或 **保留我的修改**。如果笔记在拉取或同步过程中发生变化，会保留冲突并重试。带着未保存的修改关闭时，会询问 **放弃修改** 还是 **继续编辑**。 |
-| 复制 | 复制可见字段，但绝不复制状态、完成日期、`tid`、父任务、`guid` 或周期身份，因此副本不会与原件冲突。 |
-| 撤销 | 移动、缩放、复选框改动和关系编辑都基于真实的写入快照撤销。如果该行或其上下文已经变化，或已经恢复过，则拒绝不安全的恢复。关系撤销同时追踪 `parent` 与 `tid`。 |
-
-## 手机端
-
-> **模拟截图。** 下面的手机截图来自 Obsidian 桌面端的移动模拟，视口为 `390 × 844`（按 1.5× 截取），并非实体设备；实体触屏验收仍待完成。甘特图仅在桌面端提供；手机端提供日程日历与任务库。
-
-### 日程与月历
-
-![手机日程：2026-12 下方折叠为周条，已逾期列表与底部导航栏。](docs/images/mobile/agenda.png)
-
-![手机月历：展开的月网格、日期圆点，以及所选日期的任务列表。](docs/images/mobile/month.png)
-
-手机端日历默认是 **日程（Agenda）**。向下拖动日历可展开整月网格，向上拖动可收回到周条。展开时左右滑动日历切换月份，收起时切换周。左右滑动任务区域切换日期，并保留锚定日。每个日期各自记住滚动位置。滑动需要先经过 10 px 的轴向锁定，并在边缘保留 20 px 防护；把手和点击可作为非滑动的替代操作，指针取消与丢失捕获也会被处理，开启减少动态效果时会跳过回弹动画。日期圆点标记当天有进行中或已结束的任务。顶部显示 `YYYY-MM` 以及上一页、下一页、**今天** 和 **⋯**；底部栏提供日期导航、搜索、**+**、任务列表标记与菜单。
-
-### 任务库
-
-![手机任务库：全部、未排期、已逾期、已完成、已取消标签页与任务行。](docs/images/mobile/library.png)
-
-![手机筛选弹窗：状态、标签与清除筛选。](docs/images/mobile/filter.png)
-
-![手机搜索结果：高亮任务库中匹配的文字。](docs/images/mobile/search.png)
-
-**任务（Tasks）** 库提供 **全部**、**未排期**、**已逾期**、**已完成**、**已取消** 标签页，以及优先级、标签筛选和 **清除筛选**。可按 **日期**、**优先级** 或 **最新**（按创建日期）排序。可在父子树与平铺列表之间切换，并展开或收起层级；树形行会绘制连接线、44 px 箭头槽和缩进，以及父任务进度、关系警告和隐藏数量。搜索匹配描述、文件路径和标签，会高亮结果，并在浏览时保持有效。任务行是紧凑的手机行，触控目标为 44 px。长按任务行会打开上下文操作：打开源笔记、修改日期、复制、删除。完成任务时会先乐观更新并播放停留/退场动画；周期任务的完成，以及父任务与子任务各自独立完成，都与桌面端一致。
-
-![手机配套侧栏：带独立日期的第二工作区和已逾期列表。](docs/images/mobile/sidebar.png)
-
-日程旁边可以打开配套侧栏工作区，它保留自己的日期。侧栏隐藏五分钟后或日期变化时会失效并回退。
-
-### 任务面板与编辑器
-
-![紧凑的手机任务面板：标题、日期标签、标签、优先级、更多、取消与添加。](docs/images/mobile/task-sheet.png)
-
-![展开的手机任务编辑器：开始、计划、截止、优先级、标签、周期、父任务与生命周期字段。](docs/images/mobile/task-editor.png)
-
-点击 **+** 会打开底部面板。紧凑表单显示标题、日期、优先级和标签，底部是 **取消** 与 **添加**。拖动把手或点击 **更多属性** 可将其展开：完整编辑器会加入状态、开始、计划、截止、优先级、标签、周期、父任务、批量创建、**创建、完成与取消日期** 生命周期、子任务和源笔记链接。同一时间只有一个字段或面板获得焦点，主滚动区域会被设为 `inert`。草稿是临时的；带着未保存的修改关闭时会询问 **放弃修改** 或 **继续编辑**。如果笔记被外部修改，可以选择 **使用笔记值** 或 **保留我的修改** 后重试。底部提供 **收起**、**取消**、**创建并继续** 与 **添加**；**创建并继续** 会保留日期、优先级、标签和父任务。
-
-![手机日期时间选择器：开始、截止与计划标签页、快捷选项与滚轮控件。](docs/images/mobile/date-picker.png)
-
-日期时间选择器包含 **开始**、**截止**、**计划** 标签页，快捷选项（今天、明天、后天、+7）、月份与年份导航、**清除日期**、**添加时间** 与 **现在**。时间可以精确到分钟地输入（例如 `14:37`），也可以用小时（+1）与分钟（+5）滚轮调整；手机端的快捷时间是 09:00、12:00、14:00 与 18:00，桌面端额外提供 20:00 和自定义时间。时长锁会保持范围长度；存在定时的开始时间时，会出现 +30m、+60m、+90m。**Esc** 或 **取消** 会丢弃选择器草稿。先选一个日期，再选第二个即可构成范围。
+把第二个时间块拖到 11:00，再查看原笔记：时长、标签和优先级保持不变，只有日期被改写。新安装默认读取 Tasks 语法，需要开头的 `🎯 ` 前缀；可在 **设置 → Gantt Calendar → 任务** 修改或清空，也可以启用 Dataview。需要引导时请打开 [Plugin Tour](example-vault/Plugin%20Tour.md)。
 
 ## 任务语法
 
-Tasks 的 emoji 语法与 Dataview 的行内字段可以单独使用，也可以同时使用。日期写作 `YYYY-MM-DD` 或 `YYYY-MM-DD HH:mm`。
+日期格式为 `YYYY-MM-DD` 或 `YYYY-MM-DD HH:mm`。Tasks emoji（`🛫`、`⏳`、`📅`、`➕`、`✅`、`❌`）与 Dataview 行内字段（`start::`、`scheduled::`、`due::`、`created::`、`completion::`、`cancelled::`）可以单独或混合使用。复选框表示状态：`[ ]` 待办、`[/]` 进行中、`[x]` 已完成、`[-]` 已取消。优先级使用 `🔺 ⏫ 🔼 🔽 ⏬`，标签使用普通 `#tag`。
 
-| 字段 | Tasks emoji | Dataview 行内字段 | 说明 |
-| --- | --- | --- | --- |
-| 创建 | ➕ | `created::` | 记录任务的时间 |
-| 开始 | 🛫 | `start::` | 甘特图默认起始字段 |
-| 计划 | ⏳ | `scheduled::` | 独立于开始与截止 |
-| 截止 | 📅 | `due::` | 甘特图默认结束字段 |
-| 完成 | ✅ | `completion::` | 任务完成时写入 |
-| 取消 | ❌ | `cancelled::` | 任务取消时写入 |
-
-复选框决定状态：`[ ]` 待办、`[/]` 进行中、`[x]` 已完成、`[-]` 已取消，此外还有你定义的自定义状态。在 **设置 → 任务 → 任务状态** 中，每个状态都有符号、键名、名称与描述，以及亮色/暗色的背景色与文字色。待办和已完成是核心状态，不能删除。
-
-优先级既可用 emoji 表示（🔺 最高、⏫ 高、🔼 中、无、🔽 低、⏬ 最低），也可以在表单中设置。标签就是普通的 `#标签` 文本。可选的描述写在隐藏注释里：`%%[desc:: keep unit conversions and failing samples]%%`。父子关系使用两个隐藏字段：`%%[tid:: id]%%` 给任务命名，`%%[parent:: id]%%` 把子任务挂到该 id 的任务下，跨笔记同样有效。
-
-```markdown
-- [/] 🎯 Deliver the streaming compute kernel #project 🔺 ➕ 2026-12-05 🛫 2026-12-08 ⏳ 2026-12-19 📅 2027-01-08 %%[tid:: aaaabbbb]%%
-- [/] 🎯 Implement shared-memory tiling #kernel ⏫ 🛫 2026-12-14 📅 2026-12-24 %%[tid:: ccccdddd]%% %%[parent:: aaaabbbb]%%
-- [ ] 🎯 Validate tail-tile zero padding #validation [priority:: high] [created:: 2026-12-15] [start:: 2026-12-18] [scheduled:: 2026-12-19] [due:: 2026-12-21] %%[parent:: ccccdddd]%%
-```
-
-这三行来自示例库。前两行使用 Tasks emoji，第三行使用 Dataview 行内字段。第三行是第二行的子任务，第二行又是第一行的子任务；三行分别位于不同笔记。父任务必须是单个任务，任务不能成为自己的父任务，也不能移动到自己的后代之下。
-
-### 周期
-
-在日期后面用 `🔁` 或 `repeat::` 添加重复规则：
-
-```markdown
-- [ ] 🎯 Collect kernel exceptions #inspection 🔁 every day 📅 2026-12-19
-- [ ] 🎯 Weekly bandwidth review #inspection [repeat:: every week] [due:: 2026-12-21]
-- [ ] 🎯 Clean temporary outputs #inspection 🔁 every 3 days when done 📅 2026-12-20
-- [ ] 🎯 Review public materials #inspection 🔁 every month on 15 📅 2027-01-15
-```
-
-支持的规则有 `every day`、`every 3 days`、`every week on Monday`、`every month on the 15th`、`every month on the last`、`every year`、`every weekday` 与 `every weekend`，后面可以追加 `when done`。添加 `until YYYY-MM-DD` 可在一个包含当天的日期结束。插件自己的计数扩展形如 `every day for 5 times (2/5)`。编辑表单会预览接下来的三个日期。
-
-## 设置
-
-打开 **设置 → Gantt Calendar**。设置面板有五个标签页：**通用**、**日历**、**视图**、**任务** 与 **同步**。
-
-| 标签页 | 可以调整什么 |
-| --- | --- |
-| 通用 | 默认视图、点击任务卡片、开发者模式、任务父子关系、导航按钮文本、语言、时区与时间格式 |
-| 日历 | Daily Notes 来源、一周开始日、农历、节日与节气、节日颜色 |
-| 视图 | 日视图布局、月视图与年视图农历字号、年视图任务数量、热力图配色与 3D 效果、甘特图起止字段、任务卡片显示 |
-| 任务 | 全局任务筛选标记、启用的格式、筛选显示、任务笔记文件夹、新任务默认值、周期实例上限、任务状态 |
-| 同步 | 飞书授权、任务清单、目标文件、同步方向、冲突策略、自动间隔、手动同步、推送过滤 |
-
-### 通用
-
-- **默认视图**：日视图、周视图、月视图、年视图、任务视图或甘特图。
-- **点击任务卡片**：跳转到 Markdown 源文件或弹出编辑面板。重复任务实例与甘特图内的任务条始终跳转到源文件。
-- **启用任务父子关系**：在悬浮提示中显示父任务与子任务，并在甘特图中按父子关系分组；关闭后回到平铺显示，磁盘上的 `parent` 与 `tid` 字段保留不动。
-- **开发者模式**：输出详细调试日志；关闭后仅显示统计信息和错误。
-- **视图导航按钮显示文本**：在视图导航按钮上显示文字标签；关闭后仅显示图标。
-- **语言**：跟随系统、English 或 中文。
-- **时区**：跟随系统或固定偏移。固定偏移不自动处理夏令时，因此跨夏令时切换时「今天」可能偏移 1 小时。
-- **时间格式**：24 小时制 (14:30) 或 12 小时制 (2:30 PM)，作用于弹窗与视图。
-
-### 日历
-
-- **使用 Obsidian 日记设置** 会从核心「日记」插件或 Periodic Notes 读取文件夹与文件名格式（只读）以及模板。关闭后可手动设置 **Daily Note 文件夹路径**、**Daily Note 文件名格式**（例如 `yyyy-MM-dd`，在日视图中用当前日期替换）与 **Daily Note 模板文件路径**。
-- **日历视图**：**一周开始日** 可选周一或周日。
-- **农历与节日**：**显示农历**（年、月、周视图）、**显示节日与节气**，以及分别对应阳历节日、农历节日与节气的 **节日颜色**。
-
-### 视图
-
-- **日视图**：**显示 Daily Note**；**日视图布局** 可选左右分屏（任务在左，笔记在右）或上下分屏（任务在上，笔记在下）。
-- **月视图**：**月视图农历字号** 8–18 px。
-- **年视图**：**显示每日任务数量**；**农历字号** 8–18 px；**启用任务热力图**；**热力图配色** 可选蓝色、绿色、红色、紫色、橙色、青色、粉色或黄色；**热力图3D效果** 可选关闭、轻微突起或明显突起。
-- **甘特图**：**甘特图起始字段** 与 **甘特图结束字段**，各自可从创建日期、开始日期、计划日期、截止日期、完成日期或取消日期中选择。
-- **任务卡片显示控制**：**复选框**、**标签**、**优先级** 与 **附加内容** 可分别对日视图、周视图、月视图、任务视图与侧边栏独立开关。
-
-### 任务
-
-- **任务基础**：**全局任务筛选标记**（前缀符号或文字，例如 `🎯 `、`TODO ` 或 `#task `；留空则不使用筛选；修改后需重启 Obsidian）、**启用的任务格式**（Tasks 插件格式、Dataview 插件格式或两者都支持）、**任务文本显示 Global Filter** 与 **任务笔记文件夹路径**（相对于库根目录）。
-- **任务创建**：**新任务所在标题**（Daily Note 中的目标标题，留空则追加到文件末尾）、**默认任务优先级**（🔺 最高、⏫ 高、🔼 中、无、🔽 低、⏬ 最低）与 **周期任务实例显示数量**（`0` 表示不显示虚拟实例）。
-- **任务状态**：**默认状态** 与 **添加自定义状态**。每个自定义状态都有符号、键名、名称与描述，以及亮色/暗色的背景色与文字色。待办和已完成是核心状态，不能删除。
+跨笔记层级使用隐藏字段 `%%[tid:: id]%%` 与 `%%[parent:: id]%%`。周期任务使用 `🔁 every day` 或 `[repeat:: every week]`，可追加 `when done` 或 `until YYYY-MM-DD`。更多可运行示例见 [Task Workbench](example-vault/Projects/Task%20Workbench.md)。
 
 ## 飞书同步
 
-飞书任务同步是可选项：在授权飞书应用之前它会一直保持未连接，其他功能都可以离线使用。**同步功能正在开发完善中** —— 使用前请先备份笔记库。
+飞书同步为可选项，OAuth 授权仅在桌面端完成。支持导入、导出与双向同步，并提供推送筛选、字段级冲突处理和可重试的待确认写入。**请先备份笔记库，并使用隔离账号测试**——测试同步会写入真实任务，跨设备可靠性仍在持续开发中。
 
-<details>
-<summary>连接飞书应用并执行同步</summary>
+## 开发
 
-1. 在飞书开放平台创建自建应用，把 **App ID** 与 **App Secret** 填入 **设置 → Gantt Calendar → 同步 → 飞书账号**。
-2. 把 **重定向 URL** 设为 `https://open.feishu.cn/api-explorer/loading`，并申请 `offline_access`、`calendar:calendar:readonly`、`task:task:read`、`task:task:write`、`task:tasklist:read` 与 `task:tasklist:write` 权限。发布应用版本，如果租户要求则等待审核通过。
-3. 在浏览器中完成 OAuth 授权，从回调 URL 复制 `code` 参数并粘贴为 **授权码**，然后 **获取令牌**。账号区域会显示已授权用户、令牌与 Refresh 令牌的状态（有效，或已过期并附过期时间），并提供 **测试连接，获取用户信息**、**刷新**、**重新授权** 与 **取消授权**。OAuth 仅支持桌面端：请先在桌面端完成授权，再从其他设备同步。
-4. 点击 **获取任务清单** 并 **选择** 目标清单。每张清单卡片提供 **取消选择**、**测试写入**（向该清单创建 5 条测试任务）与 **清除任务**（删除该清单中的全部飞书任务，不可恢复）。切换清单会触发新清单的全量同步。
-5. 配置 **飞书同步目标文件**（占位符 `gantt-calendar-feishu-sync.md`；文件夹与文件不存在时会自动创建）、**同步方向** —— 双向同步、仅导入（从飞书）或仅导出（到飞书）—— **冲突解决策略** —— 本地优先、飞书优先或最新修改优先 —— 以及以分钟为单位的 **自动同步间隔**（`0` 表示关闭）。
-6. 点击 **立即同步**，或运行命令 **飞书任务双向同步**。**测试同步** 会写入真实任务：每个启用的方向最多 5 条未同步任务，按截止日期从晚到早选取，总共最多 10 条。
-
-</details>
-
-<details>
-<summary>推送过滤与冲突处理</summary>
-
-**推送过滤** 限制哪些新任务会被推送：**启用推送过滤**（已同步任务的变更仍会同步）、**完成状态过滤**（全部任务或仅未完成任务）、**日期过滤**（全部、近一周、近1月、近3月、近半年或近1年；任务任一日期字段匹配即可），以及 **路径过滤**（每行一个路径；文件夹以 `/` 结尾）。
-
-- 导入前请先补全目标笔记末尾未闭合的代码块围栏。
-- 当两侧都被修改时，**最新修改优先** 会把飞书任务的更新时间与整篇笔记的修改时间作比较，因此同一笔记里无关的编辑也可能影响判断。时间戳缺失或相等，或某端的时间不晚于上次同步时，会保留双方并报告冲突。
-- 匹配优先使用 GUID。仅导出模式会按笔记路径与标题查找关联，并检查已有的 `tid`，因此任务行可以在同一篇笔记内移动；但移动或重命名笔记、或重命名任务都可能断开关联。首次按标题匹配要求两侧标题完全相同且唯一；重复标题请人工检查。
-- 已关联的任务在某一侧消失时会保留关联，而不会重新创建或删除另一侧。
-- 创建超时或服务端错误会保留待创建记录。下一次全量同步会检查待推送的标题、日期与身份，无法确认时会报告冲突并暂停该项。恢复逻辑会排除创建之前就已存在的 GUID，区分全天时间戳与午夜时间戳，并把补填的 GUID 计为一次拉取。
-- 如果向所选清单添加任务失败，错误信息会附带该任务的 GUID，便于你手动检查任务并把它加入清单。
-
-</details>
-
-## 常见问题
-
-| 现象 | 先检查什么 |
-| --- | --- |
-| 笔记里有复选框，但视图是空的 | 检查全局任务筛选标记前缀、启用的任务格式、范围内的日期字段，以及状态与标签筛选。首次扫描在后台进行；等它就绪后刷新 |
-| 甘特图中缺少父任务 | 示例库的根任务是 `[/]`（进行中），因此请在状态筛选中包含进行中。开启父子关系后，待办可以保留未完成根任务下的已完成后代；标签筛选仍逐项生效 |
-| 日视图没有打开 Daily Note | 检查日视图的 Daily Note 开关、文件夹、文件名格式与模板，以及是否在读取 Obsidian 日记或 Periodic Notes 的设置 |
-| 日期差了一天 | 对比系统时区与固定偏移；固定偏移不跟随夏令时。也请检查 12/24 小时制时间格式 |
-| 界面太拥挤 | 通用中可调整语言、默认视图、导航按钮文本与卡片点击行为；视图 → 任务卡片显示控制可按视图开关复选框、标签、优先级与附加内容 |
+使用 Node.js 24+、npm 与 Chrome。运行 `npm ci`、`npm run build` 和 `npm run verify`；迭代时使用 `npm run dev`。专项检查包括 `npm run test:visual`、`npm run bench:gantt`、`npm run bench:browser`、`npm run check:docs` 与 `npm run check:tasks`；可用 `npm run vault -- create` 创建隔离验收库。详见[开发导航](docs/agents/development.md)与[验收清单](docs/agents/validation.md)。提交信息请使用英文。
 
 ## 开发路线图
 
 - [x] 跨笔记显式父子任务
-- [ ] 根据 Markdown 缩进识别子任务
-- [ ] 按依赖关系自动排期
+- [ ] 根据 Markdown 缩进推断子任务
+- [ ] 依赖驱动自动排期
 
-其他待探索的方向包括嵌套标签、多行任务、Outlook 与飞书日历订阅、Microsoft To Do 和 CalDAV。详见[当前任务](TODO.md)。
+后续方向还包括嵌套标签、多行任务、Outlook 与飞书日历订阅、Microsoft To Do 以及 CalDAV。详见[当前任务](TODO.md)与[文档导航](docs/README.md)。
 
-## 开发与反馈
+[文档](docs/README.md) · [示例库](example-vault/00%20Start%20Here.md) · [报告问题](https://github.com/sustcsugar/obsidian-gantt-calendar/issues) · [MIT 许可](LICENSE)
 
-需要 Node.js 24+、npm 与 Chrome。在仓库根目录运行 `npm ci`，用 `npm run dev` 监听改动，用 `npm run build` 构建，并用 `npm run verify` 运行完整校验。提交前请依据[开发指引](docs/agents/development.md)与[验收清单](docs/agents/validation.md)检查桌面端与触屏行为。提交信息请使用英文。
-
-<details>
-<summary>脚本与隔离验收库</summary>
-
-### 脚本
-
-| 命令 | 作用 |
-| --- | --- |
-| `npm run dev` | esbuild 监听构建 —— 保存时重新生成 `main.js` |
-| `npm run build` | 类型检查（`tsc --noEmit`）并生成生产构建 |
-| `npm run lint` | 使用推荐的 Obsidian 插件规则运行 ESLint |
-| `npm test` | Jest 测试套件（verbose） |
-| `npm run test:watch` | Jest 监听模式 |
-| `npm run bench` / `npm run bench:pipeline` | 模型与排序 / 数据管线基准测试 |
-| `npm run version` | 通过 `version-bump.mjs` 升级 `manifest.json` 与 `versions.json` |
-| `npm run verify` | 完整的本地与 CI 校验 |
-| `npm run bench:gantt` / `npm run bench:browser` | jsdom 结构预算 / Chrome 实测 |
-| `npm run test:visual` | 构建后的 Chrome 像素与几何检查 |
-| `npm run check:docs` / `npm run check:tasks` | 链接、命令、任务索引与历史 |
-| `npm run check:rules` / `npm run check:tools` | 静态规则夹具 / 任务与验收库生命周期 |
-| `npm run tasks -- sync` | 从详情文件重新生成任务索引 |
-
-### 隔离验收库
-
-先运行 `npm run build`，再运行 `npm run vault -- create`。把打印出的临时文件夹作为 Obsidian 仓库打开。只使用合成笔记。重新加载、重置、清理与触屏检查见[验收清单](docs/agents/validation.md)。
-
-</details>
-
-[文档导航](docs/README.md) · [历史取舍](docs/archive/timeline-2026-12-15.md#方案时间线) · [反馈问题](https://github.com/sustcsugar/obsidian-gantt-calendar/issues) · [MIT 许可证](LICENSE)
-
-反馈时请附上 Obsidian 与插件版本、平台、一条最小合成任务、复现步骤以及预期与实际行为，并移除个人笔记、令牌与同步凭证。
+反馈问题时请附上 Obsidian 与插件版本、平台、最小合成任务以及预期和实际行为。请移除个人笔记、令牌与同步凭证。
