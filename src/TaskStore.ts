@@ -247,14 +247,20 @@ export class TaskStore {
 	/**
 	 * 获取所有任务（带缓存）
 	 */
-	getAllTasks(): GCTask[] {
+	getAllTasks(caller?: string): GCTask[] {
 		if (this.cacheValid && this.cachedTasks) {
-			Logger.debug('TaskStore', 'Returning cached tasks', this.cachedTasks.length);
+			if (Logger.isDebugMode()) {
+				const origin = caller?.trim() || Logger.captureCaller(1);
+				Logger.debug('TaskStore', `Returning cached tasks ${this.cachedTasks.length} (caller: ${origin})`);
+			}
 			return this.cachedTasks;
 		}
 
 		const startTime = performance.now();
-		Logger.debug('TaskStore', 'Cache miss, rebuilding...');
+		if (Logger.isDebugMode()) {
+			const origin = caller?.trim() || Logger.captureCaller(1);
+			Logger.debug('TaskStore', `Cache miss, rebuilding... (caller: ${origin})`);
+		}
 
 		const allTasks = this.repository.getAllTasks();
 		Logger.debug('TaskStore', `Got ${allTasks.length} tasks from repository`);

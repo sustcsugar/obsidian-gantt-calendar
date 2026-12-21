@@ -71,7 +71,7 @@ export class GCSidebarView extends ItemView {
 		this.cacheUpdateListener = (filePath?: string) => {
 			if (this.containerEl.isConnected) {
 				useCalendarStore.getState().notifyTasksUpdated(
-					this.plugin.taskCache.getAllTasks(),
+					this.plugin.taskCache.getAllTasks('GCSidebarView.cacheUpdateListener'),
 					filePath
 				);
 			}
@@ -84,7 +84,7 @@ export class GCSidebarView extends ItemView {
 			void ready
 				.then(() => {
 					useCalendarStore.getState().setTasks(
-						this.plugin.taskCache?.getAllTasks() || []
+						this.plugin.taskCache?.getAllTasks('GCSidebarView.whenReady') || []
 					);
 				})
 				.catch((error: unknown) => {

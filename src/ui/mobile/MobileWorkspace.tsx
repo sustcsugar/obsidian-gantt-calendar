@@ -167,7 +167,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 			plugin.settings.globalTaskFilter,
 			plugin.settings.enabledTaskFormats,
 		);
-		store.getState().setTasks(plugin.taskCache.getAllTasks());
+		store.getState().setTasks(plugin.taskCache.getAllTasks('MobileWorkspace.refresh'));
 	};
 	const settings = () => {
 		returnFocus.current = null;

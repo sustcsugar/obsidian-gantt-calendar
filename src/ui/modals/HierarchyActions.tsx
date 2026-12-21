@@ -27,7 +27,7 @@ function ParentPicker({ options, close }: { options: ActionOptions; close: () =>
 	const pending = useRef(false);
 	const [busy, setBusy] = useState(false);
 	const [candidates] = useState(() => {
-		const tasks = taskCache.getAllTasks();
+		const tasks = taskCache.getAllTasks('HierarchyActions.ParentPicker.init');
 		const state = useCalendarStore.getState();
 		const index = state.tasks === tasks && state.hierarchy ? state.hierarchy : buildTaskHierarchy(tasks);
 		return listParentCandidates(tasks, task, index);
@@ -38,7 +38,7 @@ function ParentPicker({ options, close }: { options: ActionOptions; close: () =>
 		setBusy(true);
 		try {
 			const enabledFormats = settings.enabledTaskFormats;
-			const result = await assignParent(app, task, parent, taskCache.getAllTasks(), enabledFormats);
+			const result = await assignParent(app, task, parent, taskCache.getAllTasks('HierarchyActions.ParentPicker.save'), enabledFormats);
 			if (result.changed) {
 				await refreshTaskView(app, task.filePath, taskCache);
 				taskUndo.registerRelationship({

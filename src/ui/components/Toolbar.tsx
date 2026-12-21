@@ -92,7 +92,7 @@ export function ToolbarBar(): JSX.Element {
 			plugin.settings.globalTaskFilter,
 			plugin.settings.enabledTaskFormats
 		);
-		setTasks(plugin.taskCache.getAllTasks());
+		setTasks(plugin.taskCache.getAllTasks('Toolbar.handleRefresh'));
 	};
 
 	// ===== 创建任务 / 设置 / 同步 =====
@@ -309,7 +309,7 @@ export function ToolbarBar(): JSX.Element {
 									<TagTreeFilter
 										allTags={(() => {
 											const set = new Set<string>();
-											for (const t of plugin.taskCache.getAllTasks()) {
+											for (const t of plugin.taskCache.getAllTasks('Toolbar.tagFilter.allTags')) {
 												for (const tag of t.tags || []) set.add(tag);
 											}
 											return Array.from(set).sort();
@@ -361,7 +361,7 @@ export function ToolbarBar(): JSX.Element {
 									<TagTreeFilter
 										allTags={(() => {
 											const set = new Set<string>();
-											for (const t of plugin.taskCache.getAllTasks()) {
+											for (const t of plugin.taskCache.getAllTasks('Toolbar.tagFilter.allTags')) {
 												for (const tag of t.tags || []) set.add(tag);
 											}
 											return Array.from(set).sort();
@@ -451,7 +451,7 @@ export function ToolbarBar(): JSX.Element {
 									<TagTreeFilter
 										allTags={(() => {
 											const set = new Set<string>();
-											for (const t of plugin.taskCache.getAllTasks()) {
+											for (const t of plugin.taskCache.getAllTasks('Toolbar.tagFilter.allTags')) {
 												for (const tag of t.tags || []) set.add(tag);
 											}
 											return Array.from(set).sort();

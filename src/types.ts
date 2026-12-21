@@ -308,7 +308,7 @@ export interface IPluginContext {
 	settings: GanttCalendarSettings;
 	saveSettings(): Promise<void>;
 	taskCache: {
-		getAllTasks(): GCTask[];
+		getAllTasks(caller?: string): GCTask[];
 		whenReady?(): Promise<void>;
 		onUpdate(handler: (filePath?: string) => void): void;
 		offUpdate(handler: (filePath?: string) => void): void;

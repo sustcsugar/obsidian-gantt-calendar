@@ -308,7 +308,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 				await plugin.taskCache.refreshFile(task.filePath);
 				const { useCalendarStore } = await import('../store/calendarStore');
 				useCalendarStore.getState().notifyTasksUpdated(
-					plugin.taskCache.getAllTasks(), task.filePath
+					plugin.taskCache.getAllTasks('TaskCard.handleCheckboxChange'), task.filePath
 				);
 				// 不再调 onRefresh：上面这次 notify 已经带新数据，回调只会再 bump
 				// updateSeq 让整视图按同一份数据重渲一次（写回后多渲染的主因之一）。

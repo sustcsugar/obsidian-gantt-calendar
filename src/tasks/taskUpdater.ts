@@ -58,7 +58,7 @@ function extractUnrecognizedTokens(line: string): string[] {
 interface PluginTaskCache {
 	getTasksByFilePath?: (path: string) => GCTask[];
 	refreshFile: (filePath: string) => Promise<void>;
-	getAllTasks: () => GCTask[];
+	getAllTasks: (caller?: string) => GCTask[];
 }
 
 export function getPluginTaskCache(app: App): PluginTaskCache | null {
@@ -145,7 +145,7 @@ export function locateTaskLine(lines: readonly string[], task: GCTask, globalFil
 	if (!candidates.length || task.tid || task.feishuGuid || !cache) return -1;
 
 	// 同名无标识：仅在选中行和所有同名行的数量、位置、原文与勾选符号都未变时允许操作。
-	const cached = cache.getTasksByFilePath?.(task.filePath) ?? cache.getAllTasks();
+	const cached = cache.getTasksByFilePath?.(task.filePath) ?? cache.getAllTasks('taskUpdater.locateTaskLine');
 	const snapshot = new Map<number, GCTask>();
 	for (const entry of cached) {
 		if (entry.filePath === task.filePath && entry.description === task.description) snapshot.set(entry.lineNumber, entry);

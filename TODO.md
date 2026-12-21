@@ -37,6 +37,7 @@
 - [TSK-195 手机紧凑任务行与零缩进](docs/tasks/TSK-195-mobile-compact-rows.md) · P1 · partial · needs-regression
 - [TSK-197 手机任务完成确认与退场动画](docs/tasks/TSK-197-mobile-completion-motion.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
+- [TSK-198 在任务缓存日志中标明调用方](docs/tasks/TSK-198-cache-caller-log.md) · P2 · in-progress · unverified
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
 - [TSK-015 跨文件三级关系与性能验收](docs/tasks/TSK-015-hierarchy-qa.md) · unknown · in-progress · needs-regression
 - [TSK-016 复核父子关系访问器与写入契约](docs/tasks/TSK-016-hierarchy-audit.md) · unknown · partial · needs-regression

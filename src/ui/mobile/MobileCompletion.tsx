@@ -156,7 +156,7 @@ export function useMobileCompletionController(
 				}
 				useCalendarStore
 					.getState()
-					.notifyTasksUpdated(plugin.taskCache.getAllTasks(), task.filePath);
+					.notifyTasksUpdated(plugin.taskCache.getAllTasks('MobileCompletion.toggle'), task.filePath);
 				if (pending.current.get(key) === token) pending.current.delete(key);
 				if (!exit || prefersReducedMotion()) {
 					finish(key, token);

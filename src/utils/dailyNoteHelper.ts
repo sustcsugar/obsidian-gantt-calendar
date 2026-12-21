@@ -274,7 +274,7 @@ async function insertTaskToFile(
 	}
 	const parent = data.parent;
 	const parentTid = parent && await prepareParent(
-		app, parent, getPluginTaskCache(app)?.getAllTasks() ?? [], formats
+		app, parent, getPluginTaskCache(app)?.getAllTasks('dailyNoteHelper.insertTaskToFile') ?? [], formats
 	);
 
 	try {

@@ -4,16 +4,41 @@ import { createRoot } from 'react-dom/client';
 import { App } from 'obsidian';
 import { TaskFormModal } from '../src/ui/modals/TaskFormModal';
 import { installObsidianDom } from './harness/obsidianDom';
-import type { IPluginContext } from '../src/types';
+import type { GCTask, IPluginContext } from '../src/types';
 import { createTaskInDailyNote } from '../src/utils/dailyNoteHelper';
+import { updateTaskProperties } from '../src/tasks/taskUpdater';
 import { getOccurrencesInRange, parseRepeatRule } from '../src/tasks/recurrenceCalculator';
 
 jest.mock('../src/utils/dailyNoteHelper', () => ({ createTaskInDailyNote: jest.fn() }));
-jest.mock('../src/tasks/taskUpdater', () => ({ ...jest.requireActual<typeof import('../src/tasks/taskUpdater')>('../src/tasks/taskUpdater'), refreshTaskView: jest.fn() }));
+jest.mock('../src/tasks/taskUpdater', () => ({
+	...jest.requireActual<typeof import('../src/tasks/taskUpdater')>('../src/tasks/taskUpdater'),
+	refreshTaskView: jest.fn(),
+	updateTaskProperties: jest.fn(),
+}));
 
-test('compact capture guards draft and continues with fresh receipt', async () => {
+function installFormDom(): void {
 	installObsidianDom();
 	Object.assign(window, { IS_REACT_ACT_ENVIRONMENT: true, matchMedia: () => ({ matches: false, addListener() {}, removeListener() {} }) });
+}
+
+function formTask(overrides: Partial<GCTask> = {}): GCTask {
+	return {
+		fileName: 'plan.md', filePath: 'plan.md', lineNumber: 1, content: '- [ ] Parent',
+		description: 'Parent', completed: false, priority: 'normal', ...overrides,
+	};
+}
+
+async function typeEach(textarea: HTMLTextAreaElement, values: string[]): Promise<void> {
+	for (const value of values) {
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, value);
+			textarea.dispatchEvent(new Event('input', { bubbles: true }));
+		});
+	}
+}
+
+test('compact capture guards draft and continues with fresh receipt', async () => {
+	installFormDom();
 	const host = document.body.createDiv();
 	const root = createRoot(host);
 	const submit = jest.mocked(createTaskInDailyNote);
@@ -56,6 +81,68 @@ test('compact capture guards draft and continues with fresh receipt', async () =
 		expect(title.value).toBe('fifth');
 		await click('continue');
 		expect(submit.mock.calls.slice(3).map(call => call[1].description)).toEqual(['fourth', 'fifth', 'fifth']);
+	} finally {
+		act(() => root.unmount());
+		host.remove();
+	}
+});
+
+test('typing in create form does not re-read the task cache or persist before save', async () => {
+	installFormDom();
+	const host = document.body.createDiv();
+	const root = createRoot(host);
+	const submit = jest.mocked(createTaskInDailyNote);
+	submit.mockClear();
+	submit.mockResolvedValue({ filePath: 'sample.md' } as NonNullable<Awaited<ReturnType<typeof createTaskInDailyNote>>>);
+	const getAllTasks = jest.fn(() => [formTask()]);
+	const plugin = {
+		settings: { enableTaskHierarchy: true, defaultTaskPriority: 'normal', enabledTaskFormats: ['tasks'] },
+		taskCache: { getAllTasks, refreshFile: jest.fn() },
+	} as unknown as IPluginContext;
+	try {
+		await act(async () => root.render(createElement(TaskFormModal, { app: new App(), plugin, mode: 'create', onSuccess: jest.fn(), onClose: jest.fn() })));
+		const title = document.querySelector('textarea')!;
+		const readsAfterMount = getAllTasks.mock.calls.length;
+		expect(readsAfterMount).toBeLessThanOrEqual(1);
+		await typeEach(title, ['a', 'ab', 'abc', 'abcd']);
+		expect(getAllTasks).toHaveBeenCalledTimes(readsAfterMount);
+		expect(submit).not.toHaveBeenCalled();
+		await act(async () => { document.querySelector<HTMLButtonElement>('[data-action="save"]')!.click(); });
+		expect(submit).toHaveBeenCalledTimes(1);
+		expect(submit.mock.calls[0][1].description).toBe('abcd');
+	} finally {
+		act(() => root.unmount());
+		host.remove();
+	}
+});
+
+test('typing in edit form does not re-read the task cache before save', async () => {
+	installFormDom();
+	const host = document.body.createDiv();
+	const root = createRoot(host);
+	const task = formTask({ tid: 't-parent' });
+	const child = formTask({ lineNumber: 2, content: '- [ ] Child', description: 'Child', parentTid: 't-parent' });
+	const update = jest.mocked(updateTaskProperties);
+	update.mockReset();
+	update.mockResolvedValue(task);
+	const getAllTasks = jest.fn(() => [task, child]);
+	const plugin = {
+		settings: { enableTaskHierarchy: true, defaultTaskPriority: 'normal', enabledTaskFormats: ['tasks'] },
+		taskCache: { getAllTasks, refreshFile: jest.fn() },
+	} as unknown as IPluginContext;
+	try {
+		await act(async () => root.render(createElement(TaskFormModal, { app: new App(), plugin, mode: 'edit', task, allowEditContent: true, enabledFormats: ['tasks'], onSuccess: jest.fn(), onClose: jest.fn() })));
+		const title = document.querySelector('textarea')!;
+		const readsAfterMount = getAllTasks.mock.calls.length;
+		expect(readsAfterMount).toBeLessThanOrEqual(1);
+		expect(document.body.textContent).toContain('Child');
+		await typeEach(title, ['Parent ', 'Parent a', 'Parent ab', 'Parent abc']);
+		expect(getAllTasks).toHaveBeenCalledTimes(readsAfterMount);
+		expect(update).not.toHaveBeenCalled();
+		const save = document.querySelector<HTMLButtonElement>('[data-action="save"]')!;
+		expect(save.disabled).toBe(false);
+		await act(async () => { save.click(); });
+		expect(update).toHaveBeenCalledTimes(1);
 	} finally {
 		act(() => root.unmount());
 		host.remove();

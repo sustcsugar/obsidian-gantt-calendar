@@ -309,7 +309,7 @@ export default class GanttCalendarPlugin extends Plugin {
 		if (this.taskCache) {
 			this.statusBarPresenter = new StatusBarPresenter(
 				this.statusBarText,
-				() => this.taskCache.getAllTasks(),
+				() => this.taskCache.getAllTasks('StatusBarPresenter'),
 				() => ({ lastSync: this.formatLastSync(), syncStatus: this.syncStatusText || i18n.t('common.ready') }),
 			);
 			this.taskCache.onUpdate(() => this.statusBarPresenter?.scheduleUpdate());

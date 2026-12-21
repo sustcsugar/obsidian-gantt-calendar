@@ -13,7 +13,7 @@ export async function refreshAfterSave(
 	for (let attempt = 0; attempt < 2; attempt++) {
 		try {
 			await cache.refreshFile(filePath);
-			useCalendarStore.getState().notifyTasksUpdated(cache.getAllTasks(), filePath, true);
+			useCalendarStore.getState().notifyTasksUpdated(cache.getAllTasks('refreshAfterSave'), filePath, true);
 			return true;
 		} catch (error) {
 			Logger.error('refreshAfterSave', filePath, error);

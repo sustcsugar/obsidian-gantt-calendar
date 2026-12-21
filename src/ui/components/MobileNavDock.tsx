@@ -117,7 +117,7 @@ export function MobileNavDock(): JSX.Element {
 			plugin.settings.globalTaskFilter,
 			plugin.settings.enabledTaskFormats
 		);
-		useCalendarStore.getState().setTasks(plugin.taskCache.getAllTasks());
+		useCalendarStore.getState().setTasks(plugin.taskCache.getAllTasks('MobileNavDock.handleRefresh'));
 	};
 
 	const renderItem = (key: string, icon: string, label: string, onClick: () => void) => (

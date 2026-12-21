@@ -115,7 +115,7 @@ export class TaskUndoService {
 			if (target.type === 'relationship') {
 				const { app, task, previous, current, enabledFormats } = target;
 				if (task.parentTid !== current) throw new TaskConflictError('Invalid relationship snapshot');
-				await setParentByTid(app, task, previous ?? null, getPluginTaskCache(app)?.getAllTasks() ?? [], enabledFormats);
+				await setParentByTid(app, task, previous ?? null, getPluginTaskCache(app)?.getAllTasks('taskUndo.undo') ?? [], enabledFormats);
 				await refreshTaskView(target.app, target.task.filePath);
 				target.onRefresh?.();
 			} else if (target.type === 'properties') {

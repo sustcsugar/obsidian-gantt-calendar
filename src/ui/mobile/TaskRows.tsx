@@ -142,7 +142,7 @@ export function MobileRow({
    if(!t.completed&&t.repeat)await completeRecurringTask(app,t,formats,resolveAnchorDateField(t)??'dueDate');
    else await updateTaskCompletion(app,t,!t.completed,formats);
    await taskCache.refreshFile(t.filePath);
-   useCalendarStore.getState().notifyTasksUpdated(taskCache.getAllTasks(),t.filePath);
+   useCalendarStore.getState().notifyTasksUpdated(taskCache.getAllTasks('TaskRows.toggle'),t.filePath);
   }catch{new Notice(label('failed'));}
   finally{pending.delete(key);setBusy(false);}
  };

@@ -470,7 +470,7 @@ export function TaskFormModal({
 			let relationship;
 			const recurring = statusChanged && status === 'done' && !!repeat;
 			if (parentChanged && hierarchyEnabled) {
-				const all = cache?.getAllTasks() ?? useCalendarStore.getState().tasks;
+				const all = cache?.getAllTasks('TaskFormModal.saveTask') ?? useCalendarStore.getState().tasks;
 				try {
 					relationship = parentSelection
 						? await assignParent(app, task, parentSelection, all, formats, updates)
@@ -540,7 +540,8 @@ export function TaskFormModal({
 		else setOpen(false);
 	}, [quickSave]);
 	const tasks = useCalendarStore(s => s.tasks);
-	const allTasksForTags = cache?.getAllTasks() ?? tasks;
+	// 仅在任务集真正变化时读取缓存；输入描述等本地状态重渲染不得重复调用 getAllTasks
+	const allTasksForTags = useMemo(() => cache?.getAllTasks('TaskFormModal.tags') ?? tasks, [cache, tasks]);
 
 	// ========== 父任务候选 ==========
 	const hierarchy = useCalendarStore((s) => s.hierarchy);
@@ -560,7 +561,10 @@ export function TaskFormModal({
 
 	const selectedParentKey = currentParent ? getTaskKey(currentParent) : null;
 
-	const eligibleChildren = task?.tid ? allTasksForTags.filter(t => t.parentTid === task.tid) : [];
+	const eligibleChildren = useMemo(
+		() => task?.tid ? allTasksForTags.filter(t => t.parentTid === task.tid) : [],
+		[task?.tid, allTasksForTags],
+	);
 	const dateId = useId();
 	const dateControl = (field: DateFieldDef) => (
 		<div key={field.key} className={ui.dateItem}>

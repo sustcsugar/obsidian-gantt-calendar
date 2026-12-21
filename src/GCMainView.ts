@@ -70,7 +70,7 @@ export class GCMainView extends ItemView {
 		this.cacheUpdateListener = (filePath?: string) => {
 			if (this.containerEl.isConnected) {
 				useCalendarStore.getState().notifyTasksUpdated(
-					this.plugin.taskCache.getAllTasks(),
+					this.plugin.taskCache.getAllTasks('GCMainView.cacheUpdateListener'),
 					filePath
 				);
 			}
@@ -84,7 +84,7 @@ export class GCMainView extends ItemView {
 			void ready
 				.then(() => {
 					useCalendarStore.getState().setTasks(
-						this.plugin.taskCache?.getAllTasks() || []
+						this.plugin.taskCache?.getAllTasks('GCMainView.whenReady') || []
 					);
 				})
 				.catch((error: unknown) => {
