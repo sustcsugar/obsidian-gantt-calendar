@@ -31,3 +31,7 @@ Closed: 2026-12-21
 - 2026-12-21 · done → open · 2026-12-21 重开：按用户要求进一步精简中英文 README，补充项目徽章，并保留桌面端与手机端全量截图展示。
 
 - 2026-12-21 · open → done · 2026-12-21 · open → done · 中英文 README 从各 337 行压缩到 107 行，顶部改为记忆点标语、能力速览和全量截图画廊；新增 Obsidian 1.13+、动态版本、Verify 与 MIT 四枚徽章，全部徽章地址返回 200。两端均保留 20 张截图引用（桌面 11 张实拍、手机 9 张 390×844 模拟截图）及模拟范围说明，路线图状态与开发命令同步。全量 npm run verify 通过，包含 check:tasks、check:docs、check:moves、lint、check:rules、build、check:tools、check:verify、test（76 套 978 项）、bench:gantt、test:visual、bench:browser；无运行时代码改动。实体触屏与飞书联机未执行，仍待后续验收。
+
+- 2026-12-21 · done → open · 2026-12-21 重开：为手机端截图生成限宽缩略图并改为并排展示，点击仍查看原始 585×1266 截图，降低 README 纵向占用。
+
+- 2026-12-21 · open → done · 手机端 9 张 585×1266 原图保留并生成 120×260 缩略图，中英文 README 均改为 5 列紧凑画廊，点击缩略图仍打开原图；全量 npm run verify 通过（含 76 套 978 项测试），无运行时代码改动。实体触屏与飞书联机仍待验收。

@@ -42,13 +42,11 @@ Desktop captures use Obsidian 1.15.1 en-US with an isolated English sample vault
 
 ### Mobile
 
-| Agenda | Month | Task library |
-| :---: | :---: | :---: |
-| [![Mobile agenda with a collapsed week strip and overdue tasks.](docs/images/mobile/agenda.png)](docs/images/mobile/agenda.png) | [![Mobile month grid with date dots and the selected day's tasks.](docs/images/mobile/month.png)](docs/images/mobile/month.png) | [![Mobile task library with status tabs and task rows.](docs/images/mobile/library.png)](docs/images/mobile/library.png) |
-| **Filter** | **Search** | **Sidebar** |
-| [![Mobile filter popover with status and tag controls.](docs/images/mobile/filter.png)](docs/images/mobile/filter.png) | [![Mobile search results with matching text highlighted.](docs/images/mobile/search.png)](docs/images/mobile/search.png) | [![Mobile companion sidebar with its own date and overdue list.](docs/images/mobile/sidebar.png)](docs/images/mobile/sidebar.png) |
-| **Task sheet** | **Full editor** | **Date picker** |
-| [![Compact mobile task sheet with title, date, tags and priority.](docs/images/mobile/task-sheet.png)](docs/images/mobile/task-sheet.png) | [![Expanded mobile editor with dates, priority, tags, recurrence and parent task.](docs/images/mobile/task-editor.png)](docs/images/mobile/task-editor.png) | [![Mobile date and time picker with quick picks and wheel controls.](docs/images/mobile/date-picker.png)](docs/images/mobile/date-picker.png) |
+| Agenda | Month | Task library | Filter | Search |
+| :---: | :---: | :---: | :---: | :---: |
+| [![Mobile agenda with a collapsed week strip and overdue tasks.](docs/images/mobile/thumbs/agenda.png)](docs/images/mobile/agenda.png) | [![Mobile month grid with date dots and the selected day's tasks.](docs/images/mobile/thumbs/month.png)](docs/images/mobile/month.png) | [![Mobile task library with status tabs and task rows.](docs/images/mobile/thumbs/library.png)](docs/images/mobile/library.png) | [![Mobile filter popover with status and tag controls.](docs/images/mobile/thumbs/filter.png)](docs/images/mobile/filter.png) | [![Mobile search results with matching text highlighted.](docs/images/mobile/thumbs/search.png)](docs/images/mobile/search.png) |
+| **Sidebar** | **Task sheet** | **Full editor** | **Date picker** | |
+| [![Mobile companion sidebar with its own date and overdue list.](docs/images/mobile/thumbs/sidebar.png)](docs/images/mobile/sidebar.png) | [![Compact mobile task sheet with title, date, tags and priority.](docs/images/mobile/thumbs/task-sheet.png)](docs/images/mobile/task-sheet.png) | [![Expanded mobile editor with dates, priority, tags, recurrence and parent task.](docs/images/mobile/thumbs/task-editor.png)](docs/images/mobile/task-editor.png) | [![Mobile date and time picker with quick picks and wheel controls.](docs/images/mobile/thumbs/date-picker.png)](docs/images/mobile/date-picker.png) | |
 
 ## Sample vault
 
