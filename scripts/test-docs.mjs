@@ -135,6 +135,29 @@ test('edited moves must match reviewed edits, original bytes and binary attachme
 	assert.match(changed.out, /attachment.*a.png/);
 });
 
+test('reviewed moves may localize text SVG while binary attachments stay byte-locked', (t) => {
+	const { cwd, write, save, run } = repo(t);
+	write('docs/diagram.svg', '<svg><text>旧标签</text></svg>');
+	write('docs/old.md', '# 旧\n![图](diagram.svg)');
+	save();
+	rmSync(join(cwd, 'docs/old.md'));
+	write('docs/new.md', '# New\n![Diagram](pictures/diagram.svg)');
+	rmSync(join(cwd, 'docs/diagram.svg'));
+	write('docs/pictures/diagram.svg', '<svg><text>New label</text></svg>');
+	const preview = run(
+		'check-moves',
+		'--preview', 'docs/old.md', 'docs/new.md',
+		'--preview', 'docs/diagram.svg', 'docs/pictures/diagram.svg',
+	);
+	assert.equal(preview.status, 0, preview.out);
+	assert.match(preview.out, /New label/);
+	write('docs/moves/svg.json', preview.out);
+	const moved = run('check-moves');
+	assert.equal(moved.status, 0, moved.out);
+	assert.match(moved.out, /moved and edited docs\/diagram\.svg → docs\/pictures\/diagram\.svg/);
+	write('docs/pictures/diagram.svg', '<svg><text>Other label</text></svg>');
+	assert.equal(run('check-moves').status, 1);
+});
 test('ignored, duplicate and case-conflicting targets fail closed', (t) => {
 	const { cwd, write, save, run } = repo(t);
 	write('old.md', '# old');
@@ -466,7 +489,7 @@ test('a move protects referenced attachments regardless of extension and staging
 
 test('example vault is classified and its links are checked', (t) => {
 	const { write, run } = repo(t);
-	write('example-vault/学习地图.md', '[图](missing.svg)');
+	write('example-vault/Learning Map.md', '[图](missing.svg)');
 	const { status, out } = run('docs', 'audit');
 	assert.equal(status, 1);
 	assert.match(out, /missing.svg/);
@@ -489,7 +512,9 @@ test('构建同步体验库插件，保留设置和笔记，失败时保留上�
 	write('main.ts', 'console.log(1)');
 	build();
 	const read = name => readFileSync(join(plugin, name), 'utf8');
-	assert.deepEqual(JSON.parse(read('data.json')).enabledTaskFormats, ['tasks', 'dataview']);
+	const defaults = JSON.parse(read('data.json'));
+	assert.deepEqual(defaults.enabledTaskFormats, ['tasks', 'dataview']);
+	assert.equal(defaults.language, 'en');
 	writeFileSync(join(plugin, 'data.json'), '{}');
 	write('main.ts', 'console.log(2)');
 	write('src/styles/main.css', 'body {color:blue}');

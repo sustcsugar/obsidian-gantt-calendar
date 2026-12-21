@@ -12,9 +12,10 @@
 
 ## 安全与审查
 
-[example-vault](example-vault/00%20从这里开始.md) 即体验库，构建和监听重建成功后自动同步插件。提交前核对课程引用、图谱、排期与配置白名单。破坏性测试仅在工具创建的验收库中进行。
+[example-vault](example-vault/00%20Start%20Here.md) 即体验库，构建和监听重建成功后自动同步插件。提交前核对课程引用、图谱、排期与配置白名单。破坏性测试仅在工具创建的验收库中进行。
 
 - 禁止自动提交、推送、发布或回复外部议题。保护未提交内容、真实笔记与凭证。破坏性测试仅限工具创建的验收库。
+- 所有后续提交信息必须使用英文（English commit messages only）。
 - 任务属性走 [updateTaskProperties](src/tasks/taskUpdater.ts)，关系走[层级写回](src/tasks/taskHierarchyUpdater.ts)。不得绕过保护直接拼改笔记。缓存和同步保留路径与行号，渲染身份仅在内存使用。
 - 改甘特前看[聚合、筛选和绘制入口](docs/agents/development.md#按症状定位)。改 UI、样式或正则先看[静态规则与人工审查](docs/agents/development.md#静态规则与人工审查)。人工核对跨模块一致性、历史取舍与预期行为。
 - 分诊查[标签](docs/agents/triage-labels.md)，术语和决策查[领域文档约定](docs/agents/domain.md)，迁移文档查[归档流程](docs/agents/documentation.md)。

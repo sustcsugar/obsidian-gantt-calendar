@@ -36,3 +36,5 @@ Related: TSK-119,TSK-124
 - 2026-12-15 · in-progress → partial · 06、09 · 93ce194 的 `npm run check:docs` 核验 203 份文档、15 项测试通过，覆盖现行规则、规格、任务与历史快照的双向导航。`npm run check:moves -- --base cacf5e4` 核对时间线迁移通过，`npm run check:rules` 拦截 BEM、正则及 React DOM 三类违规样例。12 仍缺真实 GitHub Actions 成功和失败运行的可下载产物，保留 partial。
 
 - 2026-12-16 · partial → partial · 复核修正 · 93b7ca7 处理七项问题，覆盖测试仓库隔离、旧目录入链与迁移清单、归档未勾选项、共享附件恢复、按引用核对附件、敏感输入排除及历史搜索。7f2f32b 隔离副本升级时曾报 125 项错误，修正后工作区及暂存树的迁移检查均为 0 项错误。含归档搜索旧问题中的 50ms 时间窗原句仅命中 TSK-001 的 history。合入 f739478 后，`npm run check:docs` 的 18 项测试、`npm run check:verify` 的 13 项测试通过。12 仍待实测远端成功和失败产物，保留 partial。
+
+- 2026-12-21 · partial → partial · check-moves 的受审清单现允许 Markdown 与文本 SVG 的逐行编辑（PNG、PDF 等附件仍须字节不变）；新增隔离仓库用例覆盖 SVG 本地化与清单外篡改，node --test scripts/test-docs.mjs 23 项通过，docs/agents/documentation.md 已同步。12 仍待真实 GitHub Actions 成功与失败产物。

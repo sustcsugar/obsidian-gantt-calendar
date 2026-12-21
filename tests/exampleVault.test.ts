@@ -2,15 +2,24 @@ import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 
-test('示例库的双格式、跨文件三级关系和今日时间块可解析', () => {
+test('示例库全部为英文，双格式、跨文件三级关系和今日时间块可解析', () => {
 	const root = join(process.cwd(), 'example-vault');
-	const files = readdirSync(root, { recursive: true }).map(String).filter(f => f.endsWith('.md'));
+	const allFiles = readdirSync(root, { recursive: true }).map(String);
+	const files = allFiles.filter(f => f.endsWith('.md'));
+	const svgs = allFiles.filter(f => f.endsWith('.svg'));
+	expect(files).toHaveLength(46);
+	expect(svgs).toHaveLength(4);
+	expect([...files, ...svgs].filter(f => /\p{Script=Han}/u.test(f))).toEqual([]);
+	expect([...files, ...svgs].filter(f => /\p{Script=Han}/u.test(readFileSync(join(root, f), 'utf8')))).toEqual([]);
+
 	const names = files.map(f => f.split(/[\\/]/).pop()!.slice(0, -3));
+	let mermaid = 0;
 	const tasks = files.flatMap(file => {
 		const note = readFileSync(join(root, file), 'utf8');
+		mermaid += note.split(/\r?\n/).filter(line => line.trim() === '```mermaid').length;
 		for (const [, target] of note.replace(/^```[^]*?^```/gm, '').matchAll(/\[\[([^\]|#]+)/g)) {
 			if (target.endsWith('.svg')) {
-				expect(readFileSync(join(root, '图谱', target), 'utf8')).toContain('<svg');
+				expect(readFileSync(join(root, 'Diagrams', target), 'utf8')).toContain('<svg');
 			} else expect(names).toContain(target);
 		}
 		return note.split(/\r?\n/).filter(l => l.startsWith('- [') && l.includes('] 🎯 ')).map(line => {
@@ -19,7 +28,8 @@ test('示例库的双格式、跨文件三级关系和今日时间块可解析',
 			return { file, task, parent: line.match(/parent:: (\w+)/)?.[1] };
 		});
 	});
-	expect(tasks.length).toBeGreaterThanOrEqual(35);
+	expect(tasks).toHaveLength(88);
+	expect(mermaid).toBe(10);
 	expect(new Set(tasks.map(t => t.task.format))).toEqual(new Set(['tasks', 'dataview', undefined]));
 	expect(tasks.some(t => !t.task.startDate && !t.task.dueDate && !t.task.scheduledDate)).toBe(true);
 	const ids = tasks.filter(t => t.task.tid);

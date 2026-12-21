@@ -6,7 +6,7 @@
 
 ## 按症状定位
 
-直接打开 [GPGPU 体验库](../../example-vault/00%20从这里开始.md)，演示日固定为 2026-12-19。`npm run build` 和 `npm run dev` 成功构建后将 main.js、styles.css 和 manifest.json 同步到库内 .obsidian/plugins/gantt-calendar，仅在 data.json 缺失时初始化设置。已打开的库需重载插件。只提交审核过的课程、合成笔记、静态图谱及 community-plugins.json 和 daily-notes.json。新增笔记核对[解析测试](../../tests/exampleVault.test.ts)。缺陷复现仍用隔离验收库。
+直接打开 [GPGPU 体验库](../../example-vault/00%20Start%20Here.md)，演示日固定为 2026-12-19。`npm run build` 和 `npm run dev` 成功构建后将 main.js、styles.css 和 manifest.json 同步到库内 .obsidian/plugins/gantt-calendar，仅在 data.json 缺失时初始化设置。已打开的库需重载插件。只提交审核过的课程、合成笔记、静态图谱及 community-plugins.json 和 daily-notes.json。新增笔记核对[解析测试](../../tests/exampleVault.test.ts)。缺陷复现仍用隔离验收库。
 
 | 症状或变更 | 起点与边界 |
 |---|---|

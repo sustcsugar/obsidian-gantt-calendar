@@ -868,29 +868,34 @@ describe('TSK-057 independent legacy and unified coordinator replay', () => {
     it('compares response loss, pending recovery and partial merge checkpoints after restart', async () => {
         const legacy = fixture('bidirectional', 'local-win', false);
         const unified = fixture('bidirectional', 'local-win', true);
-        for (const f of [legacy, unified]) {
-            f.provider.createFeishuTask.mockImplementationOnce(async payload => {
-                f.remote.push({ ...f.remote[0], ...payload, guid: 'r2', updated_at: '2' });
-                throw new Error('lost response');
-            });
+        const now = jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+        try {
+            for (const f of [legacy, unified]) {
+                f.provider.createFeishuTask.mockImplementationOnce(async payload => {
+                    f.remote.push({ ...f.remote[0], ...payload, guid: 'r2', updated_at: '2' });
+                    throw new Error('lost response');
+                });
+            }
+            const replay = async () => {
+                expect(await unified.engine().sync()).toEqual(await legacy.engine().sync());
+                expect(unified.notes.text).toBe(legacy.notes.text);
+                expect(unified.remote).toEqual(legacy.remote);
+                expect(persisted(unified.disk)).toEqual(persisted(legacy.disk));
+                expect(callOrder(unified)).toEqual(callOrder(legacy));
+            };
+            await replay();
+            await replay();
+            for (const f of [legacy, unified]) {
+                f.notes.text = f.notes.text.replace('Beta', 'Local Beta');
+                Object.assign(f.remote[0], { due: { ...date, timestamp: String(new Date(2026, 11, 22).getTime()) }, updated_at: '4' });
+                f.process.mockRejectedValueOnce(new Error('local write interrupted'));
+            }
+            await replay();
+            await replay();
+            await replay();
+        } finally {
+            now.mockRestore();
         }
-        const replay = async () => {
-            expect(await unified.engine().sync()).toEqual(await legacy.engine().sync());
-            expect(unified.notes.text).toBe(legacy.notes.text);
-            expect(unified.remote).toEqual(legacy.remote);
-            expect(persisted(unified.disk)).toEqual(persisted(legacy.disk));
-            expect(callOrder(unified)).toEqual(callOrder(legacy));
-        };
-        await replay();
-        await replay();
-        for (const f of [legacy, unified]) {
-            f.notes.text = f.notes.text.replace('Beta', 'Local Beta');
-            Object.assign(f.remote[0], { due: { ...date, timestamp: String(new Date(2026, 11, 22).getTime()) }, updated_at: '4' });
-            f.process.mockRejectedValueOnce(new Error('local write interrupted'));
-        }
-        await replay();
-        await replay();
-        await replay();
     });
 });
 

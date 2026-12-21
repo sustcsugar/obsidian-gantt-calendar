@@ -26,3 +26,7 @@ Verification: needs-regression
 - 2026-12-19 · partial → partial · 按最新需求取消独立副本、日期平移与 HTML 手册，直接使用 example-vault。构建同步回归测试已从失败转为通过。
 
 - 2026-12-19 · partial → partial · 生产构建三文件逐字节一致，监听下分别改动 TypeScript 和 CSS 均同步。旧体验副本、压缩包与 HTML 手册已清理。verify 通过至甘特基准（常规测试 873 项通过），Chrome 受限后单独补跑 test:visual 和 bench:browser 通过。桌面及触屏 Obsidian 未实测。
+
+- 2026-12-21 · partial → partial · 示例库全量英文化：46 篇笔记、4 幅 SVG 及文件名/目录改为英文，保留 88 条带标记任务、10 张 Mermaid 图与跨文件三级关系；4 幅 SVG 仅本地化标签。tests/exampleVault.test.ts 断言无汉字、数量、链接与格式覆盖；docs/moves/example-vault-english.json 记录 47 组重命名与编辑。桌面 Obsidian 1.15.1 实拍 11 张截图；手机端为 390×844 模拟截图 9 张，实体触屏验收仍待完成。
+
+- 2026-12-21 · partial → partial · 全量 npm run verify 通过：76 套 978 项常规测试，其中 tests/exampleVault.test.ts 核验 46 篇英文 Markdown 与 4 幅英文 SVG 无汉字、88 条任务、10 张 Mermaid 图、链接与跨文件层级；check:docs、check:moves、build、bench:gantt、test:visual 与 bench:browser 均通过。桌面 Obsidian 1.15.1 实拍 11 张，手机端为 390×844 模拟截图 9 张；实体触屏与飞书联机仍待验收。

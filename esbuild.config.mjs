@@ -58,6 +58,7 @@ const syncExamplePlugin = {
 				enableTaskHierarchy: true,
 				dailyNotePath: "DailyNotes",
 				recurringTaskDisplayLimit: 5,
+				language: "en",
 			};
 			try {
 				await fs.writeFile(dir + "/data.json", JSON.stringify(defaults, null, 2), { flag: "wx" });

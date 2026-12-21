@@ -9,6 +9,7 @@ import { audit, markdown, parseDocument, worktree } from './documents.mjs';
 const git = (args, input) => execFileSync('git', args, { input, maxBuffer: 128 * 1024 ** 2 });
 const lines = (bytes) => bytes.toString().split('\0').filter(Boolean);
 const media = /\.(?:png|jpe?g|gif|svg|pdf|webp|drawio)$/i;
+const vectorText = /\.svg$/i;
 const related = (file) => markdown(file) || file.startsWith('docs/') || media.test(file);
 
 // Links to live source code, build configuration and tracker state are not archived assets.
@@ -80,8 +81,9 @@ export function moveRecord(before, tree, source, target) {
 			source === 'docs/issues/ids.txt' &&
 			target === 'docs/tasks/ids.txt' &&
 			original.toString().replace(/^L-/gm, 'TSK-') === result.toString();
-		if (!registry && (!markdown(source) || !markdown(target)))
-			throw Error('changed attachment ' + target);
+		const reviewedText =
+			(markdown(source) && markdown(target)) || (vectorText.test(source) && vectorText.test(target));
+		if (!registry && !reviewedText) throw Error('changed attachment ' + target);
 		let line = 1;
 		for (const { value, count, added, removed } of diffLines(original.toString(), result.toString())) {
 			if (added || removed) edits.push({ line, [added ? 'add' : 'remove']: value });

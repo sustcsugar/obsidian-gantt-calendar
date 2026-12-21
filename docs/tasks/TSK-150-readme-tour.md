@@ -4,7 +4,7 @@ Status: done
 Priority: P2
 Area: 文档
 Verification: verified
-Closed: 2026-12-19
+Closed: 2026-12-21
 
 ## 目标与来源
 
@@ -23,3 +23,7 @@ Closed: 2026-12-19
 - 2026-12-19 · needs-triage → in-progress · 已核对示例库、命令和默认设置。独立配置加载示例库副本，实拍桌面视图。
 
 - 2026-12-19 · in-progress → done · 桌面 Obsidian 1.15.1 独立配置载入 12 篇示例笔记，切换六视图和侧栏，筛选进行中，展开创建面板并放弃草稿。双语 README 共用 7 张合成库实拍图。自动检查 node scripts/check-docs.mjs 扫描 242 篇，0 失败。触屏与飞书联机未测，本文档任务不改变运行行为。
+
+- 2026-12-21 · done → open · 2026-12-21 重开：按用户最新要求全量重写中英文 README，改为 11 张桌面端实拍与 9 张手机端模拟截图，并把 example-vault 全量改为英文。
+
+- 2026-12-21 · open → done · 双语 README 按当前实现全量重写，覆盖安装、示例库路线、六桌面视图、创建/编辑、手机端、语法与重复、全部设置、飞书同步与排障；11 张桌面实拍与 9 张 390×844 手机模拟截图均已入文并明确模拟范围。example-vault 的 46 篇笔记、4 幅 SVG 及目录文件名全英文，保留 88 条带标记任务、10 张 Mermaid 图与跨文件三级关系，47 组重命名/编辑进入受审清单。npm run verify 全量通过：check:tasks、check:docs、check:moves、lint、check:rules、build、check:tools、check:verify、test（76 套 978 项）、bench:gantt、test:visual、bench:browser。实体触屏与飞书联机未执行。
