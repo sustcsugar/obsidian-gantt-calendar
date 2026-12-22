@@ -52,3 +52,19 @@ Verification: needs-regression
 - 依据 [Apple 键盘布局指南](https://developer.apple.com/documentation/uikit/adjusting-your-layout-with-keyboard-layout-guide) 动态跟随遮挡范围。UIKit 接口仅适用于原生应用。插件使用 [WebKit Visual Viewport](https://webkit.org/blog/9674/new-webkit-features-in-safari-13/) 及宿主 CSS 实测值。Obsidian 的 --keyboard-height 属于当前样式实现，不能当作跨版本保证。[Obsidian 移动开发指南](https://docs.obsidian.md/plugins/mobile) 给出模拟入口和 iOS 远程检查条件。
 - 待 iPhone 实机复核。按[验收清单](../agents/validation.md#移动端)复测，特别是截图中的第三方九宫格和候选工具栏。若仍异常，使用 Mac Web Inspector 比较聚焦前、键盘动画结束、收起三时点的 innerHeight、visualViewport.height/offsetTop、遮罩计算出的 --keyboard-height 和输入框边界，只记录几何值，不收集笔记内容。
 - 最终构建复验 · 展开表单后可视高度 254px 时，滚动到保存按钮后边界为 192–236px，收起键盘保留中英文草稿。宿主模拟截图保存在本地 artifacts/mobile-editor-keyboard.png。npm run verify 12 步全过（artifacts/verify-full.json，08c73113-f307-4d18-91a4-06ac5c945369，76 套 1001 项，lint 0 错误 64 警告）。体验库三个产物与根目录哈希一致。保留 partial / needs-regression。
+
+### 2026-12-23 · 描述框聚焦时的灰块和整面板上移
+
+- [浏览器回归](../../scripts/browser.mjs) 使用合成 Early 任务。前一版只核对静止位置，模拟样式未定义宿主遮罩色，且禁用了过渡。补上主题遮罩和动画后，实测宿主遮罩透明度 0.4 时编辑遮罩为 0.32，面板没有滑动过渡。另一个可复现路径是布局高度从 874 缩至 512 且宿主仍报告 362px，面板底边又被推到 150，留下 362px 空隙。无法从反馈单独判定设备采用哪条路径。
+- 手机任务创建和编辑共用透明点击层，保留点外关闭与草稿保护。[Modal](../../src/ui/components/Modal.tsx) 在同宽下记录布局已经缩短的高度，宽度变化重建基准。[移动样式](../../src/styles/components/mobile.css) 从宿主高度扣除布局缩短和可视区上移量，再与可视区下方遮挡取较大值。面板底部对齐，按剩余遮挡整体平移，默认过渡 200ms。布局已缩短、视口已平移或开启减少动态效果时直接跟随。底部安全区不再随聚焦突然消失。可用高度不足时仍限制高度并允许内部滚动。
+- 设备验收补充 · 检查点描述前、键盘过渡中、输入法候选栏变化后及收起时的工作区亮度、面板上沿和下沿。空间足够时，描述框、保存按钮、面板上下沿等距移动，面板与键盘之间没有额外空带。用外接键盘聚焦时不应凭空上移。桌面弹窗继续使用原遮罩和键盘阈值。
+- 自动化 · npm run verify 全量 12 步通过（b938c1d4-6082-42d2-8ddc-4397ea7819a5，76 套 1001 项，lint 0 错误 64 警告），node scripts/check-evidence.mjs 通过。Chrome 检查透明背景、动画中间帧、34px 安全区、布局部分缩短至 700 或完全缩短至 512、可视区平移、减少动态效果、短屏滚动、焦点和草稿。体验库三份产物与根目录一致。
+- 桌面 · Chrome 桌面网格回归通过。另用本机 Obsidian 1.15.1 样式在 Chrome 合成移动宿主检查浅深色、362/472px 键盘与点外关闭。未在 Obsidian 桌面手工验收。
+- iOS 模拟 · 独立 iPhone 15 Pro 模拟器，iOS 17.5，WKWebView 加载同一合成表单和宿主样式，测试壳把系统键盘通知传给 --keyboard-height。程序聚焦描述后，系统中文键盘含工具栏高 380，先收到高度，随后 visualViewport.height 从 852 降到 472。面板底边采样 852 → 487.8 → 472，收起 472 → 588.1 → 852。面板上沿 535 → 155，描述框上沿 625 → 245，保存底边 799 → 419，均移动 380px。截图和几何值见本地 artifacts/ios17-sheet-keyboard.png、artifacts/ios17-sheet-geometry.txt。模拟器使用测试壳，未运行完整 Obsidian。触屏真机、第三方键盘与旋转仍待复核，保留 partial / needs-regression。
+
+### 2026-12-23 · 软键盘上方的面板内部出现大块白色留白
+
+- 截图按三倍像素折算，面板上沿约 71px，键盘上沿约 512px，标题下只剩约 32px 可见内容。上一版把宿主底部安全区直接用于面板 padding，测试中一直固定为 34px，漏掉该值随键盘变大的情况。Chrome 402×874 先打开合成任务，再模拟键盘 362px、底部安全区 356px，旧版面板变成 71–512px，复现截图尺寸。截图无法单独确认手机上该变量的实际来源和值。
+- [Modal](../../src/ui/components/Modal.tsx) 打开及宽度变化时记录内边距，初次取值最多 48px，避免键盘已展开时把键盘高度写进面板。单纯聚焦、键盘高度变化及可视区平移均不重测。[旧版 WebKit 的描述框](../../src/ui/modals/TaskFormModal.tsx) 在不支持 field-sizing 时按内容高度补齐换行，仍受样式高度上限约束。桌面及批量输入保持原行为。
+- iOS 17.5 模拟器，独立 WKWebView，使用示例任务的双行英文描述与 Obsidian 1.15.1 样式。系统中文键盘占 380px，测试壳在键盘弹起时把底部安全区模拟为 374px。修复前内容区由 228px 缩到 32px。修复后面板高度保持 335px，底边 852 → 472 → 852，内容区始终 246px，保存底边 799 → 419 → 799。证据为本地 artifacts/large-inset-before.png、artifacts/large-inset-final.png 和同名日志。完整 Obsidian 真机和第三方九宫格仍待复验，保持 partial / needs-regression。
+- 自动化与桌面 · npm run verify 12 步通过（3c51dae2-7ffb-497a-bb07-5068cf555450，76 套 1001 项，lint 0 错误 64 警告），node scripts/check-evidence.mjs 通过。Chrome 复测底部安全区增大、清零、双信号、双行换行与恢复单行及桌面网格。未做 Obsidian 桌面人工验收。体验库 main.js、styles.css、manifest.json 与根目录逐字节一致。

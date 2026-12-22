@@ -33,6 +33,8 @@ body.theme-dark {
 }
 * {
 	box-sizing: border-box;
+}
+html:not([data-test-motion]) * {
 	animation: none !important;
 	transition: none !important;
 }

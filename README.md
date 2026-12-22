@@ -42,7 +42,9 @@ Desktop captures use Obsidian 1.15.1 en-US with an isolated English sample vault
 
 ### Mobile
 
-When editing a task, the sheet moves above the onscreen keyboard. Scroll inside the sheet to reach **Save** on short screens. The sidebar groups the arrows and month on the left and the expand and more buttons on the right. Use the arrows to step one day at a time or tap the month to pick a date.
+The task editor opens at the bottom of the screen and leaves the workspace visible without dimming it. Tap the description and the whole sheet slides up as the keyboard appears. It returns to the bottom when you hide the keyboard. On short screens, scroll inside the sheet to reach **Save**.
+
+The sidebar groups the arrows and month on the left and the expand and more buttons on the right. Use the arrows to step one day at a time or tap the month to pick a date.
 
 In the task library, open **Sort** to add up to three rules. The top rule takes priority. Drag a handle to reorder, or focus it and press Space or Enter to pick up a rule. Move it with ↑ or ↓, then press Space or Enter to save the order. Esc cancels the move.
 

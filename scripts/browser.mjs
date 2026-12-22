@@ -246,22 +246,73 @@ async function mobileSheetCheck(bundle) {
 	page.setDefaultTimeout(4000);
 	page.on('pageerror', error => console.error(error.message));
 	try {
-		await page.setContent('<!doctype html><body class="is-mobile is-phone"><main style="height:calc(100vh - var(--keyboard-height, 0px))"></main></body>');
+		await page.setContent(`<!doctype html><html data-test-motion>
+			<body class="is-mobile is-phone" style="--background-modifier-cover:rgba(0,0,0,.4);--safe-area-inset-bottom:34px;--safe-area-inset-top:63px">
+				<main style="height:calc(100vh - var(--keyboard-height, 0px))"></main>
+			</body></html>`);
 		for (const path of ['styles.css', 'tests/browser/host.css']) await page.addStyleTag({ path });
 		await page.addScriptTag({ content: bundle });
 		await page.locator('.gc-mobile__text').first().tap();
 		const input = page.locator('.gc-edit-task-modal textarea').first();
-		await input.tap();
-		await input.fill('Early 修改');
 		const keyboard = height => page.evaluate(h => document.body.style.setProperty('--keyboard-height', h + 'px'), height);
-		await keyboard(362);
 		const geometry = async () => page.evaluate(() => {
 			const rect = selector => document.querySelector(selector).getBoundingClientRect();
 			const field = rect('.gc-edit-task-modal textarea');
-			return [Math.round(field.top), Math.round(field.bottom), Math.round(rect('.gc-modal__panel').bottom)];
+			const panel = rect('.gc-modal__panel');
+			return [field.top, field.bottom, panel.bottom, panel.top, rect('[data-action="save"]').bottom].map(Math.round);
+		});
+		const sheet = page.locator('.gc-modal__panel');
+		await page.waitForFunction(() => getComputedStyle(document.querySelector('.gc-modal__overlay')).opacity === '1');
+		const initial = await geometry();
+		assert.equal(initial[2], 874);
+		await page.screenshot({ path: `${dir}/mobile-sheet-rest.png` });
+		await input.tap();
+		assert.deepEqual(await geometry(), initial, 'Focus alone must not guess a keyboard height');
+		const middle = await sheet.evaluate(el => {
+			document.body.style.setProperty('--keyboard-height', '362px');
+			const slide = el.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'translate');
+			if (!slide) return null;
+			slide.pause();
+			slide.currentTime = slide.effect.getTiming().duration / 2;
+			const bottom = el.getBoundingClientRect().bottom;
+			slide.finish();
+			return bottom;
 		});
 		const bounds = await geometry();
-		console.log('mobile sheet [input top, input bottom, panel bottom]', bounds);
+		const cover = await sheet.evaluate(el => getComputedStyle(el.parentElement).backgroundColor);
+		console.log('mobile sheet background, halfway bottom', cover, middle);
+		assert.equal(cover, 'rgba(0, 0, 0, 0)');
+		assert(middle > 512 && middle < 874, 'The sheet should slide with the keyboard');
+		assert.deepEqual(bounds, initial.map(y => y - 362), 'Move the entire sheet by the keyboard height');
+		// Some hosts include the keyboard in the reported bottom safe area as well.
+		const safeBottom = height => page.evaluate(h => document.body.style.setProperty('--safe-area-inset-bottom', h + 'px'), height);
+		await safeBottom(356);
+		console.log('mobile sheet with enlarged bottom inset', await geometry());
+		assert.deepEqual(await geometry(), bounds, 'A keyboard-sized safe area must not expand the sheet');
+		assert(await sheet.evaluate(el => {
+			const content = el.querySelector('.gc-modal__content');
+			const visible = content.getBoundingClientRect();
+			return ['textarea', '[data-action="save"]'].every(selector => {
+				const rect = el.querySelector(selector).getBoundingClientRect();
+				return rect.top >= visible.top && rect.bottom <= visible.bottom;
+			});
+		}), 'Description and save should both fit in the compact sheet');
+		await safeBottom(0);
+		assert.deepEqual(await geometry(), bounds, 'A cleared inset must not move the field independently');
+		await safeBottom(34);
+		await page.screenshot({ path: `${dir}/mobile-sheet-raised.png`, clip: { x: 0, y: 0, width: 402, height: 512 } });
+		await input.fill('Early 修改');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		const resize = async height => {
+			await page.setViewportSize({ width: 402, height });
+			await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+		};
+		await resize(700);
+		assert.deepEqual(await geometry(), bounds, 'Only compensate the remaining obstruction');
+		await resize(512);
+		assert.deepEqual(await geometry(), bounds, 'A resized layout has already made room for the keyboard');
+		await resize(874);
+		console.log('mobile sheet [input top, input bottom, panel bottom, panel top, save bottom]', bounds);
 		assert(bounds[0] >= 0 && bounds[1] <= 512 && bounds[2] <= 512, 'Keyboard covers the task editor');
 		const viewport = (height, offsetTop) => page.evaluate(({ height, offsetTop }) => {
 			Object.defineProperties(window.visualViewport, {
@@ -271,12 +322,14 @@ async function mobileSheetCheck(bundle) {
 			window.visualViewport.dispatchEvent(new Event('resize'));
 		}, { height, offsetTop });
 		await viewport(512, 0);
+		await safeBottom(362);
 		assert.deepEqual(await geometry(), bounds, 'Host and WebKit reported the same keyboard twice');
 		await viewport(512, 280);
 		const panned = await geometry();
 		assert(panned[0] >= 280 && panned[1] <= 792 && panned[2] === 792, 'Panned viewport should retain its visible height');
 		await keyboard(0);
 		assert.deepEqual(await geometry(), panned, 'WebKit-only coverage');
+		await safeBottom(34);
 		await viewport(874, 0);
 		assert.equal((await geometry())[2], 874);
 		assert.equal(await input.inputValue(), 'Early 修改');
@@ -284,6 +337,18 @@ async function mobileSheetCheck(bundle) {
 		await keyboard(620);
 		await page.locator('[data-action="save"]').scrollIntoViewIfNeeded();
 		assert(await page.locator('[data-action="save"]').evaluate(el => el.getBoundingClientRect().bottom <= 254));
+		// Exercise a WebView without native textarea field-sizing.
+		await keyboard(0);
+		await page.addStyleTag({ content: 'textarea { field-sizing: fixed !important }' });
+		await page.evaluate(() => {
+			const supports = CSS.supports.bind(CSS);
+			CSS.supports = (...args) => args[0].includes('field-sizing') ? false : supports(...args);
+		});
+		await input.fill('Choose one main course and write down the first question');
+		await keyboard(362);
+		assert(await input.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'A wrapped description should show both lines');
+		await input.fill('Early');
+		assert.deepEqual(await geometry(), bounds, 'Short descriptions return to compact height');
 		await page.goto('about:blank');
 		await page.setContent('<!doctype html><body data-sidebar><main style="height:100dvh"></main></body>');
 		for (const path of ['styles.css', 'tests/browser/host.css']) await page.addStyleTag({ path });

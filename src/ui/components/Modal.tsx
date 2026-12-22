@@ -63,35 +63,63 @@ export function Modal({
 		const overlay = overlayRef.current;
 		const win = overlay?.ownerDocument.defaultView;
 		const vv = win?.visualViewport;
-		if (!overlay || !win || !vv) return;
+		if (!overlay || !win || (!mobileSheet && !vv)) return;
 		const KEYBOARD_THRESHOLD_PX = 120;
+		let layoutWidth = win.innerWidth;
+		let layoutHeight = win.innerHeight;
+		// 宿主可能把键盘算进底部安全区。面板内只保留打开时的留白，
+		// 键盘高度只用于面板外部的位移，不能在每次视口事件中重读内边距。
+		const captureSafeBottom = () => {
+			const panel = panelRef.current;
+			if (!mobileSheet || !panel) return;
+			overlay.style.removeProperty('--gc-sheet-safe-bottom');
+			overlay.style.setProperty('--gc-sheet-safe-bottom', win.getComputedStyle(panel).paddingBottom);
+		};
+		captureSafeBottom();
 		const clear = () => {
 			overlay.classList.remove(ModalClasses.keyboardOpen);
 			overlay.style.removeProperty('--gc-kb-vvh');
 			overlay.style.removeProperty('--gc-kb-bottom');
 			overlay.style.removeProperty('--gc-vv-top');
+			overlay.style.removeProperty('--gc-layout-shrink');
+			overlay.style.removeProperty('--gc-sheet-duration');
 		};
 		const update = () => {
+			// 部分 WebView 已为键盘缩短布局视口。旋转后重新建立同宽基准。
+			if (win.innerWidth !== layoutWidth) {
+				layoutWidth = win.innerWidth;
+				layoutHeight = win.innerHeight;
+				captureSafeBottom();
+			}
+			layoutHeight = Math.max(layoutHeight, win.innerHeight);
+			const shrink = mobileSheet ? layoutHeight - win.innerHeight : 0;
 			// iOS 聚焦后可能平移可视窗口。上下遮挡分别计算，底边差值不能代表键盘高度。
-			const top = Math.max(0, vv.offsetTop);
-			const bottom = Math.max(0, win.innerHeight - vv.height - top);
-			if (mobileSheet ? !top && !bottom : bottom <= KEYBOARD_THRESHOLD_PX) {
+			const top = Math.max(0, vv?.offsetTop ?? 0);
+			const height = vv?.height ?? win.innerHeight;
+			const bottom = Math.max(0, win.innerHeight - height - top);
+			if (mobileSheet ? !top && !bottom && !shrink : bottom <= KEYBOARD_THRESHOLD_PX) {
 				clear();
 				return;
 			}
 			overlay.classList.add(ModalClasses.keyboardOpen);
-			overlay.style.setProperty('--gc-kb-vvh', `${Math.max(mobileSheet ? 0 : 240, Math.floor(vv.height - 16))}px`);
+			overlay.style.setProperty('--gc-kb-vvh', `${Math.max(mobileSheet ? 0 : 240, Math.floor(height - 16))}px`);
 			overlay.style.setProperty('--gc-kb-bottom', `${Math.ceil(bottom)}px`);
 			overlay.style.setProperty('--gc-vv-top', `${Math.ceil(top)}px`);
+			if (mobileSheet) {
+				overlay.style.setProperty('--gc-layout-shrink', `${shrink}px`);
+				// 系统正在移动窗口时直接跟随，避免对已完成的位移再次插值。
+				overlay.style.setProperty('--gc-sheet-duration', shrink || top ? '0s' : '');
+			}
 		};
 		update();
 		win.addEventListener('resize', update);
-		vv.addEventListener('resize', update);
-		vv.addEventListener('scroll', update);
+		vv?.addEventListener('resize', update);
+		vv?.addEventListener('scroll', update);
 		return () => {
-			vv.removeEventListener('resize', update);
-			vv.removeEventListener('scroll', update);
+			vv?.removeEventListener('resize', update);
+			vv?.removeEventListener('scroll', update);
 			win.removeEventListener('resize', update);
+			overlay.style.removeProperty('--gc-sheet-safe-bottom');
 			clear();
 		};
 	}, [open, mobileSheet]);

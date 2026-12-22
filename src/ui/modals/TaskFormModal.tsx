@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { isMobileWorkspace } from '../utils/platform';
 import { inlineTags } from '../mobile/model';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
@@ -232,6 +232,29 @@ export function TaskFormModal({
 	const [parentSelection, setParentSelection] = useState<GCTask | null | undefined>(initialParent);
 	const parentChanged = parentSelection !== undefined;
 	const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
+	// 旧版 WebKit 忽略 field-sizing:content，单行框换行后会裁掉第二行。
+	// 只补齐内容高度，仍由样式限制最长高度，批量输入保留原来的五行。
+	useLayoutEffect(() => {
+		const field = descriptionRef.current;
+		if (!mobile || multiline || !field || field.ownerDocument.defaultView?.CSS?.supports('field-sizing', 'content')) return;
+		const fit = () => {
+			field.style.removeProperty('height');
+			const overflow = field.scrollHeight - field.clientHeight;
+			if (overflow > 0) field.style.height = `${field.offsetHeight + overflow}px`;
+		};
+		fit();
+		let width = field.clientWidth;
+		const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+			if (field.clientWidth === width) return;
+			width = field.clientWidth;
+			fit();
+		});
+		observer?.observe(field);
+		return () => {
+			observer?.disconnect();
+			field.style.removeProperty('height');
+		};
+	}, [mobile, multiline, description, allowEditContent]);
 	const openDates = useRef<() => void>(null);
 	const [batch, setBatch] = useState<string[]>([]);
 	const [composing, setComposing] = useState(false);

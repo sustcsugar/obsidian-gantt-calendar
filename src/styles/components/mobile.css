@@ -152,16 +152,23 @@
 
 /* body portal 在宿主 .app-container 外。两个信号描述同一处遮挡，取较大值，不能相加。 */
 .gc-modal__overlay[data-mobile-sheet=true] {
- /* WebKit 已将窗口上沿平移的部分不能再从底边扣除。 */
- --gc-sheet-inset:max(calc(var(--keyboard-height,0px) - var(--gc-vv-top,0px)),var(--gc-kb-bottom,0px));
- box-sizing:border-box;align-items:flex-end;
- padding:calc(8px + max(var(--gc-vv-top,0px),var(--safe-area-inset-top,env(safe-area-inset-top,0px)))) 0 var(--gc-sheet-inset);
+ /* 仅补偿布局缩短和窗口平移后仍被遮住的部分。透明层保留外部点击。 */
+ --gc-sheet-inset:max(calc(var(--keyboard-height,0px) - var(--gc-layout-shrink,0px) - var(--gc-vv-top,0px)),var(--gc-kb-bottom,0px));
+ box-sizing:border-box;align-items:flex-end;background:transparent;
+ padding:calc(8px + max(var(--gc-vv-top,0px),var(--safe-area-inset-top,env(safe-area-inset-top,0px)))) 0 0;
 }
 .gc-modal__overlay[data-mobile-sheet=true] > .gc-modal__panel {
  box-sizing:border-box;width:min(100%,540px)!important;max-width:100%!important;
- min-height:0;max-height:min(94dvh,100%,var(--gc-kb-vvh,100%));
- border-radius:20px 20px 0 0;
- padding-bottom:max(0px,calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) - var(--gc-sheet-inset)));
+ min-height:0;max-height:min(94dvh,calc(100% - var(--gc-sheet-inset)),var(--gc-kb-vvh,100%));
+ translate:0 calc(0px - var(--gc-sheet-inset));transition:none;
+ border-radius:20px 20px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.12);
+ /* 打开或旋转时键盘可能已显示，初次测量最多保留 48px 的系统导航空间。 */
+ padding-bottom:var(--gc-sheet-safe-bottom,clamp(0px,var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)),48px));
+}
+@media(prefers-reduced-motion:no-preference){
+ .gc-modal__overlay[data-mobile-sheet=true] > .gc-modal__panel {
+  transition:translate var(--gc-sheet-duration,var(--gc-dur-normal)) var(--gc-ease-out);
+ }
 }
 .gc-modal__overlay[data-mobile-sheet=true] .gc-modal__content {min-height:0;overscroll-behavior:contain}
 .gc-modal__overlay[data-mobile-sheet=true] .gc-edit-task-modal__scroll-container {max-height:none}

@@ -687,6 +687,7 @@ test('mobile task sheet stays above the soft keyboard instead of behind the layo
  const host=document.body.createDiv(),root=createRoot(host);
  const viewportDescriptor=Object.getOwnPropertyDescriptor(window,'visualViewport');
  const heightDescriptor=Object.getOwnPropertyDescriptor(window,'innerHeight');
+ const widthDescriptor=Object.getOwnPropertyDescriptor(window,'innerWidth');
  const viewport=Object.assign(new EventTarget(),{height:320,offsetTop:0});
  Object.defineProperty(window,'visualViewport',{configurable:true,value:viewport});
  Object.defineProperty(window,'innerHeight',{configurable:true,value:800});
@@ -707,12 +708,24 @@ test('mobile task sheet stays above the soft keyboard instead of behind the layo
   viewport.dispatchEvent(new Event('resize'));
   expect(overlay.style.getPropertyValue('--gc-kb-bottom')).toBe('');
   expect(overlay.style.getPropertyValue('--gc-vv-top')).toBe('');
+  // Some hosts resize the layout in addition to publishing a keyboard height.
+  viewport.height=480;
+  Object.defineProperty(window,'innerHeight',{configurable:true,value:480});
+  window.dispatchEvent(new Event('resize'));
+  expect(overlay.style.getPropertyValue('--gc-layout-shrink')).toBe('320px');
+  expect(overlay.style.getPropertyValue('--gc-sheet-duration')).toBe('0s');
+  Object.defineProperty(window,'innerWidth',{configurable:true,value:window.innerWidth+100});
+  window.dispatchEvent(new Event('resize'));
+  expect(overlay.style.getPropertyValue('--gc-layout-shrink')).toBe('');
+  expect(overlay.style.getPropertyValue('--gc-sheet-duration')).toBe('');
  }finally{
   act(()=>root.unmount());host.remove();
   if(viewportDescriptor)Object.defineProperty(window,'visualViewport',viewportDescriptor);
   else delete (window as unknown as {visualViewport?:unknown}).visualViewport;
   if(heightDescriptor)Object.defineProperty(window,'innerHeight',heightDescriptor);
   else delete (window as unknown as {innerHeight?:unknown}).innerHeight;
+  if(widthDescriptor)Object.defineProperty(window,'innerWidth',widthDescriptor);
+  else delete (window as unknown as {innerWidth?:unknown}).innerWidth;
  }
 });
 test('mobile attribute sheet keeps the task editor visible instead of graying it out',async()=>{
