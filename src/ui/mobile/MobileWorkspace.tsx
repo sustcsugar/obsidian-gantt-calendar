@@ -10,18 +10,34 @@ import { Icon } from '../components/Icon';
 import { DailyTimelinePanel } from '../sidebar/DailyTimelinePanel';
 import { syncFeishuTasks } from '../../commands/feishuCommands';
 import { isPhoneNow } from '../utils/platform';
-import { dateId, move, priorities, sidebarExpired, type Unit } from './model';
+import { dateId, move, priorities, sidebarExpired, type LibraryStatus, type Unit, EXIT_ON_COMPLETE_STATUSES, LIBRARY_STATUSES } from './model';
 import { label, mobile, priorityName, AgendaList } from './TaskRows';
 import { MobileAgenda } from './MobileAgenda';
 import { MobileLibrary, useMobileLibraryController } from './MobileLibrary';
 import { useMobileDismiss } from './useMobileDismiss';
 import { MobileCompletionContext, useMobileCompletionController } from './MobileCompletion';
 
-const FILTER_TABS = ['all', 'unscheduled', 'late', 'done', 'cancelled'];
 const SORT_KEYS = ['byDate', 'byPriority', 'byCreated'];
 type Popover = '' | 'filter' | 'sort' | 'more';
 type TitleAction = 'filter' | 'sort' | 'more' | 'search';
 type FilterMenuKey = 'status' | 'priority' | 'tag';
+const STATUS_ICONS: Record<LibraryStatus, string> = {
+	all: 'list-checks',
+	incomplete: 'square',
+	unscheduled: 'calendar-x',
+	late: 'alarm-clock',
+	done: 'check-circle',
+	cancelled: 'ban',
+};
+const PRIORITY_ICONS: Record<string, string> = {
+	'': 'layers',
+	highest: 'chevrons-up',
+	high: 'chevron-up',
+	medium: 'arrow-up',
+	normal: 'minus',
+	low: 'arrow-down',
+	lowest: 'chevrons-down',
+};
 
 export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const plugin = usePlugin(), store = useCalendarStore;
@@ -45,18 +61,18 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const anchor = useRef({ key: dateId(date), value: date.getDate() });
 	const library = !sidebar && kind === 'task';
 	const compact = !sidebar && isPhoneNow();
-	const libraryTab = useRef(0);
+	const libraryStatus = useRef<LibraryStatus>('all');
 	const completion = useMobileCompletionController(tasks, () => {
 		if (sidebar) return true;
 		if (!compact) return false;
 		if (!library) return true;
-		return libraryTab.current === 1 || libraryTab.current === 2;
+		return EXIT_ON_COMPLETE_STATUSES.has(libraryStatus.current);
 	});
 	const libraryController = useMobileLibraryController(completion.tasks, today, library);
-	libraryTab.current = libraryController.tab;
+	libraryStatus.current = libraryController.status;
 	useEffect(() => {
 		completion.reset();
-	}, [completion.reset, sidebar, library, dateId(date), libraryController.tab]);
+	}, [completion.reset, sidebar, library, dateId(date), libraryController.status]);
 	const { search: librarySearch, setSearch: setLibrarySearch } = libraryController;
 	const navigate = (next: Date, unit?: Unit) => {
 		if (unit !== 'month') anchor.current.value = next.getDate();
@@ -249,22 +265,22 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 		},
 	});
 	const sortKey = SORT_KEYS[libraryController.sort] ?? 'byDate';
-	const statusKey = FILTER_TABS[libraryController.tab] ?? 'all';
+	const statusKey = libraryController.status;
 	const filterMenus: Array<{
 		key: FilterMenuKey;
 		name: string;
 		value: string;
 		selected: string;
 		active: boolean;
-		options: Array<{ value: string; label: string }>;
+		options: Array<{ value: string; label: string; icon?: string }>;
 	}> = [
 		{
 			key: 'status',
 			name: label('status'),
 			value: statusKey,
 			selected: label(statusKey),
-			active: libraryController.tab !== 0,
-			options: FILTER_TABS.map((key) => ({ value: key, label: label(key) })),
+			active: libraryController.status !== 'all',
+			options: LIBRARY_STATUSES.map((key) => ({ value: key, label: label(key), icon: STATUS_ICONS[key] })),
 		},
 		{
 			key: 'priority',
@@ -273,8 +289,8 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 			selected: libraryController.priority ? priorityName(libraryController.priority) : label('all'),
 			active: !!libraryController.priority,
 			options: [
-				{ value: '', label: label('all') },
-				...priorities.map((priority) => ({ value: priority, label: priorityName(priority) })),
+				{ value: '', label: label('all'), icon: PRIORITY_ICONS[''] },
+				...priorities.map((priority) => ({ value: priority, label: priorityName(priority), icon: PRIORITY_ICONS[priority] })),
 			],
 		},
 		{
@@ -555,8 +571,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 									data-value={option.value}
 									onClick={() => {
 										if (activeFilterMenu.key === 'status') {
-										const index = FILTER_TABS.indexOf(option.value);
-										libraryController.setTab(index < 0 ? 0 : index);
+										libraryController.setStatus(option.value as LibraryStatus);
 									} else if (activeFilterMenu.key === 'priority') {
 										libraryController.setPriority(option.value);
 									} else {
@@ -566,8 +581,9 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 									setFilterMenu('');
 								}}
 								>
-									<span>{option.label}</span>
-									{option.value === activeFilterMenu.value && <Icon icon="check" />}
+									{option.icon && <Icon icon={option.icon} className={mobile('filter-option-icon')} />}
+									<span className={mobile('filter-option-label')}>{option.label}</span>
+									{option.value === activeFilterMenu.value && <Icon icon="check" className={mobile('filter-check')} />}
 								</button>
 							))}
 						</div>

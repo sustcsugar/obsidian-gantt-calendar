@@ -34,10 +34,19 @@ test('agenda excludes cancelled, avoids double counting late and ignores creatio
 test('combine library scope, path, tag and priority without losing orphan rows',()=>{
  const a=task('A',{priority:'high',tags:['design'],parentTid:'missing'});
  const data=[a,task('B',{dueDate:today}),task('C',{completed:true}),task('D',{cancelled:true})];
- expect(library(data,today,1,'','','',0).map(x=>x.task.description)).toEqual(['A']);
- expect(library(data,today,1,'daily/','design','high',0).map(x=>x.task)).toEqual([a]);
- expect(library(data,today,3,'','','',0)[0].task.description).toBe('C');
- expect(library(data,today,4,'','','',0)[0].task.description).toBe('D');
+ expect(library(data,today,'unscheduled','','','',0).map(x=>x.task.description)).toEqual(['A']);
+ expect(library(data,today,'unscheduled','daily/','design','high',0).map(x=>x.task)).toEqual([a]);
+ expect(library(data,today,'done','','','',0)[0].task.description).toBe('C');
+ expect(library(data,today,'cancelled','','','',0)[0].task.description).toBe('D');
+ expect(library(data,today,'incomplete','','','',0).map(x=>x.task.description)).toEqual(['B','A']);
+ expect(library(data,today,'all','','','',0)).toHaveLength(4);
+});
+test('incomplete library status keeps open tasks only',()=>{
+ const open=task('A');
+ const overdue=task('B',{dueDate:new Date(2026,11,31)});
+ const done=task('C',{completed:true});
+ const cancelled=task('D',{cancelled:true});
+ expect(library([open,overdue,done,cancelled],today,'incomplete','','','',0).map(x=>x.task.description)).toEqual(['B','A']);
 });
 test('inline tags are scoped per line and leave link fragments alone',()=>{
  expect(inlineTags('Review #test #项目/设计 #test')).toEqual({text:'Review',tags:['test','项目/设计']});

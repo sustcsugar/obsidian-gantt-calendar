@@ -233,7 +233,9 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
   expect(triggers.every(el=>el.getAttribute('aria-haspopup')==='menu')).toBe(true);
 
   await click('[data-filter-trigger=status]');
-  expect(host.querySelectorAll('[data-filter-option=status]')).toHaveLength(5);
+  expect(host.querySelectorAll('[data-filter-option=status]')).toHaveLength(6);
+  expect(Array.from(host.querySelectorAll('[data-filter-option=status]'),el=>el.getAttribute('data-value'))).toEqual(['all','incomplete','unscheduled','late','done','cancelled']);
+  expect(host.querySelectorAll('[data-filter-option=status] .gc-mobile__filter-option-icon')).toHaveLength(6);
   expect(menu()?.getAttribute('role')).toBe('menu');
   expect(host.querySelector<HTMLElement>('[data-filter-option=status][data-value=all]')?.getAttribute('aria-checked')).toBe('true');
   await click(option('status','unscheduled'));
@@ -246,6 +248,7 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
 
   await click('[data-filter-trigger=priority]');
   expect(host.querySelectorAll('[data-filter-option=priority]')).toHaveLength(7);
+  expect(host.querySelectorAll('[data-filter-option=priority] .gc-mobile__filter-option-icon')).toHaveLength(7);
   await click(option('priority','high'));
   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
   expect(host.querySelector('[data-title-action=filter]')?.getAttribute('aria-pressed')).toBe('true');
@@ -267,6 +270,14 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
   expect(host.querySelector('[data-filter-trigger=status]')?.getAttribute('data-active')).toBeNull();
   expect(host.querySelector('[data-filter-trigger=priority]')?.getAttribute('data-active')).toBeNull();
   expect(host.querySelector('[data-filter-trigger=tag]')?.getAttribute('data-active')).toBeNull();
+  await click('[data-filter-trigger=status]');
+  await click(option('status','incomplete'));
+  expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(2);
+  expect(host.querySelector('[data-filter-trigger=status]')?.getAttribute('aria-label')).toContain('未完成');
+  expect(host.querySelector('[data-filter-trigger=status]')?.getAttribute('data-active')).toBe('true');
+  expect(host.querySelector('[data-title-action=filter]')?.getAttribute('aria-pressed')).toBe('true');
+  await click('[data-filter-trigger=status]');
+  await click(option('status','all'));
   await click('[data-filter-trigger=status]');
   expect(host.querySelector<HTMLElement>('[data-filter-option=status][data-value=all]')?.getAttribute('aria-checked')).toBe('true');
   await click('[data-filter-trigger=status]');
@@ -447,6 +458,34 @@ test('mobile unscheduled batch retains only the failed tail, tags stay per line'
   expect(submit.mock.calls.map(c=>c[1].description)).toEqual(['First','Second','Second']);
   expect(submit.mock.calls[2][1].tags).toEqual(['work']);
  }finally{act(()=>root.unmount());host.remove();}
+});
+test('mobile task sheet stays above the soft keyboard instead of behind the layout viewport',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const viewportDescriptor=Object.getOwnPropertyDescriptor(window,'visualViewport');
+ const heightDescriptor=Object.getOwnPropertyDescriptor(window,'innerHeight');
+ const viewport=Object.assign(new EventTarget(),{height:320,offsetTop:0});
+ Object.defineProperty(window,'visualViewport',{configurable:true,value:viewport});
+ Object.defineProperty(window,'innerHeight',{configurable:true,value:800});
+ const task:GCTask={fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] Plan',description:'Plan',completed:false,priority:'normal'};
+ try{
+  await act(async()=>root.render(createElement(TaskFormModal,{app:plugin.app,plugin,mode:'edit',task,allowEditContent:true,enabledFormats:['tasks'],onSuccess:jest.fn(),onClose:jest.fn()})));
+  const overlay=document.querySelector<HTMLElement>('.gc-modal__overlay')!;
+  expect(overlay.classList.contains('gc-kb-open')).toBe(true);
+  expect(overlay.style.getPropertyValue('--gc-kb-bottom')).toBe('480px');
+  expect(overlay.style.getPropertyValue('--gc-kb-vvh')).toBe('304px');
+  expect(overlay.querySelector('.gc-edit-task-modal[data-mobile=true]')).toBeTruthy();
+ }finally{
+  act(()=>root.unmount());host.remove();
+  if(viewportDescriptor)Object.defineProperty(window,'visualViewport',viewportDescriptor);
+  else delete (window as unknown as {visualViewport?:unknown}).visualViewport;
+  if(heightDescriptor)Object.defineProperty(window,'innerHeight',heightDescriptor);
+  else delete (window as unknown as {innerHeight?:unknown}).innerHeight;
+ }
+});
+test('mobile sheet keyboard rule overrides the bottom sheet alignment after the base sheet rule',()=>{
+ const css=readFileSync('src/styles/components/mobile.css','utf8');
+ expect(css).toMatch(/\.gc-modal__overlay\.gc-kb-open:has\(\.gc-edit-task-modal\[data-mobile=true\]\)\s*\{[^}]*padding-bottom:var\(--gc-kb-bottom,0px\)/s);
+ expect(css).toMatch(/\.gc-modal__overlay\.gc-kb-open:has\(\.gc-edit-task-modal\[data-mobile=true\]\) \.gc-modal__panel\s*\{[^}]*max-height:var\(--gc-kb-vvh/s);
 });
 test('mobile library keeps siblings under their cross-file parent and remembers separate sort mode',async()=>{
  const host=document.body.createDiv(),root=createRoot(host);
@@ -1374,7 +1413,7 @@ test('phone library unscheduled and late tabs play the exit animation before rem
   current = completeInCache(current, task, completed);
   return current.find(candidate => candidate.lineNumber === task.lineNumber)!;
  });
- for (const [tab, description] of [['unscheduled', 'Unscheduled'], ['late', 'Late']] as const) {
+ for (const [tab, description, remaining] of [['incomplete', 'Unscheduled', 1], ['unscheduled', 'Unscheduled', 0], ['late', 'Late', 0]] as const) {
   current = [unscheduled, late];
   useCalendarStore.setState({ tasksReady: true, currentDate: today, tasks: [unscheduled, late], viewType: 'task', listPrefs: {} });
   const { host, root } = await renderCompletionWorkspace(completionPluginFor(() => current));
@@ -1387,7 +1426,7 @@ test('phone library unscheduled and late tabs play the exit animation before rem
    expect(row.dataset.leaving).toBe('true');
    await act(async () => { jest.advanceTimersByTime(220); });
    expect(row.isConnected).toBe(false);
-   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(0);
+   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(remaining);
   } finally {
    act(() => root.unmount());
    host.remove();

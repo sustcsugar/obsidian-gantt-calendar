@@ -70,9 +70,13 @@ export function Modal({
 			if (keyboard > KEYBOARD_THRESHOLD_PX) {
 				overlay.classList.add('gc-kb-open');
 				overlay.style.setProperty('--gc-kb-vvh', `${Math.max(240, Math.round(vv.height - 16))}px`);
+				// 手机底部抽屉按布局视口底边定位，键盘不改变布局视口；
+				// 单独给出键盘高度，供移动端样式把抽屉抬到键盘上沿。
+				overlay.style.setProperty('--gc-kb-bottom', `${Math.round(keyboard)}px`);
 			} else {
 				overlay.classList.remove('gc-kb-open');
 				overlay.style.removeProperty('--gc-kb-vvh');
+				overlay.style.removeProperty('--gc-kb-bottom');
 			}
 		};
 		update();
@@ -83,6 +87,7 @@ export function Modal({
 			vv.removeEventListener('scroll', update);
 			overlay.classList.remove('gc-kb-open');
 			overlay.style.removeProperty('--gc-kb-vvh');
+			overlay.style.removeProperty('--gc-kb-bottom');
 		};
 	}, [open]);
 

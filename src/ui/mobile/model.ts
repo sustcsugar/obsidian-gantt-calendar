@@ -22,6 +22,11 @@ export const sidebarExpired = (hidden: number, now: number, previous: string, cu
 
 export const dateFields = ['dueDate','scheduledDate','startDate'] as const;
 export const unscheduled = (t: GCTask) => !dateFields.some(k=>t[k]);
+/** 任务库状态下拉的固定顺序；新增分类必须同步更新筛选入口和图标映射。 */
+export const LIBRARY_STATUSES = ['all','incomplete','unscheduled','late','done','cancelled'] as const;
+export type LibraryStatus = (typeof LIBRARY_STATUSES)[number];
+/** 这些视图只保留未结束任务，完成后行需要退场而不是留在列表里。 */
+export const EXIT_ON_COMPLETE_STATUSES: ReadonlySet<string> = new Set(['incomplete','unscheduled','late']);
 const overdue = (t:GCTask, today:string) => !t.cancelled && !t.completed && !!t.dueDate && dateId(t.dueDate)<today;
 // Count local calendar days, unaffected by DST or the time component.
 const ordinal=(d:Date)=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
@@ -72,13 +77,14 @@ export function daily(tasks:GCTask[],date:Date,today:Date) {
  return {open,done,late};
 }
 
-export function library(tasks:GCTask[],today:Date,tab:number,query:string,tag:string,priority:string,sort:number){
+export function library(tasks:GCTask[],today:Date,status:string,query:string,tag:string,priority:string,sort:number){
  const q=query.toLowerCase().trim(), now=dateId(today);
  const items=tasks.filter(t=>{
-  if(tab===1 && (t.completed||t.cancelled||!unscheduled(t)))return false;
-  if(tab===2 && !overdue(t,now))return false;
-  if(tab===3 && (!t.completed||t.cancelled))return false;
-  if(tab===4 && !t.cancelled)return false;
+  if(status==='incomplete' && (t.completed||t.cancelled))return false;
+  if(status==='unscheduled' && (t.completed||t.cancelled||!unscheduled(t)))return false;
+  if(status==='late' && !overdue(t,now))return false;
+  if(status==='done' && (!t.completed||t.cancelled))return false;
+  if(status==='cancelled' && !t.cancelled)return false;
   return (!priority||t.priority===priority)&&(!tag||t.tags?.includes(tag))&&
    (!q||[t.description,t.filePath,...(t.tags??[]).map(s=>'#'+s)].join(' ').toLowerCase().includes(q));
  });

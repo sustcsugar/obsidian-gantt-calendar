@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCalendarStore } from '../store/calendarStore';
-import { dateId } from './model';
+import { dateId, type LibraryStatus } from './model';
 import type { GCTask } from '../../types';
 import { label, mobile, priorityName, MobileRow } from './TaskRows';
 import { useListMode, TreeList } from '../components/TreeList';
@@ -15,8 +15,8 @@ export interface MobileLibraryController {
 	active: boolean;
 	tasks: GCTask[];
 	today: Date;
-	tab: number;
-	setTab: (tab: number) => void;
+	status: LibraryStatus;
+	setStatus: (status: LibraryStatus) => void;
 	search: string;
 	setSearch: (search: string) => void;
 	tag: string;
@@ -45,7 +45,7 @@ export function useMobileLibraryController(
 	today: Date,
 	active: boolean,
 ): MobileLibraryController {
-	const [tab, setTab] = useState(0);
+	const [status, setStatus] = useState<LibraryStatus>('all');
 	const [search, setSearch] = useState('');
 	const [tag, setTag] = useState('');
 	const [priority, setPriority] = useState('');
@@ -64,13 +64,13 @@ export function useMobileLibraryController(
 	const result = useMemo(
 		() =>
 			active
-				? library(tasks, today, tab, '', tag, priority, sort).map((row) => row.task)
+				? library(tasks, today, status, '', tag, priority, sort).map((row) => row.task)
 				: [],
-		[tasks, today, tab, tag, priority, sort, active],
+		[tasks, today, status, tag, priority, sort, active],
 	);
-	const filterActive = tab !== 0 || !!tag || !!priority;
+	const filterActive = status !== 'all' || !!tag || !!priority;
 	const resetFilters = useCallback(() => {
-		setTab(0);
+		setStatus('all');
 		setTag('');
 		setPriority('');
 	}, []);
@@ -78,8 +78,8 @@ export function useMobileLibraryController(
 		active,
 		tasks,
 		today,
-		tab,
-		setTab,
+		status,
+		setStatus,
 		search,
 		setSearch,
 		tag,

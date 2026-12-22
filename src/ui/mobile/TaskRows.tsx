@@ -27,6 +27,7 @@ const labels: Record<string,()=>string> = {
 	late: () => i18n.t('mobile.late'),
 	done: () => i18n.t('mobile.done'),
 	unscheduled: () => i18n.t('mobile.unscheduled'),
+	incomplete: () => i18n.t('mobile.incomplete'),
 	cancelled: () => i18n.t('mobile.cancelled'),
 	all: () => i18n.t('mobile.all'),
 	status: () => i18n.t('mobile.status'),

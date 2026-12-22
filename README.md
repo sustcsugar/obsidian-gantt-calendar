@@ -23,7 +23,7 @@ Keep tasks in their original notes. Bring scattered work into calendar, Gantt an
 | **Direct manipulation** | Drag, resize, complete or edit tasks in place. Quick create/edit adds batch paste, recurrence preview, stale-edit protection and snapshot undo. |
 | **Two task syntaxes** | Use Tasks emoji, Dataview inline fields or both, with priorities, tags, custom statuses and recurring tasks. |
 | **Cross-note hierarchy** | Parent and child tasks can live in different notes; Gantt shows parent rollups and progress without changing the stored dates. |
-| **Desktop + mobile** | Floating Task List and Daily Timeline sidebars on desktop; agenda, searchable task library and full editor on phones. Gantt is desktop-only. |
+| **Desktop + mobile** | Floating Task List and Daily Timeline sidebars on desktop; agenda, a searchable task library with status, priority and tag filters, and the full editor on phones. Gantt is desktop-only. |
 | **Tailored workspace** | Daily Notes, timezone and time format, lunar calendar and festivals, year heatmap, Gantt date fields, task-card display and status settings. |
 
 ## Screenshots

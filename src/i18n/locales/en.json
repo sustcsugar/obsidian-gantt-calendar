@@ -7,6 +7,7 @@
     "late": "Overdue",
     "done": "Done",
     "unscheduled": "Unscheduled",
+    "incomplete": "Incomplete",
     "cancelled": "Cancelled",
     "all": "All",
     "status": "Status",
