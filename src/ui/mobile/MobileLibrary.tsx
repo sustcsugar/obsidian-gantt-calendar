@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCalendarStore } from '../store/calendarStore';
-import { dateId, legacySortIndexFromRules, legacySortRules, library, normalizeSortRules, priorities, resolveMobileSortRules, type LibraryStatus, type MobileSortRule } from './model';
+import { dateId, library, normalizeSortRules, priorities, resolveMobileSortRules, type LibraryStatus, type MobileSortRule } from './model';
 import type { GCTask } from '../../types';
 import { label, mobile, priorityName, MobileRow } from './TaskRows';
 import { useListMode, TreeList } from '../components/TreeList';
@@ -22,8 +22,6 @@ export interface MobileLibraryController {
 	setTag: (tag: string) => void;
 	priority: string;
 	setPriority: (priority: string) => void;
-	sort: number;
-	setSort: (sort: number) => void;
 	sortRules: MobileSortRule[];
 	setSortRules: (rules: MobileSortRule[]) => void;
 	clearSort: () => void;
@@ -55,12 +53,10 @@ export function useMobileLibraryController(
 	const [batch, setBatch] = useState<MobileLibraryBatch | null>(null);
 	const mobilePrefs = useCalendarStore((s) => s.listPrefs.mobile);
 	const sortRules = useMemo(() => resolveMobileSortRules(mobilePrefs), [mobilePrefs]);
-	const sort = useMemo(() => legacySortIndexFromRules(sortRules), [sortRules]);
 	const setSortRules = useCallback(
 		(rules: MobileSortRule[]) => useCalendarStore.getState().updateListPrefs('mobile', { sortRules: normalizeSortRules(rules) }),
 		[],
 	);
-	const setSort = useCallback((value: number) => setSortRules(legacySortRules(value)), [setSortRules]);
 	const clearSort = useCallback(() => setSortRules([]), [setSortRules]);
 	const mode = useListMode('mobile');
 	const tags = useMemo(
@@ -92,8 +88,6 @@ export function useMobileLibraryController(
 		setTag,
 		priority,
 		setPriority,
-		sort,
-		setSort,
 		sortRules,
 		setSortRules,
 		clearSort,

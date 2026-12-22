@@ -15,9 +15,9 @@ import { label, mobile, priorityName, AgendaList } from './TaskRows';
 import { MobileAgenda } from './MobileAgenda';
 import { MobileLibrary, useMobileLibraryController } from './MobileLibrary';
 import { useMobileDismiss } from './useMobileDismiss';
+import { SortRulePanel } from './SortRulePanel';
 import { MobileCompletionContext, useMobileCompletionController } from './MobileCompletion';
 
-const SORT_KEYS = ['byDate', 'byPriority', 'byCreated'];
 type Popover = '' | 'filter' | 'sort' | 'more';
 type TitleAction = 'filter' | 'sort' | 'more' | 'search';
 type FilterMenuKey = 'status' | 'priority' | 'tag';
@@ -223,6 +223,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	useMobileDismiss(library && (!!popover || searchOpen), root, {
 		inside: (target) => {
 			if (target.closest('[data-popover]')) return true;
+			if (target.closest('[data-sort-field-menu]')) return true;
 			if (searchOpen) return !!target.closest('[data-search-surface]');
 			return !!target.closest('[data-title-action]');
 		},
@@ -236,6 +237,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 		},
 		keyDown: (event) => {
 			if (event.key === 'Escape') {
+				if (activeDocument.querySelector('[data-sort-field-menu]')) return;
 				if (filterMenu) {
 					filterTriggerFocus.current = filterMenu;
 					setFilterMenu('');
@@ -264,7 +266,6 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 			}
 		},
 	});
-	const sortKey = SORT_KEYS[libraryController.sort] ?? 'byDate';
 	const statusKey = libraryController.status;
 	const filterMenus: Array<{
 		key: FilterMenuKey;
@@ -322,7 +323,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 								<Icon icon="chevron-left" />
 							</button>
 							<label className={mobile('title')}>
-								{date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+								{dateId(date).slice(0, 7)}
 								<input
 									type="date"
 									aria-label={label('dates')}
@@ -343,7 +344,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 							)}
 						</>
 					)}
-					<button aria-label={label('main')} onClick={() => void reveal()}>
+					<button data-sidebar-expand aria-label={label('main')} onClick={() => void reveal()}>
 						<Icon icon="expand" />
 					</button>
 					<button aria-label={label('menu')} aria-expanded={more} onClick={() => setMore(!more)}>
@@ -425,7 +426,8 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 										</button>
 										<button
 											type="button"
-											aria-label={`${label('sort')}: ${label(sortKey)}`}
+											aria-label={label('sort')}
+											aria-pressed={libraryController.sortRules.length > 0}
 											aria-expanded={popover === 'sort'}
 											data-title-action="sort"
 										onClick={() => togglePopover('sort')}
@@ -602,25 +604,11 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 				</div>
 			)}
 			{library && popover === 'sort' && (
-				<div className={mobile('popover') + ' ' + mobile('sort-menu')} data-popover="sort">
-					{SORT_KEYS.map((key, index) => (
-						<button
-							key={key}
-							type="button"
-							role="menuitemradio"
-							aria-checked={libraryController.sort === index}
-							data-sort-option={index}
-							onClick={() => {
-								libraryController.setSort(index);
-								setPopover('');
-							}}
-						>
-							<Icon icon={index === 0 ? 'calendar-days' : index === 1 ? 'flag' : 'clock'} />
-							<span>{label(key)}</span>
-							{libraryController.sort === index && <Icon icon="check" />}
-						</button>
-					))}
-				</div>
+				<SortRulePanel
+					rules={libraryController.sortRules}
+					onChange={libraryController.setSortRules}
+					onClear={libraryController.clearSort}
+				/>
 			)}
 			{library && popover === 'more' && (
 				<div className={mobile('popover')} data-popover="more">

@@ -1,8 +1,9 @@
 # TSK-199 建立手机任务库多规则排序模型与比较器
 
-Status: partial
+Status: done
 Priority: P1
 Area: 移动端
+Closed: 2026-12-22
 Verification: verified
 
 ## 目标与来源
@@ -57,3 +58,7 @@ Verification: verified
 - 2026-12-22 · needs-triage → ready-for-agent · 就绪：无前置票；先补 7 字段 × 升/降序、缺失值、平局稳定的失败测试，再实现比较器。
 
 - 2026-12-22 · ready-for-agent → partial · 实现完成：新增 MOBILE_SORT_FIELDS、MobileSortRule、normalizeSortRules、defaultOrderForField、legacySortRules 与 compareBySortRules；library() 改为接受规则数组，缺省回退日期顺序；taskSorter 导出 comparePriority/compareDescription 供两端复用；MobileLibrary 用 legacySortRules 适配旧数字 sort。新增 7 字段 × 升/降序、缺失值最后、平局稳定、规则顺序、规范化、默认方向与旧值映射测试。npm run verify 全量 12 步通过（76 suites / 990 tests；lint 0 error / 64 warning）。本票范围完成；整体功能待 TSK-200–203 集成与真机回归。
+
+- 2026-12-22 · TSK-203 集成复核 REQ-3。先复现空标题升序在前、空优先级当作普通优先级，再统一先比较缺失值。保留正常解析出的 normal 语义。tests/mobileV3.test.ts 两个方向通过。
+
+- 2026-12-22 · partial → done · 七字段、缺失值、稳定排序和树形投影通过。全量验证与设备范围见 TSK-203。

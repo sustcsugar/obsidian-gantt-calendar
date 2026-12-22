@@ -1,4 +1,4 @@
-import { dateId, marks, move, grid, daily, library, sidebarExpired, swipeUnit, inlineTags, MOBILE_SORT_FIELDS, normalizeSortRules, defaultOrderForField, legacySortRules, resolveMobileSortRules, legacySortIndexFromRules } from '../src/ui/mobile/model';
+import { dateId, marks, move, grid, daily, library, sidebarExpired, swipeUnit, inlineTags, MOBILE_SORT_FIELDS, normalizeSortRules, defaultOrderForField, legacySortRules, resolveMobileSortRules } from '../src/ui/mobile/model';
 import type { GCTask } from '../src/types';
 
 const today = new Date(2027, 0, 31);
@@ -73,6 +73,15 @@ test('sort rules compare all seven fields in both directions',()=>{
  }
 });
 test('missing sort values stay last in both directions',()=>{
+ for(const field of ['description','priority'] as const){
+  const missing=task('',{priority:''});
+  const high=task('High',{priority:'high'});
+  const low=task('Low',{priority:'low'});
+  for(const order of ['asc','desc'] as const){
+   const sorted=library([missing,high,low],today,'all','','','',[{field,order}]);
+   expect(sorted[2].task).toBe(missing);
+  }
+ }
  const dated=task('Dated',{dueDate:new Date(2027,0,2),completionDate:new Date(2027,0,2)});
  const undated=task('Undated');
  for(const field of ['dueDate','completionDate'] as const){
@@ -127,10 +136,4 @@ test('mobile sort prefs migrate the legacy index only when sortRules is undefine
   {field:'createdDate',order:'desc'},
   {field:'startDate',order:'asc'},
  ]})).toEqual([{field:'dueDate',order:'asc'},{field:'priority',order:'desc'},{field:'createdDate',order:'desc'}]);
-});
-test('legacy sort index mirrors the three old menu options',()=>{
- expect(legacySortIndexFromRules([])).toBe(0);
- expect(legacySortIndexFromRules([{field:'priority',order:'desc'}])).toBe(1);
- expect(legacySortIndexFromRules([{field:'createdDate',order:'desc'}])).toBe(2);
- expect(legacySortIndexFromRules([{field:'dueDate',order:'asc'}])).toBe(-1);
 });

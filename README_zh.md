@@ -42,6 +42,10 @@
 
 ### 手机端
 
+编辑任务时，面板随软键盘上移。屏幕较矮时，可在面板内滚动到**保存**。侧栏标题栏左侧紧凑显示月份和左右箭头，右侧显示全屏和更多按钮。点箭头前后切换一天，点月份选择具体日期。
+
+在任务库打开**排序**，最多可添加三条规则，越靠上优先级越高。拖动手柄即可调整顺序。使用键盘时，将焦点移到手柄，按空格或回车拾起规则，用 ↑ 或 ↓ 移动，再按空格或回车保存顺序。按 Esc 取消移动。
+
 | 日程 | 月历 | 任务库 | 筛选 | 搜索 |
 | :---: | :---: | :---: | :---: | :---: |
 | [![手机日程：折叠周条与逾期任务。](docs/images/mobile/thumbs/agenda.png)](docs/images/mobile/agenda.png) | [![手机月历：日期圆点和所选日期的任务列表。](docs/images/mobile/thumbs/month.png)](docs/images/mobile/month.png) | [![手机任务库：任务行与筛选入口。](docs/images/mobile/thumbs/library.png)](docs/images/mobile/library.png) | [![手机筛选弹窗：状态、优先级与标签筛选。](docs/images/mobile/thumbs/filter.png)](docs/images/mobile/filter.png) | [![手机搜索结果：高亮匹配文字。](docs/images/mobile/thumbs/search.png)](docs/images/mobile/search.png) |

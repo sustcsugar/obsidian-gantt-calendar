@@ -280,6 +280,7 @@ export const PriorityMenuClasses = {
  * React 模态框类名常量
  */
 export const ModalClasses = {
+	keyboardOpen: 'gc-kb-open',
 	host: bem(BLOCKS.MODAL, 'host'),
 	entry: bem(BLOCKS.MODAL, 'entry'),
 	overlay: bem(BLOCKS.MODAL, 'overlay'),

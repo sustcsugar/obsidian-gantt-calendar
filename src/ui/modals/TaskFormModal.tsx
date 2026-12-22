@@ -670,7 +670,7 @@ export function TaskFormModal({
 		setPanel(null);
 	};
 	return (
-		<Modal open={open} onClose={handleClose} onExited={onClose} title={title} width={expanded ? 540 : 480}>
+		<Modal open={open} onClose={handleClose} onExited={onClose} title={title} width={expanded ? 540 : 480} mobileSheet={mobile}>
 			<div className={EditTaskModalClasses.block} data-expanded={expanded} data-mobile={mobile} aria-busy={busy}>
 				{mobile && <button data-sheet-grip onClick={e=>{if(e.detail===0)setExpanded(!expanded);}} aria-label={i18n.t('mobile.menu')} onPointerDown={e=>{
 					sheetStart.current=e.clientY;

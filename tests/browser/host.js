@@ -35,3 +35,11 @@ export class TFolder {}
 
 export const normalizePath = path => path;
 export class Setting {}
+export class WorkspaceSplit {}
+export class WorkspaceTabs {}
+export class WorkspaceContainer {}
+export class WorkspaceItem {}
+export class Component {}
+export function requestUrl() {
+	throw new Error('Network requests are disabled in browser fixtures');
+}

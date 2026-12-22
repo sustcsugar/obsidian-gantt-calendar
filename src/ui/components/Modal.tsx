@@ -11,6 +11,8 @@ export interface ModalProps {
 	title?: ReactNode;
 	children: ReactNode;
 	className?: string;
+	/** 手机任务抽屉需要同时响应宿主键盘高度和 WebKit 可视区域。 */
+	mobileSheet?: boolean;
 	/** 面板宽度（px），默认自适应 */
 	width?: number;
 	/** 点击遮罩关闭，默认 true */
@@ -31,6 +33,7 @@ export function Modal({
 	title,
 	children,
 	className,
+	mobileSheet = false,
 	width,
 	closeOnClickOutside = true,
 	closeOnEsc = true,
@@ -57,39 +60,41 @@ export function Modal({
 
 	useEffect(() => {
 		if (!open) return;
-		// 软键盘补偿（移动端）：键盘弹出时 visualViewport 变矮而 layout viewport 不变，
-		// 固定定位的面板仍按全屏居中 → 表单底部被键盘遮挡。把可视视口高度写入
-		// overlay 的 CSS 变量，react-base.css 据此切换顶部对齐并钳制面板高度；
-		// 键盘收起自动还原。阈值滤掉地址栏/工具栏伸缩等非键盘的高度变化。
 		const overlay = overlayRef.current;
-		const vv = window.visualViewport;
-		if (!overlay || !vv) return;
+		const win = overlay?.ownerDocument.defaultView;
+		const vv = win?.visualViewport;
+		if (!overlay || !win || !vv) return;
 		const KEYBOARD_THRESHOLD_PX = 120;
+		const clear = () => {
+			overlay.classList.remove(ModalClasses.keyboardOpen);
+			overlay.style.removeProperty('--gc-kb-vvh');
+			overlay.style.removeProperty('--gc-kb-bottom');
+			overlay.style.removeProperty('--gc-vv-top');
+		};
 		const update = () => {
-			const keyboard = window.innerHeight - vv.height - vv.offsetTop;
-			if (keyboard > KEYBOARD_THRESHOLD_PX) {
-				overlay.classList.add('gc-kb-open');
-				overlay.style.setProperty('--gc-kb-vvh', `${Math.max(240, Math.round(vv.height - 16))}px`);
-				// 手机底部抽屉按布局视口底边定位，键盘不改变布局视口；
-				// 单独给出键盘高度，供移动端样式把抽屉抬到键盘上沿。
-				overlay.style.setProperty('--gc-kb-bottom', `${Math.round(keyboard)}px`);
-			} else {
-				overlay.classList.remove('gc-kb-open');
-				overlay.style.removeProperty('--gc-kb-vvh');
-				overlay.style.removeProperty('--gc-kb-bottom');
+			// iOS 聚焦后可能平移可视窗口。上下遮挡分别计算，底边差值不能代表键盘高度。
+			const top = Math.max(0, vv.offsetTop);
+			const bottom = Math.max(0, win.innerHeight - vv.height - top);
+			if (mobileSheet ? !top && !bottom : bottom <= KEYBOARD_THRESHOLD_PX) {
+				clear();
+				return;
 			}
+			overlay.classList.add(ModalClasses.keyboardOpen);
+			overlay.style.setProperty('--gc-kb-vvh', `${Math.max(mobileSheet ? 0 : 240, Math.floor(vv.height - 16))}px`);
+			overlay.style.setProperty('--gc-kb-bottom', `${Math.ceil(bottom)}px`);
+			overlay.style.setProperty('--gc-vv-top', `${Math.ceil(top)}px`);
 		};
 		update();
+		win.addEventListener('resize', update);
 		vv.addEventListener('resize', update);
 		vv.addEventListener('scroll', update);
 		return () => {
 			vv.removeEventListener('resize', update);
 			vv.removeEventListener('scroll', update);
-			overlay.classList.remove('gc-kb-open');
-			overlay.style.removeProperty('--gc-kb-vvh');
-			overlay.style.removeProperty('--gc-kb-bottom');
+			win.removeEventListener('resize', update);
+			clear();
 		};
-	}, [open]);
+	}, [open, mobileSheet]);
 
 	const classes = [ModalClasses.overlay, className].filter(Boolean).join(' ');
 
@@ -98,6 +103,7 @@ export function Modal({
 			{open ? (
 				<motion.div
 					ref={overlayRef}
+					data-mobile-sheet={mobileSheet || undefined}
 					className={classes}
 					variants={overlayVariants}
 					initial="initial"

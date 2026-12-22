@@ -4,6 +4,10 @@
 
 ## 2026-12
 
+- [TSK-199 建立手机任务库多规则排序模型与比较器](TSK-199-mobile-sort-rules.md) · P1 · done · verified
+- [TSK-200 持久化手机任务库排序规则并迁移旧 sort 偏好](TSK-200-mobile-sort-prefs.md) · P1 · done · verified
+- [TSK-201 实现手机任务库多规则排序面板与行交互](TSK-201-mobile-sort-panel.md) · P1 · done · verified
+- [TSK-202 补齐排序规则拖拽与键盘无障碍](TSK-202-mobile-sort-drag-a11y.md) · P1 · done · verified
 - [TSK-204 固化双语发布与英文提交约束](TSK-204-bilingual-release-rules.md) · P2 · done · verified
 - [TSK-150 用示例库重写中英文 README 并展示当前功能](TSK-150-readme-tour.md) · P2 · done · verified
 - [TSK-194 按最新官方指引升级 ESLint 审查](TSK-194-official-eslint.md) · P2 · done · verified

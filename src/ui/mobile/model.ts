@@ -8,9 +8,6 @@ export const priorities = ['highest','high','medium','normal','low','lowest'];
 export const MOBILE_SORT_FIELDS = ['dueDate','priority','createdDate','description','startDate','scheduledDate','completionDate'] as const satisfies readonly SortField[];
 export type MobileSortRule = { field: SortField; order: SortOrder };
 export const MAX_MOBILE_SORT_RULES = 3;
-type DateSortField = 'createdDate' | 'startDate' | 'scheduledDate' | 'dueDate' | 'completionDate';
-const DATE_SORT_FIELDS: ReadonlySet<DateSortField> = new Set(['createdDate','startDate','scheduledDate','dueDate','completionDate']);
-const isDateSortField = (field: SortField): field is DateSortField => (DATE_SORT_FIELDS as ReadonlySet<string>).has(field);
 
 /** 新增规则时按字段给常用方向：优先级/创建/完成时间默认降序，其余默认升序。 */
 export function defaultOrderForField(field: SortField): SortOrder {
@@ -49,22 +46,14 @@ export function resolveMobileSortRules(prefs: { sort?: string; sortRules?: unkno
  return normalizeSortRules(legacySortRules(Number(prefs?.sort ?? 0)));
 }
 
-/** 旧单选菜单仍需要数字索引；自定义多规则返回 -1。 */
-export function legacySortIndexFromRules(rules: MobileSortRule[]): number {
- if (rules.length === 0) return 0;
- if (rules.length === 1 && rules[0].field === 'priority' && rules[0].order === 'desc') return 1;
- if (rules.length === 1 && rules[0].field === 'createdDate' && rules[0].order === 'desc') return 2;
- return -1;
-}
-
 function compareBySortRules(a: GCTask, b: GCTask, rules: MobileSortRule[]): number {
  for (const rule of rules) {
-  if (isDateSortField(rule.field)) {
-   const av = a[rule.field];
-   const bv = b[rule.field];
-   if (!av && !bv) continue;
-   if (!av) return 1;
-   if (!bv) return -1;
+  const av = a[rule.field];
+  const bv = b[rule.field];
+  if (!av && !bv) continue;
+  if (!av) return 1;
+  if (!bv) return -1;
+  if (typeof av !== 'string' && typeof bv !== 'string') {
    const result = av.getTime() - bv.getTime();
    if (result !== 0) return rule.order === 'desc' ? -result : result;
    continue;

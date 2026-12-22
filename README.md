@@ -42,6 +42,10 @@ Desktop captures use Obsidian 1.15.1 en-US with an isolated English sample vault
 
 ### Mobile
 
+When editing a task, the sheet moves above the onscreen keyboard. Scroll inside the sheet to reach **Save** on short screens. The sidebar groups the arrows and month on the left and the expand and more buttons on the right. Use the arrows to step one day at a time or tap the month to pick a date.
+
+In the task library, open **Sort** to add up to three rules. The top rule takes priority. Drag a handle to reorder, or focus it and press Space or Enter to pick up a rule. Move it with ↑ or ↓, then press Space or Enter to save the order. Esc cancels the move.
+
 | Agenda | Month | Task library | Filter | Search |
 | :---: | :---: | :---: | :---: | :---: |
 | [![Mobile agenda with a collapsed week strip and overdue tasks.](docs/images/mobile/thumbs/agenda.png)](docs/images/mobile/agenda.png) | [![Mobile month grid with date dots and the selected day's tasks.](docs/images/mobile/thumbs/month.png)](docs/images/mobile/month.png) | [![Mobile task library with task rows and filter entry.](docs/images/mobile/thumbs/library.png)](docs/images/mobile/library.png) | [![Mobile filter popover with status, priority and tag filters.](docs/images/mobile/thumbs/filter.png)](docs/images/mobile/filter.png) | [![Mobile search results with matching text highlighted.](docs/images/mobile/thumbs/search.png)](docs/images/mobile/search.png) |

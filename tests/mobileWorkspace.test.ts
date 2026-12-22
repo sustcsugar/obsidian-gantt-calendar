@@ -221,7 +221,8 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
   await act(async()=>root.render(createElement(PluginContext.Provider,{value:treePlugin},createElement(MobileWorkspace))));
   expect(host.querySelector('.gc-tree-controls')).toBeNull();
   expect(host.querySelector('[data-title-action=filter]')?.getAttribute('aria-pressed')).toBe('false');
-  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toContain('按日期');
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toBe('排序');
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-pressed')).toBe('false');
 
   await click('[data-title-action=filter]');
   const popover=()=>host.querySelector<HTMLElement>('[data-popover=filter]');
@@ -313,11 +314,25 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
 
   await click('[data-title-action=sort]');
   expect(host.querySelector('[data-popover=filter]')).toBeNull();
-  expect(host.querySelectorAll('[data-popover=sort] [role=menuitemradio]')).toHaveLength(3);
-  await click('[data-sort-option="1"]');
+  const sortPanel=()=>host.querySelector<HTMLElement>('[data-popover=sort]');
+  expect(sortPanel()).toBeTruthy();
+  expect(sortPanel()?.querySelectorAll('[data-sort-rule]')).toHaveLength(0);
+  expect(sortPanel()?.textContent).toContain('未设置排序，按日期排列');
+  expect(sortPanel()?.querySelector('select')).toBeNull();
+  await click('[data-sort-add]');
+  expect(host.querySelectorAll('[data-sort-rule]')).toHaveLength(1);
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'dueDate',order:'asc'}]);
+  await click('[data-sort-field-trigger="0"]');
+  expect(document.querySelectorAll('[data-sort-field-option]')).toHaveLength(7);
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-sort-field-option="priority"]')!.click());
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'asc'}]);
+  await click('[data-sort-direction="0"]');
   expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'desc'}]);
-  expect(host.querySelector('[data-popover=sort]')).toBeNull();
-  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toContain('按优先级');
+  expect(host.querySelector('[data-sort-live]')?.textContent).toContain('已改为降序');
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-pressed')).toBe('true');
+  await click('[data-title-action=sort]');
+  expect(sortPanel()).toBeNull();
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toBe('排序');
 
   const mode=host.querySelector<HTMLButtonElement>('[data-title-action=list-mode]')!;
   expect(mode.getAttribute('aria-pressed')).toBe('true');
@@ -338,11 +353,12 @@ test('mobile sort prefs migrate the legacy index and write sortRules lazily',asy
  try{
   await act(async()=>root.render(createElement(PluginContext.Provider,{value:plugin},createElement(MobileWorkspace))));
   expect(rows()).toEqual(['High','Low']);
-  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toContain('按优先级');
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toBe('排序');
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-pressed')).toBe('true');
   expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toBeUndefined();
   await act(async()=>host.querySelector<HTMLButtonElement>('[data-title-action=sort]')!.click());
-  await act(async()=>host.querySelector<HTMLButtonElement>('[data-sort-option="2"]')!.click());
-  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'createdDate',order:'desc'}]);
+  await act(async()=>host.querySelector<HTMLButtonElement>('[data-sort-add]')!.click());
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'desc'},{field:'dueDate',order:'asc'}]);
   expect(useCalendarStore.getState().listPrefs.mobile.sort).toBe('1');
  }finally{act(()=>root.unmount());host.remove();useCalendarStore.setState({listPrefs:{}});}
 });
@@ -375,6 +391,165 @@ test('mobile sort rules survive unmount and remount',async()=>{
   expect(Array.from(host2.querySelectorAll('.gc-mobile__text > span'),n=>n.textContent)).toEqual(['High','Low']);
   expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'desc'}]);
  }finally{act(()=>root2.unmount());host.remove();host2.remove();useCalendarStore.setState({listPrefs:{}});}
+});
+async function openSortRules(){
+ const host=document.body.createDiv(),root=createRoot(host);
+ const tasks:GCTask[]=[
+  {fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] Early',description:'Early',completed:false,priority:'low',dueDate:new Date(2027,0,1)},
+  {fileName:'demo',filePath:'demo.md',lineNumber:2,content:'- [ ] Late',description:'Late',completed:false,priority:'high',dueDate:new Date(2027,0,2)},
+ ];
+ useCalendarStore.setState({tasksReady:true,viewType:'task',tasks,listPrefs:{mobile:{sortRules:[{field:'dueDate',order:'asc'},{field:'priority',order:'desc'}]}}});
+ await act(async()=>root.render(createElement(PluginContext.Provider,{value:plugin},createElement(MobileWorkspace))));
+ act(()=>host.querySelector<HTMLButtonElement>('[data-title-action=sort]')!.click());
+ return {
+  host, handles:()=>host.querySelectorAll<HTMLButtonElement>('[data-sort-drag]'),
+  live:()=>host.querySelector('[data-sort-live]')?.textContent,
+  fields:()=>useCalendarStore.getState().listPrefs.mobile.sortRules?.map(rule=>rule.field),
+  rows:()=>Array.from(host.querySelectorAll('.gc-mobile__text > span'),n=>n.textContent),
+  close:()=>{act(()=>root.unmount());host.remove();useCalendarStore.setState({listPrefs:{}});},
+ };
+}
+test.each([' ','Enter'])('mobile sort rule keyboard pickup, cancel and drop with %p',async(key)=>{
+ const {handles,fields,live,rows,close}=await openSortRules();
+ try{
+  const handle=handles()[0];
+  handle.focus();
+  const press=(key:string)=>act(()=>{handle.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));});
+  expect(handle.getAttribute('aria-label')).toContain('截止时间');
+  press(key);
+  expect(live()).toContain('已拾起');
+  press('ArrowDown');
+  expect(live()).toContain('已移到第 2 位');
+  press('Escape');
+  expect(live()).toContain('已取消');
+  expect(fields()).toEqual(['dueDate','priority']);
+  expect(handles()[0]).toBe(handle);
+  press(key);
+  press('ArrowDown');
+  press('ArrowDown');
+  press('ArrowUp');
+  expect(live()).toContain('已移到第 1 位');
+  press('ArrowDown');
+  press(key);
+  expect(live()).toContain('已放下');
+  expect(fields()).toEqual(['priority','dueDate']);
+  expect(rows()).toEqual(['Late','Early']);
+  expect(handles()[1]).toBe(handle);
+  expect(document.activeElement).toBe(handle);
+ }finally{close();}
+});
+test('mobile sort rule pointer capture, cancel and drop across rows',async()=>{
+ const {host,handles,live,fields,rows,close}=await openSortRules();
+ try{
+  const handle=handles()[1];
+  const capture=jest.fn();
+  handle.setPointerCapture=capture;
+  host.querySelectorAll<HTMLElement>('[data-sort-rule]').forEach((row,i)=>{
+   row.getBoundingClientRect=()=>({top:i*56,bottom:(i+1)*56,height:56} as DOMRect);
+  });
+  const send=(type:string,clientY:number,pointerId=4)=>act(()=>{
+   handle.dispatchEvent(mobilePointer(type,{pointerId,clientY}));
+  });
+  send('pointerdown',84);
+  expect(capture).toHaveBeenCalledWith(4);
+  expect(handle.closest('[data-dragging]')).toBeTruthy();
+  send('pointermove',20,9);
+  expect(live()).toContain('已拾起');
+  send('pointermove',20);
+  expect(live()).toContain('已移到第 1 位');
+  expect(fields()).toEqual(['dueDate','priority']);
+  send('pointercancel',20);
+  expect(handle.closest('[data-dragging]')).toBeNull();
+  expect(fields()).toEqual(['dueDate','priority']);
+  send('pointerdown',84);
+  send('pointermove',20);
+  send('pointerup',20);
+  expect(live()).toContain('已移到第 1 位');
+  expect(fields()).toEqual(['priority','dueDate']);
+  expect(rows()).toEqual(['Late','Early']);
+ }finally{close();}
+});
+test('mobile sort rule handle isolates touch and only animates with motion enabled',()=>{
+ const css=readFileSync('src/styles/components/mobile.css','utf8');
+ expect(css).toMatch(/\.gc-mobile__sort-drag\s*\{[^}]*24px[^}]*height:44px[^}]*touch-action:none/);
+ expect(css).toMatch(/@media\s*\(prefers-reduced-motion:no-preference\)\s*\{\s*\.gc-mobile__sort-rule\[data-dragging\][^{]*\{[^}]*scale/);
+});
+test('mobile sort rules order branches by parent, then siblings, independently of desktop preferences',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const treePlugin={...plugin,settings:{...plugin.settings,enableTaskHierarchy:true}};
+ const note=(name:string,priority:string,parentTid?:string):GCTask=>({
+  fileName:name,filePath:name+'.md',lineNumber:1,content:'- [ ] '+name,description:name,
+  completed:false,tid:name,priority,parentTid,
+ });
+ const sidebar={sort:'startDate:desc'};
+ const rules=[{field:'priority',order:'desc'},{field:'description',order:'asc'}] as const;
+ useCalendarStore.setState({tasksReady:true,viewType:'task',listPrefs:{mobile:{sortRules:[...rules]},sidebar}});
+ useCalendarStore.getState().setTasks([note('Beta','high','Root'),note('Root','low'),note('Other','normal'),note('Alpha','high','Root')]);
+ const rows=()=>Array.from(host.querySelectorAll('.gc-mobile__text > span'),s=>s.textContent);
+ const click=(selector:string)=>act(()=>host.querySelector<HTMLButtonElement>(selector)!.click());
+ try{
+  await act(async()=>root.render(createElement(PluginContext.Provider,{value:treePlugin},createElement(MobileWorkspace))));
+  expect(rows()).toEqual(['Other','Root','Alpha','Beta']);
+  click('[data-title-action=list-mode]');
+  expect(rows()).toEqual(['Alpha','Beta','Other','Root']);
+  click('[data-title-action=filter]');
+  click('[data-filter-reset]');
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual(rules);
+  expect(useCalendarStore.getState().listPrefs.sidebar).toEqual(sidebar);
+ }finally{act(()=>root.unmount());host.remove();useCalendarStore.setState({listPrefs:{}});}
+});
+test('mobile sort rule panel adds, edits, limits and clears rules with live sorting',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const tasks:GCTask[]=[
+  {fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] SoonLow',description:'SoonLow',completed:false,priority:'low',dueDate:new Date(2027,0,1)},
+  {fileName:'demo',filePath:'soon.md',lineNumber:2,content:'- [ ] SoonHigh',description:'SoonHigh',completed:false,priority:'high',dueDate:new Date(2027,0,1)},
+  {fileName:'demo',filePath:'late.md',lineNumber:3,content:'- [ ] Late',description:'Late',completed:false,priority:'normal',dueDate:new Date(2027,0,3)},
+ ];
+ useCalendarStore.setState({tasksReady:true,viewType:'task',tasks,listPrefs:{}});
+ const click=async(selector:string)=>act(async()=>{const el=host.querySelector<HTMLElement>(selector); if(!el)throw new Error('missing '+selector); el.click();});
+ const rows=()=>Array.from(host.querySelectorAll('.gc-mobile__text > span'),n=>n.textContent);
+ try{
+  await act(async()=>root.render(createElement(PluginContext.Provider,{value:plugin},createElement(MobileWorkspace))));
+  expect(rows()).toEqual(['SoonLow','SoonHigh','Late']);
+  await click('[data-title-action=sort]');
+  expect(host.querySelector('[data-popover=sort]')).toBeTruthy();
+  expect(host.querySelector('[data-popover=sort]')?.textContent).toContain('未设置排序，按日期排列');
+  await click('[data-sort-add]');
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'dueDate',order:'asc'}]);
+  await click('[data-sort-add]');
+  expect(document.activeElement).toBe(host.querySelector('[data-sort-field-trigger="1"]'));
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'dueDate',order:'asc'},{field:'priority',order:'desc'}]);
+  expect(rows()).toEqual(['SoonHigh','SoonLow','Late']);
+  await click('[data-sort-field-trigger="0"]');
+  const due=Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sort-field-option]')).find(o=>o.dataset.sortFieldOption==='dueDate')!;
+  const priority=Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sort-field-option]')).find(o=>o.dataset.sortFieldOption==='priority')!;
+  expect(due.disabled).toBe(false);
+  expect(due.getAttribute('aria-checked')).toBe('true');
+  expect(priority.disabled).toBe(true);
+  expect(priority.textContent).toContain('已使用');
+  await click('[data-sort-field-trigger="0"]');
+  await click('[data-sort-add]');
+  expect(host.querySelectorAll('[data-sort-rule]')).toHaveLength(3);
+  expect(host.querySelector<HTMLButtonElement>('[data-sort-add]')?.disabled).toBe(true);
+  expect(host.querySelector('[data-popover=sort]')?.textContent).toContain('最多 3 条规则');
+  await click('[data-sort-delete="0"]');
+  expect(document.activeElement).toBe(host.querySelector('[data-sort-add]'));
+  expect(host.querySelectorAll('[data-sort-rule]')).toHaveLength(2);
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'desc'},{field:'createdDate',order:'desc'}]);
+  await click('[data-sort-clear]');
+  expect(document.activeElement).toBe(host.querySelector('[data-sort-add]'));
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([]);
+  expect(host.querySelector('[data-popover=sort]')?.textContent).toContain('未设置排序');
+  expect(rows()).toEqual(['SoonLow','SoonHigh','Late']);
+ }finally{act(()=>root.unmount());host.remove();useCalendarStore.setState({listPrefs:{}});}
+});
+test('mobile sort rule panel uses compact rows, custom controls and 44px targets',()=>{
+ const css=readFileSync('src/styles/components/mobile.css','utf8');
+ expect(css).toMatch(/\.gc-mobile__sort-rule\s*\{[^}]*min-height:56px/s);
+ expect(css).toMatch(/\.gc-mobile__sort-direction,\.gc-mobile__sort-delete\s*\{[^}]*width:44px[^}]*height:44px/s);
+ expect(css).toMatch(/\.gc-mobile__sort-field-trigger\s*\{[^}]*height:44px/s);
+ expect(css).toMatch(/\.gc-mobile__sort-field-menu\s*\{[^}]*z-index:calc\(var\(--layer-modal, 50\) \+ 1\)/s);
+ expect(css).not.toMatch(/\.gc-mobile__sort-menu/);
 });
 test('mobile filter popover uses one row of three dropdown triggers',()=>{
  const css=readFileSync('src/styles/components/mobile.css','utf8');
@@ -523,6 +698,15 @@ test('mobile task sheet stays above the soft keyboard instead of behind the layo
   expect(overlay.style.getPropertyValue('--gc-kb-bottom')).toBe('480px');
   expect(overlay.style.getPropertyValue('--gc-kb-vvh')).toBe('304px');
   expect(overlay.querySelector('.gc-edit-task-modal[data-mobile=true]')).toBeTruthy();
+  viewport.offsetTop=400;
+  viewport.dispatchEvent(new Event('scroll'));
+  expect(overlay.style.getPropertyValue('--gc-kb-bottom')).toBe('80px');
+  expect(overlay.style.getPropertyValue('--gc-vv-top')).toBe('400px');
+  viewport.height=800;
+  viewport.offsetTop=0;
+  viewport.dispatchEvent(new Event('resize'));
+  expect(overlay.style.getPropertyValue('--gc-kb-bottom')).toBe('');
+  expect(overlay.style.getPropertyValue('--gc-vv-top')).toBe('');
  }finally{
   act(()=>root.unmount());host.remove();
   if(viewportDescriptor)Object.defineProperty(window,'visualViewport',viewportDescriptor);
@@ -590,10 +774,22 @@ test('mobile priority attribute opens a custom dropdown instead of the attribute
   expect(trigger!.textContent).toContain(highLabel);
  }finally{act(()=>root.unmount());host.remove();}
 });
-test('mobile sheet keyboard rule overrides the bottom sheet alignment after the base sheet rule',()=>{
- const css=readFileSync('src/styles/components/mobile.css','utf8');
- expect(css).toMatch(/\.gc-modal__overlay\.gc-kb-open:has\(\.gc-edit-task-modal\[data-mobile=true\]\)\s*\{[^}]*padding-bottom:var\(--gc-kb-bottom,0px\)/s);
- expect(css).toMatch(/\.gc-modal__overlay\.gc-kb-open:has\(\.gc-edit-task-modal\[data-mobile=true\]\) \.gc-modal__panel\s*\{[^}]*max-height:var\(--gc-kb-vvh/s);
+test('mobile sidebar shows a compact year-month but keeps its exact day and navigation',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ useCalendarStore.setState({tasksReady:true,tasks:[],viewType:'day'});
+ try{
+  await act(async()=>root.render(createElement(PluginContext.Provider,{value:plugin},createElement(MobileWorkspace,{sidebar:true}))));
+  const top=host.querySelector<HTMLElement>('[data-sidebar-top]')!;
+  const picker=top.querySelector<HTMLInputElement>('input[type=date]')!;
+  act(()=>{
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(picker,'2026-12-31');
+   picker.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  expect(top.querySelector('label')?.textContent).toBe('2026-12');
+  act(()=>top.querySelectorAll('button')[1].click());
+  expect(picker.value).toBe('2027-01-01');
+  expect(top.querySelector('label')?.textContent).toBe('2027-01');
+ }finally{act(()=>root.unmount());host.remove();}
 });
 test('mobile library keeps siblings under their cross-file parent and remembers separate sort mode',async()=>{
  const host=document.body.createDiv(),root=createRoot(host);
@@ -623,11 +819,16 @@ test('mobile library keeps siblings under their cross-file parent and remembers 
   expect(host.querySelector('.gc-tree-controls')).toBeNull();
   expect(host.querySelector('.gc-mobile__progress select')).toBeNull();
   await act(async()=>host.querySelector<HTMLButtonElement>('[data-title-action=sort]')!.click());
-  await act(async()=>host.querySelector<HTMLButtonElement>('[data-sort-option="1"]')!.click());
+  await act(async()=>host.querySelector<HTMLButtonElement>('[data-sort-add]')!.click());
+  await act(async()=>host.querySelector<HTMLButtonElement>('[data-sort-field-trigger="0"]')!.click());
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-sort-field-option="priority"]')!.click());
+  await act(async()=>host.querySelector<HTMLButtonElement>('[data-sort-direction="0"]')!.click());
   expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'desc'}]);
+  await act(async()=>host.querySelector<HTMLButtonElement>('[data-title-action=sort]')!.click());
   await act(async()=>host.querySelector<HTMLButtonElement>('.gc-mobile__top [role=switch]')!.click());
   await act(async()=>host.querySelector<HTMLButtonElement>('.gc-mobile__top [role=switch]')!.click());
-  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toContain('按优先级');
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toBe('排序');
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-pressed')).toBe('true');
  }finally{act(()=>root.unmount());host.remove();useCalendarStore.setState({listPrefs:{}});}
 });
 test('mobile calendar marker, agenda and day sidebar agree on an interior day',async()=>{
@@ -681,7 +882,8 @@ test('mobile search and filters combine counts while reset keeps search and sort
  const type=async(value:string)=>{const input=host.querySelector<HTMLInputElement>('.gc-mobile__search-input')!; await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,value); input.dispatchEvent(new Event('input',{bubbles:true}));});};
  try{
   await act(async()=>root.render(createElement(PluginContext.Provider,{value:plugin},createElement(MobileWorkspace))));
-  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toContain('最新创建');
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toBe('排序');
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-pressed')).toBe('true');
   await click('[data-title-action=search]');
   await type('alpha');
   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(2);
@@ -701,7 +903,9 @@ test('mobile search and filters combine counts while reset keeps search and sort
   expect(popover().textContent).toContain('2 项');
   expect(host.querySelector('[data-title-action=filter]')?.getAttribute('aria-pressed')).toBe('false');
   expect(useCalendarStore.getState().listPrefs.mobile.sort).toBe('2');
-  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toContain('最新创建');
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toBeUndefined();
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toBe('排序');
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-pressed')).toBe('true');
   expect(host.querySelector('[data-title-action=search]')?.getAttribute('aria-pressed')).toBe('true');
   await click('[data-title-action=search]');
   expect(host.querySelector<HTMLInputElement>('.gc-mobile__search-input')?.value).toBe('alpha');

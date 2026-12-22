@@ -1,10 +1,10 @@
 # TSK-203 验收手机任务库多规则排序并回归桌面排序
 
-Status: open
+Status: partial
 Priority: P1
 Area: 移动端
 Depends-On: TSK-201, TSK-202
-Verification: unverified
+Verification: needs-regression
 
 ## 目标与来源
 
@@ -55,3 +55,12 @@ Verification: unverified
 - 2026-12-22 登记。
 
 - 2026-12-22 · needs-triage → open · 暂不就绪：前置 TSK-201、TSK-202 未完成，且需要真实手机或宿主级触屏环境。
+
+- 2026-12-22 · open → partial · TSK-199–202 已集成。AC-1/5 空规则打开时仍高亮，AC-2 相关的 REQ-3 空标题和空优先级未排末尾，均先复现并回对应票修复。
+- AC-1–6、10、11 · scripts/browser.mjs 与 tests/browser/mobileSort.jsx 在完整 MobileWorkspace 上使用合成任务 Early 和 Late。三档 320/390/430px，纵横布局及 240px 可用高度、浅色常规和深色 130% 界面字号变量。检查激活态、三条上限、菜单边界、行热区及无横向溢出；模拟触摸拖拽、减少动态效果，点击切换模式再键盘重排。实际字号由各控件 CSS 决定。缩小视口不覆盖系统软键盘行为。
+- AC-7/8/9 · tests/mobileV3.test.ts 与 tests/mobileWorkspace.test.ts 覆盖旧值、显式清空、异常条目与重新挂载。Windows Obsidian 1.15.1 使用独立临时配置与 scripts/vault.mjs 创建的 10 项合成库。仅在测试副本给插件注入手机 Platform 标志，320px 宽、界面字号变量 18.2px，宿主手柄 24×44、方向和删除各 44×44。模拟触摸将截止时间移到优先级之前，播报 Dropped at position 1。轻触关闭，切到日历再切回，关闭重启宿主后顺序和方向保留。键盘 Esc 取消及 Enter 落位通过，字段菜单显示 Used。
+- AC-12 · 独立桌面宿主用原构建打开任务视图七项菜单，选择 Description；右侧任务列表三项菜单选择 By Priority，保存为 description:desc 与 priority:asc。手机拖动和重启后两者未变。桌面任务视图当时显示零条，未据此认定行顺序通过。移动集成测试检查父项决定分支顺序、同级第二规则、平铺全局顺序、清空筛选保留排序、侧栏偏好隔离。
+- 桌面复测 · Windows 浅色，devicePixelRatio 1.5。样例日期在本周外，验收库改为全部日期并添加当天 Zulu、Alpha。任务视图 17 行，切换标题方向首行从 Zulu 变为 Alpha。右侧任务列表 12 行，反转优先级首行从 Alpha 变为 Zulu，主视图保持 Alpha。每日时间线显示两项。重启原构建确认日视图全天任务显示正常，主视图 description:asc、右侧 priority:desc、日历侧栏 viewFilters.sidebar.sort 为 dueDate:asc，手机仍按截止时间升序、优先级降序。
+- 宿主模拟复测 · 任务库筛选 demo 标签，搜索 Alpha 唯一命中，退出搜索后完成 Alpha，仅对应行增加完成状态和日期，Zulu 原文不变。重置筛选未清除排序。完成 Standup 后原实例勾选并生成下一周实例。清空规则按钮恢复透明，加满三条后禁用，方向键控切换播报及删除后焦点回到加号均通过。Chrome 快速连续注入拖动与 tap 时曾未触发下一次点击，浏览器回归用触控拖动后点击切换；宿主按约 250ms 间隔模拟轻触成功，真机需复核连续操作。
+- 自动化 · 基线 fc3ea2d 加当前工作区，npm run verify 12 步全过，76 套 1001 项测试，lint 0 错误、64 警告，Chrome 159.0.8154.108。artifacts/verify-full.json 运行 00ed8d17-e00d-4573-b6b1-7c4fb3214e4f。体验库三个构建文件与根目录哈希相同。测试副本与临时宿主配置已清理。
+- 待实机 · Windows 枚举未发现手机、ADB 接口或触摸屏。仍须在 iOS/Android 空白验收库检查软键盘、安全区、系统放大字体、VoiceOver/TalkBack 实听、实际手势与冷启动，按 AC-1–12 记录设备与结果。桌面宿主模拟不能替代真机。保留 needs-regression。

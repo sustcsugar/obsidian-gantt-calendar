@@ -141,9 +141,6 @@
     "bem } gc-nav-dock__sheet`": 1,
     "bem \"gc-nav-dock__sheet-header\"": 1
   },
-  "src/ui/components/Modal.tsx": {
-    "bem 'gc-kb-open'": 3
-  },
   "src/ui/modals/RepeatSection.tsx": {
     "bem \"gc-u-flex-between gc-u-pointer gc-u-p-sm\"": 1,
     "bem \"gc-u-flex-center gc-u-gap-sm\"": 1,

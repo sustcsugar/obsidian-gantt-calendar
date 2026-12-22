@@ -241,15 +241,175 @@ async function visual(opts) {
 		await page.close();
 	}
 }
+async function mobileSheetCheck(bundle) {
+	const page = await browser.newPage({ viewport: { width: 402, height: 874 }, hasTouch: true });
+	page.setDefaultTimeout(4000);
+	page.on('pageerror', error => console.error(error.message));
+	try {
+		await page.setContent('<!doctype html><body class="is-mobile is-phone"><main style="height:calc(100vh - var(--keyboard-height, 0px))"></main></body>');
+		for (const path of ['styles.css', 'tests/browser/host.css']) await page.addStyleTag({ path });
+		await page.addScriptTag({ content: bundle });
+		await page.locator('.gc-mobile__text').first().tap();
+		const input = page.locator('.gc-edit-task-modal textarea').first();
+		await input.tap();
+		await input.fill('Early 修改');
+		const keyboard = height => page.evaluate(h => document.body.style.setProperty('--keyboard-height', h + 'px'), height);
+		await keyboard(362);
+		const geometry = async () => page.evaluate(() => {
+			const rect = selector => document.querySelector(selector).getBoundingClientRect();
+			const field = rect('.gc-edit-task-modal textarea');
+			return [Math.round(field.top), Math.round(field.bottom), Math.round(rect('.gc-modal__panel').bottom)];
+		});
+		const bounds = await geometry();
+		console.log('mobile sheet [input top, input bottom, panel bottom]', bounds);
+		assert(bounds[0] >= 0 && bounds[1] <= 512 && bounds[2] <= 512, 'Keyboard covers the task editor');
+		const viewport = (height, offsetTop) => page.evaluate(({ height, offsetTop }) => {
+			Object.defineProperties(window.visualViewport, {
+				height: { configurable: true, value: height },
+				offsetTop: { configurable: true, value: offsetTop },
+			});
+			window.visualViewport.dispatchEvent(new Event('resize'));
+		}, { height, offsetTop });
+		await viewport(512, 0);
+		assert.deepEqual(await geometry(), bounds, 'Host and WebKit reported the same keyboard twice');
+		await viewport(512, 280);
+		const panned = await geometry();
+		assert(panned[0] >= 280 && panned[1] <= 792 && panned[2] === 792, 'Panned viewport should retain its visible height');
+		await keyboard(0);
+		assert.deepEqual(await geometry(), panned, 'WebKit-only coverage');
+		await viewport(874, 0);
+		assert.equal((await geometry())[2], 874);
+		assert.equal(await input.inputValue(), 'Early 修改');
+		assert(await input.evaluate(el => el === document.activeElement));
+		await keyboard(620);
+		await page.locator('[data-action="save"]').scrollIntoViewIfNeeded();
+		assert(await page.locator('[data-action="save"]').evaluate(el => el.getBoundingClientRect().bottom <= 254));
+		await page.goto('about:blank');
+		await page.setContent('<!doctype html><body data-sidebar><main style="height:100dvh"></main></body>');
+		for (const path of ['styles.css', 'tests/browser/host.css']) await page.addStyleTag({ path });
+		await page.addScriptTag({ content: bundle });
+		const sidebarTop = page.locator('[data-sidebar-top]');
+		for (const width of [270, 314, 390]) {
+			await page.setViewportSize({ width, height: 800 });
+			const checkHeader = async () => sidebarTop.evaluate(top => {
+				const [prev, month, next, ...rest] = Array.from(top.children, el => el.getBoundingClientRect());
+				const [expand, menu] = rest.slice(-2);
+				const bar = top.getBoundingClientRect();
+				return month.width < 95 && prev.left - bar.left <= 8
+					&& prev.right === month.left && month.right === next.left
+					&& expand.left > (rest.length === 3 ? rest[0] : next).right
+					&& expand.right === menu.left && bar.right - menu.right === 8;
+			});
+			assert(await checkHeader(), 'Sidebar date left, expand and menu right at ' + width);
+			await sidebarTop.locator('button').first().click();
+			assert(await checkHeader(), 'Today must not displace sidebar actions at ' + width);
+			await sidebarTop.locator('[data-today]').click();
+		}
+	} finally {
+		await page.close();
+	}
+}
+
+async function mobileWorkspaceCheck() {
+	const { outputFiles } = await build({
+		entryPoints: ['tests/browser/mobileSort.jsx'],
+		alias: { obsidian: resolve('tests/browser/host.js') },
+		bundle: true, write: false, platform: 'browser',
+		define: { 'process.env.NODE_ENV': '"production"' },
+	});
+	await mobileSheetCheck(outputFiles[0].text);
+	for (const width of [320, 390, 430]) {
+		const page = await browser.newPage({ viewport: { width, height: 650 }, hasTouch: true, reducedMotion: 'reduce' });
+		page.setDefaultTimeout(4000);
+		page.on('pageerror', (error) => console.error(error.message));
+		try {
+			await page.setContent('<!doctype html><body><main style="height:100dvh"></main></body>');
+			for (const path of ['styles.css', 'tests/browser/host.css']) await page.addStyleTag({ path });
+			await page.addScriptTag({ content: outputFiles[0].text });
+			const sort = page.locator('[data-title-action="sort"]');
+			const color = () => sort.evaluate(el => getComputedStyle(el).backgroundColor);
+			const inactive = await color();
+			await sort.tap();
+			await page.waitForFunction(() => !document.querySelector('[data-title-action="sort"]:active'));
+			assert.equal(await color(), inactive, 'Empty sort panel should not highlight the button');
+			const add = page.locator('[data-sort-add]');
+			const panel = page.locator('[data-sort-panel]');
+			const rows = () => page.locator('.gc-mobile__text > span').allTextContents();
+			for (let i = 0; i < 3; i++) await add.tap();
+			assert(await add.isDisabled());
+			assert.notEqual(await color(), inactive);
+			assert.deepEqual(await rows(), ['Early', 'Late']);
+			for (const dark of [false, true]) {
+				await page.evaluate(dark => {
+					document.body.className = dark ? 'theme-dark' : 'theme-light';
+					document.body.style.setProperty('--font-ui-medium', dark ? '18.2px' : '14px');
+				}, dark);
+				for (const viewport of [{ width, height: 650 }, { width: 650, height: width }, { width, height: 240 }]) {
+					await page.setViewportSize(viewport);
+					await panel.locator('[data-sort-field-trigger="0"]').click();
+					const menu = page.locator('[data-sort-field-menu]');
+					assert(await menu.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight
+						&& el.getBoundingClientRect().top >= 0), 'Sort fields must fit short screens');
+					await page.keyboard.press('Escape');
+					await menu.waitFor({ state: 'hidden' });
+					assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+					const controls = await panel.locator('[data-sort-rule]').evaluateAll(rules =>
+						rules.map(rule => [...rule.querySelectorAll('button')].map(b => b.getBoundingClientRect().toJSON())));
+					assert.equal(controls.length, 3);
+					for (const [grip, field, direction, remove] of controls) {
+						assert.deepEqual([grip.width, grip.height, direction.width, direction.height, remove.width, remove.height],
+							[24, 44, 44, 44, 44, 44]);
+						assert(grip.right <= field.left && field.right <= direction.left && direction.right <= remove.left);
+						assert.equal(grip.top, remove.top);
+					}
+				}
+			}
+			await page.setViewportSize({ width, height: 650 });
+			const handles = panel.locator('[data-sort-drag]');
+			const first = await handles.first().boundingBox();
+			const second = await handles.nth(1).boundingBox();
+			const client = await page.context().newCDPSession(page);
+			const touch = (type, box) => client.send('Input.dispatchTouchEvent', {
+				type, touchPoints: box ? [{ x: box.x + 12, y: box.y + 22 }] : [],
+			});
+			await touch('touchStart', second);
+			await touch('touchMove', first);
+			await panel.locator('[data-sort-live]').filter({ hasText: '已移到第 1 位' }).waitFor({ state: 'attached' });
+			assert.equal(await panel.locator('[data-dragging]').evaluate(el => getComputedStyle(el).transform), 'none');
+			await touch('touchEnd');
+			assert.deepEqual(await rows(), ['Late', 'Early']);
+			const mode = page.locator('[data-title-action="mode"]');
+			await sort.click();
+			await panel.waitFor({ state: 'hidden' });
+			await mode.click();
+			await page.locator('[data-main-top][data-mode="calendar"]').waitFor();
+			await mode.click();
+			await page.locator('[data-main-top][data-mode="task"]').waitFor();
+			await page.locator('.gc-mobile__text > span').first().waitFor();
+			assert.deepEqual(await rows(), ['Late', 'Early']);
+			await sort.click();
+			await handles.first().focus();
+			for (const key of ['Space', 'ArrowDown', 'Space']) await page.keyboard.press(key);
+			assert.deepEqual(await rows(), ['Early', 'Late']);
+			assert(await handles.nth(1).evaluate(el => el === document.activeElement));
+			console.log('mobile sort passed', width);
+		} finally {
+			await page.close();
+		}
+	}
+}
+
 try {
 	if (process.argv.includes('--perf')) await performanceCheck();
-	else
+	else {
+		await mobileWorkspaceCheck();
 		for (const opts of [
 			{ width: 1848, scale: 1 },
 			{ width: 850, scale: 1.25, scroll: true },
 			{ width: 1848, scale: 2, dark: true, short: true },
 		])
 			await visual(opts);
+	}
 } finally {
 	await browser.close();
 }

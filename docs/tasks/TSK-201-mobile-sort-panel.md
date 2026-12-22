@@ -1,10 +1,11 @@
 # TSK-201 实现手机任务库多规则排序面板与行交互
 
-Status: open
+Status: done
 Priority: P1
 Area: 移动端
+Closed: 2026-12-22
+Verification: verified
 Depends-On: TSK-199, TSK-200
-Verification: unverified
 
 ## 目标与来源
 
@@ -59,3 +60,9 @@ Verification: unverified
 - 2026-12-22 登记。
 
 - 2026-12-22 · needs-triage → open · 暂不就绪：前置 TSK-199、TSK-200 未完成；比较器与持久化就位后再做面板与行交互。
+
+- 2026-12-22 · open → partial · 实现完成：新增 SortRulePanel 与 SortFieldMenu，替换旧单选排序菜单；排序按钮名称固定为排序，有规则时 aria-pressed 为 true；面板含清除排序、空状态、添加规则、规则行、字段下拉、方向切换、删除；字段下拉已使用项禁用并标注已使用；新增规则取第一个未使用字段和默认方向；三条上限禁用并提示；方向切换和删除即时生效；320px 单行可用且无系统 select。移除旧 sort/setSort 与 legacySortIndexFromRules。新增面板增删改、已使用字段、上限、即时重排、清除、320px 与 CSS 测试。npm run verify 全量 12 步通过（76 suites / 996 tests；lint 0 error / 64 warning）。本票范围完成；整体功能待 TSK-202 与 TSK-203。
+
+- 2026-12-22 · TSK-203 集成复核 AC-1/5。空规则打开时 Chrome 计算背景从透明变为 5% 黑色，已排除排序按钮的通用展开底色，仅按 aria-pressed 激活。三档宽度回归通过。
+
+- 2026-12-22 · partial → done · 面板规则行与即时排序通过三档宽度、深浅色及隔离宿主模拟，证据见 TSK-203。

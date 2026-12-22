@@ -1,8 +1,9 @@
 # TSK-200 持久化手机任务库排序规则并迁移旧 sort 偏好
 
-Status: partial
+Status: done
 Priority: P1
 Area: 移动端
+Closed: 2026-12-22
 Verification: verified
 Depends-On: TSK-199
 
@@ -56,3 +57,5 @@ Depends-On: TSK-199
 - 2026-12-22 · needs-triage → open · 暂不就绪：前置 TSK-199 未完成；规则类型与规范化就位后再接入持久化与迁移。
 
 - 2026-12-22 · open → partial · 实现完成：listPrefs.mobile.sortRules 读写与类型扩展；resolveMobileSortRules 仅在 sortRules 为 undefined 时迁移旧 sort（'0'→空规则、'1'→优先级降序、'2'→创建时间降序），sortRules: [] 视为已清除不被覆盖；normalizeSortRules 处理无效/重复/超限；MobileLibrary 控制器改为 sortRules 驱动，旧单选菜单通过 legacySortIndexFromRules/legacySortRules 兼容，旧 sort 字段只读；新增 clearSort。新增迁移、空规则、无效/重复/超限、惰性写入、卸载重挂保留测试。npm run verify 全量 12 步通过（76 suites / 995 tests；lint 0 error / 64 warning）。本票范围完成；整体功能待 TSK-201–203 集成与真机回归。
+
+- 2026-12-22 · partial → done · 迁移、异常偏好及持久化通过，隔离宿主重启保留顺序与方向，证据见 TSK-203。

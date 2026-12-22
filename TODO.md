@@ -36,8 +36,7 @@
 - [TSK-189 复测大规模任务并校准渲染阈值](docs/tasks/TSK-189-perf-after.md) · P1 · partial · needs-regression
 - [TSK-195 手机紧凑任务行与零缩进](docs/tasks/TSK-195-mobile-compact-rows.md) · P1 · partial · needs-regression
 - [TSK-197 手机任务完成确认与退场动画](docs/tasks/TSK-197-mobile-completion-motion.md) · P1 · partial · needs-regression
-- [TSK-199 建立手机任务库多规则排序模型与比较器](docs/tasks/TSK-199-mobile-sort-rules.md) · P1 · partial · verified
-- [TSK-200 持久化手机任务库排序规则并迁移旧 sort 偏好](docs/tasks/TSK-200-mobile-sort-prefs.md) · P1 · partial · verified
+- [TSK-203 验收手机任务库多规则排序并回归桌面排序](docs/tasks/TSK-203-mobile-sort-acceptance.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-198 在任务缓存日志中标明调用方](docs/tasks/TSK-198-cache-caller-log.md) · P2 · in-progress · unverified
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
@@ -73,9 +72,6 @@
 - [TSK-168 收敛桌面移动甘特命令的任务操作契约](docs/tasks/TSK-168-task-operation-entry-contract.md) · P1 · open · needs-regression
 - [TSK-170 适配 Tasks 圆括号字段并保留高级任务属性](docs/tasks/TSK-170-tasks-native-field-syntax.md) · P1 · open · unverified
 - [TSK-173 验证 Tasks Dataview 原生插件联合使用行为](docs/tasks/TSK-173-native-plugin-joint-acceptance.md) · P1 · open · unverified
-- [TSK-201 实现手机任务库多规则排序面板与行交互](docs/tasks/TSK-201-mobile-sort-panel.md) · P1 · open · unverified
-- [TSK-202 补齐排序规则拖拽与键盘无障碍](docs/tasks/TSK-202-mobile-sort-drag-a11y.md) · P1 · open · unverified
-- [TSK-203 验收手机任务库多规则排序并回归桌面排序](docs/tasks/TSK-203-mobile-sort-acceptance.md) · P1 · open · unverified
 - [TSK-008 量测月模型逐周遍历成本并验证分桶收益](docs/tasks/TSK-008-month-model-per-week-rescan.md) · P2 · open · needs-regression
 - [TSK-009 减少重复修改读取并核验空文件扫描成本](docs/tasks/TSK-009-parse-no-mtime-gate-no-negative-cache.md) · P2 · open · reproduced
 - [TSK-010 核实命令和表单保存的实际提交次数](docs/tasks/TSK-010-residual-second-store-commit.md) · P2 · open · needs-regression
