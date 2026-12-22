@@ -3,6 +3,7 @@ import type { SortField, SortOrder, TagFilterOperator } from '../types';
 import type { TaskStatus } from '../tasks/taskStatus';
 import type { FeishuTaskList } from '../data-layer/sources/api/providers/feishu/FeishuTypes';
 import type { ViewFilterState, ViewScope } from '../ui/store/calendarStore';
+import type { MobileSortRule } from '../ui/mobile/model';
 
 /**
  * 日期字段类型
@@ -45,7 +46,7 @@ export interface GanttCalendarSettings {
 	/** 启用任务父子关系（悬浮提示中的父/子区块 + 甘特图分组聚合）；关闭后回到平铺 */
 	enableTaskHierarchy: boolean;
 	ganttCollapsedTids: string[];
-	listPrefs?: Record<string, { flat?: boolean; collapsed?: string[]; sort?: string }>;
+	listPrefs?: Record<string, { flat?: boolean; collapsed?: string[]; sort?: string; sortRules?: MobileSortRule[] }>;
 	ganttColumnWidth: number;
 	showViewNavButtonText: boolean; // 是否显示视图导航按钮文本
 	taskCardClickAction: 'openFile' | 'editModal'; // 点击任务卡片行为：跳转 Markdown 源文件 / 弹出编辑面板

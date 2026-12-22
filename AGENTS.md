@@ -7,7 +7,7 @@
 1. 读完[当前任务](TODO.md)和相关详情。检查 `git status --short --untracked-files=all`、`git diff`、`git diff --cached`，保留已有改动。`npm run context` 可查看任务与验证概况。
 2. 复用 TSK 编号，新增需求按[任务流程](docs/agents/task-tracker.md)登记。只改详情，运行 `npm run tasks -- sync` 更新两个索引。
 3. 用合成笔记复现，先补行为测试，再改实现。运行 `npm run verify`，按[验收清单](docs/agents/validation.md)分别记录自动化、桌面和触屏结果。
-4. 同步维护指引和文档。目录、命令、机制变更核对本页与[开发导航](docs/agents/development.md)。用户行为变化同步 [English](README.md) 和 [中文](README_zh.md)，纯内部变更可在交付中说明无需更新的理由。
+4. 同步维护指引和文档。目录、命令、机制变更核对本页与[开发导航](docs/agents/development.md)。用户行为变化同步 [English](README.md) 和 [中文](README_zh.md)，两份内容双语对应；GitHub Release 说明同样双语，细则见[文档、提交与发布约定](docs/agents/development.md#文档提交与发布约定)。纯内部变更可在交付中说明无需更新的理由。
 5. 结束前再读索引，记录实际证据与剩余步骤，验收达标才归档。最后运行 `npm run check:tasks` 和 `npm run check:docs`。
 
 ## 安全与审查
@@ -16,6 +16,7 @@
 
 - 禁止自动提交、推送、发布或回复外部议题。保护未提交内容、真实笔记与凭证。破坏性测试仅限工具创建的验收库。
 - 所有后续提交信息必须使用英文（English commit messages only）。
+- 双语文档与发布：README 更新同步英文与中文两份；GitHub Release 说明英文在前、`---` 分隔后接中文，条目一一对应；版本号与 tag 不带 `v` 前缀。细则见[文档、提交与发布约定](docs/agents/development.md#文档提交与发布约定)。
 - 任务属性走 [updateTaskProperties](src/tasks/taskUpdater.ts)，关系走[层级写回](src/tasks/taskHierarchyUpdater.ts)。不得绕过保护直接拼改笔记。缓存和同步保留路径与行号，渲染身份仅在内存使用。
 - 改甘特前看[聚合、筛选和绘制入口](docs/agents/development.md#按症状定位)。改 UI、样式或正则先看[静态规则与人工审查](docs/agents/development.md#静态规则与人工审查)。人工核对跨模块一致性、历史取舍与预期行为。
 - 分诊查[标签](docs/agents/triage-labels.md)，术语和决策查[领域文档约定](docs/agents/domain.md)，迁移文档查[归档流程](docs/agents/documentation.md)。

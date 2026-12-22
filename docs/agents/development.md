@@ -46,3 +46,23 @@
 ### 月历和任务列表回归
 
 按[实施规格](../plans/2026-12-19-calendar-list-spec.md)核对交互。月历从 MonthView 和 week/timelineModel 定位，卡片颜色从 taskPalette 定位，列表从 TreeList、listProjection 和 WindowList 定位。先构建，再运行 `node scripts/calendar-list-bench.mjs`，可追加改动前源码快照目录。使用本机 Chrome 和合成数据，窄窗结果不能替代手机触屏验收。
+
+## 文档、提交与发布约定
+
+面向用户的说明一律中英双语，提交信息一律英文；约束来源见[项目协作指引](../../AGENTS.md)。
+
+### 双语文档
+
+- [README.md](../../README.md) 与 [README_zh.md](../../README_zh.md) 同步更新，章节结构、功能说明、截图与命令一一对应；只改一种语言时须说明原因并尽快补齐另一份。
+- [change.txt](../../change.txt) 继续以中文维护版本历史，历史条目不改写；发布时据此整理双语 Release 说明。
+
+### 双语 Release
+
+- GitHub Release 正文先英文后中文：`## Features` / `## Performance` / `## Bug fixes` 在前，`---` 分隔后接 `## 功能` / `## 性能` / `## Bug 修复`，条目编号一一对应；末尾保留 `main.js` / `manifest.json` / `styles.css` 的安装说明。格式参考 [1.6.3 Release](https://github.com/sustcsugar/obsidian-gantt-calendar/releases/tag/1.6.3)。
+- [release.sh](../../scripts/release.sh) 默认用附注 tag 的注释生成 Release notes；需要双语正文时创建后用 `gh release edit <tag> --notes-file <file>` 校准，不删除重建。
+- 版本号与 git tag 不带 `v` 前缀（如 `1.6.3`），与 manifest.json 一致；历史记录中的旧写法不改。
+
+### 提交信息
+
+- 提交信息使用英文，首行 `<type>: <summary> (TSK-xxx)`，type 取 feat/fix/docs/chore/test/refactor/perf；正文要点也用英文。
+- 引用代码、笔记原文或既有标识符中的中文不在此列；禁止自动提交与推送，见[项目协作指引](../../AGENTS.md)。

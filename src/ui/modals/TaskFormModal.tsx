@@ -3,6 +3,7 @@ import { isMobileWorkspace } from '../utils/platform';
 import { inlineTags } from '../mobile/model';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
 import { AttributeDialog } from './AttributeDialog';
+import { PriorityMenu } from './PriorityMenu';
 import { Icon } from '../components/Icon';
 import { ALL_BUILTIN_STATUSES } from '../../tasks/taskStatus';
 import { RegularExpressions } from '../../utils/RegularExpressions';
@@ -48,6 +49,8 @@ export interface PriorityOption {
 }
 
 type QuickField = 'priority' | 'tags' | 'dueDate';
+type AttributeName = 'priority' | 'tags' | 'repeat' | 'parent';
+type PanelName = Exclude<AttributeName, 'priority'>;
 export interface TaskFormModalProps {
 	quickField?: QuickField;
 	onScheduled?: (date:Date)=>void;
@@ -256,7 +259,10 @@ export function TaskFormModal({
 	const ui = EditTaskModalClasses.elements;
 	const [expanded, setExpanded] = useState(isEdit && !mobile);
 	const [more, setMore] = useState(false);
-	const [panel, setPanel] = useState<'priority' | 'tags' | 'repeat' | 'parent' | null>(focusParent && hierarchyEnabled ? 'parent' : quickField && quickField !== 'dueDate' ? quickField : null);
+	const [panel, setPanel] = useState<PanelName | null>(focusParent && hierarchyEnabled ? 'parent' : quickField === 'tags' ? 'tags' : null);
+	const [priorityMenu, setPriorityMenu] = useState(false);
+	const priorityAnchor = useRef<DOMRect | null>(null);
+	const priorityTrigger = useRef<HTMLButtonElement | null>(null);
 	const [quickSave,setQuickSave] = useState(false);
 	const [pendingTags, setPendingTags] = useState(selectedTags);
 	const [pendingRule, setPendingRule] = useState(repeat);
@@ -534,6 +540,13 @@ export function TaskFormModal({
 		if (quickField === 'dueDate') openDates.current?.();
 	}, [quickField]);
 	useEffect(() => {
+		if (quickField !== 'priority') return;
+		const button = priorityTrigger.current;
+		if (!button) return;
+		priorityAnchor.current = button.getBoundingClientRect();
+		setPriorityMenu(true);
+	}, [quickField]);
+	useEffect(() => {
 		if (!quickSave) return;
 		setQuickSave(false);
 		if (dirty) void saveTask();
@@ -619,7 +632,12 @@ export function TaskFormModal({
 		repeat: i18n.t('modals.editTask.recurrenceLabel'), parent: i18n.t('taskForm.parentTask'),
 	};
 	const anchor = useRef<DOMRect | null>(null);
-	const openAttribute = (next: NonNullable<typeof panel>, button: HTMLButtonElement) => {
+	const openAttribute = (next: AttributeName, button: HTMLButtonElement) => {
+		if (next === 'priority') {
+			priorityAnchor.current = button.getBoundingClientRect();
+			setPriorityMenu(current => !current);
+			return;
+		}
 		anchor.current = button.getBoundingClientRect();
 		setPendingTags(displayTags);
 		setPendingRule(repeat);
@@ -627,7 +645,11 @@ export function TaskFormModal({
 		setPanel(next);
 	};
 	const attribute = (name: keyof typeof labels, value: string, icon: string) => (
-		<button type="button" data-action={name} className={ui.attribute} onClick={e => openAttribute(name, e.currentTarget)}
+		<button
+			ref={name === 'priority' ? priorityTrigger : undefined}
+			type="button" data-action={name} className={ui.attribute} onClick={e => openAttribute(name, e.currentTarget)}
+			aria-haspopup={name === 'priority' ? 'menu' : undefined}
+			aria-expanded={name === 'priority' ? priorityMenu : undefined}
 			title={labels[name]} aria-label={labels[name] + (value ? ' ' + value : '')}>
 			<Icon icon={icon} />
 			{expanded && <span>{labels[name]}</span>}
@@ -742,11 +764,6 @@ export function TaskFormModal({
 						<button onClick={handleClose}>{i18n.t('common.cancel')}</button>
 						{(panel === 'repeat' || panel === 'tags') && <button className="mod-cta" disabled={invalidRule} onClick={applyAttribute}>{i18n.t('modals.dateTimePicker.ok')}</button>}
 					</>}>
-					{panel === 'priority' && priorityOptions.map((opt, i) => <button key={opt.value} className={ui.attribute}
-						aria-pressed={opt.value === priority} title={'Alt + ' + (i + 1)}
-						onClick={() => { setPriority(opt.value); setPriorityChanged(true); setPanel(null); if (quickField === 'priority') setQuickSave(true); }}>
-						{opt.icon} {opt.label} {opt.value === priority && '✓'}
-					</button>)}
 					{panel === 'tags' && <TagSelector allTasks={allTasksForTags} initialTags={displayTags} onChange={setPendingTags} />}
 					{panel === 'repeat' && <RepeatSection value={repeat} prefix={isEdit ? 'editTask' : 'createTask'}
 						base={dates.dueDate ?? dates.scheduledDate ?? dates.startDate}
@@ -757,6 +774,16 @@ export function TaskFormModal({
 							onSelect={parent => { setParentSelection(parent); setPanel(null); }} />
 					</>}
 				</AttributeDialog>}
+			{priorityMenu && priorityAnchor.current && <PriorityMenu
+				anchor={priorityAnchor.current} options={priorityOptions} value={priority} label={labels.priority}
+				mobile={mobile} trigger={priorityTrigger}
+				onSelect={next => {
+					setPriority(next as PriorityOption['value']);
+					setPriorityChanged(true);
+					if (quickField === 'priority') setQuickSave(true);
+				}}
+				onClose={() => setPriorityMenu(false)}
+			/>}
 				{conflict && <div role="alert">
 					<p>{i18n.t('taskForm.external')} · {dateFields.find(f => f.key === conflict.field)?.label ?? conflict.field}</p>
 					<p>{String(conflict.latest[conflict.field] ?? '—')}</p>

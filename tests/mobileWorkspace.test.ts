@@ -9,7 +9,7 @@ import type { IPluginContext, GCTask } from '../src/types';
 import { createTaskInDailyNote } from '../src/utils/dailyNoteHelper';
 import { isMobileWorkspace } from '../src/ui/utils/platform';
 import { MobileWorkspace } from '../src/ui/mobile/MobileWorkspace';
-import { MobileRow } from '../src/ui/mobile/TaskRows';
+import { MobileRow, priorityName } from '../src/ui/mobile/TaskRows';
 import { PluginContext } from '../src/ui/pluginContext';
 import { useCalendarStore } from '../src/ui/store/calendarStore';
 import { initializeI18n } from '../src/i18n/i18n';
@@ -315,7 +315,7 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
   expect(host.querySelector('[data-popover=filter]')).toBeNull();
   expect(host.querySelectorAll('[data-popover=sort] [role=menuitemradio]')).toHaveLength(3);
   await click('[data-sort-option="1"]');
-  expect(useCalendarStore.getState().listPrefs.mobile.sort).toBe('1');
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'desc'}]);
   expect(host.querySelector('[data-popover=sort]')).toBeNull();
   expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toContain('按优先级');
 
@@ -327,6 +327,55 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
  }finally{act(()=>root.unmount());host.remove();useCalendarStore.setState({listPrefs:{}});}
 });
 
+test('mobile sort prefs migrate the legacy index and write sortRules lazily',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const tasks:GCTask[]=[
+  {fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] High',description:'High',completed:false,priority:'high'},
+  {fileName:'demo',filePath:'loose.md',lineNumber:2,content:'- [ ] Low',description:'Low',completed:false,priority:'low'},
+ ];
+ useCalendarStore.setState({tasksReady:true,viewType:'task',tasks,listPrefs:{mobile:{sort:'1'}}});
+ const rows=()=>Array.from(host.querySelectorAll('.gc-mobile__text > span'),n=>n.textContent);
+ try{
+  await act(async()=>root.render(createElement(PluginContext.Provider,{value:plugin},createElement(MobileWorkspace))));
+  expect(rows()).toEqual(['High','Low']);
+  expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toContain('按优先级');
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toBeUndefined();
+  await act(async()=>host.querySelector<HTMLButtonElement>('[data-title-action=sort]')!.click());
+  await act(async()=>host.querySelector<HTMLButtonElement>('[data-sort-option="2"]')!.click());
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'createdDate',order:'desc'}]);
+  expect(useCalendarStore.getState().listPrefs.mobile.sort).toBe('1');
+ }finally{act(()=>root.unmount());host.remove();useCalendarStore.setState({listPrefs:{}});}
+});
+test('empty sortRules is a cleared state and is not overwritten by the legacy index',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const tasks:GCTask[]=[
+  {fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] Low',description:'Low',completed:false,priority:'low'},
+  {fileName:'demo',filePath:'loose.md',lineNumber:2,content:'- [ ] High',description:'High',completed:false,priority:'high'},
+ ];
+ useCalendarStore.setState({tasksReady:true,viewType:'task',tasks,listPrefs:{mobile:{sort:'1',sortRules:[]}}});
+ try{
+  await act(async()=>root.render(createElement(PluginContext.Provider,{value:plugin},createElement(MobileWorkspace))));
+  expect(Array.from(host.querySelectorAll('.gc-mobile__text > span'),n=>n.textContent)).toEqual(['Low','High']);
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([]);
+ }finally{act(()=>root.unmount());host.remove();useCalendarStore.setState({listPrefs:{}});}
+});
+test('mobile sort rules survive unmount and remount',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const host2=document.body.createDiv(),root2=createRoot(host2);
+ const tasks:GCTask[]=[
+  {fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] Low',description:'Low',completed:false,priority:'low'},
+  {fileName:'demo',filePath:'loose.md',lineNumber:2,content:'- [ ] High',description:'High',completed:false,priority:'high'},
+ ];
+ useCalendarStore.setState({tasksReady:true,viewType:'task',tasks,listPrefs:{mobile:{sortRules:[{field:'priority',order:'desc'}]}}});
+ try{
+  await act(async()=>root.render(createElement(PluginContext.Provider,{value:plugin},createElement(MobileWorkspace))));
+  expect(Array.from(host.querySelectorAll('.gc-mobile__text > span'),n=>n.textContent)).toEqual(['High','Low']);
+  act(()=>root.unmount());
+  await act(async()=>root2.render(createElement(PluginContext.Provider,{value:plugin},createElement(MobileWorkspace))));
+  expect(Array.from(host2.querySelectorAll('.gc-mobile__text > span'),n=>n.textContent)).toEqual(['High','Low']);
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'desc'}]);
+ }finally{act(()=>root2.unmount());host.remove();host2.remove();useCalendarStore.setState({listPrefs:{}});}
+});
 test('mobile filter popover uses one row of three dropdown triggers',()=>{
  const css=readFileSync('src/styles/components/mobile.css','utf8');
  expect(css).toMatch(/\.gc-mobile__filter-selects\s*\{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/s);
@@ -482,6 +531,65 @@ test('mobile task sheet stays above the soft keyboard instead of behind the layo
   else delete (window as unknown as {innerHeight?:unknown}).innerHeight;
  }
 });
+test('mobile attribute sheet keeps the task editor visible instead of graying it out',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const task:GCTask={fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] Plan',description:'Plan',completed:false,priority:'normal'};
+ const dialogProto=HTMLDialogElement.prototype as unknown as Record<string,unknown>;
+ const originalShowModal=dialogProto.showModal,originalClose=dialogProto.close;
+ const originalResizeObserver=window.ResizeObserver;
+ dialogProto.showModal=function(this:HTMLDialogElement){this.setAttribute('open','');};
+ dialogProto.close=function(this:HTMLDialogElement){this.removeAttribute('open');};
+ Object.assign(window,{ResizeObserver:class{observe(){}unobserve(){}disconnect(){} }});
+ try{
+  await act(async()=>root.render(createElement(TaskFormModal,{app:plugin.app,plugin,mode:'edit',task,allowEditContent:true,enabledFormats:['tasks'],onSuccess:jest.fn(),onClose:jest.fn()})));
+  const tags=document.querySelector<HTMLButtonElement>('.gc-edit-task-modal__attribute[data-action="tags"]');
+  expect(tags).toBeTruthy();
+  await act(async()=>tags!.click());
+  const dialog=document.querySelector<HTMLDialogElement>('dialog.gc-edit-task-modal__popup');
+  expect(dialog?.open).toBe(true);
+  // 灰色层来自原生 dialog::backdrop；移动端规则必须让编辑面板保持可见。
+  const css=readFileSync('src/styles/components/mobile.css','utf8');
+  expect(css).toMatch(/\.gc-edit-task-modal\[data-mobile=true\] dialog\[open\]::backdrop\{background:transparent\}/);
+ }finally{
+  act(()=>root.unmount());host.remove();
+  dialogProto.showModal=originalShowModal;dialogProto.close=originalClose;
+  if(originalResizeObserver)Object.assign(window,{ResizeObserver:originalResizeObserver});
+  else delete (window as unknown as {ResizeObserver?:unknown}).ResizeObserver;
+ }
+});
+test('mobile attribute sheet actions use compact rounded rectangles instead of pill buttons',()=>{
+ const css=readFileSync('src/styles/components/mobile.css','utf8');
+ const rule=/\.gc-edit-task-modal\[data-mobile=true\] \.gc-edit-task-modal__popup-bar button\s*\{([^}]*)\}/s;
+ const body=css.match(rule)?.[1]??'';
+ expect(body).toMatch(/border-radius:8px/);
+ expect(body).toMatch(/border:1px solid var\(--background-modifier-border\)/);
+ expect(body).toMatch(/height:38px/);
+ expect(body).toMatch(/box-shadow:none/);
+ expect(body).not.toMatch(/999px|50%/);
+ expect(css).toMatch(/\.gc-edit-task-modal\[data-mobile=true\] \.gc-edit-task-modal__popup-bar button:focus-visible\s*\{[^}]*box-shadow:0 0 0 2px/s);
+});
+test('mobile priority attribute opens a custom dropdown instead of the attribute panel',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const task:GCTask={fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] Plan',description:'Plan',completed:false,priority:'normal'};
+ try{
+  await act(async()=>root.render(createElement(TaskFormModal,{app:plugin.app,plugin,mode:'edit',task,allowEditContent:true,enabledFormats:['tasks'],onSuccess:jest.fn(),onClose:jest.fn()})));
+  const trigger=document.querySelector<HTMLButtonElement>('.gc-edit-task-modal__attribute[data-action="priority"]');
+  expect(trigger).toBeTruthy();
+  expect(trigger!.getAttribute('aria-haspopup')).toBe('menu');
+  await act(async()=>trigger!.click());
+  const menu=document.querySelector<HTMLElement>('[role="menu"].gc-priority-menu');
+  expect(menu).toBeTruthy();
+  expect(menu!.querySelectorAll('[role="menuitemradio"]')).toHaveLength(6);
+  expect(menu!.querySelector('[role="menuitemradio"][aria-checked="true"]')?.textContent).toContain('普通');
+  expect(document.querySelector('dialog.gc-edit-task-modal__popup')).toBeNull();
+  const highLabel=priorityName('high');
+  const high=Array.from(menu!.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')).find(b=>b.querySelector('.gc-dropdown-menu__item-label')?.textContent===highLabel)!;
+  await act(async()=>high.click());
+  expect(document.querySelector('[role="menu"].gc-priority-menu')).toBeNull();
+  expect(trigger!.getAttribute('aria-expanded')).toBe('false');
+  expect(trigger!.textContent).toContain(highLabel);
+ }finally{act(()=>root.unmount());host.remove();}
+});
 test('mobile sheet keyboard rule overrides the bottom sheet alignment after the base sheet rule',()=>{
  const css=readFileSync('src/styles/components/mobile.css','utf8');
  expect(css).toMatch(/\.gc-modal__overlay\.gc-kb-open:has\(\.gc-edit-task-modal\[data-mobile=true\]\)\s*\{[^}]*padding-bottom:var\(--gc-kb-bottom,0px\)/s);
@@ -516,7 +624,7 @@ test('mobile library keeps siblings under their cross-file parent and remembers 
   expect(host.querySelector('.gc-mobile__progress select')).toBeNull();
   await act(async()=>host.querySelector<HTMLButtonElement>('[data-title-action=sort]')!.click());
   await act(async()=>host.querySelector<HTMLButtonElement>('[data-sort-option="1"]')!.click());
-  expect(useCalendarStore.getState().listPrefs.mobile.sort).toBe('1');
+  expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'desc'}]);
   await act(async()=>host.querySelector<HTMLButtonElement>('.gc-mobile__top [role=switch]')!.click());
   await act(async()=>host.querySelector<HTMLButtonElement>('.gc-mobile__top [role=switch]')!.click());
   expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toContain('按优先级');

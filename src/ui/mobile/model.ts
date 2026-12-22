@@ -1,8 +1,88 @@
-import type { GCTask } from '../../types';
+import type { GCTask, SortField, SortOrder } from '../../types';
 import { RegularExpressions } from '../../utils/RegularExpressions';
+import { compareDescription, comparePriority } from '../../tasks/taskSorter';
 
 export type Unit = 'day' | 'week' | 'month';
 export const priorities = ['highest','high','medium','normal','low','lowest'];
+/** 手机任务库可排序字段；顺序即“新增规则”字段的默认选择顺序。 */
+export const MOBILE_SORT_FIELDS = ['dueDate','priority','createdDate','description','startDate','scheduledDate','completionDate'] as const satisfies readonly SortField[];
+export type MobileSortRule = { field: SortField; order: SortOrder };
+export const MAX_MOBILE_SORT_RULES = 3;
+type DateSortField = 'createdDate' | 'startDate' | 'scheduledDate' | 'dueDate' | 'completionDate';
+const DATE_SORT_FIELDS: ReadonlySet<DateSortField> = new Set(['createdDate','startDate','scheduledDate','dueDate','completionDate']);
+const isDateSortField = (field: SortField): field is DateSortField => (DATE_SORT_FIELDS as ReadonlySet<string>).has(field);
+
+/** 新增规则时按字段给常用方向：优先级/创建/完成时间默认降序，其余默认升序。 */
+export function defaultOrderForField(field: SortField): SortOrder {
+ return field === 'priority' || field === 'createdDate' || field === 'completionDate' ? 'desc' : 'asc';
+}
+
+/** 规范化持久化规则：忽略无效字段/方向、同字段去重、最多保留前 3 条。 */
+export function normalizeSortRules(input: unknown): MobileSortRule[] {
+ if (!Array.isArray(input)) return [];
+ const seen = new Set<SortField>();
+ const result: MobileSortRule[] = [];
+ for (const item of input) {
+  if (!item || typeof item !== 'object') continue;
+  const { field, order } = item as { field?: unknown; order?: unknown };
+  if (typeof field !== 'string' || !(MOBILE_SORT_FIELDS as readonly string[]).includes(field)) continue;
+  if (order !== 'asc' && order !== 'desc') continue;
+  const sortField = field as SortField;
+  if (seen.has(sortField)) continue;
+  seen.add(sortField);
+  result.push({ field: sortField, order });
+  if (result.length >= MAX_MOBILE_SORT_RULES) break;
+ }
+ return result;
+}
+
+/** 旧 `listPrefs.mobile.sort` 数字索引到规则的迁移映射；TSK-200 复用。 */
+export function legacySortRules(sort: number): MobileSortRule[] {
+ if (sort === 1) return [{ field: 'priority', order: 'desc' }];
+ if (sort === 2) return [{ field: 'createdDate', order: 'desc' }];
+ return [];
+}
+
+/** 读取移动端排序偏好：仅当 sortRules 为 undefined 时迁移旧 sort 索引。 */
+export function resolveMobileSortRules(prefs: { sort?: string; sortRules?: unknown } | undefined): MobileSortRule[] {
+ if (prefs?.sortRules !== undefined) return normalizeSortRules(prefs.sortRules);
+ return normalizeSortRules(legacySortRules(Number(prefs?.sort ?? 0)));
+}
+
+/** 旧单选菜单仍需要数字索引；自定义多规则返回 -1。 */
+export function legacySortIndexFromRules(rules: MobileSortRule[]): number {
+ if (rules.length === 0) return 0;
+ if (rules.length === 1 && rules[0].field === 'priority' && rules[0].order === 'desc') return 1;
+ if (rules.length === 1 && rules[0].field === 'createdDate' && rules[0].order === 'desc') return 2;
+ return -1;
+}
+
+function compareBySortRules(a: GCTask, b: GCTask, rules: MobileSortRule[]): number {
+ for (const rule of rules) {
+  if (isDateSortField(rule.field)) {
+   const av = a[rule.field];
+   const bv = b[rule.field];
+   if (!av && !bv) continue;
+   if (!av) return 1;
+   if (!bv) return -1;
+   const result = av.getTime() - bv.getTime();
+   if (result !== 0) return rule.order === 'desc' ? -result : result;
+   continue;
+  }
+  const result = rule.field === 'priority' ? comparePriority(a, b) : compareDescription(a, b);
+  if (result !== 0) return rule.order === 'desc' ? -result : result;
+ }
+ return 0;
+}
+
+function compareDefaultDate(a: GCTask, b: GCTask): number {
+ const av = a.dueDate ?? a.scheduledDate ?? a.startDate;
+ const bv = b.dueDate ?? b.scheduledDate ?? b.startDate;
+ if (!av && !bv) return 0;
+ if (!av) return 1;
+ if (!bv) return -1;
+ return av.getTime() - bv.getTime();
+}
 export function dateId(d: Date): string {
  return [d.getFullYear(), d.getMonth()+1, d.getDate()].map(n => String(n).padStart(2,'0')).join('-');
 }
@@ -77,7 +157,7 @@ export function daily(tasks:GCTask[],date:Date,today:Date) {
  return {open,done,late};
 }
 
-export function library(tasks:GCTask[],today:Date,status:string,query:string,tag:string,priority:string,sort:number){
+export function library(tasks:GCTask[],today:Date,status:string,query:string,tag:string,priority:string,rules:MobileSortRule[]){
  const q=query.toLowerCase().trim(), now=dateId(today);
  const items=tasks.filter(t=>{
   if(status==='incomplete' && (t.completed||t.cancelled))return false;
@@ -88,9 +168,12 @@ export function library(tasks:GCTask[],today:Date,status:string,query:string,tag
   return (!priority||t.priority===priority)&&(!tag||t.tags?.includes(tag))&&
    (!q||[t.description,t.filePath,...(t.tags??[]).map(s=>'#'+s)].join(' ').toLowerCase().includes(q));
  });
- const value=(t:GCTask)=>sort===1?priorities.indexOf(t.priority):sort===2?-(t.createdDate?.getTime()??0):
-  (t.dueDate??t.scheduledDate??t.startDate)?.getTime()??Infinity;
- items.sort((a,b)=>value(a)-value(b));
+ const sortRules = normalizeSortRules(rules);
+ items.sort((a,b)=>{
+  const result = compareBySortRules(a,b,sortRules);
+  if (result !== 0) return result;
+  return sortRules.length ? 0 : compareDefaultDate(a,b);
+ });
  return items.map(task=>({task}));
 }
 export function inlineTags(input:string) {

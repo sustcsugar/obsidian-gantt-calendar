@@ -42,8 +42,15 @@ const PRIORITY_WEIGHTS: Record<string, number> = {
 const ZH_COLLATOR = new Intl.Collator('zh-CN', { numeric: true });
 
 /** 按描述文本做二级排序（主排序值相同时保证顺序稳定） */
-function compareDescription(a: GCTask, b: GCTask): number {
+export function compareDescription(a: GCTask, b: GCTask): number {
 	return ZH_COLLATOR.compare(a.description, b.description);
+}
+
+/** 按优先级权重升序比较（低→高）；供多规则排序复用同一套语义。 */
+export function comparePriority(a: GCTask, b: GCTask): number {
+	const aPriority = PRIORITY_WEIGHTS[a.priority || 'normal'] ?? 2;
+	const bPriority = PRIORITY_WEIGHTS[b.priority || 'normal'] ?? 2;
+	return aPriority - bPriority;
 }
 
 /**
@@ -71,11 +78,8 @@ function compareDates(a: Date | undefined, b: Date | undefined, taskA: GCTask, t
 const comparators: Record<SortField, (a: GCTask, b: GCTask) => number> = {
 	priority: (a, b) => {
 		// 所有任务都应该有优先级，默认为 'normal'
-		const aPriority = PRIORITY_WEIGHTS[a.priority || 'normal'] ?? 2;
-		const bPriority = PRIORITY_WEIGHTS[b.priority || 'normal'] ?? 2;
-		if (aPriority !== bPriority) {
-			return aPriority - bPriority; // 升序：低优先级在前
-		}
+		const result = comparePriority(a, b);
+		if (result !== 0) return result; // 升序：低优先级在前
 		// 【修复】优先级相同时，按描述文本字母排序
 		return compareDescription(a, b);
 	},

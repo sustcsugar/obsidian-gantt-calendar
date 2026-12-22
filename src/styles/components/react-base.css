@@ -92,6 +92,45 @@ button.gc-dropdown-menu__item:hover {
     color: var(--text-accent);
 }
 
+/* 任务优先级下拉：复用 Obsidian 风格下拉容器，触屏放大到 44px 行高。 */
+.gc-priority-menu {
+    width: 224px;
+    z-index: calc(var(--layer-modal, 50) + 1);
+    padding: 4px;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+.gc-priority-menu button.gc-dropdown-menu__item {
+    min-height: 34px;
+    padding: 6px 10px;
+    gap: 10px;
+    border-radius: 8px;
+}
+
+.gc-priority-menu__icon {
+    display: inline-flex;
+    width: 20px;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.gc-priority-menu[data-mobile="true"] button.gc-dropdown-menu__item {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 14px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .gc-priority-menu {
+        animation: gc-priority-menu-in 0.12s ease-out both;
+    }
+    @keyframes gc-priority-menu-in {
+        from { opacity: 0; transform: translateY(-4px); }
+    }
+}
+
 /* --- React 模态框 (gc-modal) --- */
 .gc-modal__host {
     position: relative;

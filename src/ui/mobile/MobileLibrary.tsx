@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCalendarStore } from '../store/calendarStore';
-import { dateId, type LibraryStatus } from './model';
+import { dateId, legacySortIndexFromRules, legacySortRules, library, normalizeSortRules, priorities, resolveMobileSortRules, type LibraryStatus, type MobileSortRule } from './model';
 import type { GCTask } from '../../types';
 import { label, mobile, priorityName, MobileRow } from './TaskRows';
 import { useListMode, TreeList } from '../components/TreeList';
-import { library, priorities } from './model';
 
 export interface MobileLibraryBatch {
 	maxDepth: number;
@@ -25,6 +24,9 @@ export interface MobileLibraryController {
 	setPriority: (priority: string) => void;
 	sort: number;
 	setSort: (sort: number) => void;
+	sortRules: MobileSortRule[];
+	setSortRules: (rules: MobileSortRule[]) => void;
+	clearSort: () => void;
 	tags: string[];
 	result: GCTask[];
 	count: number;
@@ -51,11 +53,15 @@ export function useMobileLibraryController(
 	const [priority, setPriority] = useState('');
 	const [count, setCount] = useState(0);
 	const [batch, setBatch] = useState<MobileLibraryBatch | null>(null);
-	const sort = useCalendarStore((s) => Number(s.listPrefs.mobile?.sort ?? 0));
-	const setSort = useCallback(
-		(value: number) => useCalendarStore.getState().updateListPrefs('mobile', { sort: String(value) }),
+	const mobilePrefs = useCalendarStore((s) => s.listPrefs.mobile);
+	const sortRules = useMemo(() => resolveMobileSortRules(mobilePrefs), [mobilePrefs]);
+	const sort = useMemo(() => legacySortIndexFromRules(sortRules), [sortRules]);
+	const setSortRules = useCallback(
+		(rules: MobileSortRule[]) => useCalendarStore.getState().updateListPrefs('mobile', { sortRules: normalizeSortRules(rules) }),
 		[],
 	);
+	const setSort = useCallback((value: number) => setSortRules(legacySortRules(value)), [setSortRules]);
+	const clearSort = useCallback(() => setSortRules([]), [setSortRules]);
 	const mode = useListMode('mobile');
 	const tags = useMemo(
 		() => (active ? [...new Set(tasks.flatMap((task) => task.tags ?? []))].sort() : []),
@@ -64,9 +70,9 @@ export function useMobileLibraryController(
 	const result = useMemo(
 		() =>
 			active
-				? library(tasks, today, status, '', tag, priority, sort).map((row) => row.task)
+				? library(tasks, today, status, '', tag, priority, sortRules).map((row) => row.task)
 				: [],
-		[tasks, today, status, tag, priority, sort, active],
+		[tasks, today, status, tag, priority, sortRules, active],
 	);
 	const filterActive = status !== 'all' || !!tag || !!priority;
 	const resetFilters = useCallback(() => {
@@ -88,6 +94,9 @@ export function useMobileLibraryController(
 		setPriority,
 		sort,
 		setSort,
+		sortRules,
+		setSortRules,
+		clearSort,
 		tags,
 		result,
 		count,

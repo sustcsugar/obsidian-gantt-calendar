@@ -1,4 +1,4 @@
-import { dateId, marks, move, grid, daily, library, sidebarExpired, swipeUnit, inlineTags } from '../src/ui/mobile/model';
+import { dateId, marks, move, grid, daily, library, sidebarExpired, swipeUnit, inlineTags, MOBILE_SORT_FIELDS, normalizeSortRules, defaultOrderForField, legacySortRules, resolveMobileSortRules, legacySortIndexFromRules } from '../src/ui/mobile/model';
 import type { GCTask } from '../src/types';
 
 const today = new Date(2027, 0, 31);
@@ -34,19 +34,19 @@ test('agenda excludes cancelled, avoids double counting late and ignores creatio
 test('combine library scope, path, tag and priority without losing orphan rows',()=>{
  const a=task('A',{priority:'high',tags:['design'],parentTid:'missing'});
  const data=[a,task('B',{dueDate:today}),task('C',{completed:true}),task('D',{cancelled:true})];
- expect(library(data,today,'unscheduled','','','',0).map(x=>x.task.description)).toEqual(['A']);
- expect(library(data,today,'unscheduled','daily/','design','high',0).map(x=>x.task)).toEqual([a]);
- expect(library(data,today,'done','','','',0)[0].task.description).toBe('C');
- expect(library(data,today,'cancelled','','','',0)[0].task.description).toBe('D');
- expect(library(data,today,'incomplete','','','',0).map(x=>x.task.description)).toEqual(['B','A']);
- expect(library(data,today,'all','','','',0)).toHaveLength(4);
+ expect(library(data,today,'unscheduled','','','',[]).map(x=>x.task.description)).toEqual(['A']);
+ expect(library(data,today,'unscheduled','daily/','design','high',[]).map(x=>x.task)).toEqual([a]);
+ expect(library(data,today,'done','','','',[])[0].task.description).toBe('C');
+ expect(library(data,today,'cancelled','','','',[])[0].task.description).toBe('D');
+ expect(library(data,today,'incomplete','','','',[]).map(x=>x.task.description)).toEqual(['B','A']);
+ expect(library(data,today,'all','','','',[])).toHaveLength(4);
 });
 test('incomplete library status keeps open tasks only',()=>{
  const open=task('A');
  const overdue=task('B',{dueDate:new Date(2026,11,31)});
  const done=task('C',{completed:true});
  const cancelled=task('D',{cancelled:true});
- expect(library([open,overdue,done,cancelled],today,'incomplete','','','',0).map(x=>x.task.description)).toEqual(['B','A']);
+ expect(library([open,overdue,done,cancelled],today,'incomplete','','','',[]).map(x=>x.task.description)).toEqual(['B','A']);
 });
 test('inline tags are scoped per line and leave link fragments alone',()=>{
  expect(inlineTags('Review #test #项目/设计 #test')).toEqual({text:'Review',tags:['test','项目/设计']});
@@ -62,4 +62,75 @@ test('mobile agenda includes interior days of intervals once, including swipe pr
  expect(daily(rows,move(today,3,'day'),today).open).toEqual([]);
  expect(marks(rows,today).get(dateId(today))).toBe(true);
  expect(marks([overlap],today).get(dateId(move(today,1,'day')))).toBe(false);
+});
+
+test('sort rules compare all seven fields in both directions',()=>{
+ const a=task('A',{priority:'low',description:'A',createdDate:new Date(2027,0,1),startDate:new Date(2027,0,1),scheduledDate:new Date(2027,0,1),dueDate:new Date(2027,0,1),completionDate:new Date(2027,0,1)});
+ const b=task('B',{priority:'high',description:'B',createdDate:new Date(2027,0,2),startDate:new Date(2027,0,2),scheduledDate:new Date(2027,0,2),dueDate:new Date(2027,0,2),completionDate:new Date(2027,0,2)});
+ for(const field of MOBILE_SORT_FIELDS){
+  expect(library([b,a],today,'all','','','',[{field,order:'asc'}]).map(x=>x.task.description)).toEqual(['A','B']);
+  expect(library([b,a],today,'all','','','',[{field,order:'desc'}]).map(x=>x.task.description)).toEqual(['B','A']);
+ }
+});
+test('missing sort values stay last in both directions',()=>{
+ const dated=task('Dated',{dueDate:new Date(2027,0,2),completionDate:new Date(2027,0,2)});
+ const undated=task('Undated');
+ for(const field of ['dueDate','completionDate'] as const){
+  expect(library([undated,dated],today,'all','','','',[{field,order:'asc'}]).map(x=>x.task.description)).toEqual(['Dated','Undated']);
+  expect(library([undated,dated],today,'all','','','',[{field,order:'desc'}]).map(x=>x.task.description)).toEqual(['Dated','Undated']);
+ }
+});
+test('equal rules keep the original order and earlier rules win',()=>{
+ const a=task('A');
+ const b=task('B');
+ expect(library([b,a],today,'all','','','',[{field:'priority',order:'asc'}]).map(x=>x.task.description)).toEqual(['B','A']);
+ const first=task('First',{dueDate:new Date(2027,0,2),priority:'low'});
+ const second=task('Second',{dueDate:new Date(2027,0,1),priority:'high'});
+ const third=task('Third',{dueDate:new Date(2027,0,1),priority:'low'});
+ expect(library([first,second,third],today,'all','','','',[{field:'dueDate',order:'asc'},{field:'priority',order:'desc'}]).map(x=>x.task.description)).toEqual(['Second','Third','First']);
+});
+test('sort rules normalize invalid, duplicate and excess entries',()=>{
+ expect(normalizeSortRules([
+  {field:'dueDate',order:'asc'},
+  {field:'dueDate',order:'desc'},
+  {field:'unknown',order:'asc'},
+  {field:'priority',order:'desc'},
+  {field:'createdDate',order:'desc'},
+  {field:'startDate',order:'asc'},
+ ])).toEqual([
+  {field:'dueDate',order:'asc'},
+  {field:'priority',order:'desc'},
+  {field:'createdDate',order:'desc'},
+ ]);
+ expect(normalizeSortRules(null)).toEqual([]);
+ expect(normalizeSortRules([{field:'dueDate',order:'sideways'}])).toEqual([]);
+});
+test('default direction and legacy sort mapping match the spec',()=>{
+ expect(MOBILE_SORT_FIELDS.map(defaultOrderForField)).toEqual(['asc','desc','desc','asc','asc','asc','desc']);
+ expect(legacySortRules(0)).toEqual([]);
+ expect(legacySortRules(1)).toEqual([{field:'priority',order:'desc'}]);
+ expect(legacySortRules(2)).toEqual([{field:'createdDate',order:'desc'}]);
+});
+
+test('mobile sort prefs migrate the legacy index only when sortRules is undefined',()=>{
+ expect(resolveMobileSortRules(undefined)).toEqual([]);
+ expect(resolveMobileSortRules({sort:'0'})).toEqual([]);
+ expect(resolveMobileSortRules({sort:'1'})).toEqual([{field:'priority',order:'desc'}]);
+ expect(resolveMobileSortRules({sort:'2'})).toEqual([{field:'createdDate',order:'desc'}]);
+ expect(resolveMobileSortRules({sort:'1',sortRules:[]})).toEqual([]);
+ expect(resolveMobileSortRules({sort:'1',sortRules:'corrupt'})).toEqual([]);
+ expect(resolveMobileSortRules({sortRules:[
+  {field:'dueDate',order:'asc'},
+  {field:'dueDate',order:'desc'},
+  {field:'bad',order:'asc'},
+  {field:'priority',order:'desc'},
+  {field:'createdDate',order:'desc'},
+  {field:'startDate',order:'asc'},
+ ]})).toEqual([{field:'dueDate',order:'asc'},{field:'priority',order:'desc'},{field:'createdDate',order:'desc'}]);
+});
+test('legacy sort index mirrors the three old menu options',()=>{
+ expect(legacySortIndexFromRules([])).toBe(0);
+ expect(legacySortIndexFromRules([{field:'priority',order:'desc'}])).toBe(1);
+ expect(legacySortIndexFromRules([{field:'createdDate',order:'desc'}])).toBe(2);
+ expect(legacySortIndexFromRules([{field:'dueDate',order:'asc'}])).toBe(-1);
 });

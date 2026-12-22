@@ -165,8 +165,34 @@
 .gc-edit-task-modal[data-mobile=true] dialog[open] {
  inset:auto 0 0;margin:0 auto;width:min(100%,540px);max-width:100%;max-height:88dvh;
  border-radius:18px 18px 0 0;padding:14px 14px max(18px,env(safe-area-inset-bottom));
+ box-shadow:0 -8px 24px rgba(0,0,0,.18);
 }
-.gc-edit-task-modal[data-mobile=true] dialog[open]::backdrop{background:var(--background-modifier-cover)}
+/* 属性面板是编辑抽屉上方的二级底部面板；透明遮罩让编辑面板保持可见，
+   不再被整屏灰色 dialog::backdrop 覆盖，关闭仍由 Cancel 或点击面板外区域完成。 */
+.gc-edit-task-modal[data-mobile=true] dialog[open]::backdrop{background:transparent}
+/* 属性面板右上角操作：用 Obsidian 风格的紧凑圆角矩形取代主题的大圆角胶囊，
+   保留 38px 触控高度和 1px 边框，避免 Cancel/OK 抢过标签正文的视觉重量。 */
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button {
+ height:38px;min-height:38px;padding:0 14px;
+ border:1px solid var(--background-modifier-border);border-radius:8px;
+ background:var(--background-secondary);color:var(--text-normal);
+ font-size:var(--font-ui-small);font-weight:500;box-shadow:none;
+}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button:hover {
+ background:var(--background-modifier-hover);
+}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button.mod-cta {
+ background:var(--interactive-accent);border-color:var(--interactive-accent);color:var(--text-on-accent);
+}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button.mod-cta:hover {
+ background:var(--interactive-accent-hover);
+}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button:focus {
+ outline:none;
+}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button:focus-visible {
+ box-shadow:0 0 0 2px color-mix(in srgb,var(--interactive-accent) 45%,transparent);
+}
 .gc-edit-task-modal[data-mobile=true] dialog[open] .gc-edit-task-modal__scroll-container:has(>button[aria-pressed]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .gc-edit-task-modal[data-mobile=true] dialog[open] button[aria-pressed]{min-height:60px;justify-content:center;padding:5px}
 .gc-date-time-picker .gc-date-time-picker__popover[data-mobile=true]{

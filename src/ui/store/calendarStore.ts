@@ -12,6 +12,7 @@ import {
 	DEFAULT_STATUS_FILTER_STATE,
 } from '../../types';
 import { buildTaskHierarchy, type TaskHierarchyIndex } from '../../tasks/hierarchy/taskHierarchy';
+import type { MobileSortRule } from '../mobile/model';
 
 export type ViewScope = 'year' | 'month' | 'week' | 'day' | 'task' | 'gantt' | 'sidebar';
 
@@ -89,8 +90,8 @@ interface CalendarStoreState {
 
 	/** 甘特图中已折叠的父任务 tid（按仓库保存，独立于视图筛选） */
 	ganttCollapsedTids: string[];
-	listPrefs: Record<string, { flat?: boolean; collapsed?: string[]; sort?: string }>;
-	updateListPrefs: (view:string, patch:{flat?:boolean;collapsed?:string[];sort?:string}) => void;
+	listPrefs: Record<string, { flat?: boolean; collapsed?: string[]; sort?: string; sortRules?: MobileSortRule[] }>;
+	updateListPrefs: (view:string, patch:{flat?:boolean;collapsed?:string[];sort?:string;sortRules?:MobileSortRule[]}) => void;
 	ganttColumnWidth: number;
 	setGanttColumnWidth: (width?: number) => void;
 

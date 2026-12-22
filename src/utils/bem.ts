@@ -114,6 +114,8 @@ export const BLOCKS = {
 	SYNC_TASKLIST: 'sync-tasklist',
 	/** 下拉菜单 */
 	DROPDOWN_MENU: 'dropdown-menu',
+	/** 任务优先级下拉菜单 */
+	PRIORITY_MENU: 'priority-menu',
 	/** React 模态框 */
 	MODAL: 'modal',
 	/** React 右键菜单 */
@@ -267,6 +269,11 @@ export const DropdownMenuClasses = {
 	itemIcon: bem(BLOCKS.DROPDOWN_MENU, 'item-icon'),
 	itemLabel: bem(BLOCKS.DROPDOWN_MENU, 'item-label'),
 	itemCheck: bem(BLOCKS.DROPDOWN_MENU, 'item-check'),
+};
+
+export const PriorityMenuClasses = {
+	block: bem(BLOCKS.PRIORITY_MENU),
+	icon: bem(BLOCKS.PRIORITY_MENU, 'icon'),
 };
 
 /**

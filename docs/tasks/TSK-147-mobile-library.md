@@ -37,3 +37,5 @@ Verification: needs-regression
 - 2026-12-22 · partial → partial · 按用户反馈把筛选弹层改为单排三个下拉菜单：状态、优先级、标签入口固定显示分类名与下拉箭头，点击展开单选菜单，选择后关闭菜单并保留弹层；保留五分类、组合筛选、结果数、重置、激活态、Esc/返回先收菜单与焦点归还；本条替代 2026-12-20 交接中“五分类单选”的交互描述。更新 `tests/mobileWorkspace.test.ts` 行为与 CSS 断言；`npm run verify` 全量 12 步通过（76 suites / 979 tests；lint 0 error / 64 warning）。保持 partial / needs-regression：待真机 320/390/430 与读屏验收。
 
 - 2026-12-22 · partial → partial · 按用户反馈为状态下拉新增“未完成”（未完成且未取消，含未排期与逾期），并为状态、优先级选项补充语义图标：状态为列表/空心圆角方框/日历叉/闹钟/勾选圆/禁止，优先级为层叠/双上箭头/上箭头/上箭头/横线/下箭头/双下箭头，选中项图标随文字同色；筛选状态由数字下标改为稳定字符串键，完成退场判定同步改用状态键，未完成视图完成后同样退场。新增 `tests/mobileV3.test.ts` 未完成过滤与排序、`tests/mobileWorkspace.test.ts` 选项顺序/图标/未完成筛选断言；`npm run verify` 全量 12 步通过（76 suites / 982 tests；lint 0 error / 64 warning）。320/390px 静态预览确认三列入口与图标菜单单行对齐。保持 partial / needs-regression：待真机 320/390/430、软键盘与读屏验收。
+
+- 2026-12-22 · partial → partial · 完成手机任务库多规则排序的三轮设计访谈（Q1–Q26）并形成 [多规则排序实施规格](../plans/2026-12-22-mobile-multi-rule-sort-spec.md)：7 个字段、每字段一条/最多 3 条、按字段默认方向、空规则默认日期顺序、`listPrefs.mobile.sortRules` 持久化与旧 `sort` 迁移、拖拽键盘无障碍、即时生效；尚未实施，待拆票。
