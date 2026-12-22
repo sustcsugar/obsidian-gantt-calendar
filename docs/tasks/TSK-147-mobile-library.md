@@ -13,7 +13,7 @@ Verification: needs-regression
 
 ## 验收
 
-五分类、搜索、组合筛选与层级、改期联动
+状态/优先级/标签三下拉、搜索、组合筛选与层级、改期联动
 
 ## 进展
 
@@ -33,3 +33,5 @@ Verification: needs-regression
 - 剩余阻塞及解除 · 可先补行为测试实施；最终需真实手机或宿主级验证软键盘、返回手势、焦点与读屏。ADR-003 的零缩进例外由 TSK-195 记录，本票不另改。
 
 - 2026-12-20 · partial → partial · 本会话实现已合入 `master` 未提交工作区：任务模式标题行替换常驻筛选/排序/层级/搜索控件；筛选弹层合并五分类、优先级、标签、结果数与仅清筛选的重置；排序默认按日期并持久化到 `listPrefs.mobile.sort`；平铺/层级图标直接切换并持久化到 `listPrefs.mobile.flat`；批量展开移入 `⋯`；搜索图标动画展开占满标题行，点外部收起并保留查询词与激活态，清除只清词，Esc 清空收起，Android 返回先收键盘再收搜索，减少动态效果即时切换。新增 `useMobileDismiss.ts` 承担外部点击与键盘宿主监听，树形搜索/筛选组合计数与空态回归通过。当前 `npm run verify` 沙箱外 12 步全通过（73 suites / 952 tests；lint 0 error / 67 warning）。保持 partial / needs-regression：真实手机或宿主的 320/390/430、软键盘、Android 返回、读屏与减少动态效果验收未完成。
+
+- 2026-12-22 · partial → partial · 按用户反馈把筛选弹层改为单排三个下拉菜单：状态、优先级、标签入口固定显示分类名与下拉箭头，点击展开单选菜单，选择后关闭菜单并保留弹层；保留五分类、组合筛选、结果数、重置、激活态、Esc/返回先收菜单与焦点归还；本条替代 2026-12-20 交接中“五分类单选”的交互描述。更新 `tests/mobileWorkspace.test.ts` 行为与 CSS 断言；`npm run verify` 全量 12 步通过（76 suites / 979 tests；lint 0 error / 64 warning）。保持 partial / needs-regression：待真机 320/390/430 与读屏验收。

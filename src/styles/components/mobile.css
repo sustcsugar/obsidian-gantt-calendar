@@ -30,7 +30,7 @@
 .gc-mobile__title {position:relative; flex:1; white-space:nowrap; text-align:center; font-size:16px;font-weight:650}
 .gc-mobile__title input {position:absolute;inset:-8px 0;width:100%;height:40px;opacity:0;cursor:pointer}
 .gc-mobile__title input::-webkit-calendar-picker-indicator {position:absolute;inset:0;width:100%;height:100%}
-.gc-mobile__root button[data-today],.gc-mobile__tabs button[aria-pressed=true],.gc-mobile__filters button[aria-pressed=true] {
+.gc-mobile__root button[data-today],.gc-mobile__tabs button[aria-pressed=true] {
  background:var(--tint);color:var(--text-accent);min-height:34px;
 }
 .gc-mobile__top[data-main-top] {
@@ -118,8 +118,6 @@
 .gc-mobile__root button.gc-mobile__fab {position:absolute;inset:auto 15px max(16px,env(safe-area-inset-bottom)) auto;border-radius:50%;box-shadow:var(--shadow-s)}
 .gc-mobile__tools input {flex:1;min-width:0;height:40px;font-size:16px}
 .gc-mobile__tabs button {flex:1;min-width:0;padding:0 2px;font-size:var(--font-ui-small);white-space:nowrap}
-.gc-mobile__filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.gc-mobile__filters select {max-width:100%;height:40px}
 @container (max-width:350px){
  .gc-mobile__top button {padding:0 5px}
  .gc-mobile__title {font-size:14px}
@@ -206,8 +204,6 @@
  min-width:44px;
  min-height:44px;
 }
-.gc-mobile__root .gc-mobile__filters {max-height:24%;overflow-y:auto}
-.gc-mobile__root .gc-mobile__popover .gc-mobile__filters {max-height:none;overflow:visible}
 /* Wrap optional quick actions before they squeeze the task title out of view. */
 .gc-mobile__root .gc-mobile__row {
  flex-wrap:wrap;
@@ -382,17 +378,43 @@
  box-shadow:var(--shadow-s);
 }
 .gc-mobile__popover > strong {display:block;margin:2px 4px 8px;font-size:13px}
-.gc-mobile__filter-tabs {
- display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:8px;
+.gc-mobile__filter-selects {
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px;
 }
-.gc-mobile__filter-tabs button {
- min-height:44px;padding:0 2px;border-radius:10px;font-size:12px;white-space:nowrap;
+.gc-mobile__filter-trigger {
+ width:100%;min-width:0;min-height:44px;padding:0 6px;justify-content:space-between;gap:3px;
+ border:1px solid var(--line);border-radius:10px;background:var(--background-secondary);
+ font-size:13px;font-weight:600;white-space:nowrap;
 }
-.gc-mobile__filter-tabs button[aria-checked=true] {
+.gc-mobile__filter-trigger > span {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.gc-mobile__filter-chevron {flex:0 0 16px;width:16px;height:16px;color:var(--text-muted)}
+.gc-mobile__filter-chevron svg {width:16px;height:16px}
+.gc-mobile__filter-trigger[aria-expanded=true] .gc-mobile__filter-chevron {transform:rotate(180deg)}
+@media(prefers-reduced-motion:no-preference){
+ .gc-mobile__filter-chevron {transition:transform .14s ease-out}
+}
+.gc-mobile__filter-trigger[data-active=true] {
+ border-color:var(--accent);background:var(--tint);color:var(--text-accent);
+}
+.gc-mobile__filter-trigger[aria-expanded=true] {
+ border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);
+}
+.gc-mobile__filter-menu {
+ display:flex;flex-direction:column;gap:2px;margin:-2px 0 8px;padding:4px;
+ border:1px solid var(--line);border-radius:12px;background:var(--background-secondary);
+}
+.gc-mobile__filter-menu button {
+ width:100%;min-height:44px;justify-content:space-between;gap:8px;padding:0 10px;
+ border-radius:8px;font-size:14px;text-align:start;
+}
+.gc-mobile__filter-menu button > span {flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-mobile__filter-menu button > span:last-child {flex:0 0 auto}
+.gc-mobile__filter-menu button > span:last-child svg {width:16px;height:16px}
+.gc-mobile__filter-menu button[aria-checked=true] {
  background:var(--tint);color:var(--text-accent);font-weight:600;
 }
 .gc-mobile__popover [data-filter-reset] {
- grid-column:1/-1;min-height:44px;background:var(--background-secondary);
+ width:100%;min-height:44px;background:var(--background-secondary);
 }
 .gc-mobile__sort-menu {display:flex;flex-direction:column;gap:2px}
 .gc-mobile__sort-menu button {
@@ -427,6 +449,8 @@
  .gc-mobile__search-collapse {display:none}
 }
 @container (max-width:350px) {
- .gc-mobile__filter-tabs button {padding-inline:1px;font-size:11px}
+ .gc-mobile__filter-selects {gap:4px}
+ .gc-mobile__filter-trigger {padding:0 4px;font-size:12px;gap:2px}
+ .gc-mobile__filter-chevron {flex-basis:14px;width:14px;height:14px}
  .gc-mobile__popover {left:4px;right:4px}
 }

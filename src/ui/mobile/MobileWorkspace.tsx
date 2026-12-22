@@ -21,6 +21,7 @@ const FILTER_TABS = ['all', 'unscheduled', 'late', 'done', 'cancelled'];
 const SORT_KEYS = ['byDate', 'byPriority', 'byCreated'];
 type Popover = '' | 'filter' | 'sort' | 'more';
 type TitleAction = 'filter' | 'sort' | 'more' | 'search';
+type FilterMenuKey = 'status' | 'priority' | 'tag';
 
 export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const plugin = usePlugin(), store = useCalendarStore;
@@ -31,10 +32,12 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const [expanded, setExpanded] = useState(false);
 	const [more, setMore] = useState(false), [timeline, setTimeline] = useState(false);
 	const [popover, setPopover] = useState<Popover>('');
+	const [filterMenu, setFilterMenu] = useState<FilterMenuKey | ''>('');
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [searchClosing, setSearchClosing] = useState(false);
 	const searchInput = useRef<HTMLInputElement>(null);
 	const returnFocus = useRef<TitleAction | null>(null);
+	const filterTriggerFocus = useRef<FilterMenuKey | null>(null);
 	const closingTimer = useRef<number | null>(null);
 	const root = useRef<HTMLDivElement>(null);
 	const positions = useRef(new Map<string, number>());
@@ -97,7 +100,9 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const closeTemporaryLayers = () => {
 		clearSearchClosing();
 		returnFocus.current = null;
+		filterTriggerFocus.current = null;
 		setPopover('');
+		setFilterMenu('');
 		setSearchOpen(false);
 		searchInput.current?.blur();
 	};
@@ -119,11 +124,13 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	};
 	const openSearch = () => {
 		setPopover('');
+		setFilterMenu('');
 		clearSearchClosing();
 		returnFocus.current = null;
 		setSearchOpen(true);
 	};
 	const togglePopover = (next: Exclude<Popover, ''>) => {
+		setFilterMenu('');
 		if (popover === next) {
 			setPopover('');
 			return;
@@ -188,6 +195,12 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 		returnFocus.current = null;
 		root.current?.querySelector<HTMLButtonElement>(`[data-title-action="${action}"]`)?.focus();
 	}, [popover, searchOpen]);
+	useEffect(() => {
+		if (filterMenu || !filterTriggerFocus.current) return;
+		const menu = filterTriggerFocus.current;
+		filterTriggerFocus.current = null;
+		root.current?.querySelector<HTMLButtonElement>(`[data-filter-trigger="${menu}"]`)?.focus();
+	}, [filterMenu]);
 	useEffect(() => () => {
 		if (closingTimer.current !== null) window.clearTimeout(closingTimer.current);
 	}, []);
@@ -198,12 +211,20 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 			return !!target.closest('[data-title-action]');
 		},
 		outside: () => {
-			if (popover) setPopover('');
+			if (popover) {
+				setPopover('');
+				setFilterMenu('');
+				filterTriggerFocus.current = null;
+			}
 			if (searchOpen) closeSearch();
 		},
 		keyDown: (event) => {
 			if (event.key === 'Escape') {
-				if (searchOpen) {
+				if (filterMenu) {
+					filterTriggerFocus.current = filterMenu;
+					setFilterMenu('');
+					event.preventDefault();
+				} else if (searchOpen) {
 					closeSearch(true);
 					event.preventDefault();
 				} else if (popover) {
@@ -211,7 +232,11 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 					event.preventDefault();
 				}
 			} else if (event.key === 'BrowserBack') {
-				if (searchOpen) {
+				if (filterMenu) {
+					filterTriggerFocus.current = filterMenu;
+					setFilterMenu('');
+					event.preventDefault();
+				} else if (searchOpen) {
 					const input = searchInput.current;
 					if (input && input.ownerDocument.activeElement === input) input.blur();
 					else closeSearch();
@@ -224,6 +249,47 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 		},
 	});
 	const sortKey = SORT_KEYS[libraryController.sort] ?? 'byDate';
+	const statusKey = FILTER_TABS[libraryController.tab] ?? 'all';
+	const filterMenus: Array<{
+		key: FilterMenuKey;
+		name: string;
+		value: string;
+		selected: string;
+		active: boolean;
+		options: Array<{ value: string; label: string }>;
+	}> = [
+		{
+			key: 'status',
+			name: label('status'),
+			value: statusKey,
+			selected: label(statusKey),
+			active: libraryController.tab !== 0,
+			options: FILTER_TABS.map((key) => ({ value: key, label: label(key) })),
+		},
+		{
+			key: 'priority',
+			name: label('priority'),
+			value: libraryController.priority,
+			selected: libraryController.priority ? priorityName(libraryController.priority) : label('all'),
+			active: !!libraryController.priority,
+			options: [
+				{ value: '', label: label('all') },
+				...priorities.map((priority) => ({ value: priority, label: priorityName(priority) })),
+			],
+		},
+		{
+			key: 'tag',
+			name: label('tags'),
+			value: libraryController.tag,
+			selected: libraryController.tag ? `#${libraryController.tag}` : label('all'),
+			active: !!libraryController.tag,
+			options: [
+				{ value: '', label: label('all') },
+				...libraryController.tags.map((tag) => ({ value: tag, label: `#${tag}` })),
+			],
+		},
+	];
+	const activeFilterMenu = filterMenus.find((menu) => menu.key === filterMenu);
 	const searchFiltered = !!librarySearch.trim();
 	const batch = libraryController.batch;
 	const batchAll = batch ? Math.max(4, batch.maxDepth + 2) : 4;
@@ -450,52 +516,73 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 			{library && popover === 'filter' && (
 				<div className={mobile('popover')} data-popover="filter">
 					<strong>{i18n.t('mobile.resultCount', { count: libraryController.count })}</strong>
-					<div className={mobile('filter-tabs')} role="radiogroup" aria-label={label('filter')}>
-						{FILTER_TABS.map((key, index) => (
+					<div className={mobile('filter-selects')} role="group" aria-label={label('filter')}>
+						{filterMenus.map((menu) => (
 							<button
-								key={key}
+								key={menu.key}
 								type="button"
-								role="radio"
-								aria-checked={libraryController.tab === index}
-								aria-pressed={libraryController.tab === index}
-								data-filter-tab={key}
-								onClick={() => libraryController.setTab(index)}
+								className={mobile('filter-trigger')}
+								data-filter-trigger={menu.key}
+								aria-haspopup="menu"
+								aria-expanded={filterMenu === menu.key}
+								aria-label={menu.active ? `${menu.name}: ${menu.selected}` : menu.name}
+								data-active={menu.active ? 'true' : undefined}
+								onClick={() => {
+									const next = filterMenu === menu.key ? '' : menu.key;
+									filterTriggerFocus.current = next ? null : menu.key;
+									setFilterMenu(next);
+								}}
 							>
-								{label(key)}
+								<span>{menu.name}</span>
+								<Icon icon="chevron-down" className={mobile('filter-chevron')} />
 							</button>
 						))}
 					</div>
-					<div className={mobile('filters')}>
-						<select
-							data-filter-priority
-							aria-label={label('byPriority')}
-							value={libraryController.priority}
-							onChange={(e) => libraryController.setPriority(e.target.value)}
+					{activeFilterMenu && (
+						<div
+							className={mobile('filter-menu')}
+							role="menu"
+							aria-label={activeFilterMenu.name}
+							data-filter-menu={activeFilterMenu.key}
 						>
-							<option value="">{label('all')}</option>
-							{priorities.map((priority) => (
-								<option key={priority} value={priority}>
-									{priorityName(priority)}
-								</option>
+							{activeFilterMenu.options.map((option) => (
+								<button
+									key={option.value}
+									type="button"
+									role="menuitemradio"
+									aria-checked={option.value === activeFilterMenu.value}
+									data-filter-option={activeFilterMenu.key}
+									data-value={option.value}
+									onClick={() => {
+										if (activeFilterMenu.key === 'status') {
+										const index = FILTER_TABS.indexOf(option.value);
+										libraryController.setTab(index < 0 ? 0 : index);
+									} else if (activeFilterMenu.key === 'priority') {
+										libraryController.setPriority(option.value);
+									} else {
+										libraryController.setTag(option.value);
+									}
+									filterTriggerFocus.current = activeFilterMenu.key;
+									setFilterMenu('');
+								}}
+								>
+									<span>{option.label}</span>
+									{option.value === activeFilterMenu.value && <Icon icon="check" />}
+								</button>
 							))}
-						</select>
-						<select
-							data-filter-tag
-							aria-label={i18n.t('taskForm.tags')}
-							value={libraryController.tag}
-							onChange={(e) => libraryController.setTag(e.target.value)}
-						>
-							<option value="">{i18n.t('taskForm.tags')}</option>
-							{libraryController.tags.map((tag) => (
-								<option key={tag} value={tag}>
-									#{tag}
-								</option>
-							))}
-						</select>
-						<button type="button" data-filter-reset onClick={libraryController.resetFilters}>
-							{label('reset')}
-						</button>
-					</div>
+						</div>
+					)}
+					<button
+						type="button"
+						data-filter-reset
+						onClick={() => {
+							libraryController.resetFilters();
+							filterTriggerFocus.current = null;
+							setFilterMenu('');
+						}}
+					>
+						{label('reset')}
+					</button>
 				</div>
 			)}
 			{library && popover === 'sort' && (

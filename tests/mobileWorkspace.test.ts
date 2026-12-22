@@ -215,7 +215,8 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
  ];
  useCalendarStore.setState({tasksReady:true,viewType:'task',tasks,listPrefs:{}});
  const click=async(selector:string)=>act(async()=>{const el=host.querySelector<HTMLElement>(selector); if(!el)throw new Error('missing '+selector); el.click();});
- const change=async(selector:string,value:string)=>{const el=host.querySelector<HTMLInputElement|HTMLSelectElement>(selector)!; await act(async()=>{Object.getOwnPropertyDescriptor(el instanceof HTMLSelectElement?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value')!.set!.call(el,value); el.dispatchEvent(new Event(el instanceof HTMLSelectElement?'change':'input',{bubbles:true}));});};
+ const menu=()=>host.querySelector<HTMLElement>('[data-filter-menu]');
+ const option=(name:string,value:string)=>`[data-filter-option="${name}"][data-value="${value}"]`;
  try{
   await act(async()=>root.render(createElement(PluginContext.Provider,{value:treePlugin},createElement(MobileWorkspace))));
   expect(host.querySelector('.gc-tree-controls')).toBeNull();
@@ -225,22 +226,54 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
   await click('[data-title-action=filter]');
   const popover=()=>host.querySelector<HTMLElement>('[data-popover=filter]');
   expect(popover()?.textContent).toContain('3 项');
-  expect(popover()?.querySelectorAll('[role=radio]')).toHaveLength(5);
-  await click('[data-filter-tab=unscheduled]');
+  const triggers=Array.from(popover()?.querySelectorAll<HTMLElement>('[data-filter-trigger]')??[]);
+  expect(triggers.map(el=>el.textContent)).toEqual(['状态','优先级','标签']);
+  expect(popover()?.querySelectorAll('select')).toHaveLength(0);
+  expect(popover()?.querySelectorAll('[role=radio]')).toHaveLength(0);
+  expect(triggers.every(el=>el.getAttribute('aria-haspopup')==='menu')).toBe(true);
+
+  await click('[data-filter-trigger=status]');
+  expect(host.querySelectorAll('[data-filter-option=status]')).toHaveLength(5);
+  expect(menu()?.getAttribute('role')).toBe('menu');
+  expect(host.querySelector<HTMLElement>('[data-filter-option=status][data-value=all]')?.getAttribute('aria-checked')).toBe('true');
+  await click(option('status','unscheduled'));
   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(2);
   expect(popover()?.textContent).toContain('2 项');
-  await change('[data-filter-priority]','high');
+  expect(menu()).toBeNull();
+  expect(host.querySelector('[data-filter-trigger=status]')?.getAttribute('aria-expanded')).toBe('false');
+  expect(host.querySelector('[data-filter-trigger=status]')?.getAttribute('aria-label')).toContain('未排期');
+  expect(host.querySelector('[data-filter-trigger=status]')?.getAttribute('data-active')).toBe('true');
+
+  await click('[data-filter-trigger=priority]');
+  expect(host.querySelectorAll('[data-filter-option=priority]')).toHaveLength(7);
+  await click(option('priority','high'));
   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
   expect(host.querySelector('[data-title-action=filter]')?.getAttribute('aria-pressed')).toBe('true');
-  await change('[data-filter-tag]','design');
+  await click('[data-filter-trigger=tag]');
+  expect(host.querySelectorAll('[data-filter-option=tag]')).toHaveLength(3);
+  await click(option('tag','design'));
   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
+
+  await click('[data-filter-trigger=status]');
+  await click('[data-filter-trigger=priority]');
+  expect(host.querySelectorAll('[data-filter-menu]')).toHaveLength(1);
+  expect(host.querySelector('[data-filter-trigger=status]')?.getAttribute('aria-expanded')).toBe('false');
+  expect(host.querySelector('[data-filter-trigger=priority]')?.getAttribute('aria-expanded')).toBe('true');
+
   await click('[data-filter-reset]');
   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(3);
-  expect(host.querySelector<HTMLSelectElement>('[data-filter-priority]')?.value).toBe('');
-  expect(host.querySelector<HTMLSelectElement>('[data-filter-tag]')?.value).toBe('');
-  expect(popover()?.querySelector<HTMLElement>('[role=radio][aria-checked=true]')?.textContent).toBe('全部');
+  expect(host.querySelector('[data-title-action=filter]')?.getAttribute('aria-pressed')).toBe('false');
+  expect(menu()).toBeNull();
+  expect(host.querySelector('[data-filter-trigger=status]')?.getAttribute('data-active')).toBeNull();
+  expect(host.querySelector('[data-filter-trigger=priority]')?.getAttribute('data-active')).toBeNull();
+  expect(host.querySelector('[data-filter-trigger=tag]')?.getAttribute('data-active')).toBeNull();
+  await click('[data-filter-trigger=status]');
+  expect(host.querySelector<HTMLElement>('[data-filter-option=status][data-value=all]')?.getAttribute('aria-checked')).toBe('true');
+  await click('[data-filter-trigger=status]');
+  expect(menu()).toBeNull();
 
-  await change('[data-filter-priority]','high');
+  await click('[data-filter-trigger=priority]');
+  await click(option('priority','high'));
   const row=host.querySelector<HTMLElement>('.gc-mobile__row')!;
   const spy=jest.fn(); row.addEventListener('click',spy);
   await act(async()=>row.click());
@@ -253,6 +286,12 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
   expect(popover()).toBeNull();
 
   await click('[data-title-action=filter]');
+  await click('[data-filter-trigger=status]');
+  expect(menu()).toBeTruthy();
+  await act(async()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));});
+  expect(popover()).toBeTruthy();
+  expect(menu()).toBeNull();
+  expect(document.activeElement).toBe(host.querySelector('[data-filter-trigger=status]'));
   await act(async()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));});
   expect(popover()).toBeNull();
   expect(document.activeElement).toBe(host.querySelector('[data-title-action=filter]'));
@@ -276,6 +315,16 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
   expect(mode.getAttribute('aria-pressed')).toBe('false');
  }finally{act(()=>root.unmount());host.remove();useCalendarStore.setState({listPrefs:{}});}
 });
+
+test('mobile filter popover uses one row of three dropdown triggers',()=>{
+ const css=readFileSync('src/styles/components/mobile.css','utf8');
+ expect(css).toMatch(/\.gc-mobile__filter-selects\s*\{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/s);
+ expect(css).toMatch(/\.gc-mobile__filter-trigger\s*\{[^}]*min-height:44px/s);
+ expect(css).toMatch(/\.gc-mobile__filter-trigger\[aria-expanded=true\]/);
+ expect(css).not.toMatch(/\.gc-mobile__filter-tabs/);
+ expect(css).not.toMatch(/\.gc-mobile__filters/);
+});
+
 test('mobile task search expands, filters, preserves the query outside and clears only on explicit cancel',async()=>{
  const host=document.body.createDiv(),root=createRoot(host);
  const tasks:GCTask[]=[
@@ -483,7 +532,6 @@ test('mobile search and filters combine counts while reset keeps search and sort
  useCalendarStore.setState({tasksReady:true,viewType:'task',tasks,listPrefs:{mobile:{sort:'2'}}});
  const click=async(selector:string)=>act(async()=>{const el=host.querySelector<HTMLElement>(selector); if(!el)throw new Error('missing '+selector); el.click();});
  const type=async(value:string)=>{const input=host.querySelector<HTMLInputElement>('.gc-mobile__search-input')!; await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,value); input.dispatchEvent(new Event('input',{bubbles:true}));});};
- const change=async(selector:string,value:string)=>{const el=host.querySelector<HTMLSelectElement>(selector)!; await act(async()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value')!.set!.call(el,value); el.dispatchEvent(new Event('change',{bubbles:true}));});};
  try{
   await act(async()=>root.render(createElement(PluginContext.Provider,{value:plugin},createElement(MobileWorkspace))));
   expect(host.querySelector('[data-title-action=sort]')?.getAttribute('aria-label')).toContain('最新创建');
@@ -497,7 +545,8 @@ test('mobile search and filters combine counts while reset keeps search and sort
   await click('[data-title-action=filter]');
   const popover=()=>host.querySelector<HTMLElement>('[data-popover=filter]')!;
   expect(popover().textContent).toContain('2 项');
-  await change('[data-filter-tag]','design');
+  await click('[data-filter-trigger=tag]');
+  await click('[data-filter-option="tag"][data-value="design"]');
   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
   expect(popover().textContent).toContain('1 项');
   await click('[data-filter-reset]');
@@ -1050,7 +1099,8 @@ async function clickRowToggle(row: HTMLElement) {
 }
 async function openLibraryTab(host: HTMLElement, tab: string) {
  await act(async () => host.querySelector<HTMLButtonElement>('[data-title-action=filter]')!.click());
- await act(async () => host.querySelector<HTMLButtonElement>('[data-filter-tab=' + tab + ']')!.click());
+ await act(async () => host.querySelector<HTMLButtonElement>('[data-filter-trigger=status]')!.click());
+ await act(async () => host.querySelector<HTMLButtonElement>('[data-filter-option="status"][data-value="' + tab + '"]')!.click());
  await act(async () => host.querySelector<HTMLButtonElement>('[data-title-action=filter]')!.click());
 }
 

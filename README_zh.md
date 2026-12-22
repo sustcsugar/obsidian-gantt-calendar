@@ -44,7 +44,7 @@
 
 | 日程 | 月历 | 任务库 | 筛选 | 搜索 |
 | :---: | :---: | :---: | :---: | :---: |
-| [![手机日程：折叠周条与逾期任务。](docs/images/mobile/thumbs/agenda.png)](docs/images/mobile/agenda.png) | [![手机月历：日期圆点和所选日期的任务列表。](docs/images/mobile/thumbs/month.png)](docs/images/mobile/month.png) | [![手机任务库：状态标签页与任务行。](docs/images/mobile/thumbs/library.png)](docs/images/mobile/library.png) | [![手机筛选弹窗：状态、标签与清除筛选。](docs/images/mobile/thumbs/filter.png)](docs/images/mobile/filter.png) | [![手机搜索结果：高亮匹配文字。](docs/images/mobile/thumbs/search.png)](docs/images/mobile/search.png) |
+| [![手机日程：折叠周条与逾期任务。](docs/images/mobile/thumbs/agenda.png)](docs/images/mobile/agenda.png) | [![手机月历：日期圆点和所选日期的任务列表。](docs/images/mobile/thumbs/month.png)](docs/images/mobile/month.png) | [![手机任务库：任务行与筛选入口。](docs/images/mobile/thumbs/library.png)](docs/images/mobile/library.png) | [![手机筛选弹窗：状态、优先级与标签筛选。](docs/images/mobile/thumbs/filter.png)](docs/images/mobile/filter.png) | [![手机搜索结果：高亮匹配文字。](docs/images/mobile/thumbs/search.png)](docs/images/mobile/search.png) |
 | **配套侧栏** | **任务面板** | **完整编辑器** | **日期选择器** | |
 | [![手机配套侧栏：独立日期与逾期列表。](docs/images/mobile/thumbs/sidebar.png)](docs/images/mobile/sidebar.png) | [![手机紧凑任务面板：标题、日期、标签与优先级。](docs/images/mobile/thumbs/task-sheet.png)](docs/images/mobile/task-sheet.png) | [![手机完整编辑器：日期、优先级、标签、周期与父任务。](docs/images/mobile/thumbs/task-editor.png)](docs/images/mobile/task-editor.png) | [![手机日期时间选择器：快捷选项与滚轮。](docs/images/mobile/thumbs/date-picker.png)](docs/images/mobile/date-picker.png) | |
 
