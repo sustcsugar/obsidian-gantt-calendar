@@ -195,6 +195,7 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 		return mobile && (!current || isSameDay(current, now)) ? Math.min(1435,Math.ceil((now.getHours()*60+now.getMinutes())/5)*5) : 540;
 	};
 	const controls = DateTimePickerClasses.elements;
+	const pickerTitle = <strong>{dayTrigger?.label ?? i18n.t('modals.dateTimePicker.title')}</strong>;
 	const quick = [i18n.t('modals.dateTimePicker.relToday'), i18n.t('modals.dateTimePicker.relTomorrow'),
 		i18n.t('modals.dateTimePicker.relDayAfterTomorrow'), '+7'];
 	const tabs = [
@@ -280,8 +281,9 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 					}}
 				>
 					<div className={controls.footer}>
+						{mobile && pickerTitle}
 						<button className={controls.nowButton} onClick={dismiss}>{i18n.t('common.cancel')}</button>
-						<strong>{dayTrigger?.label ?? i18n.t('modals.dateTimePicker.title')}</strong>
+						{!mobile && pickerTitle}
 						{!dayTrigger && <button className={controls.okButton} disabled={!!reversed || invalid} onClick={confirm}>{i18n.t('modals.dateTimePicker.ok')}</button>}
 					</div>
 					{shared && <div className={controls.tabs}>

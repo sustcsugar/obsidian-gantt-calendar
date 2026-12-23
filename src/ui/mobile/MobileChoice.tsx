@@ -1,4 +1,4 @@
-import { useChoicePosition } from './useChoicePosition';
+import { choiceAlignment, useChoicePosition } from './useChoicePosition';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { bem, BLOCKS, DropdownMenuClasses as menu } from '../../utils/bem';
@@ -24,13 +24,15 @@ function ChoiceIcon({ option }: { option?: Choice }) {
 	return option?.icon ? <span className={bem(BLOCKS.MOBILE, 'choice-icon')} aria-hidden="true" data-choice-icon={option.icon}><Icon icon={option.icon}/></span> : null;
 }
 
-export function ChoiceMenu({ kind, label, value, options, onSelect, onClose, trigger, className }: ChoiceProps & {
+export function ChoiceMenu({ kind, label, value, options, onSelect, onClose, trigger, alignment, shortcutBounds, className }: ChoiceProps & {
 	trigger: HTMLElement;
+	alignment?: number;
+	shortcutBounds?: DOMRect;
 	className?: string;
 	onClose: () => void;
 }) {
 	const ref = useRef<HTMLDivElement>(null);
-	const position = useChoicePosition(ref, trigger);
+	const position = useChoicePosition(ref, trigger, alignment, shortcutBounds);
 	const doc = trigger.ownerDocument;
 	useMobileDismiss(true, ref, {
 		captureKeys: true,
@@ -76,18 +78,18 @@ export function ChoiceMenu({ kind, label, value, options, onSelect, onClose, tri
 }
 
 export function MobileChoice(props: ChoiceProps) {
-	const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
+	const [anchor, setAnchor] = useState<{ trigger: HTMLButtonElement; alignment: number } | null>(null);
 	const selected = props.options.find(o => o.value === props.value);
 	return <>
 		<button type="button" className={bem(BLOCKS.MOBILE,'choice')} data-choice={props.kind}
 			data-tree-batch={props.kind === 'levels' || undefined}
-			aria-haspopup="menu" aria-expanded={!!trigger}
+			aria-haspopup="menu" aria-expanded={!!anchor}
 			aria-label={[props.label,selected?.label].filter(Boolean).join(' ')}
-			onClick={e => setTrigger(trigger ? null : e.currentTarget)}>
+			onClick={e => setAnchor(anchor ? null : { trigger: e.currentTarget, alignment: choiceAlignment(e) })}>
 			<ChoiceIcon option={selected}/>
 			<span>{selected?.label ?? props.label}</span>
 			<Icon icon="chevron-down"/>
 		</button>
-		{trigger && <ChoiceMenu {...props} trigger={trigger} onClose={() => setTrigger(null)}/>}
+		{anchor && <ChoiceMenu {...props} {...anchor} onClose={() => setAnchor(null)}/>}
 	</>;
 }

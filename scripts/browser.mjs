@@ -290,10 +290,10 @@ async function mobileSheetCheck(bundle) {
 		console.log('mobile sheet with enlarged bottom inset', await geometry());
 		assert.deepEqual(await geometry(), bounds, 'A keyboard-sized safe area must not expand the sheet');
 		assert(await sheet.evaluate(el => {
-			const content = el.querySelector('.gc-modal__content');
-			const visible = content.getBoundingClientRect();
 			return ['textarea', '[data-action="save"]'].every(selector => {
-				const rect = el.querySelector(selector).getBoundingClientRect();
+				const child = el.querySelector(selector);
+				const visible = child.closest('.gc-modal__content, .gc-modal__header').getBoundingClientRect();
+				const rect = child.getBoundingClientRect();
 				return rect.top >= visible.top && rect.bottom <= visible.bottom;
 			});
 		}), 'Description and save should both fit in the compact sheet');
@@ -375,6 +375,38 @@ async function mobileSheetCheck(bundle) {
 	}
 }
 
+async function checkTaskActions(page, selector) {
+	const bar = page.locator(selector);
+	await bar.waitFor();
+	assert(await bar.evaluate(el => {
+		const buttons = Array.from(el.querySelectorAll('button'));
+		if (buttons.length !== 2) return false;
+		const [cancel, confirm] = buttons.map(b => b.getBoundingClientRect());
+		const title = el.querySelector('h2, strong').getBoundingClientRect();
+		return title.right <= cancel.left && cancel.right < confirm.left
+			&& Math.abs(cancel.top - confirm.top) < 1 && cancel.height === confirm.height
+			&& cancel.height >= 38 && Math.abs(confirm.right - el.getBoundingClientRect().right) <= 20;
+	}), 'Group cancel and confirmation in the top right of ' + selector);
+}
+
+async function checkPriorityPosition(page, side, shortcut = false) {
+	const trigger = page.locator(shortcut ? '.gc-edit-task-modal__attributes button:not([data-action])' : '[data-action=priority]');
+	await trigger.scrollIntoViewIfNeeded();
+	const r = await trigger.boundingBox();
+	const x = r.x + (side === 'right' ? r.width - 12 : side === 'center' ? r.width / 2 : 12);
+	await page.touchscreen.tap(x, r.y + r.height / 2);
+	const menu = page.locator('[data-choice-menu=priority]');
+	await menu.waitFor();
+	const box = await menu.boundingBox();
+	const { width, height } = page.viewportSize();
+	const left = Math.max(8, Math.min(x - box.width / 2, width - box.width - 8));
+	assert(Math.abs(box.x - left) < 2, 'Center priority choices at the tap within screen edges');
+	assert(box.y >= 7 && box.y + box.height <= height - 7 && box.height >= 44);
+	assert(box.y >= r.y + r.height || box.y + box.height <= r.y, 'Never overlap the priority row');
+	await page.keyboard.press('Escape');
+	assert(await page.locator('[data-action=priority]').evaluate(el => document.activeElement === el));
+}
+
 async function mobileChoicesCheck(page, width) {
 	await page.locator('.gc-mobile__text').first().waitFor();
 	if (width === 320) await page.evaluate(() => window.setSampleLanguage('en'));
@@ -395,7 +427,24 @@ async function mobileChoicesCheck(page, width) {
 	]), [44, 28]);
 	await page.screenshot({ path: `${dir}/mobile-undo-${width}.png` });
 	await page.locator('.gc-mobile__text').last().tap();
+	await checkTaskActions(page, '.gc-modal__header');
+	await checkPriorityPosition(page, 'right');
+	const field = page.locator('.gc-edit-task-modal textarea').first();
+	const original = await field.inputValue();
+	await field.fill(original + ' !');
+	await checkPriorityPosition(page, 'left', true);
+	assert.equal(await field.inputValue(), original);
+	await page.locator('[data-action=mobile-date]').tap();
+	await checkTaskActions(page, '.gc-date-time-picker__footer');
+	await page.locator('.gc-date-time-picker__footer button').first().tap();
+	await page.locator('[data-action=tags]').tap();
+	await checkTaskActions(page, 'dialog .gc-edit-task-modal__popup-bar');
+	await page.locator('dialog .gc-edit-task-modal__popup-bar button').first().tap();
 	await page.locator('[data-action=expand]').tap();
+	await checkTaskActions(page, '.gc-modal__header');
+	await checkPriorityPosition(page, 'right');
+	await checkPriorityPosition(page, 'left');
+	await checkPriorityPosition(page, 'center');
 	const status = page.locator('[data-choice=status]');
 	await status.waitFor();
 	assert(await page.locator('.gc-edit-task-modal__schedule .gc-edit-task-modal__date-input-container')
@@ -420,6 +469,7 @@ async function mobileChoicesCheck(page, width) {
 	await menu.locator('[data-value=important]').tap();
 	await status.locator('[data-choice-icon=star]').waitFor({ state: 'attached' });
 	await page.locator('[data-action=repeat]').tap();
+	await checkTaskActions(page, 'dialog .gc-edit-task-modal__popup-bar');
 	await page.locator('[data-choice=frequency]').tap();
 	await page.locator('dialog [data-choice-menu=frequency] [data-value=weekly]').tap();
 	assert(await page.locator('[data-choice=anchor]').evaluate(el =>

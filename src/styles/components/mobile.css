@@ -108,7 +108,7 @@
 .gc-mobile__row button {min-width:39px;min-height:45px;padding-inline:4px;color:var(--text-muted)}
 .gc-mobile__row button.gc-mobile__text {flex:1;min-width:0;align-items:stretch;text-align:start;flex-direction:column;color:var(--text-normal);font-size:15px;gap:1px}
 .gc-mobile__text span,.gc-mobile__text small {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.gc-mobile__row[data-done=true] .gc-mobile__text span {color:var(--text-muted);text-decoration:line-through}
+.gc-mobile__row[data-done=true] .gc-mobile__text > span {color:var(--text-muted);text-decoration:line-through}
 .gc-mobile__row button[aria-pressed=true],.gc-mobile__row button:last-child:not([data-flag],.gc-mobile__text){color:var(--text-accent)}
 .gc-mobile__root .gc-mobile__late,.gc-mobile__row[data-priority=highest] [data-flag]{color:var(--color-red)}
 .gc-mobile__row[data-priority=high] [data-flag]{color:var(--color-orange)}
@@ -173,7 +173,7 @@
 .gc-edit-task-modal[data-mobile=true] [data-sheet-grip]::before {content:'';display:block;width:40px;height:4px;margin:auto;border-radius:5px;background:var(--text-faint)}
 .gc-edit-task-modal[data-mobile=true] textarea {font-size:16px;min-height:44px}
 .gc-edit-task-modal[data-mobile=true] textarea[rows="5"]{min-height:120px}
-.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__buttons {flex-wrap:wrap;gap:5px}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__buttons {flex-wrap:wrap;gap:5px;margin-top:8px}
 .gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__buttons button {min-height:40px}
 .gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__buttons [aria-pressed=true]{color:var(--text-accent);background:var(--background-modifier-hover)}
 .gc-edit-task-modal[data-mobile=true] dialog[open] {
@@ -184,26 +184,49 @@
 /* 属性面板是编辑抽屉上方的二级底部面板；透明遮罩让编辑面板保持可见，
    不再被整屏灰色 dialog::backdrop 覆盖，关闭仍由 Cancel 或点击面板外区域完成。 */
 .gc-edit-task-modal[data-mobile=true] dialog[open]::backdrop{background:transparent}
-/* 属性面板右上角操作：用 Obsidian 风格的紧凑圆角矩形取代主题的大圆角胶囊，
-   保留 38px 触控高度和 1px 边框，避免 Cancel/OK 抢过标签正文的视觉重量。 */
+/* 任务、日期和属性面板共用右上角操作区。标题优先换行，按钮保持相邻。 */
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] {
+ flex:none;padding:10px 14px;
+}
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar {
+ position:sticky;top:0;background:var(--background-primary);z-index:1;
+}
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions],
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__footer,
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar {
+ display:flex;align-items:center;justify-content:flex-end;gap:8px;
+}
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] h2,
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__footer strong,
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar strong {
+ min-width:0;margin-right:auto;overflow-wrap:anywhere;line-height:1.25;
+ font-size:var(--font-ui-medium);font-weight:600;
+}
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] button,
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__footer button,
 .gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button {
- height:38px;min-height:38px;padding:0 14px;
+ flex:none;box-sizing:border-box;height:38px;min-height:38px;min-width:48px;width:auto;padding:0 12px;
  border:1px solid var(--background-modifier-border);border-radius:8px;
  background:var(--background-secondary);color:var(--text-normal);
  font-size:var(--font-ui-small);font-weight:500;box-shadow:none;
 }
-.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button:hover {
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] button:enabled:hover,
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__footer button:enabled:hover,
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button:enabled:hover {
  background:var(--background-modifier-hover);
 }
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] button.mod-cta,
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__footer button.gc-date-time-picker__ok-button,
 .gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button.mod-cta {
  background:var(--interactive-accent);border-color:var(--interactive-accent);color:var(--text-on-accent);
 }
-.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button.mod-cta:hover {
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] button.mod-cta:enabled:hover,
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__footer button.gc-date-time-picker__ok-button:enabled:hover,
+.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button.mod-cta:enabled:hover {
  background:var(--interactive-accent-hover);
 }
-.gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button:focus {
- outline:none;
-}
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] button:focus-visible,
+.gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__footer button:focus-visible,
 .gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button:focus-visible {
  box-shadow:0 0 0 2px color-mix(in srgb,var(--interactive-accent) 45%,transparent);
 }
@@ -241,7 +264,7 @@
 }
 
 .gc-mobile__root .gc-mobile__row button.gc-mobile__text,
-.gc-mobile__root .gc-mobile__row[data-done=true] .gc-mobile__text span {
+.gc-mobile__root .gc-mobile__row[data-done=true] .gc-mobile__text > span {
  color:var(--task-text-color,var(--text-normal));
 }
 .gc-mobile__root .gc-mobile__row button:not(.gc-mobile__text) {
@@ -260,7 +283,7 @@
  white-space:normal;
  overflow-wrap:anywhere;
 }
-.gc-mobile__root [data-parent=true] .gc-mobile__text span {
+.gc-mobile__root [data-parent=true] .gc-mobile__text > span {
  font-weight:600;
 }
 
@@ -291,7 +314,7 @@
  gap:0;
  overflow:hidden;
 }
-.gc-mobile__root[data-compact-rows=true] .gc-mobile__row button.gc-mobile__text span {
+.gc-mobile__root[data-compact-rows=true] .gc-mobile__row button.gc-mobile__text > span {
  line-height:20px;
 }
 .gc-mobile__root[data-compact-rows=true] .gc-mobile__row button.gc-mobile__text small {
@@ -599,6 +622,13 @@ button.gc-mobile__choice > span:last-child svg {width:15px;height:15px}
 .gc-mobile__choice-icon[data-choice-icon="help-circle"] {color:var(--color-purple,var(--text-accent))}
 .gc-mobile__choice-icon[data-choice-icon="play-circle"] {color:var(--color-cyan,var(--text-accent))}
 .gc-mobile__row small svg {width:14px;height:14px}
+.gc-mobile__text small time {
+ display:inline-flex;align-items:center;gap:3px;vertical-align:middle;
+ font-variant-numeric:tabular-nums;
+}
+.gc-mobile__text small time + time {margin-inline-start:8px}
+.gc-mobile__text small time span {display:inline-flex}
+.gc-mobile__text small time svg {width:13px;height:13px}
 .gc-edit-task-modal[data-mobile=true] [data-editor-meta] {
  display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:8px;
 }

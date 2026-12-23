@@ -1,6 +1,11 @@
-import { useLayoutEffect, useState, type CSSProperties, type RefObject } from 'react';
+import { useLayoutEffect, useState, type CSSProperties, type MouseEvent, type RefObject } from 'react';
 
-export function useChoicePosition(ref: RefObject<HTMLElement | null>, trigger: HTMLElement) {
+// Keep the tap relative to the control as the sheet moves or resizes. Keyboard activation uses its center.
+export function choiceAlignment(event: MouseEvent<HTMLElement>, { left, width } = event.currentTarget.getBoundingClientRect()) {
+	return (event.detail || event.clientX) && width ? Math.min(1, Math.max(0, (event.clientX - left) / width)) : 0.5;
+}
+
+export function useChoicePosition(ref: RefObject<HTMLElement | null>, trigger: HTMLElement, alignment = 0.5, shortcutBounds?: DOMRect) {
 	const [position, setPosition] = useState<CSSProperties>();
 	const doc = trigger.ownerDocument;
 	useLayoutEffect(() => {
@@ -8,35 +13,54 @@ export function useChoicePosition(ref: RefObject<HTMLElement | null>, trigger: H
 		const win = doc.defaultView!;
 		const vv = win.visualViewport;
 		const update = () => {
-			const r = trigger.getBoundingClientRect();
+			// A command suggestion disappears as soon as its token is consumed.
+			const r = shortcutBounds ?? trigger.getBoundingClientRect();
 			const x = (vv?.offsetLeft ?? 0) + 8;
 			const y = (vv?.offsetTop ?? 0) + 8;
 			const width = (vv?.width ?? win.innerWidth) - 16;
 			const height = (vv?.height ?? win.innerHeight) - 16;
-			const h = Math.min(el.scrollHeight + 2, height, win.innerHeight * 0.6);
-			const below = r.bottom + 5;
-			const top = below + h <= y + height || r.top - h - 5 < y ? below : r.top - h - 5;
+			const gap = 5;
+			const above = r.top - gap - y;
+			const below = y + height - r.bottom - gap;
+			const desired = Math.min(el.scrollHeight + 2, height, win.innerHeight * 0.6);
+			const openAbove = below < desired && above > below;
+			const h = Math.max(0, Math.min(desired, openAbove ? above : below));
+			const center = r.left + r.width * alignment;
 			setPosition({
-				top: Math.max(y, Math.min(top, y + height - h)),
-				left: Math.max(x, Math.min(r.left, x + width - el.offsetWidth)),
+				top: Math.max(y, Math.min(openAbove ? r.top - gap - h : r.bottom + gap, y + height - h)),
+				left: Math.max(x, Math.min(center - el.offsetWidth / 2, x + width - el.offsetWidth)),
 				maxWidth: width, maxHeight: h,
 			});
 		};
 		update();
 		const selected = el.querySelector<HTMLButtonElement>('button[aria-checked=true]:enabled') ?? el.querySelector<HTMLButtonElement>('button:enabled');
 		selected?.focus({preventScroll:true});
-		if (selected) el.scrollTop = Math.max(0, selected.offsetTop - el.clientHeight / 2);
+
+		const afterSlide = (event: TransitionEvent) => {
+			if (event.propertyName === 'translate' && event.target instanceof win.Element && event.target.contains(trigger)) update();
+		};
+		doc.addEventListener('transitionend', afterSlide);
 		win.addEventListener('resize', update);
 		doc.addEventListener('scroll', update, true);
 		vv?.addEventListener('resize', update);
 		vv?.addEventListener('scroll', update);
 		return () => {
+			doc.removeEventListener('transitionend', afterSlide);
 			win.removeEventListener('resize', update);
 			doc.removeEventListener('scroll', update, true);
 			vv?.removeEventListener('resize', update);
 			vv?.removeEventListener('scroll', update);
 			trigger.focus({ preventScroll: true });
 		};
-	}, [trigger, doc]);
+	}, [trigger, doc, alignment, shortcutBounds]);
+
+	// The final available height can be shorter than the natural menu, especially above the keyboard.
+	useLayoutEffect(() => {
+		const el = ref.current;
+		const focused = el?.querySelector<HTMLButtonElement>('button:focus');
+		if (el && focused) {
+			el.scrollTop = Math.max(0, focused.offsetTop - (el.clientHeight - focused.offsetHeight) / 2);
+		}
+	}, [position?.maxHeight]);
 	return position;
 }

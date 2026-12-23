@@ -14,6 +14,7 @@ import { openFileInExistingLeaf } from '../../utils/fileOpener';
 import { deleteTask } from '../../contextMenu/commands/deleteTask';
 import { openEditTaskModal, openCreateTaskModal } from '../modals/TaskFormModal';
 import { useCalendarStore } from '../store/calendarStore';
+import { mobileDateFields } from './choiceIcons';
 import { dateFields, daily, dateId, unscheduled } from './model';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import type { ListRow } from '../utils/listProjection';
@@ -109,6 +110,36 @@ function highlighted(text:string,query?:string){
  return <>{text.slice(0,at)}<mark>{text.slice(at,at+needle.length)}</mark>{text.slice(at+needle.length)}</>;
 }
 
+function rowDates(task: GCTask, selected?: Date) {
+ // The library and overdue list show the primary date first. Agenda rows already have a day heading.
+ const anchor = selected ? null : resolveAnchorDateField(task);
+ const day = selected ?? (anchor && task[anchor]);
+ if (!day) return null;
+ const dayId = dateId(day);
+ const times = dateFields.filter(field =>
+  field !== anchor && task[field] && task.datePrecision?.[field] === 'time'
+  && (!selected || dateId(task[field]) === dayId)
+ ).reverse();
+ const fields = anchor ? [anchor, ...times] : times;
+ if (!fields.length) return null;
+ return fields.map((field, index) => {
+  const value = task[field]!;
+  const { icon, label } = mobileDateFields[field];
+  const name = label();
+  const timed = task.datePrecision?.[field] === 'time';
+  const showDay = field === anchor || dateId(value) !== dayId;
+  const text = formatDate(value, !timed ? 'yyyy-MM-dd' : showDay ? 'yyyy-MM-dd HH:mm' : 'HH:mm');
+  const range = field === 'dueDate' && fields[index - 1] === 'startDate';
+  return <Fragment key={field}>
+   {range && <span> – </span>}
+   <time dateTime={formatDate(value, timed ? 'yyyy-MM-ddTHH:mm' : 'yyyy-MM-dd')} title={name}>
+    <span role="img" aria-label={name}><Icon icon={icon}/></span>
+    {text}
+   </time>
+  </Fragment>;
+ });
+}
+
 export function MobileRow({
  task:t,
  date,
@@ -158,11 +189,7 @@ export function MobileRow({
    {key:'delete',title:label('delete'),icon:'trash',onClick:()=>void deleteTask(app,t,()=>{})}
   ]
  ];
- const fields=dateFields.filter(f=>t[f]&&(!date||dateId(t[f])===dateId(date)));
- const time=fields.filter(f=>t.datePrecision?.[f]==='time').reverse().map(f=>formatDate(t[f]!,'HH:mm')).join(' – ');
- const stamp=!date&&(t.dueDate??t.scheduledDate??t.startDate);
- const detail=[stamp?formatDate(stamp,'MM-dd'):'',time].filter(Boolean).join(' · ');
-
+ const detail = rowDates(t, date);
  const recurrence=t.repeat?<Icon icon="repeat" aria-label={i18n.t('modals.editTask.recurrenceLabel')}/>:null;
  const compactInfo:ReactNode[] = detail?[detail]:[];
  const stats=row?.stats ?? progress;

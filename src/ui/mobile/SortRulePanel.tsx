@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent, type PointerEvent } from 'react';
+import { choiceAlignment } from './useChoicePosition';
 import { ChoiceMenu } from './MobileChoice';
 import { i18n } from '../../i18n/i18n';
 import type { SortField, SortOrder } from '../../types';
@@ -26,13 +27,14 @@ interface SortFieldMenuProps {
 	value: SortField;
 	used: ReadonlySet<SortField>;
 	trigger: HTMLElement;
+	alignment: number;
 	onSelect: (field: SortField) => void;
 	onClose: () => void;
 }
 
-function SortFieldMenu({ value, used, trigger, onSelect, onClose }: SortFieldMenuProps) {
+function SortFieldMenu({ value, used, trigger, alignment, onSelect, onClose }: SortFieldMenuProps) {
 	return <ChoiceMenu kind="sort" label={i18n.t('mobile.sortFieldTitle')} value={value}
-		trigger={trigger} className={mobile('sort-field-menu')} onClose={onClose}
+		trigger={trigger} alignment={alignment} className={mobile('sort-field-menu')} onClose={onClose}
 		onSelect={field => onSelect(field as SortField)}
 		options={MOBILE_SORT_FIELDS.map(field => ({
 			value: field, label: fieldLabel(field), disabled: used.has(field),
@@ -48,7 +50,7 @@ interface SortRulePanelProps {
 
 /** 手机任务库多规则排序面板：空状态、增删规则、字段下拉、方向切换与即时生效。 */
 export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps): JSX.Element {
-	const [fieldMenu, setFieldMenu] = useState<{ index: number; trigger: HTMLElement } | null>(null);
+	const [fieldMenu, setFieldMenu] = useState<{ index: number; trigger: HTMLElement; alignment: number } | null>(null);
 	const [live, setLive] = useState('');
 	const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
 	const [drag, setDrag] = useState<{
@@ -217,7 +219,7 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 										setFieldMenu(
 											fieldMenu?.index === index
 												? null
-												: { index, trigger: event.currentTarget },
+												: { index, trigger: event.currentTarget, alignment: choiceAlignment(event) },
 										)
 									}
 								>
@@ -261,7 +263,7 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 			</span>
 			{fieldMenu && triggers.current[fieldMenu.index] && (
 				<SortFieldMenu
-					trigger={fieldMenu.trigger}
+					trigger={fieldMenu.trigger} alignment={fieldMenu.alignment}
 					value={rules[fieldMenu.index].field}
 					used={new Set(rules.filter((_, i) => i !== fieldMenu.index).map((rule) => rule.field))}
 					onSelect={(field) => update(fieldMenu.index, { field })}

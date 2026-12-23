@@ -1,7 +1,8 @@
+import { choiceAlignment } from '../mobile/useChoicePosition';
 import { MobileChoice } from '../mobile/MobileChoice';
-import { statusIcon } from '../mobile/choiceIcons';
+import { mobileDateFields, statusIcon } from '../mobile/choiceIcons';
 import { notifyTask } from '../mobile/feedback';
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type MouseEvent } from 'react';
 import { isMobileWorkspace } from '../utils/platform';
 import { inlineTags } from '../mobile/model';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
@@ -95,20 +96,21 @@ function getPriorityOptions(): PriorityOption[] {
 }
 
 function getDateFields(mobile: boolean): DateFieldDef[] {
+	const field = (key: keyof typeof mobileDateFields, desktopLabel: string) => ({
+		key, label: mobile ? mobileDateFields[key].label() : desktopLabel,
+	});
 	return [
-		{ key: 'createdDate', icon: 'calendar-plus', label: mobile ? i18n.t('common.dateLabels.created') : i18n.t('modals.createTask.dateFields.created') },
-		{ key: 'startDate', icon: 'play-circle', label: mobile ? i18n.t('common.dateLabels.start') : i18n.t('modals.createTask.dateFields.start') },
-		{ key: 'scheduledDate', icon: 'calendar-clock', label: mobile ? i18n.t('common.dateLabels.scheduled') : i18n.t('modals.createTask.dateFields.scheduled') },
-		{ key: 'dueDate', icon: 'calendar-check', label: mobile ? i18n.t('common.dateLabels.due') : i18n.t('modals.createTask.dateFields.due') },
-		{ key: 'completionDate', icon: 'check-circle', label: mobile ? i18n.t('common.dateLabels.done') : i18n.t('modals.createTask.dateFields.completion') },
-		{ key: 'cancelledDate', icon: 'ban', label: mobile ? i18n.t('common.dateLabels.cancelled') : i18n.t('modals.createTask.dateFields.cancelled') },
+		field('createdDate', i18n.t('modals.createTask.dateFields.created')),
+		field('startDate', i18n.t('modals.createTask.dateFields.start')),
+		field('scheduledDate', i18n.t('modals.createTask.dateFields.scheduled')),
+		field('dueDate', i18n.t('modals.createTask.dateFields.due')),
+		field('completionDate', i18n.t('modals.createTask.dateFields.completion')),
+		field('cancelledDate', i18n.t('modals.createTask.dateFields.cancelled')),
 	];
 }
 
-/** 日期字段定义 */
 interface DateFieldDef {
-	icon: string;
-	key: string;
+	key: keyof typeof mobileDateFields;
 	label: string;
 }
 
@@ -286,8 +288,7 @@ export function TaskFormModal({
 	const [expanded, setExpanded] = useState(isEdit && !mobile);
 	const [more, setMore] = useState(false);
 	const [panel, setPanel] = useState<PanelName | null>(focusParent && hierarchyEnabled ? 'parent' : quickField === 'tags' ? 'tags' : null);
-	const [priorityMenu, setPriorityMenu] = useState(false);
-	const priorityAnchor = useRef<DOMRect | null>(null);
+	const [priorityMenu, setPriorityMenu] = useState<{ anchor: DOMRect; alignment?: number; fromShortcut?: boolean } | null>(null);
 	const priorityTrigger = useRef<HTMLButtonElement | null>(null);
 	const [quickSave,setQuickSave] = useState(false);
 	const [pendingTags, setPendingTags] = useState(selectedTags);
@@ -569,8 +570,7 @@ export function TaskFormModal({
 		if (quickField !== 'priority') return;
 		const button = priorityTrigger.current;
 		if (!button) return;
-		priorityAnchor.current = button.getBoundingClientRect();
-		setPriorityMenu(true);
+		setPriorityMenu({ anchor: button.getBoundingClientRect() });
 	}, [quickField]);
 	useEffect(() => {
 		if (!quickSave) return;
@@ -607,7 +607,7 @@ export function TaskFormModal({
 	const dateId = useId();
 	const dateControl = (field: DateFieldDef) => (
 		<div key={field.key} className={ui.dateItem}>
-			<label className={ui.dateLabel} htmlFor={dateId + field.key}>{mobile && <Icon icon={field.icon}/>}{field.label}</label>
+			<label className={ui.dateLabel} htmlFor={dateId + field.key}>{mobile && <Icon icon={mobileDateFields[field.key].icon}/>}{field.label}</label>
 			<div className={ui.dateInputContainer}>
 				<DateTimePicker fieldLabel={field.label} inputId={dateId + field.key} value={dates[field.key]} placeholder={i18n.t('modals.editTask.datePlaceholder')}
 					openRef={field.key === 'dueDate' ? openDates : undefined}
@@ -658,10 +658,13 @@ export function TaskFormModal({
 		repeat: i18n.t('modals.editTask.recurrenceLabel'), parent: i18n.t('taskForm.parentTask'),
 	};
 	const anchor = useRef<DOMRect | null>(null);
-	const openAttribute = (next: AttributeName, button: HTMLButtonElement) => {
+	const openAttribute = (next: AttributeName, event: MouseEvent<HTMLButtonElement>) => {
+		const button = event.currentTarget;
 		if (next === 'priority') {
-			priorityAnchor.current = button.getBoundingClientRect();
-			setPriorityMenu(current => !current);
+			const rect = button.getBoundingClientRect();
+			setPriorityMenu(priorityMenu ? null : {
+				anchor: rect, alignment: choiceAlignment(event, rect), fromShortcut: button !== priorityTrigger.current,
+			});
 			return;
 		}
 		anchor.current = button.getBoundingClientRect();
@@ -673,9 +676,9 @@ export function TaskFormModal({
 	const attribute = (name: keyof typeof labels, value: string, icon: string) => (
 		<button
 			ref={name === 'priority' ? priorityTrigger : undefined}
-			type="button" data-action={name} className={ui.attribute} onClick={e => openAttribute(name, e.currentTarget)}
+			type="button" data-action={name} className={ui.attribute} onClick={e => openAttribute(name, e)}
 			aria-haspopup={name === 'priority' ? 'menu' : undefined}
-			aria-expanded={name === 'priority' ? priorityMenu : undefined}
+			aria-expanded={name === 'priority' ? !!priorityMenu : undefined}
 			title={labels[name]} aria-label={labels[name] + (value ? ' ' + value : '')}>
 			<Icon icon={icon} />
 			{expanded && <span>{labels[name]}</span>}
@@ -695,8 +698,17 @@ export function TaskFormModal({
 		}
 		setPanel(null);
 	};
+	const cancelButton = <button data-action="cancel" disabled={busy} onClick={handleClose}>{i18n.t('common.cancel')}</button>;
+	const saveButton = <button data-action="save" disabled={busy || !!conflict || (isEdit && !dirty) || ((!isEdit || allowEditContent) && !parsed.text.trim())}
+		className="mod-cta" onClick={() => void saveTask(continueMode)}>{busy ? '…' : multiline ? i18n.t('taskForm.batch',{count:lines.length}) : batch.length ? i18n.t('taskForm.batch', { count: batch.length + 1 }) : saveText}</button>;
+	const discardActions = <>
+		<button data-action="discard" onClick={() => setOpen(false)}>{i18n.t('taskForm.discard')}</button>
+		<button data-action="resume" className="mod-cta" onClick={() => setDiscard(false)}>{i18n.t('taskForm.resume')}</button>
+	</>;
 	return (
-		<Modal open={open} onClose={handleClose} onExited={onClose} title={title} width={expanded ? 540 : 480} mobileSheet={mobile}>
+		<Modal open={open} onClose={handleClose} onExited={onClose} width={expanded ? 540 : 480} mobileSheet={mobile}
+			title={mobile && discard ? <span role="alert">{i18n.t('taskForm.unsaved')}</span> : title}
+			headerActions={mobile ? (discard ? discardActions : <>{cancelButton}{saveButton}</>) : undefined}>
 			<div className={EditTaskModalClasses.block} data-expanded={expanded} data-mobile={mobile} aria-busy={busy}>
 				{mobile && <button data-sheet-grip onClick={e=>{if(e.detail===0)setExpanded(!expanded);}} aria-label={i18n.t('mobile.menu')} onPointerDown={e=>{
 					sheetStart.current=e.clientY;
@@ -760,7 +772,7 @@ export function TaskFormModal({
 						{['@','/'].includes(token[1]) && <button onClick={() => { consumeToken(); openDates.current?.(); }}>{i18n.t('modals.dateTimePicker.title')}</button>}
 						{(['priority','repeat','parent','tags'] as const).filter(k => (token[1] === '/' && (k !== 'parent' || hierarchyEnabled))
 							|| (k === 'priority' && token[1] === '!') || (k === 'tags' && token[1] === '#' && !tag)).map(k =>
-							<button key={k} onClick={e => { consumeToken(); openAttribute(k, e.currentTarget); }}>{labels[k]}</button>)}
+							<button key={k} onClick={e => { consumeToken(); openAttribute(k, e); }}>{labels[k]}</button>)}
 					</div>}
 					{batch.length > 0 && <details open>
 						<summary>{i18n.t('taskForm.batch', { count: batch.length + 1 })}</summary>
@@ -806,15 +818,15 @@ export function TaskFormModal({
 							onSelect={parent => { setParentSelection(parent); setPanel(null); }} />
 					</>}
 				</AttributeDialog>}
-			{priorityMenu && priorityAnchor.current && <PriorityMenu
-				anchor={priorityAnchor.current} options={priorityOptions} value={priority} label={labels.priority}
+			{priorityMenu && <PriorityMenu
+				{...priorityMenu} options={priorityOptions} value={priority} label={labels.priority}
 				mobile={mobile} trigger={priorityTrigger}
 				onSelect={next => {
 					setPriority(next as PriorityOption['value']);
 					setPriorityChanged(true);
 					if (quickField === 'priority') setQuickSave(true);
 				}}
-				onClose={() => setPriorityMenu(false)}
+				onClose={() => setPriorityMenu(null)}
 			/>}
 				{conflict && <div role="alert">
 					<p>{i18n.t('taskForm.external')} · {dateFields.find(f => f.key === conflict.field)?.label ?? conflict.field}</p>
@@ -823,23 +835,19 @@ export function TaskFormModal({
 					<button onClick={() => resolveConflict(false)}>{i18n.t('taskForm.useDraft')}</button>
 				</div>}
 				{failure && <div role="alert">{failure}</div>}
-				{discard && <div role="alert">{i18n.t('taskForm.unsaved')}</div>}
-				<div className={ui.buttons}>
-					{discard ? <>
-						<button data-action="discard" onClick={() => setOpen(false)}>{i18n.t('taskForm.discard')}</button>
-						<button data-action="resume" className="mod-cta" onClick={() => setDiscard(false)}>{i18n.t('taskForm.resume')}</button>
-					</> : <>
+				{!mobile && discard && <div role="alert">{i18n.t('taskForm.unsaved')}</div>}
+				{(!mobile || !discard) && <div className={ui.buttons}>
+					{discard ? discardActions : <>
 						{(!isEdit || mobile) && <button data-action="expand" className={ui.secondary} disabled={busy} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
 							<Icon icon={expanded ? 'chevrons-up' : 'chevrons-down'} />{expanded ? i18n.t('taskForm.collapse') : i18n.t('taskForm.expand')}
 						</button>}
-						<button data-action="cancel" disabled={busy} onClick={handleClose}>{i18n.t('common.cancel')}</button>
+						{!mobile && cancelButton}
 						{!isEdit && (!mobile || (expanded&&!multiline&&!batch.length)) && <button data-action="continue" title="Ctrl / ⌘ + Enter" aria-pressed={continueMode} disabled={busy || (!mobile&&!description.trim())} onClick={() => mobile?setContinueMode(!continueMode):void saveTask(true)}>
 							{i18n.t('taskForm.continue')}
 						</button>}
-						<button data-action="save" disabled={busy || !!conflict || (isEdit && !dirty) || ((!isEdit || allowEditContent) && !parsed.text.trim())}
-							className="mod-cta" onClick={() => void saveTask(continueMode)}>{busy ? '…' : multiline ? i18n.t('taskForm.batch',{count:lines.length}) : batch.length ? i18n.t('taskForm.batch', { count: batch.length + 1 }) : saveText}</button>
+						{!mobile && saveButton}
 					</>}
-				</div>
+				</div>}
 			</div>
 		</Modal>
 	);

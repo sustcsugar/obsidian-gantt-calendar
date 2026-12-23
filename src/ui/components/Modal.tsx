@@ -10,6 +10,7 @@ export interface ModalProps {
 	open: boolean;
 	onClose: () => void;
 	title?: ReactNode;
+	headerActions?: ReactNode;
 	children: ReactNode;
 	className?: string;
 	/** 手机任务抽屉需要同时响应宿主键盘高度和 WebKit 可视区域。 */
@@ -32,6 +33,7 @@ export function Modal({
 	open,
 	onClose,
 	title,
+	headerActions,
 	children,
 	className,
 	mobileSheet = false,
@@ -153,11 +155,11 @@ export function Modal({
 						transition={easeOutTransition(MOTION.dur.normal)}
 					>
 						{title !== undefined ? (
-							<div className={ModalClasses.header}>
+							<div className={ModalClasses.header} data-actions={headerActions ? true : undefined}>
 								<h2 className={ModalClasses.title}>{title}</h2>
-								<button className={ModalClasses.closeBtn} aria-label={i18n.t('common.close')} onClick={onClose}>
+								{headerActions ?? <button className={ModalClasses.closeBtn} aria-label={i18n.t('common.close')} onClick={onClose}>
 									<Icon icon="x" />
-								</button>
+								</button>}
 							</div>
 						) : null}
 						<div className={ModalClasses.content}>{children}</div>

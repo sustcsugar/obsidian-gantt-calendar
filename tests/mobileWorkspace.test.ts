@@ -20,6 +20,7 @@ import * as recurringTaskCompleter from '../src/tasks/recurringTaskCompleter';
 jest.mock('obsidian', () => ({
  ...jest.requireActual<typeof import('obsidian')>('obsidian'),
  Notice: jest.fn(),
+ setIcon: (element: HTMLElement, icon: string) => { element.dataset.icon = icon; },
 }));
 jest.mock('../src/utils/dailyNoteHelper', () => ({ createTaskInDailyNote: jest.fn() }));
 jest.mock('../src/tasks/taskUpdater', () => ({
@@ -674,6 +675,7 @@ test('mobile unscheduled batch retains only the failed tail, tags stay per line'
  const click=async(selector:string)=>act(async()=>document.querySelector<HTMLButtonElement>(selector)!.click());
  try{
   await act(async()=>root.render(createElement(TaskFormModal,{app:plugin.app,plugin,mode:'create',unscheduled:true,onSuccess:jest.fn(),onClose:jest.fn()})));
+  expect(document.querySelector('.gc-modal__header [data-action=save]')).toBeTruthy();
   const title=document.querySelector('textarea')!;
   expect(document.activeElement).not.toBe(title);
   await click('[data-action=expand]');
@@ -773,6 +775,34 @@ test('mobile attribute sheet actions use compact rounded rectangles instead of p
  expect(body).not.toMatch(/999px|50%/);
  expect(css).toMatch(/\.gc-edit-task-modal\[data-mobile=true\] \.gc-edit-task-modal__popup-bar button:focus-visible\s*\{[^}]*box-shadow:0 0 0 2px/s);
 });
+test('expanded mobile priority follows the tap and stays on one side in a short viewport', async () => {
+ const host=document.body.createDiv(), root=createRoot(host);
+ const viewport=Object.getOwnPropertyDescriptor(window,'visualViewport');
+ const vv=Object.assign(new EventTarget(),{width:390,height:400,offsetLeft:0,offsetTop:40});
+ Object.defineProperty(window,'visualViewport',{configurable:true,value:vv});
+ try {
+  await act(async()=>root.render(createElement(TaskFormModal,{app:plugin.app,plugin,mode:'create',unscheduled:true,onSuccess:jest.fn(),onClose:jest.fn()})));
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-action=expand]')!.click());
+  const trigger=document.querySelector<HTMLButtonElement>('[data-action=priority]')!;
+  let top=240;
+  trigger.getBoundingClientRect=()=>({left:20,width:350,top,bottom:top+44} as DOMRect);
+  await act(async()=>{trigger.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,clientX:350,clientY:260}));});
+  const menu=document.querySelector<HTMLElement>('[data-choice-menu=priority]')!;
+  Object.defineProperties(menu,{offsetWidth:{value:232},scrollHeight:{value:280}});
+  await act(async()=>{vv.dispatchEvent(new Event('resize'));});
+  expect(menu.style.left).toBe('150px');
+  expect(parseFloat(menu.style.top)).toBeGreaterThanOrEqual(48);
+  expect(parseFloat(menu.style.top)+parseFloat(menu.style.maxHeight)).toBeLessThanOrEqual(top);
+  top=60;
+  await act(async()=>{vv.dispatchEvent(new Event('scroll'));});
+  expect(parseFloat(menu.style.top)).toBeGreaterThanOrEqual(top+44);
+ } finally {
+  act(()=>root.unmount());host.remove();
+  if(viewport) Object.defineProperty(window,'visualViewport',viewport);
+  else Reflect.deleteProperty(window,'visualViewport');
+ }
+});
+
 test('mobile priority attribute opens a custom dropdown instead of the attribute panel',async()=>{
  const host=document.body.createDiv(),root=createRoot(host);
  const task:GCTask={fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] Plan',description:'Plan',completed:false,priority:'normal'};
@@ -793,6 +823,12 @@ test('mobile priority attribute opens a custom dropdown instead of the attribute
   expect(document.querySelector('[role="menu"].gc-priority-menu')).toBeNull();
   expect(trigger!.getAttribute('aria-expanded')).toBe('false');
   expect(trigger!.textContent).toContain(highLabel);
+  const header=document.querySelector('.gc-modal__header')!;
+  expect(Array.from(header.querySelectorAll('button'), b=>b.dataset.action)).toEqual(['cancel','save']);
+  await act(async()=>header.querySelector<HTMLButtonElement>('[data-action=cancel]')!.click());
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-action=resume]')!.click());
+  expect(trigger!.textContent).toContain(highLabel);
+  expect(header.querySelector<HTMLButtonElement>('[data-action=save]')!.disabled).toBe(false);
  }finally{act(()=>root.unmount());host.remove();}
 });
 test('mobile sidebar shows a compact year-month but keeps its exact day and navigation',async()=>{
@@ -1346,6 +1382,42 @@ test('compact mobile rows stay single-line without metadata and add a detail lin
   expect(rows[1].querySelector('small')?.textContent).toContain('00:00');
  } finally { act(() => root.unmount()); host.remove(); }
 });
+test('mobile row metadata identifies the displayed date and each timed field in both row layouts', async () => {
+ const host = document.body.createDiv(), root = createRoot(host);
+ const plain: GCTask = { fileName:'demo', filePath:'demo.md', lineNumber:1, content:'- [ ] Plan', description:'Plan', completed:false, priority:'normal' };
+ const startDate = new Date(2026, 11, 20, 9);
+ const scheduledDate = new Date(2026, 11, 21, 12);
+ const dueDate = new Date(2027, 0, 2, 17);
+ const render = async (fields: Partial<GCTask>, date?: Date, compact = true) => {
+  await act(async () => root.render(createElement(PluginContext.Provider, { value: plugin },
+   createElement(MobileRow, { task: { ...plain, ...fields }, date, compact }))));
+  return Array.from(host.querySelectorAll('.gc-mobile__text small time'), item => [
+   item.querySelector('[data-icon]')?.getAttribute('data-icon'),
+   item.querySelector('[role=img]')?.getAttribute('aria-label'),
+   item.textContent,
+  ]);
+ };
+ try {
+  expect(await render({ startDate })).toEqual([['play-circle', '开始', '2026-12-20']]);
+  expect(await render({ startDate, scheduledDate })).toEqual([['calendar-clock', '计划', '2026-12-21']]);
+  expect(await render({ startDate, scheduledDate, dueDate })).toEqual([['calendar-check', '截止', '2027-01-02']]);
+  const mixed: Partial<GCTask> = { scheduledDate, dueDate, datePrecision: { scheduledDate: 'time' } };
+  expect(await render(mixed, undefined, false)).toEqual([['calendar-check', '截止', '2027-01-02'], ['calendar-clock', '计划', '2026-12-21 12:00']]);
+  expect(await render(mixed, scheduledDate, false)).toEqual([['calendar-clock', '计划', '12:00']]);
+  expect(await render(mixed, dueDate, false)).toEqual([]);
+  expect(host.querySelector('.gc-mobile__text small')).toBeNull();
+  await initializeI18n('en');
+  expect(await render({ startDate, dueDate: new Date(2026, 11, 20, 17), datePrecision: { startDate:'time', dueDate:'time' } }, startDate))
+   .toEqual([['play-circle', 'Start', '09:00'], ['calendar-check', 'Due', '17:00']]);
+  expect(host.querySelector('small')?.textContent).toContain('09:00 – 17:00');
+  expect(await render({ startDate, dueDate, datePrecision: { startDate:'time', dueDate:'time' } }))
+   .toEqual([['calendar-check', 'Due', '2027-01-02 17:00'], ['play-circle', 'Start', '2026-12-20 09:00']]);
+  expect(await render({ dueDate, datePrecision:{dueDate:'time'} })).toEqual([['calendar-check','Due','2027-01-02 17:00']]);
+  expect(await render({ repeat:'every day' })).toEqual([]);
+  expect(host.querySelector('.gc-mobile__text small [data-icon=repeat]')).toBeTruthy();
+ } finally { act(() => root.unmount()); host.remove(); }
+});
+
 test('compact row CSS is scoped to the phone workspace and overrides legacy height and indentation', () => {
  const css = readFileSync('src/styles/components/mobile.css', 'utf8');
  expect(css).toContain('.gc-mobile__root .gc-mobile__row {\n flex-wrap:wrap;');

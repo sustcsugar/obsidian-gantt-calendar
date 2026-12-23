@@ -14,6 +14,8 @@ export interface PriorityMenuOption {
 
 interface PriorityMenuProps {
 	anchor: DOMRect;
+	alignment?: number;
+	fromShortcut?: boolean;
 	options: PriorityMenuOption[];
 	value: string;
 	label: string;
@@ -29,6 +31,8 @@ interface PriorityMenuProps {
  */
 export function PriorityMenu({
 	anchor,
+	alignment,
+	fromShortcut,
 	options,
 	value,
 	label,
@@ -38,7 +42,8 @@ export function PriorityMenu({
 	onClose,
 }: PriorityMenuProps): JSX.Element {
 	if (mobile && trigger.current) return <ChoiceMenu kind="priority" label={label} value={value}
-		className={PriorityMenuClasses.block} trigger={trigger.current} onSelect={onSelect} onClose={onClose}
+		className={PriorityMenuClasses.block} trigger={trigger.current} alignment={alignment}
+		shortcutBounds={fromShortcut ? anchor : undefined} onSelect={onSelect} onClose={onClose}
 		options={options.map(o => ({...o,icon:priorityIcons[o.value]}))}/>;
 	return <DesktopPriorityMenu {...{anchor,options,value,label,mobile,trigger,onSelect,onClose}}/>;
 }
