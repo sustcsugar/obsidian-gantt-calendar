@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { ProjectScope, useProjectIndex } from '../../../projects/Scope';
+import { membership } from '../../../projects/model';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { formatDate, getTodayInTimezone } from '../../../dateUtils/dateUtilsIndex';
 import { i18n } from '../../../i18n/i18n';
 import type { GCTask } from '../../../types';
@@ -9,11 +11,11 @@ import { useCalendarStore } from '../../store/calendarStore';
 import { Icon } from '../../components/Icon';
 import { WindowList } from '../../components/WindowList';
 import { taskKey } from '../../utils/taskKey';
-import { buildReview, periodStart, portrait, step, summarize, type Period } from './review';
-import { home, label, type HomeKey } from './shared';
+import { buildReview, periodStart, step, summarize, type Period } from './review';
+import { home, label, type HomeKey, type Selection } from './shared';
+import { Annual } from './Annual';
 import { FocusCard } from './FocusCard';
 
-type Selection = 'period' | 'all' | 'unknown' | { date: string; tag?: string };
 type Index = ReturnType<typeof buildReview>;
 const weekdays = ['sun','mon','tue','wed','thu','fri','sat'];
 
@@ -21,30 +23,30 @@ function Metric({ name, value, note }: { name:HomeKey; value:number|string; note
 	return <div><small>{label(name)}</small><strong>{value}</strong>{note && <small>{note}</small>}</div>;
 }
 
-function FocusMinutes({clock, start, end}: {clock:Pomodoro; start:string; end:string}) {
+function FocusMinutes({clock, start, end, scope}: {scope:string;clock:Pomodoro; start:string; end:string}) {
 	const {sessions} = useSyncExternalStore(clock.subscribe,clock.snapshot);
 	return <Metric name="focusTime" value={sessions.reduce((sum,s) =>
-		s.day >= start && s.day < end ? sum + s.minutes : sum, 0)}/>;
+		s.day >= start && s.day < end && (!scope||(s.projectId??'none')===scope) ? sum + s.minutes : sum, 0)}/>;
 }
 
-function Pager({ title, change, nextDisabled, year=false }: {
-	title:string; change:(n:number)=>void; nextDisabled:boolean; year?:boolean;
+function Pager({ title, change, nextDisabled }: {
+	title:string; change:(n:number)=>void; nextDisabled:boolean;
 }) {
 	return <div className={home('pager')}>
-		<button aria-label={label(year?'previousYear':'previous')} onClick={()=>change(-1)}><Icon icon="chevron-left"/></button>
+		<button aria-label={label('previous')} onClick={()=>change(-1)}><Icon icon="chevron-left"/></button>
 		<button onClick={()=>change(0)} title={label('current')}>{title}</button>
-		<button aria-label={label(year?'nextYear':'next')} disabled={nextDisabled} onClick={()=>change(1)}><Icon icon="chevron-right"/></button>
+		<button aria-label={label('next')} disabled={nextDisabled} onClick={()=>change(1)}><Icon icon="chevron-right"/></button>
 	</div>;
 }
 
-function Bars({ values, labels, keys, monthly=false, pick }: {
-	values:number[]; labels:string[]; keys:string[]; monthly?:boolean; pick:(date:string)=>void;
+function Bars({ values, labels, keys, pick }: {
+	values:number[]; labels:string[]; keys:string[]; pick:(date:string)=>void;
 }) {
 	const max = Math.max(1,...values);
-	return <div className={home('bars')} data-size={values.length}>
+	return <div className={home('bars')} data-size={values.length} data-stagger={values.length>7 && max>=10}>
 		{values.map((count,i) => {
 			const date=keys[i], title=label('dayCount',{date,count});
-			return <button key={date} data-day={monthly?undefined:date} data-month={monthly?date:undefined}
+			return <button key={date} data-day={date}
 				aria-label={title} title={title} disabled={!count} onClick={()=>pick(date)}>
 				<b>{count || ''}</b>
 				<span><i style={{ height: (count ? Math.max(5,100*count/max) : 0)+'%' }}/></span>
@@ -92,47 +94,16 @@ function History({index, periodTasks, selection, choose}: {
 	</section>;
 }
 
-function Annual({ index, current, pick }: { index:Index; current:number; pick:(s:Selection)=>void }) {
-	const [chosen,setYear]=useState<number>();
-	const year=chosen??current;
-	const data=useMemo(()=>portrait(index,year),[index,year]);
-	const {months,best}=data;
-	const {settings}=usePlugin();
-	const offset=(new Date(year,0,1).getDay() + (settings.startOnMonday ? 6 : 0)) % 7;
-	const columns=Math.ceil((offset+data.activity.length)/7);
-	return <section className={home('card')} data-portrait>
-		<header><h3><Icon icon="calendar-range"/>{label('portrait')}</h3>
-			<Pager title={String(year)} year change={n=>setYear(n?year+n:undefined)} nextDisabled={year>=current}/>
-		</header>
-		<div className={home('metrics')}>
-			<Metric name="yearTotals" value={data.total}/>
-			<Metric name="active" value={data.active}/>
-			<Metric name="streak" value={data.streak}/>
-		</div>
-		<Bars values={data.months} labels={months.map((_,i)=>String(i+1))}
-			keys={months.map((_,i)=>formatDate(new Date(year,i,1),'yyyy-MM'))} monthly pick={date=>pick({date})}/>
-		{data.total===0 ? <p>{label('none')}</p> : <>
-			<div className={home('activity')} role="img" aria-label={label('activity',{count:data.active})}
-				style={{gridTemplateColumns:'repeat('+columns+',1fr)'}}>
-				{data.activity.map((count,i)=><i key={i} style={{
-					gridColumn:1+Math.floor((i+offset)/7),gridRow:1+(i+offset)%7,
-					opacity:count?0.3+0.7*Math.sqrt(count/(best?.count||1)):1,
-				}} data-active={!!count} title={label('dayCount',{date:formatDate(new Date(year,0,i+1)),count})}/>)}
-			</div>
-			{best && <button className={home('best')} onClick={()=>pick({date:best.date})}>
-				<Icon icon="sparkles"/>{label('best',{date:best.date,count:best.count})}<Icon icon="chevron-right"/>
-			</button>}
-			{!!data.tags.length && <div className={home('tags')} aria-label={label('tags')}>
-				{data.tags.slice(0,6).map(([tag,count])=><button key={tag} className={home('chip')}
-					onClick={()=>pick({date:String(year),tag})}>#{tag} · {count}</button>)}
-			</div>}
-		</>}
-	</section>;
-}
-
-export function HomeView({ mobile=false }: { mobile?:boolean }) {
-	const {settings,pomodoro}=usePlugin();
-	const tasks=useCalendarStore(s=>s.tasks);
+export function HomeView({ mobile=false, annualFirst=false, embeddedTasks, embeddedProject, reviewOnly=false }: {
+	mobile?:boolean; annualFirst?:boolean; embeddedTasks?:GCTask[]; embeddedProject?:string; reviewOnly?:boolean;
+}) {
+	const plugin=usePlugin();
+	const {settings,pomodoro}=plugin;
+	const projects=useProjectIndex(plugin.projects);
+	const [scope,setScope]=useState('');
+	const pool=useCalendarStore(s=>embeddedTasks??s.tasks);
+	const tasks=useMemo(()=>scope?pool.filter(t=>membership(t,projects)===scope):pool,[scope,projects,pool]);
+	const section=useCalendarStore(s=>s.homeSection);
 	const switchView=useCalendarStore(s=>s.setViewType);
 	const [today,setToday]=useState(getTodayInTimezone);
 	useEffect(()=>{
@@ -146,30 +117,56 @@ export function HomeView({ mobile=false }: { mobile?:boolean }) {
 	const [anchor,setAnchor]=useState<Date>();
 	const [selection,setSelection]=useState<Selection>('period');
 	const records=useRef<HTMLDivElement>(null);
+	const reviewRef=useRef<HTMLElement>(null);
+	useLayoutEffect(()=>{
+		if(!section||embeddedTasks)return;
+		const history=section.target==='history';
+		setSelection(history?'all':'period');
+		const el=history?records.current:reviewRef.current;
+		el?.focus({preventScroll:true});
+		el?.scrollIntoView?.({block:'start'});
+		useCalendarStore.setState({homeSection:undefined});
+	},[section,embeddedTasks]);
 	const index=useMemo(()=>buildReview(tasks),[tasks]);
 	const start=useMemo(()=>periodStart(anchor??today,period,settings.startOnMonday),[anchor,today,period,settings.startOnMonday]);
 	const review=useMemo(()=>summarize(index,start,period,today),[index,start,period,today]);
 	const delta=review.tasks.length-review.previous;
 	const end=review.days[review.days.length-1].day;
 	const title=period==='week' ? formatDate(start,'yyyy-MM-dd')+' – '+formatDate(end,'MM-dd') : formatDate(start,'yyyy-MM');
+	const focusRecords=useRef(false);
 	const pick=(value:Selection)=>{
+		focusRecords.current=true;
 		setSelection(value);
+	};
+	useLayoutEffect(()=>{
+		if(!focusRecords.current) return;
+		focusRecords.current=false;
 		records.current?.focus({preventScroll:true});
 		records.current?.scrollIntoView?.({block:'nearest'});
-	};
+	},[selection]);
 	const move=(n:number)=>{
 		const target=step(start,period,n);
 		setAnchor(!n || +target>=+periodStart(today,period,settings.startOnMonday)?undefined:target);
 		setSelection('period');
 	};
+	const annual=(
+		<Annual index={index} tasks={tasks} today={today} annualFirst={annualFirst} embedded={!!embeddedTasks}
+			select={setSelection} pick={pick} selection={selection}>
+			<div tabIndex={-1} ref={records} className={home('history')}>
+				<History key={JSON.stringify(selection)} index={index} periodTasks={review.tasks} selection={selection} choose={setSelection}/>
+			</div>
+		</Annual>
+	);
 	return <div className={home()} data-mobile={mobile}>
 		{mobile && <nav>
 			<h2><Icon icon="house"/>{i18n.t('toolbar.leftButtons.home.label')}</h2>
 			<button data-view="day" onClick={()=>switchView('day')}><Icon icon="calendar"/>{label('calendar')}</button>
 			<button data-view="task" onClick={()=>switchView('task')}><Icon icon="list-checks"/>{label('tasks')}</button>
 		</nav>}
+		{!embeddedTasks&&<ProjectScope plugin={plugin} index={projects} scope={scope} change={v=>{setScope(v);setSelection('period');}}/>}
 		<div className={home('grid')}>
-			<section data-review className={home('card')}>
+			{annualFirst && annual}
+			<section data-review ref={reviewRef} tabIndex={-1} className={home('card')}>
 				<header><h3><Icon icon="chart-no-axes-column"/>{label('review')}</h3>
 					<div className={home('segments')}>{(['week','month'] as const).map(p=>
 						<button key={p} aria-pressed={p===period} onClick={()=>{setPeriod(p);setSelection('period');}}>{label(p)}</button>)}
@@ -181,18 +178,15 @@ export function HomeView({ mobile=false }: { mobile?:boolean }) {
 					<Metric name="created" value={review.created}/>
 					<Metric name="onTime" value={review.eligible?Math.round(100*review.onTime/review.eligible)+'%':'—'}
 						note={label('counted',{met:review.onTime,total:review.eligible})}/>
-					{pomodoro && <FocusMinutes clock={pomodoro} start={formatDate(start)} end={formatDate(review.end)}/>}
+					{pomodoro && (!embeddedTasks||embeddedProject) && <FocusMinutes scope={embeddedProject??scope} clock={pomodoro} start={formatDate(start)} end={formatDate(review.end)}/>}
 				</div>
 				<Bars values={review.days.map(d=>d.count)} keys={review.days.map(d=>formatDate(d.day))}
 					labels={review.days.map(d=>period==='week'?i18n.t(`common.weekdays.${weekdays[d.day.getDay()]}`):String(d.day.getDate()))}
 					pick={date=>pick({date})}/>
 				<details className={home('rules')}><summary>{label('scopeNote')}</summary><small>{label('rule')}</small></details>
 			</section>
-			{pomodoro && <FocusCard clock={pomodoro} today={formatDate(today)} tasks={tasks}/>}
-			<div tabIndex={-1} ref={records} className={home('history')}>
-				<History key={JSON.stringify(selection)} index={index} periodTasks={review.tasks} selection={selection} choose={setSelection}/>
-			</div>
-			<Annual index={index} current={today.getFullYear()} pick={pick}/>
+			{pomodoro && !reviewOnly && <FocusCard key={embeddedProject??scope} scope={embeddedProject??scope} projects={projects} clock={pomodoro} today={formatDate(today)} tasks={tasks}/>}
+			{!annualFirst && annual}
 		</div>
 	</div>;
 }

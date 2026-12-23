@@ -3,7 +3,7 @@
 import { readFileSync } from 'fs';
 import { refreshTaskPalette } from "../src/ui/taskPalette";
 import { i18n } from '../src/i18n/i18n';
-import { GanttClasses, SidebarClasses, TaskCardClasses, ToolbarClasses, TreeClasses, YearViewClasses, TooltipClasses, MonthPanelClasses, MonthViewClasses } from '../src/utils/bem';
+import { GanttClasses, SidebarClasses, TaskCardClasses, ToolbarClasses, TreeClasses, TooltipClasses, MonthPanelClasses, MonthViewClasses } from '../src/utils/bem';
 import { initModalHost, destroyModalHost } from '../src/ui/modals/modalHost';
 import { act, type ComponentProps } from 'react';
 import { App, TFile, WorkspaceLeaf } from 'obsidian';
@@ -274,15 +274,22 @@ describe('显式清空筛选后逐视图操作', () => {
 		}
 	});
 
-	const switchTo = (type: string) => click(document.querySelector<HTMLElement>(
+	const switchTo = async (type: string) => {
+		if (type === 'year') {
+			await act(async()=>useCalendarStore.getState().setViewType('year'));
+			expect(document.querySelector('[data-portrait] [data-mode=planned][aria-pressed=true]')).toBeTruthy();
+			return;
+		}
+		return click(document.querySelector<HTMLElement>(
 		'button[aria-label="' + i18n.t('toolbar.leftButtons.' + type + '.ariaLabel') + '"]')!);
+	};
 	const cards = () => Array.from(document.getElementsByClassName(TaskCardClasses.block));
 	const card = (name: string) => cards().find(el => el.textContent?.includes(name));
 	const review = () => card('复核')!.querySelector<HTMLInputElement>('input')!;
 	const button = (name: string) => Array.from(document.querySelectorAll('button')).find(el => el.textContent === name)!;
 	const day = (date: number) => document.querySelector<HTMLElement>('[data-date="2026-12-' + date + '"]')!;
 	function yearCounts() {
-		return [14, 15, 16, 17, 18].map(date => Number(day(date).getElementsByClassName(YearViewClasses.elements.taskCount)[0]?.textContent ?? 0));
+		return [14, 15, 16, 17, 18].map(date => Number(day(date).dataset.count));
 	}
 
 	test.each([

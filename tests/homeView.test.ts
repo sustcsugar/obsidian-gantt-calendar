@@ -23,7 +23,7 @@ test.each([true,false])('open Home, drill into records, open source, return (mob
  const plugin={app,pomodoro:new Pomodoro(app,jest.fn()),settings:{startOnMonday:true}} as unknown as IPluginContext;
  const today=getTodayInTimezone();
  const task={filePath:'demo.md',fileName:'demo',description:'Ship',lineNumber:4,completed:true,priority:'normal',content:'- [x] Ship'};
- useCalendarStore.setState({tasksReady:true,tasks:[{...task,completionDate:today},{...task,description:'Legacy',lineNumber:5}],viewType:'task',listPrefs:{}});
+ useCalendarStore.setState({tasksReady:true,tasks:[{...task,completionDate:today,dueDate:new Date(today.getFullYear(),11,31,23,30)},{...task,description:'Legacy',lineNumber:5}],viewType:'task',listPrefs:{}});
  const host=document.body.createDiv(),root=createRoot(host);
  const click=async(s:string)=>act(async()=>host.querySelector<HTMLButtonElement>(s)!.click());
  function Dashboard(){
@@ -43,8 +43,24 @@ test.each([true,false])('open Home, drill into records, open source, return (mob
   expect(openFileInExistingLeaf).toHaveBeenCalledWith(app,'demo.md',4);
   await click('[data-scope="unknown"]');
   expect(host.querySelector('[data-history]')?.textContent).toContain('Legacy');
-  await click('[data-month]:not([disabled])');
+  expect(host.querySelectorAll('[data-month]')).toHaveLength(12);
+  expect(host.querySelector('[data-view=year]')).toBeNull();
+  await click('[data-year-next]');
+  expect(host.querySelector('[data-month]')?.getAttribute('data-month')).toBe((today.getFullYear()+1)+'-01');
+  expect(host.querySelector('[data-portrait]')?.textContent).toContain('暂无带完成日期');
+  await click('[data-year-reset]');
+  const month=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');
+  await click('[data-month="'+month+'"]');
+  await click('[data-date="'+month+'-'+String(today.getDate()).padStart(2,'0')+'"]');
   expect(host.querySelector('[data-history]')?.textContent).toContain('Ship');
+  await click('[data-mode=planned]');
+  if(today.getMonth()!==11)await click('[data-month="'+today.getFullYear()+'-12"]');
+  expect(host.querySelector('[data-date$="-12-31"]')?.getAttribute('data-count')).toBe('1');
+  await click('[data-date$="-12-31"]');
+  expect(useCalendarStore.getState().currentDate).toEqual(new Date(today.getFullYear(),11,31));
+  expect(useCalendarStore.getState().viewType).toBe('day');
+  if(mobile)await click('[data-title-action=more]');
+  await click('[data-view="home"]');
   await click('[data-view="task"]');
   expect(useCalendarStore.getState().viewType).toBe('task');
  } finally { act(()=>root.unmount());host.remove();Object.assign(Platform,{isMobile:false,isPhone:false}); }

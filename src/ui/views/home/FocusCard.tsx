@@ -1,3 +1,4 @@
+import { membership, type ProjectIndex } from '../../../projects/model';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { GCTask } from '../../../types';
 import { durations, type Pomodoro, type Mode } from '../../../tasks/pomodoro';
@@ -26,8 +27,10 @@ function Countdown({ clock }: { clock: Pomodoro }) {
 	</div>;
 }
 
-export function FocusCard({ clock, today, tasks }: { clock: Pomodoro; today: string; tasks: GCTask[] }) {
-	const { active, mode, sessions } = useSyncExternalStore(clock.subscribe, clock.snapshot);
+export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:string; projects?:ProjectIndex; clock: Pomodoro; today: string; tasks: GCTask[] }) {
+	const { active, mode, sessions:all } = useSyncExternalStore(clock.subscribe, clock.snapshot);
+	const sessions=scope?all.filter(s=>(s.projectId??'none')===scope):all;
+	const [selected,select]=useState<GCTask>();
 	const [topic, setTopic] = useState('');
 	const [suggest, setSuggest] = useState(false);
 	const matches = useMemo(() => {
@@ -56,18 +59,21 @@ export function FocusCard({ clock, today, tasks }: { clock: Pomodoro; today: str
 			if (!e.currentTarget.contains(e.relatedTarget)) setSuggest(false);
 		}}>
 			<input aria-label={label('label')} placeholder={label('label')} value={active?.label ?? topic}
-				disabled={!!active} maxLength={200} onChange={e => { setTopic(e.target.value); setSuggest(true); }}
+				disabled={!!active} maxLength={200} onChange={e => { select(undefined); setTopic(e.target.value); setSuggest(true); }}
 				onKeyDown={e => { if (e.key === 'Escape') setSuggest(false); }}/>
 			{matches.length > 0 && <div className={home('suggest')}>
 				{matches.map(t => <button key={taskKey(t)} onMouseDown={e => e.preventDefault()}
-					onClick={() => { setTopic(t.description.slice(0,200)); setSuggest(false); }}>
+					onClick={() => { select(t); setTopic(t.description.slice(0,200)); setSuggest(false); }}>
 					<span>{t.description}</span><small>{t.filePath}</small>
 				</button>)}
 			</div>}
 		</div>}
 		<div className={home('actions')}>
 			<button className={home('primary')} data-clock-action={action} onClick={() => {
-				if (action === 'start') clock.start(mode === 'focus' ? topic : '');
+				if (action === 'start') {
+					const id=selected&&projects?membership(selected,projects):scope;
+					clock.start(mode === 'focus' ? topic : '',projects?.byId.get(id)?.id);
+				}
 				else if (action === 'resume') clock.resume();
 				else clock.pause();
 			}}><Icon icon={action === 'pause' ? 'pause' : 'play'}/>{label(action)}</button>

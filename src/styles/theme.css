@@ -36,13 +36,6 @@
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-/* 年视图日期悬停效果（轻浮起，阴影用统一 elev 层级） */
-.gc-year-view__day:hover {
-	transform: translateY(-1px) scale(1.06);
-	box-shadow: var(--gc-elev-2);
-	z-index: 2;
-}
-
 /* 月视图格子 hover 已收编至 views/month-view.css */
 
 /* 7.3 Recurring Task Styles */
@@ -97,26 +90,6 @@
 }
 
 /* 7.4 Festival Themes */
-/* 年视图节日样式 */
-.gc-year-view__lunar-text.festival {
-	font-weight: 600;
-}
-
-/* 阳历节日 - 使用CSS变量 */
-.gc-year-view__lunar-text.festival-solar {
-	color: var(--gc-festival-solar);
-}
-
-/* 农历传统节日 - 使用CSS变量 */
-.gc-year-view__lunar-text.festival-lunar {
-	color: var(--gc-festival-lunar);
-}
-
-/* 二十四节气 - 使用CSS变量 */
-.gc-year-view__lunar-text.festival-solarTerm {
-	color: var(--gc-festival-solar-term);
-}
-
 /* Month view specific festival styles
    （用 (0,2,0) 特异度压过月视图农历的 muted 基调，保证节日/节气着色生效） */
 /* BEM类名: gc-month-view__lunar-text--festival */
@@ -140,37 +113,6 @@
 }
 
 /* 7.5 Special States */
-/* 月视图 非当月/今天 状态已收编至 views/month-view.css；
-   年视图非当月日期已收编至 views/year-view.css */
-
-/* Today state */
-/* 年视图今天：accent 实线圆环（替代旧红色虚线圈），不干扰热力图填色 */
-.gc-year-view__day.today::before {
-	content: '';
-	position: absolute;
-	inset: 1px;
-	border: 2px solid var(--gc-accent);
-	border-radius: inherit;
-	pointer-events: none;
-	z-index: 1;
-}
-
-/* 确保日期内容在圆环之上 */
-.gc-year-view__day.today > * {
-	position: relative;
-	z-index: 2;
-}
-
-/* 年视图今天的阳历和农历日期用 accent 强调 */
-.gc-year-view__day.today .gc-year-view__day-number {
-	color: var(--gc-accent);
-	font-weight: 600;
-}
-
-.gc-year-view__day.today .gc-year-view__lunar-text {
-	color: var(--gc-accent);
-}
-
 /* 月视图今天样式已收编至 views/month-view.css */
 
 .gc-week-view__header-cell--today {

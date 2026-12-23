@@ -1,3 +1,6 @@
+import { membership } from '../../projects/model';
+import { ProjectBadge, useProjectIndex } from '../../projects/Scope';
+import { projectActions } from '../../projects/actions';
 import { notifyTask } from '../mobile/feedback';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { taskPaletteStyle } from '../taskPalette';
@@ -189,6 +192,7 @@ export function MobileRow({
  const actions=[
   {key:'source',title:<span className={mobile('path')}>{label('source')} · {t.filePath}</span>,icon:'file-text',onClick:source},
   ...virtual?[]:[
+   ...projectActions(plugin,t),
    {key:'date',title:label('dates'),icon:'calendar',onClick:()=>edit('dueDate')},
    {key:'copy',title:label('copy'),icon:'copy',onClick:()=>openCreateTaskModal({app,plugin,copyFrom:t,onSuccess:()=>{}})},
    {key:'delete',title:label('delete'),icon:'trash',onClick:()=>void deleteTask(app,t,()=>{})}
@@ -196,12 +200,15 @@ export function MobileRow({
  ];
  const detail = rowDates(t, date, sortField);
  const recurrence=t.repeat?<Icon icon="repeat" aria-label={i18n.t('modals.editTask.recurrenceLabel')}/>:null;
+ const projectIndex=useProjectIndex(plugin.projects);
+ const badge=plugin.projects&&membership(t,projectIndex)!=='none'?<ProjectBadge plugin={plugin} task={t}/>:null;
  const compactInfo:ReactNode[] = detail?[detail]:[];
  const stats=row?.stats ?? progress;
  const warning=row?.warning || relationWarning;
  const hidden=row?.hidden ?? hiddenCount ?? 0;
  if(compact){
   if(recurrence)compactInfo.push(recurrence);
+  if(badge)compactInfo.push(badge);
   if(stats)compactInfo.push(<span key="stats" data-tree-stats>{stats.leafDone}/{stats.leafTotal}</span>);
   if(warning)compactInfo.push(
    <span key="warning" role="img" aria-label={i18n.t('views.listMode.relationWarning')} title={i18n.t('views.listMode.relationWarning')}><Icon icon="alert-triangle"/></span>
@@ -210,7 +217,7 @@ export function MobileRow({
  }
  const info=compact
   ?compactInfo.length?<small>{compactInfo.map((part,i)=><Fragment key={i}>{i>0?' · ':null}{part}</Fragment>)}</small>:null
-  :detail||recurrence?<small>{detail} {recurrence}</small>:null;
+  :detail||recurrence||badge?<small>{detail} {recurrence} {badge}</small>:null;
  const revealCount=!compact&&hiddenCount&&hiddenCount>0&&onRevealHidden?hiddenCount:0;
  const hasStatus=!compact&&!!(progress||relationWarning||searchHit||revealCount);
  return <ContextMenuTrigger sections={[{items:actions}]}>

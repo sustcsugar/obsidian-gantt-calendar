@@ -1,102 +1,126 @@
-/* ============================================
-   6.9 热力图组件（年视图月卡片内）
-   色阶 = color-mix(基色, 主题背景)：
-   - 浅色主题：基色占比越高 → 越深 = 任务越多
-   - 深色主题：基色占比越高 → 越亮 = 任务越多（GitHub 同款行为）
-   基色 token（--gc-heat-*）定义在 tokens.css
-   档位：L1 22% / L2 40% / L3 58% / L4 76% / L5 100%
-   ============================================ */
-
-/* 填色格子通用：圆角 + 极淡描边环（GitHub 2024 改版同款手法，深色下尤其提升可读性） */
-.gc-year-view__day:not(.outside-month)[class*="heatmap-"] {
-	border-radius: 4px;
-	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.05);
+/* Month buttons open a calendar with full-size date controls. */
+.gc-home__annual {
+	grid-column:1/-1;
+	display:grid;
+	grid-template-columns:minmax(0,1fr);
+	gap:16px;
+	min-width:0;
 }
-
-.theme-dark .gc-year-view__day:not(.outside-month)[class*="heatmap-"] {
-	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+.gc-home [data-portrait],.gc-home__detail>section {scroll-margin-block:60px 12px}
+.gc-home__detail>section:focus {outline:none}
+.gc-home [data-portrait] header {gap:8px 16px;justify-content:flex-start}
+.gc-home [data-portrait] .gc-home__segments {margin-inline-start:auto}
+.gc-home [data-portrait] .gc-home__segments button {flex:auto;white-space:nowrap}
+.gc-home [data-portrait] .gc-home__pager {gap:0;background:var(--home-track);border-radius:10px}
+.gc-home [data-portrait] .gc-home__pager button {min-width:var(--home-hit)}
+.gc-home__yearStats,.gc-home [data-portrait] footer,.gc-home__legend,.gc-home__legend span {
+	display:flex;align-items:center;flex-wrap:wrap;
 }
-
-/* ---------- 蓝 ---------- */
-.gc-year-view__day:not(.outside-month).heatmap-blue-1 { background-color: color-mix(in srgb, var(--gc-heat-blue) 22%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-blue-2 { background-color: color-mix(in srgb, var(--gc-heat-blue) 40%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-blue-3 { background-color: color-mix(in srgb, var(--gc-heat-blue) 58%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-blue-4 { background-color: color-mix(in srgb, var(--gc-heat-blue) 76%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-blue-5 { background-color: color-mix(in srgb, var(--gc-heat-blue) 100%, var(--background-primary)); }
-
-/* ---------- 绿 ---------- */
-.gc-year-view__day:not(.outside-month).heatmap-green-1 { background-color: color-mix(in srgb, var(--gc-heat-green) 22%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-green-2 { background-color: color-mix(in srgb, var(--gc-heat-green) 40%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-green-3 { background-color: color-mix(in srgb, var(--gc-heat-green) 58%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-green-4 { background-color: color-mix(in srgb, var(--gc-heat-green) 76%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-green-5 { background-color: color-mix(in srgb, var(--gc-heat-green) 100%, var(--background-primary)); }
-
-/* ---------- 红 ---------- */
-.gc-year-view__day:not(.outside-month).heatmap-red-1 { background-color: color-mix(in srgb, var(--gc-heat-red) 22%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-red-2 { background-color: color-mix(in srgb, var(--gc-heat-red) 40%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-red-3 { background-color: color-mix(in srgb, var(--gc-heat-red) 58%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-red-4 { background-color: color-mix(in srgb, var(--gc-heat-red) 76%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-red-5 { background-color: color-mix(in srgb, var(--gc-heat-red) 100%, var(--background-primary)); }
-
-/* ---------- 紫 ---------- */
-.gc-year-view__day:not(.outside-month).heatmap-purple-1 { background-color: color-mix(in srgb, var(--gc-heat-purple) 22%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-purple-2 { background-color: color-mix(in srgb, var(--gc-heat-purple) 40%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-purple-3 { background-color: color-mix(in srgb, var(--gc-heat-purple) 58%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-purple-4 { background-color: color-mix(in srgb, var(--gc-heat-purple) 76%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-purple-5 { background-color: color-mix(in srgb, var(--gc-heat-purple) 100%, var(--background-primary)); }
-
-/* ---------- 橙 ---------- */
-.gc-year-view__day:not(.outside-month).heatmap-orange-1 { background-color: color-mix(in srgb, var(--gc-heat-orange) 22%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-orange-2 { background-color: color-mix(in srgb, var(--gc-heat-orange) 40%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-orange-3 { background-color: color-mix(in srgb, var(--gc-heat-orange) 58%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-orange-4 { background-color: color-mix(in srgb, var(--gc-heat-orange) 76%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-orange-5 { background-color: color-mix(in srgb, var(--gc-heat-orange) 100%, var(--background-primary)); }
-
-/* ---------- 青 ---------- */
-.gc-year-view__day:not(.outside-month).heatmap-cyan-1 { background-color: color-mix(in srgb, var(--gc-heat-cyan) 22%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-cyan-2 { background-color: color-mix(in srgb, var(--gc-heat-cyan) 40%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-cyan-3 { background-color: color-mix(in srgb, var(--gc-heat-cyan) 58%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-cyan-4 { background-color: color-mix(in srgb, var(--gc-heat-cyan) 76%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-cyan-5 { background-color: color-mix(in srgb, var(--gc-heat-cyan) 100%, var(--background-primary)); }
-
-/* ---------- 粉 ---------- */
-.gc-year-view__day:not(.outside-month).heatmap-pink-1 { background-color: color-mix(in srgb, var(--gc-heat-pink) 22%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-pink-2 { background-color: color-mix(in srgb, var(--gc-heat-pink) 40%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-pink-3 { background-color: color-mix(in srgb, var(--gc-heat-pink) 58%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-pink-4 { background-color: color-mix(in srgb, var(--gc-heat-pink) 76%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-pink-5 { background-color: color-mix(in srgb, var(--gc-heat-pink) 100%, var(--background-primary)); }
-
-/* ---------- 黄 ---------- */
-.gc-year-view__day:not(.outside-month).heatmap-yellow-1 { background-color: color-mix(in srgb, var(--gc-heat-yellow) 22%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-yellow-2 { background-color: color-mix(in srgb, var(--gc-heat-yellow) 40%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-yellow-3 { background-color: color-mix(in srgb, var(--gc-heat-yellow) 58%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-yellow-4 { background-color: color-mix(in srgb, var(--gc-heat-yellow) 76%, var(--background-primary)); }
-.gc-year-view__day:not(.outside-month).heatmap-yellow-5 { background-color: color-mix(in srgb, var(--gc-heat-yellow) 100%, var(--background-primary)); }
-
-/* ---------- 立体感（原拟物 3D 选项现代化：
-   一档 = 顶部微光；二档 = 一档 + 轻浮起投影。类名保持不变，设置项无需迁移） ---------- */
-.gc-year-view__day:not(.outside-month).heatmap-3d-1[class*="heatmap-"] {
-	box-shadow:
-		inset 0 0 0 1px rgba(0, 0, 0, 0.05),
-		inset 0 1px 0 rgba(255, 255, 255, 0.30);
+.gc-home__yearStats {
+	gap:10px 28px;
+	padding-block:10px;
+	border-block:1px solid var(--home-border);
 }
-
-.gc-year-view__day:not(.outside-month).heatmap-3d-2[class*="heatmap-"] {
-	box-shadow:
-		inset 0 0 0 1px rgba(0, 0, 0, 0.05),
-		inset 0 1px 0 rgba(255, 255, 255, 0.30),
-		0 2px 4px rgba(0, 0, 0, 0.15);
+.gc-home__yearStats>span {
+	display:flex;align-items:baseline;gap:8px;
+	color:var(--text-muted);font-size:13px;
 }
-
-.theme-dark .gc-year-view__day:not(.outside-month).heatmap-3d-1[class*="heatmap-"] {
-	box-shadow:
-		inset 0 0 0 1px rgba(255, 255, 255, 0.07),
-		inset 0 1px 0 rgba(255, 255, 255, 0.16);
+.gc-home__yearStats strong {color:var(--text-normal);font-size:23px;line-height:1.25;letter-spacing:-.02em}
+.gc-home__yearStats>span:first-child strong {color:var(--text-accent,var(--home-accent))}
+.gc-home button.gc-home__best {
+	margin-inline-start:auto;
+	padding:4px 8px;font-size:13px;white-space:normal;text-align:start;
+	background:var(--home-track);
 }
-
-.theme-dark .gc-year-view__day:not(.outside-month).heatmap-3d-2[class*="heatmap-"] {
-	box-shadow:
-		inset 0 0 0 1px rgba(255, 255, 255, 0.07),
-		inset 0 1px 0 rgba(255, 255, 255, 0.16),
-		0 2px 6px rgba(0, 0, 0, 0.45);
+.gc-home__best>span:first-child {color:var(--text-accent)}
+.gc-home__months {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.gc-home__months button {
+	padding:6px;align-self:stretch;justify-content:flex-start;flex-direction:column;gap:7px;
+	border:1px solid transparent;
+}
+.gc-home__months button[aria-expanded=true] {
+	border-color:var(--home-accent);
+	background:var(--home-tint);
+}
+.gc-home__months button>span:first-child {
+	display:flex;align-items:baseline;justify-content:space-between;gap:3px;
+	width:100%;font-size:13px;flex-wrap:wrap;
+}
+.gc-home__months b {font-weight:550}
+.gc-home__activity,.gc-home__dates {
+	display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;width:100%;
+}
+.gc-home__activity {grid-template-rows:repeat(6,1fr)}
+.gc-home__activity i,.gc-home__legend i {
+	display:block;aspect-ratio:1;border-radius:2px;
+	background:var(--cell-fill,var(--home-track));
+}
+.gc-home__activity i[data-today=true] {outline:1.5px solid var(--text-normal);outline-offset:1px}
+.theme-dark .gc-home__annual {--year-dark:color-mix(in srgb,var(--year-ink) 80%,white)}
+.theme-dark .gc-home__annual [data-level="1"] {--cell-fill:color-mix(in srgb,var(--year-dark) 36%,var(--background-primary))}
+.theme-dark .gc-home__annual [data-level="2"] {--cell-fill:color-mix(in srgb,var(--year-dark) 52%,var(--background-primary))}
+.theme-dark .gc-home__annual [data-level="3"] {--cell-fill:color-mix(in srgb,var(--year-dark) 68%,var(--background-primary))}
+.theme-dark .gc-home__annual [data-level="4"] {--cell-fill:color-mix(in srgb,var(--year-dark) 84%,var(--background-primary))}
+.theme-dark .gc-home__annual [data-level="5"] {--cell-fill:var(--year-dark)}
+.gc-home__annual [data-level="1"] {--cell-fill:color-mix(in srgb,var(--year-ink) 34%,var(--background-primary))}
+.gc-home__annual [data-level="2"] {--cell-fill:color-mix(in srgb,var(--year-ink) 47%,var(--background-primary))}
+.gc-home__annual [data-level="3"] {--cell-fill:color-mix(in srgb,var(--year-ink) 66%,var(--background-primary))}
+.gc-home__annual [data-level="4"] {--cell-fill:color-mix(in srgb,var(--year-ink) 83%,var(--background-primary))}
+.gc-home__annual [data-level="5"] {--cell-fill:var(--year-ink)}
+.gc-home__annual[data-depth="1"] i[data-level]:not([data-level="0"]) {box-shadow:inset 0 -1px 1px #0002}
+.gc-home__annual[data-depth="2"] i[data-level]:not([data-level="0"]) {box-shadow:inset 0 -2px 2px #0002,inset 0 1px 1px #fff5}
+.gc-home [data-portrait] footer {justify-content:space-between;gap:8px}
+.gc-home__legend {gap:10px}
+.gc-home__legend span {gap:4px}
+.gc-home__legend i {width:11px}
+.gc-home__detail {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px;align-items:start}
+.gc-home__detail>.gc-home__history:only-child,.gc-home__detail[data-planned=true]>.gc-home__history {grid-column:1/-1}
+.gc-home__dates {text-align:center;gap:4px}
+.gc-home__dates button {
+	display:flex;flex-wrap:wrap;align-content:center;gap:2px 4px;
+	padding:4px 1px;min-height:48px;
+	font-size:13px;background:color-mix(in srgb,var(--cell-fill,var(--home-track)) 34%,var(--background-primary));
+	border-bottom:3px solid var(--cell-fill,var(--home-track));
+}
+.gc-home__dates button[aria-current=date] {box-shadow:inset 0 0 0 1px var(--text-normal)}
+.gc-home__dates button[aria-pressed=true] {outline:2px solid var(--home-accent);outline-offset:-2px}
+.gc-home__dates b {
+	font-size:10px;line-height:1.5;overflow-wrap:anywhere;max-width:100%;min-width:15px;
+	background:var(--background-primary);color:var(--text-accent,var(--text-normal));border-radius:6px;padding-inline:2px;
+}
+.gc-home__dates button small {order:1;width:100%;font-size:var(--year-lunar);line-height:1.25;white-space:normal}
+.gc-home__dates [data-festival=solar] {color:var(--gc-festival-solar)}
+.gc-home__dates [data-festival=lunar] {color:var(--gc-festival-lunar)}
+.gc-home__dates [data-festival=solarTerm] {color:var(--gc-festival-solar-term)}
+.gc-home [data-plan-list] [data-record] svg {color:var(--text-muted)}
+@container (max-width:1060px) {
+	.gc-home__months {grid-template-columns:repeat(6,minmax(0,1fr));gap:4px 10px}
+	.gc-home__activity {gap:3px}
+	.gc-home__activity i {border-radius:3px}
+}
+@container (max-width:800px) {
+	.gc-home__detail {grid-template-columns:minmax(0,1fr)}
+	.gc-home__yearStats {gap:10px 20px}
+	.gc-home__yearStats>span {flex-direction:column;gap:3px}
+}
+@container (max-width:600px) {
+	.gc-home__months {grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+	.gc-home__activity {gap:2px}
+	.gc-home__activity i {border-radius:2px}
+	.gc-home [data-portrait] .gc-home__segments {width:100%}
+	.gc-home [data-portrait] .gc-home__pager {margin-inline-start:auto}
+	.gc-home__yearStats {justify-content:space-between;gap:8px}
+	.gc-home__yearStats>span {font-size:12px}
+	.gc-home button.gc-home__best {margin:0;width:100%}
+}
+@container (max-width:380px) {
+	.gc-home__months {grid-template-columns:repeat(3,minmax(0,1fr))}
+	.gc-home__months button {padding:4px}
+	.gc-home__yearStats>span {flex:1;min-width:0;overflow-wrap:anywhere}
+	.gc-home__dates {gap:2px}
+	.gc-home__dates button {flex-direction:column;gap:1px}
+	.gc-home__dates b {order:2}
+	.gc-home [data-portrait] header {gap:8px}
+	.gc-home [data-portrait] h3 {font-size:15px}
+	.gc-home [data-portrait] .gc-home__pager button {min-width:34px}
 }

@@ -63,25 +63,33 @@
 .gc-home__metrics strong {font-size:clamp(20px,4.5cqi,29px);line-height:1.1;letter-spacing:-.025em}
 .gc-home__metrics>div:first-child strong {color:var(--text-accent,var(--home-accent))}
 .gc-home__bars {
-	display:flex;align-items:stretch;gap:2px;flex:1;min-height:120px;overflow-x:auto;
-	scrollbar-width:thin;overscroll-behavior-x:contain;
+	display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+	align-items:stretch;flex:1;min-height:145px;
 }
-.gc-home [data-review] .gc-home__bars {min-height:145px}
 .gc-home__bars button {
-	background:transparent;flex:1;display:grid;grid-template-rows:20px 1fr 20px;
-	justify-items:center;justify-content:stretch;min-width:24px;gap:5px;padding:3px 0;
+	background:transparent;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:20px 1fr 20px;
+	justify-items:center;min-width:0;gap:5px;padding:3px 0;
 }
-.gc-home__bars[data-size="7"] button {min-width:30px}
-.gc-home__bars[data-size="12"] button {min-width:19px}
+.gc-home__bars[data-size="7"] {gap:2px}
 .gc-home__bars button:disabled {opacity:1}
 .gc-home__bars b {font-size:12px;font-weight:600}
+.gc-home__bars button:is(:first-child,:last-child) :is(b,small) {min-width:100%;text-align:center}
+.gc-home__bars button:first-child :is(b,small) {justify-self:start}
+.gc-home__bars button:last-child :is(b,small) {justify-self:end}
 .gc-home__bars button>span {
 	display:flex;align-items:flex-end;width:70%;max-width:40px;height:100%;
 	border-radius:5px;background:var(--home-track);overflow:hidden;
 }
 .gc-home__bars i {width:100%;background:var(--home-accent);border-radius:5px}
 .gc-home__bars button:not(:disabled):hover i {background:var(--interactive-accent-hover,var(--home-accent))}
-.gc-home__card[data-portrait] {--home-accent:var(--color-cyan,var(--interactive-accent))}
+/* Keep the daily columns intact and thin only the axis labels in narrow cards. */
+@container (max-width:540px) {
+	.gc-home__bars:not([data-size="7"]) button:not(:first-child,:last-child,:nth-child(5n):nth-child(-n+25)) small {display:none}
+	.gc-home__bars:not([data-size="7"]) b {font-size:clamp(10px,2.6cqi,12px)}
+	.gc-home__bars[data-stagger=true] button {grid-template-rows:28px 1fr 20px}
+	.gc-home__bars[data-stagger=true] b {align-self:end}
+	.gc-home__bars[data-stagger=true] button:nth-child(even) b {align-self:start}
+}
 .gc-home__history {min-width:0;border-radius:16px;scroll-margin-block:64px 16px}
 .gc-home__records {max-height:360px;overscroll-behavior:contain}
 .gc-home button[data-record] {
@@ -139,14 +147,6 @@
 	.gc-home__metrics {padding:10px}
 }
 .gc-home[data-mobile=true] button.gc-home__chip {min-height:40px}
-.gc-home__activity {display:grid;gap:2px}
-.gc-home__activity i {aspect-ratio:1;border-radius:2px;background:var(--home-track)}
-.gc-home__activity i[data-active=true] {background:var(--home-accent)}
-.gc-home button.gc-home__best {
-	align-self:stretch;justify-content:flex-start;font-size:13px;
-	padding:6px;background:var(--background-secondary);white-space:normal;text-align:start;
-}
-.gc-home__best>span:last-child {margin-inline-start:auto}
 .gc-home__rules summary {font-size:12px}
 .gc-home__rules small {display:block;padding-top:6px}
 .gc-home[data-mobile=true] input:is([type=search],input:not([type])) {font-size:16px}

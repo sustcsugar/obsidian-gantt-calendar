@@ -44,6 +44,8 @@ export function Modal({
 }: ModalProps): JSX.Element | null {
 	const panelRef = useRef<HTMLDivElement | null>(null);
 	const overlayRef = useRef<HTMLDivElement | null>(null);
+	const escape = useRef({onClose,closeOnEsc});
+	escape.current={onClose,closeOnEsc};
 
 	useEffect(() => {
 		if (!open) return;
@@ -52,14 +54,16 @@ export function Modal({
 		const previouslyFocused = document.activeElement as HTMLElement | null;
 		panelRef.current?.focus();
 		const handleKeydown = (e: KeyboardEvent) => {
-			if (e.key === 'Escape' && closeOnEsc) onClose();
+			if (e.key !== 'Escape' || !escape.current.closeOnEsc || e.defaultPrevented) return;
+			const panels=document.querySelectorAll('[data-gc-dialog]');
+			if(panels[panels.length-1]===panelRef.current)escape.current.onClose();
 		};
 		document.addEventListener('keydown', handleKeydown);
 		return () => {
 			document.removeEventListener('keydown', handleKeydown);
 			previouslyFocused?.focus?.();
 		};
-	}, [open, closeOnEsc, onClose]);
+	}, [open]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -148,6 +152,7 @@ export function Modal({
 				>
 					<motion.div
 						ref={panelRef}
+						data-gc-dialog
 						tabIndex={-1}
 						className={ModalClasses.panel}
 						style={width ? { width: `${width}px`, maxWidth: '90vw' } : undefined}

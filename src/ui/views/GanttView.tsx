@@ -35,15 +35,15 @@ const GANTT_CONFIG: GanttChartConfig = {
 	date_format: 'YYYY-MM-DD',
 };
 
-export function GanttView(): JSX.Element {
+export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalendarStore}={}): JSX.Element {
 	const plugin = usePlugin();
 	const app = useApp();
-	const tasks = useCalendarStore((s) => s.tasks);
-	const hierarchyIndex = useCalendarStore((s) => s.hierarchy);
-	const collapsedTids = useCalendarStore((s) => s.ganttCollapsedTids);
-	const toggleCollapsed = useCalendarStore((s) => s.toggleGanttCollapsed);
-	const filter = useCalendarStore((s) => selectViewFilter(s, 'gantt'));
-	const ganttScroll = useCalendarStore((s) => s.ganttScroll);
+	const tasks = useStore((s) => s.tasks);
+	const hierarchyIndex = useStore((s) => s.hierarchy);
+	const collapsedTids = useStore((s) => s.ganttCollapsedTids);
+	const toggleCollapsed = useStore((s) => s.toggleGanttCollapsed);
+	const filter = useStore((s) => selectViewFilter(s, 'gantt'));
+	const ganttScroll = useStore((s) => s.ganttScroll);
 	const lastScroll = useRef(ganttScroll?.seq);
 	const hierarchyEnabled = plugin.settings.enableTaskHierarchy;
 	const hierarchy = hierarchyEnabled ? hierarchyIndex : null;
@@ -107,7 +107,7 @@ export function GanttView(): JSX.Element {
 	const ganttTasksRef = useRef(ganttTasks);
 	ganttTasksRef.current = ganttTasks;
 	const revealTask = useCallback((task: GCTask) => {
-		const state = useCalendarStore.getState();
+		const state = useStore.getState();
 		const index = state.hierarchy;
 		const parent = task.parentTid && index?.byTid.get(task.parentTid);
 		if (index && parent) {
@@ -115,7 +115,7 @@ export function GanttView(): JSX.Element {
 			state.expandGanttAncestors(new Set(ancestors.flatMap((node) => node.tid ? [node.tid] : [])));
 		}
 		setRevealTarget(task);
-	}, []);
+	}, [useStore]);
 
 	const config = useMemo<GanttChartConfig>(() => ({
 		...GANTT_CONFIG,
@@ -123,10 +123,10 @@ export function GanttView(): JSX.Element {
 		on_date_change: (task, start, end) => handler.handleDateChange(task, start, end, startField, endField),
 		on_toggle_complete: (task, completed) => handler.handleCompletion(task, completed),
 		on_toggle_collapse: hierarchyEnabled ? toggleCollapsed : undefined,
-		on_column_width: width => useCalendarStore.getState().setGanttColumnWidth(width),
+		on_column_width: width => useStore.getState().setGanttColumnWidth(width),
 		on_row_menu: (task, anchor, details) => openGanttRowMenu(plugin, task, anchor, details, revealTask,
 			() => engineRef.current?.locateTask(task.id)),
-	}), [handler, startField, endField, hierarchyEnabled, toggleCollapsed, plugin, revealTask]);
+	}), [handler, startField, endField, hierarchyEnabled, toggleCollapsed, plugin, revealTask, useStore]);
 
 	const hadTasks = useRef(hasTasks);
 	useEffect(() => {

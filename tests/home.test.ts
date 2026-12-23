@@ -3,7 +3,7 @@ import en from '../src/i18n/locales/en.json';
 import zh from '../src/i18n/locales/zh.json';
 import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 import { virtualTaskMetadata } from '../src/tasks/virtualTaskGenerator';
-import { buildReview, periodStart, summarize, portrait } from '../src/ui/views/home/review';
+import { plannedYear, buildReview, periodStart, summarize, portrait } from '../src/ui/views/home/review';
 import { Pomodoro } from '../src/tasks/pomodoro';
 
 const tasks = [
@@ -36,6 +36,22 @@ test('completion history respects precision, leap days, checkbox state and actua
  expect(year.months[1]).toBe(4);
  expect(year.tags).toEqual([['work',2],['code',1]]);
  expect(portrait(index,2027).total).toBe(1);
+});
+test('annual plans anchor once, include Dec 31 times and previews, and skip cancelled rows',()=>{
+ const rows=[
+  '- [x] Cross year #release 🛫 2027-12-29 ⏳ 2027-12-30 📅 2027-12-31 23:59 ✅ 2028-01-01',
+  '- [ ] Plan ⏳ 2027-12-31',
+  '- [ ] Start 🛫 2027-12-30',
+  '- [-] Cancelled 📅 2027-12-31',
+  '- [ ] Repeat 🔁 every day 📅 2027-01-01',
+ ].map((line,i)=>parseSingleTaskLine(line,'demo.md','demo',i+1)!);
+ const plan=plannedYear(rows,2027,2);
+ expect(plan.months[11]).toBe(3);
+ expect(plan.activity.slice(-2)).toEqual([1,2]);
+ expect(plan.activity.slice(0,4)).toEqual([1,1,1,0]);
+ expect(plan).toMatchObject({total:6,active:5,streak:3,best:{date:'2027-12-31',count:2}});
+ expect(portrait(buildReview(rows),2028).activity[0]).toBe(1);
+ expect(portrait(buildReview(rows),2028).activity).toHaveLength(366);
 });
 test('timer uses wall time, restores pause and finishes once even after a suspended host',()=>{
  jest.useFakeTimers();
@@ -76,7 +92,7 @@ test('annual activity and prior-period counts share the same dated completions',
  const year=portrait(index,2028);
  expect(year.activity).toHaveLength(366);
  expect(year.activity.slice(58,60)).toEqual([3,1]);
- expect(year.best).toEqual({date:'2028-02-28',count:3});
+ expect(year.best).toEqual({date:'2028-02-28',day:new Date(2028,1,28),count:3});
  expect(portrait(index,2027).activity).toHaveLength(365);
  const march=summarize(index,new Date(2028,2,1),'month',new Date(2028,2,28));
  expect(march.previous).toBe(3);

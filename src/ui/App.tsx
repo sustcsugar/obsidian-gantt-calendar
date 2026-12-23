@@ -7,7 +7,6 @@ import { isMobileWorkspace } from './utils/platform';
 import { TooltipProvider } from './components/TooltipProvider';
 import { ModalProvider } from './components/ModalProvider';
 import { HomeView } from './views/home/HomeView';
-import { YearView } from './views/YearView';
 import { MonthView } from './views/MonthView';
 import { WeekView } from './views/WeekView';
 import { DayView } from './views/DayView';
@@ -24,7 +23,7 @@ function renderView(viewType: CalendarViewType): JSX.Element {
 		case 'home':
 			return <HomeView />;
 		case 'year':
-			return <YearView />;
+			return <HomeView annualFirst />;
 		case 'month':
 			return <MonthView />;
 		case 'week':
@@ -61,7 +60,7 @@ export function App(): JSX.Element {
 	const viewType = viewTypeRaw;
 
 	const isGantt = viewType === 'gantt';
-	const isWaterfall = viewType === 'day' || viewType === 'week' || viewType === 'task' || viewType === 'year';
+	const isWaterfall = viewType === 'day' || viewType === 'week' || viewType === 'task';
 
 	return (
 		<ModalProvider>

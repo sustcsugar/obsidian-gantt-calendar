@@ -37,6 +37,7 @@ export const BLOCKS = {
 	TREE_SIDEBAR: 'tree-sidebar',
 
 	HOME: 'home',
+	EMBED: 'embed',
 	MOBILE: 'mobile',
 	MONTH_PANEL: 'month-panel',
 	/** 视图容器 */
@@ -49,7 +50,6 @@ export const BLOCKS = {
 	/** 月视图 */
 	MONTH_VIEW: 'month-view',
 	/** 年视图 */
-	YEAR_VIEW: 'year-view',
 	/** 任务视图 */
 	TASK_VIEW: 'task-view',
 	/** 甘特图 */
@@ -806,33 +806,6 @@ export const EditTaskModalClasses = {
 
 		// 滚动容器
 		scrollContainer: bem(BLOCKS.EDIT_TASK_MODAL, 'scroll-container'),
-	},
-};
-
-/**
- * 年视图类名常量
- */
-export const YearViewClasses = {
-	block: bem(BLOCKS.YEAR_VIEW),
-
-	/** Elements */
-	elements: {
-		months: bem(BLOCKS.YEAR_VIEW, 'months'),
-		monthCard: bem(BLOCKS.YEAR_VIEW, 'month-card'),
-		monthHeader: bem(BLOCKS.YEAR_VIEW, 'month-header'),
-		weekdays: bem(BLOCKS.YEAR_VIEW, 'weekdays'),
-		weekday: bem(BLOCKS.YEAR_VIEW, 'weekday'),
-		daysGrid: bem(BLOCKS.YEAR_VIEW, 'days-grid'),
-		day: bem(BLOCKS.YEAR_VIEW, 'day'),
-		dayNumber: bem(BLOCKS.YEAR_VIEW, 'day-number'),
-		lunarText: bem(BLOCKS.YEAR_VIEW, 'lunar-text'),
-		taskCount: bem(BLOCKS.YEAR_VIEW, 'task-count'),
-	},
-
-	/** Modifiers */
-	modifiers: {
-		showLunar: bem(BLOCKS.YEAR_VIEW, undefined, 'show-lunar'),
-		monthCardShowLunar: bem(BLOCKS.YEAR_VIEW, 'month-card', 'show-lunar'),
 	},
 };
 

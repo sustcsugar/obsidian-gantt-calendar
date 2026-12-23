@@ -68,6 +68,7 @@ export interface ViewFilterState {
 
 interface CalendarStoreState {
 	viewType: CalendarViewType;
+	homeSection?: {target:'review'|'history'};
 	currentDate: Date;
 	tasks: GCTask[];
 	/**
@@ -191,7 +192,7 @@ export function normalizeCollapsedTids(tids: unknown): string[] {
 	return [...new Set(tids.filter((tid): tid is string => typeof tid === 'string' && Boolean(tid.trim())))];
 }
 
-export const useCalendarStore = create<CalendarStoreState>((set) => ({
+export const createCalendarStore = () => create<CalendarStoreState>((set) => ({
 	viewType: 'year',
 	currentDate: new Date(),
 	tasks: [],
@@ -298,6 +299,8 @@ export const useCalendarStore = create<CalendarStoreState>((set) => ({
 			return { viewFilters: vf };
 		}),
 }));
+
+export const useCalendarStore = createCalendarStore();
 
 /**
  * 选择器：获取某视图作用域的筛选状态

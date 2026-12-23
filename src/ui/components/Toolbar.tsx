@@ -22,7 +22,6 @@ const VIEW_BUTTONS: Array<{ type: CalendarViewType; icon: string }> = [
 	{ type: 'day', icon: 'sun' },
 	{ type: 'week', icon: 'layout' },
 	{ type: 'month', icon: 'grid' },
-	{ type: 'year', icon: 'map' },
 	{ type: 'task', icon: 'list-checks' },
 	{ type: 'gantt', icon: 'chart-gantt' },
 ];
@@ -36,7 +35,7 @@ const MONTH_ABBR = () => i18n.t('common.monthsAbbr') as unknown as string[];
  */
 export function ToolbarBar(): JSX.Element {
 	const plugin = usePlugin();
-	const viewType = useCalendarStore((s) => s.viewType);
+	const viewType = useCalendarStore((s) => s.viewType === 'year' ? 'home' : s.viewType);
 	const currentDate = useCalendarStore((s) => s.currentDate);
 	const scope = viewType as ViewScope;
 	const filter = useCalendarStore((s) => s.viewFilters[scope]);
@@ -58,7 +57,6 @@ export function ToolbarBar(): JSX.Element {
 	const titleText = useMemo(() => {
 		switch (viewType) {
 			case 'home': return '';
-			case 'year': return String(currentDate.getFullYear());
 			case 'month': return MONTH_ABBR()[currentDate.getMonth()];
 			case 'week': {
 				const week = getWeekOfDate(currentDate, undefined, startOnMonday);
@@ -74,7 +72,6 @@ export function ToolbarBar(): JSX.Element {
 	const navigate = (dir: -1 | 1) => {
 		const d = new Date(currentDate);
 		switch (viewType) {
-			case 'year': d.setFullYear(d.getFullYear() + dir); break;
 			case 'month': d.setMonth(d.getMonth() + dir); break;
 			case 'week': d.setDate(d.getDate() + 7 * dir); break;
 			case 'day': d.setDate(d.getDate() + dir); break;
@@ -233,7 +230,7 @@ export function ToolbarBar(): JSX.Element {
 	};
 
 	// ===== 渲染 =====
-	const isCalendar = viewType === 'year' || viewType === 'month' || viewType === 'week' || viewType === 'day';
+	const isCalendar = viewType === 'month' || viewType === 'week' || viewType === 'day';
 	const showStatusSort = viewType === 'month' || viewType === 'week' || viewType === 'day';
 	const requestGanttScroll = useCalendarStore((s) => s.requestGanttScroll);
 	// 空间适配：窄窗口即收纳（桌面窄分栏同样受益），非视图形态判定

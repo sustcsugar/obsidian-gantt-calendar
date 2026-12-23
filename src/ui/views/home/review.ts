@@ -1,5 +1,5 @@
-import type { GCTask } from '../../../types';
-import { isVirtualTask } from '../../../tasks/virtualTaskGenerator';
+import { getTaskDateField, resolveAnchorDateField, type GCTask } from '../../../types';
+import { generateVirtualInstances, isVirtualTask } from '../../../tasks/virtualTaskGenerator';
 import { formatDate } from '../../../dateUtils/dateUtilsIndex';
 
 export type Period = 'week' | 'month';
@@ -66,28 +66,45 @@ export function summarize(index: ReturnType<typeof buildReview>, start: Date, pe
 }
 
 export function portrait(index: ReturnType<typeof buildReview>, year: number) {
+	return annualCounts(index.done, year, task => task.completionDate);
+}
+
+export function anchorDate(task: GCTask) {
+	const field = resolveAnchorDateField(task);
+	return field ? getTaskDateField(task, field) : undefined;
+}
+
+export function plannedYear(tasks: GCTask[], year: number, limit: number) {
+	const real = tasks.filter(t => !t.cancelled && !isVirtualTask(t));
+	const previews = generateVirtualInstances(real, new Date(year, 0, 1), new Date(year, 11, 31, 23, 59, 59, 999), undefined, limit);
+	return annualCounts([...real, ...previews], year, anchorDate);
+}
+
+function annualCounts(tasks: GCTask[], year: number, dateOf: (task: GCTask) => Date | undefined) {
+	const byMonth: GCTask[][] = Array.from({length: 12}, () => []);
 	const months = Array<number>(12).fill(0);
 	const firstDay = Date.UTC(year, 0, 1) / 86400000;
 	const activity = Array<number>(Date.UTC(year + 1, 0, 1) / 86400000 - firstDay).fill(0);
 	const tagCounts = new Map<string, number>();
-	let total = 0, active = 0, streak = 0, run = 0, last = Infinity;
-	// Descending local calendar dates. UTC ordinals keep DST changes out of the streak.
-	for (const t of index.done) {
-		const date = t.completionDate;
-		if (date.getFullYear() !== year) continue;
+	let total = 0, active = 0, streak = 0, run = 0;
+	for (const t of tasks) {
+		const date = dateOf(t);
+		if (date?.getFullYear() !== year) continue;
 		total++;
 		months[date.getMonth()]++;
+		byMonth[date.getMonth()].push(t);
 		for (const tag of new Set(t.tags)) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
-		const day = Date.UTC(year, date.getMonth(), date.getDate()) / 86400000;
-		activity[day - firstDay]++;
-		if (day === last) continue;
-		active++;
-		run = last === day + 1 ? run + 1 : 1;
+		// Calendar ordinals are independent of daylight-saving transitions and input order.
+		activity[Date.UTC(year, date.getMonth(), date.getDate()) / 86400000 - firstDay]++;
+	}
+	for (const count of activity) {
+		run = count ? run + 1 : 0;
+		if (count) active++;
 		streak = Math.max(streak, run);
-		last = day;
 	}
 	const tags = [...tagCounts].sort((a, b) => b[1] - a[1]);
 	const count = Math.max(...activity);
-	const best = count ? { count, date: formatDate(new Date(year, 0, activity.indexOf(count) + 1)) } : null;
-	return { total, months, tags, active, streak, activity, best };
+	const peak = new Date(year, 0, activity.indexOf(count) + 1);
+	const best = count ? { count, date: formatDate(peak), day: peak } : null;
+	return { total, months, byMonth, tags, active, streak, activity, best };
 }

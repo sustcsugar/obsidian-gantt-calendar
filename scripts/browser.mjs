@@ -581,6 +581,17 @@ async function homeCheck() {
 			await page.locator('[data-day="2026-12-23"]').click();
 			await page.locator('[data-record]').first().waitFor();
 			assert.equal(await page.locator('[data-record]').count(),3);
+			if(mobile) await page.setViewportSize({width,height:1080});
+			await page.locator('[data-portrait]').evaluate(el=>el.scrollIntoView({block:'start'}));
+			await page.mouse.move(0,0);
+			await page.locator('[data-portrait]').screenshot({path:`${dir}/annual-${width}.png`});
+			if(mobile) await page.setViewportSize({width,height:960});
+			await page.locator('[data-month="2026-12"]').click();
+			assert.equal(await page.locator('[data-date]').count(),31);
+			assert(await page.locator('[data-portrait]').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+			await page.locator('[data-date="2026-12-23"]').click();
+			assert.equal(await page.locator('[data-record]').count(),3);
+			await page.locator('[data-month="2026-12"]').click();
 			await page.locator('[data-month="2026-12"]').click();
 			await page.locator('[data-history] input').fill('CUDA');
 			const matches=await page.locator('[data-record]').allTextContents();
@@ -588,17 +599,77 @@ async function homeCheck() {
 			await page.locator('.gc-home__best').click();
 			assert.equal(await page.locator('[data-record]').count(),5);
 			assert.equal(await page.locator('.gc-home__activity i').count(),365);
+			await page.locator('[data-mode=planned]').click();
+			assert.equal(await page.locator('[data-date="2026-12-23"]').getAttribute('data-count'),'2');
+			assert(await page.locator('.gc-home__detail').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+			await page.locator('.gc-home__detail').evaluate(el=>el.scrollIntoView({block:'start'}));
+			await page.locator('.gc-home__detail').screenshot({path:`${dir}/annual-plans-${width}.png`});
+			await page.locator('[data-mode=completed]').click();
 			await page.locator('[data-scope="unknown"]').click();
 			await page.locator('[data-record]').filter({hasText:'Missing'}).waitFor();
 			await page.locator('[data-review] [aria-pressed=false]').click();
-			assert.equal(await page.locator('[data-day]').count(),31);
+			const checkMonth = async days => {
+				const chart = page.locator('[data-review] .gc-home__bars');
+				assert.equal(await chart.locator('[data-day]').count(),days);
+				const bounds = await chart.evaluate(el=>{
+					const frame = el.getBoundingClientRect();
+					const tracks = Array.from(el.querySelectorAll('[data-day] > span'), bar=>bar.getBoundingClientRect());
+					return {
+						available:el.clientWidth, content:el.scrollWidth,
+						fits:tracks.every((bar,i)=>bar.width>0 && bar.left>=frame.left && bar.right<=frame.right
+							&& bar.top===tracks[0].top && (!i || tracks[i-1].right<bar.left)),
+					};
+				});
+				assert(bounds.fits && bounds.content<=bounds.available,
+					`${days} bars should fit a ${bounds.available}px card without scrolling, got ${bounds.content}px`);
+			};
+			await checkMonth(31);
+			await page.locator('[data-review]').evaluate(el=>el.scrollIntoView({block:'center'}));
+			await page.locator('[data-review]').screenshot({path:`${dir}/home-month-${width}.png`});
+			await page.locator('[data-day="2026-12-23"]').click();
+			assert.equal(await page.locator('[data-record]').count(),3);
+			const previousMonth = page.locator('[data-review] .gc-home__pager button').first();
+			await previousMonth.click();
+			await checkMonth(30);
+			if(width===320) {
+				// From November 2026 to February 2026, then February 2024.
+				for(let i=0;i<9;i++) await previousMonth.evaluate(button=>button.click());
+				await checkMonth(28);
+				for(let i=0;i<24;i++) await previousMonth.evaluate(button=>button.click());
+				await checkMonth(29);
+				const labels = await page.locator('[data-day] b').filter({hasText:'17'}).evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+				assert.equal(labels.length,3);
+				assert(labels[0].y+labels[0].height<=labels[1].y || labels[1].y+labels[1].height<=labels[0].y);
+			}
 			if(mobile) {
 				await page.locator('[data-view=task]').tap();
 				await page.locator('[data-title-action=more]').tap();
 				await page.locator('[data-view=home]').tap();
 				await page.locator('[data-clock-action=pause]').waitFor();
 			}
-			console.log('Home passed', width);
+			await page.locator('[data-choice=project]').click();
+			await page.locator('[data-choice-menu=project] [data-value=none]').click();
+			assert.equal(await page.locator('[data-record]').count(),0);
+			await page.evaluate(()=>window.projectDraft());
+			await page.locator('.gc-edit-task-modal textarea').first().fill('Draft stays here');
+			await page.locator('[data-project-target]').first().click();
+			await page.locator('[data-project-panel=choose] input').pressSequentially('Launch');
+			await page.locator('[data-project-new]').click();
+			const panel=page.locator('[data-project-panel=newProject]');
+			await panel.waitFor();
+			assert.equal(await panel.locator('input').first().inputValue(),'Launch');
+			assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+			await page.screenshot({path:`${dir}/project-new-${width}.png`});
+			await page.locator('.mod-cta:visible').last().click();
+			await page.locator('[data-project-target]').filter({hasText:'Launch'}).waitFor();
+			assert.equal(await page.locator('.gc-edit-task-modal textarea').first().inputValue(),'Draft stays here');
+			await page.locator('[data-action=save]').click();
+			await page.waitForFunction(()=>window.projectNotes['Diary.md'].includes('Draft stays here'));
+			const notes=await page.evaluate(()=>window.projectNotes);
+			const projectId=notes['Projects/Launch.md'].split('gc-project-id: ')[1].split('\n')[0];
+			assert(notes['Diary.md'].includes('%%[gc-project:: '+projectId+']%%'));
+			assert(!notes['Projects/Launch.md'].includes('Draft stays here'));
+			console.log('Home and project draft passed', width);
 		} finally { await page.close(); }
 	}
 }

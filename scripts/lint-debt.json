@@ -193,9 +193,6 @@
   "src/ui/views/WeekView.tsx": {
     "bem \"gc-view gc-view--week\"": 1
   },
-  "src/ui/views/YearView.tsx": {
-    "bem \"gc-view gc-view--year\"": 1
-  },
   "src/ui/views/week/DayTimelineCanvas.tsx": {
     "dom label.textContent": 1,
     "dom document.removeEventListener": 4,

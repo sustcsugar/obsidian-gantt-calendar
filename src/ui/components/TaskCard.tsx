@@ -1,3 +1,5 @@
+import { ProjectBadge, useProjectIndex } from '../../projects/Scope';
+import { projectActions } from '../../projects/actions';
 import { memo, useMemo, type CSSProperties, type JSX } from 'react';
 import type { GCTask } from '../../types';
 import { resolveAnchorDateField } from '../../types';
@@ -124,6 +126,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 	}, [config.showDescription, config.maxLines, plugin.settings, task.description, app]);
 
 	// ===== 右键菜单（声明式 sections，复用 contextMenu 命令模块） =====
+	const projectIndex=useProjectIndex(plugin.projects);
 	const menuSections = useMemo<ContextMenuSection[]>(() => {
 		if (virtual) return [];
 		const enabledFormats = plugin.settings.enabledTaskFormats || ['tasks'];
@@ -158,9 +161,10 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 						title: i18n.t('contextMenu.editTask'),
 						icon: 'pencil',
 						onClick: () => {
-							openEditTaskModal(app, task, enabledFormats, refresh, true);
+							openEditTaskModal(app, task, enabledFormats, refresh, true, plugin);
 						},
 					},
+					...projectActions(plugin,task),
 					...hierarchyActions({ plugin, task, targetDate, refresh }),
 				],
 			},
@@ -256,7 +260,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 				],
 			},
 		];
-	}, [task, app, plugin, targetDate, plugin.settings.enableTaskHierarchy, plugin.settings.enabledTaskFormats, plugin.settings.taskNotePath, virtual, onRefresh]);
+	}, [task, app, plugin, projectIndex, targetDate, plugin.settings.enableTaskHierarchy, plugin.settings.enabledTaskFormats, plugin.settings.taskNotePath, virtual, onRefresh]);
 
 	// ===== 拖拽（useDragSource 封装） =====
 	const dragProps = useDragSource({
@@ -283,7 +287,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 		if (!config.clickable) return;
 		if (plugin.settings.taskCardClickAction === 'editModal') {
 			// 与右键菜单「编辑任务」同一入口，保证编辑态一致
-			openEditTaskModal(app, task, plugin.settings.enabledTaskFormats || ['tasks'], onRefresh || (() => {}), true);
+			openEditTaskModal(app, task, plugin.settings.enabledTaskFormats || ['tasks'], onRefresh || (() => {}), true, plugin);
 			onClick?.(task);
 			return;
 		}
@@ -319,9 +323,10 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 	};
 
 	// ===== 子元素 =====
-	const metadataBlock = task.metadataFields && task.metadataFields.length > 0 ? (
+	const visibleMetadata=task.metadataFields?.filter(f=>f.key!=='gc-project');
+	const metadataBlock = visibleMetadata && visibleMetadata.length > 0 ? (
 		<div className={TaskCardClasses.elements.metadata}>
-			{task.metadataFields.map((f, idx) => (
+			{visibleMetadata.map((f, idx) => (
 				<div key={idx} className={TaskCardClasses.elements.metadataItem}>
 					<span className={TaskCardClasses.elements.metadataKey}>{f.key}:</span>
 					<span className={TaskCardClasses.elements.metadataValue}>{f.value || i18n.t('common.empty')}</span>
@@ -485,6 +490,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 				</>
 			) : null}
 			{task.repeat ? <span className={TaskCardClasses.elements.repeatIndicator}>🔁</span> : null}
+			<ProjectBadge plugin={plugin} task={task}/>
 			{tags}
 			{priority}
 			{timeBadges}
@@ -516,4 +522,3 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 		</ContextMenuTrigger>
 	);
 });
-

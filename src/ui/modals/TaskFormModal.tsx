@@ -18,6 +18,12 @@ import { checkFormEdits, TaskConflictError, TaskEditConflict } from '../../tasks
 import type { App } from 'obsidian';
 import type { GCTask, IPluginContext } from '../../types';
 import type { CreateTaskData, CreationReceipt } from '../../utils/dailyNoteHelper';
+import { label as projectLabel, membership, projectName, type Project } from '../../projects/model';
+import { approveAssignment, beginMove } from '../../projects/actions';
+import { useProjectIndex } from '../../projects/Scope';
+import { approveRoute, dailyPath, saveRoutedTask, type Location, type Assignment } from '../../projects/routing';
+import { Picker, LocationPicker } from '../../projects/Picker';
+import { showConfirmDialog } from './ConfirmDialog';
 import { createTaskInDailyNote } from '../../utils/dailyNoteHelper';
 import type { TaskUpdates } from '../../tasks/taskSerializer';
 import { getPluginTaskCache, refreshTaskView, updateTaskProperties } from '../../tasks/taskUpdater';
@@ -55,6 +61,8 @@ type QuickField = 'priority' | 'tags' | 'dueDate';
 type AttributeName = 'priority' | 'tags' | 'repeat' | 'parent';
 type PanelName = Exclude<AttributeName, 'priority'>;
 export interface TaskFormModalProps {
+	location?: Location;
+	project?: Project;
 	quickField?: QuickField;
 	onScheduled?: (date:Date)=>void;
 	unscheduled?: boolean;
@@ -147,6 +155,7 @@ export function TaskFormModal({
 	app,
 	plugin,
 	initialParent,
+	project: initialProject, location: initialLocation,
 	onCreated,
 	focusParent,
 	quickField,
@@ -164,6 +173,10 @@ export function TaskFormModal({
 	onClose,
 }: TaskFormModalProps): JSX.Element {
 	const mobile = isMobileWorkspace();
+	const [project,setProject]=useState<Assignment>(initialProject);
+	const [assignmentChanged,setAssignmentChanged]=useState(false);
+	const [location,setLocation]=useState<Location>(initialLocation);
+	const [choosing,setChoosing]=useState<'assignment'|'location'>();
 	const sheetStart = useRef<number | null>(null);
 	const [multiline, setMultiline] = useState(false);
 	const [continueMode, setContinueMode] = useState(false);
@@ -175,6 +188,27 @@ export function TaskFormModal({
 	const creationReceipt = useRef<CreationReceipt>({});
 	const [busy, setBusy] = useState(false);
 	const context = plugin ?? (app as App & { plugins?: { getPlugin?: (id: string) => IPluginContext } }).plugins?.getPlugin?.('gantt-calendar');
+	const projects=useProjectIndex(context?.projects);
+	const picked=typeof project==='object'?project:undefined;
+	const current=picked&&projects.byId.get(picked.id);
+	const owner=current?.status===picked?.status?current:picked;
+	const choice=owner??project;
+	const target=useMemo(()=>{
+		if(mode==='edit'||!context?.projects)return task?.filePath;
+		if(location && location!=='daily')return location.path;
+		return (!location&&owner?.path)||dailyPath(context);
+	},[mode,context,task,location,owner]);
+	const daily=mode==='create'&&(location==='daily'||(!location&&!owner));
+	const inherited=target&&!daily?projects.byPath.get(target):undefined;
+	const moved=!!(owner&&picked&&owner.path!==picked.path);
+	const approveRename=async()=>{
+		if(!moved)return true;
+		if(!await showConfirmDialog(app,projectLabel('assign'),projectLabel('shift',{before:picked.path,after:owner.path})))return false;
+		setProject(owner);
+		return true;
+	};
+	const assignment=task&&!assignmentChanged?membership(task,projects):project==='none'?'none':owner?.id??inherited?.id??'none';
+	const section=mode==='edit'?'':daily?context?.settings.newTaskHeading:inherited?(context?.settings.projectHeading||projectLabel('tasks')):undefined;
 	const cache = context?.taskCache ?? getPluginTaskCache(app);
 	const hierarchyEnabled = context?.settings?.enableTaskHierarchy !== false && (!task || isHierarchyEligible(task));
 	const priorityOptions = useMemo(getPriorityOptions, []);
@@ -353,7 +387,7 @@ export function TaskFormModal({
 		setConflict(null);
 	};
 	const [baseline, setBaseline] = useState(() => JSON.stringify([description, priority, repeat, selectedTags, dates, datePrecision, status, parentSelection?.filePath, parentSelection?.lineNumber]));
-	const dirty = batch.length > 0 || baseline !== JSON.stringify([description, priority, repeat, selectedTags, dates, datePrecision, status, parentSelection?.filePath, parentSelection?.lineNumber]);
+	const dirty = (isEdit && assignmentChanged) || batch.length > 0 || baseline !== JSON.stringify([description, priority, repeat, selectedTags, dates, datePrecision, status, parentSelection?.filePath, parentSelection?.lineNumber]);
 	const closeState = useRef({ panel, discard, dirty });
 	closeState.current = { panel, discard, dirty };
 	const handleClose = useCallback(() => {
@@ -381,6 +415,14 @@ export function TaskFormModal({
 	const lines=description.split(RegularExpressions.taskTitleBreaks).map(s=>s.trim()).filter(Boolean);
 	const saveText = isEdit ? i18n.t('common.save') : i18n.t('common.add');
 	// ========== 保存逻辑 ==========
+	const confirmParent=async()=>{
+		if(!context?.projects||!hierarchyEnabled||!parentSelection||isEdit&&!parentChanged&&!assignmentChanged)return true;
+		const parent=membership(parentSelection,projects);
+		if(parent===assignment)return true;
+		return showConfirmDialog(app,projectLabel('assign'),projectLabel('crossParent',{
+			parent:projectName(projects,parent),child:projectName(projects,assignment)
+		}));
+	};
 	const submit = async (again: boolean) => {
 		if (mode === 'create') {
 			if (!plugin) return;
@@ -419,14 +461,22 @@ export function TaskFormModal({
 					notifyTask(i18n.t('modals.createTask.errorEmptyDescription'));
 					return;
 				}
+				const reserved=titles.findIndex(t=>RegularExpressions.projectReserved.test(t));
+				if(reserved>=0)return notifyTask(projectLabel('reserved',{line:reserved+1}));
+				let expected=target;
+				if(plugin.projects){
+					if(daily)expected=dailyPath(plugin);
+					if(expected!==target&&!await showConfirmDialog(app,projectLabel('saveIn'),projectLabel('shift',{before:target,after:expected})))return;
+					if(!await approveRename()||!await approveRoute(plugin,choice,location)||!await confirmParent())return;
+				}
 				const saved: GCTask[] = [];
 				try {
 					for (const text of titles) {
 						const line = mobile ? inlineTags(text) : {text,tags:[]};
 						const tags = [...new Set([...selectedTags,...line.tags])];
-						const created = await createTaskInDailyNote(app, {
-							...taskData, description: line.text, tags: tags.length?tags:undefined, receipt: creationReceipt.current,
-						}, plugin.settings, plugin.dailyNoteIndex);
+						const data={...taskData,description:line.text,tags:tags.length?tags:undefined,receipt:creationReceipt.current};
+						const created = plugin.projects ? await saveRoutedTask(plugin,choice,location,data,expected)
+							: await createTaskInDailyNote(app,data,plugin.settings,plugin.dailyNoteIndex);
 						if (!created) return;
 						saved.push(created);
 						creationReceipt.current = {};
@@ -467,7 +517,8 @@ export function TaskFormModal({
 				onSuccess();
 			} catch (error) {
 				Logger.error('CreateTaskModal', 'Error creating task:', error);
-				if (parentSelection) notifyHierarchyError(error);
+				if (error instanceof TaskConflictError) notifyTask(error.message);
+				else if (parentSelection) notifyHierarchyError(error);
 				else notifyTask(i18n.t('modals.createTask.error', { error: (error as Error).message }));
 			}
 			return;
@@ -481,6 +532,12 @@ export function TaskFormModal({
 		}
 		try {
 			const updates: TaskUpdates = {};
+			if(contentChanged&&RegularExpressions.projectReserved.test(parsed.text))return notifyTask(projectLabel('reserved',{line:1}));
+			if(!await confirmParent())return;
+			if(assignmentChanged&&context?.projects){
+				if(!await approveRename()||!await approveAssignment(context,choice??inherited))return;
+				updates.projectLink=project==='none'?'none':owner?.id??null;
+			}
 			if (statusChanged) {
 				updates.status = status;
 				updates.completed = status === 'done';
@@ -541,6 +598,11 @@ export function TaskFormModal({
 				setConflict(err);
 				return;
 			}
+			if(err instanceof TaskConflictError&&err.message===projectLabel('closedRepeat')){
+				setFailure(err.message);
+				notifyTask(err.message);
+				return;
+			}
 			setFailure(err instanceof TaskConflictError ? i18n.t('taskHierarchy.conflict') : i18n.t('modals.editTask.error'));
 			if (parentChanged) notifyHierarchyError(err);
 			else {
@@ -551,7 +613,7 @@ export function TaskFormModal({
 	};
 
 	const saveTask = async (again = false) => {
-		if (saving.current || conflict || discard || panel || (!parsed.text.trim() && (!isEdit || allowEditContent))) return;
+		if (choosing || saving.current || conflict || discard || panel || (!parsed.text.trim() && (!isEdit || allowEditContent))) return;
 		saving.current = true;
 		setBusy(true);
 		try {
@@ -711,7 +773,7 @@ export function TaskFormModal({
 		<button data-action="resume" className="mod-cta" onClick={() => setDiscard(false)}>{i18n.t('taskForm.resume')}</button>
 	</>;
 	return (
-		<Modal open={open} onClose={handleClose} onExited={onClose} width={expanded ? 540 : 480} mobileSheet={mobile}
+		<Modal open={open} closeOnEsc={!choosing&&!busy} onClose={handleClose} onExited={onClose} width={expanded ? 540 : 480} mobileSheet={mobile}
 			title={mobile && discard ? <span role="alert">{i18n.t('taskForm.unsaved')}</span> : title}
 			headerActions={mobile ? (discard ? discardActions : <>{expandButton}{cancelButton}{saveButton}</>) : undefined}>
 			<div className={EditTaskModalClasses.block} data-expanded={expanded} data-mobile={mobile} aria-busy={busy}>
@@ -732,6 +794,23 @@ export function TaskFormModal({
 								.map(s => ({ value:s.key, label:s.name, icon:statusIcon(s.key) }))}
 							onSelect={changeStatus}/>
 					</div>}
+					{context?.projects&&<div data-project-fields>
+						<button type="button" className={ui.source} data-project-target disabled={busy}
+							title={projectLabel('assign')} onClick={()=>setChoosing('assignment')}>
+							<Icon icon="folder"/><span>{inherited&&!owner&&assignment!=='none'&&(!isEdit||assignmentChanged||!task?.metadataFields?.some(f=>f.key==='gc-project'))?projectLabel('inherit')+' · ':''}{projectName(projects,assignment)}</span><Icon icon="chevron-down"/>
+						</button>
+						{!isEdit?<button type="button" className={ui.source} data-project-target disabled={busy}
+							title={projectLabel('saveIn')+' · '+target} onClick={()=>setChoosing('location')}>
+							<Icon icon={location==='daily'||(!location&&!owner)?'calendar':'file-text'}/>
+							<span>{!location?projectLabel('automatic')+' · ':''}{target}</span><Icon icon="chevron-down"/>
+						</button>:task&&<button type="button" className={ui.source} data-project-target disabled={busy||dirty}
+							title={projectLabel(dirty?'saveFirst':'move')} onClick={()=>beginMove(context,task,()=>{setOpen(false);onSuccess();})}>
+							<Icon icon="folder-input"/><span>{projectLabel('move')}</span>
+						</button>}
+					</div>}
+					{context?.projects&&!isEdit&&(owner||location||inherited)&&<small data-project-preview>
+						{target} · {section||projectLabel('end')}
+					</small>}
 					{task && !mobile && <small className={ui.source} title={task.filePath}><Icon icon="file-text" />{task.filePath} · {task.lineNumber}</small>}
 					<div className={ui.headline}>
 						{!mobile && <select aria-label={i18n.t('taskForm.state')} value={status} onChange={e => changeStatus(e.target.value)}
@@ -808,6 +887,9 @@ export function TaskFormModal({
 						{more && dateFields.filter(f => ['createdDate','completionDate','cancelledDate'].includes(f.key)).map(dateControl)}
 					</>}
 				</div>
+				{choosing==='assignment' && context?.projects && <Picker plugin={context} mode={isEdit?'bind':'choose'} current={projects.byId.get(assignment)}
+					clear close={()=>setChoosing(undefined)} pick={next=>{setProject(next);setAssignmentChanged(true);}}/>}
+				{choosing==='location' && context?.projects && <LocationPicker plugin={context} pick={setLocation} close={()=>setChoosing(undefined)}/>}
 				{panel && <AttributeDialog title={labels[panel]} anchor={anchor.current} onClose={handleClose}
 					actions={<>
 						<button onClick={handleClose}>{i18n.t('common.cancel')}</button>
@@ -862,6 +944,8 @@ export function TaskFormModal({
  * 打开创建任务弹窗（命令式，兼容旧 new CreateTaskModal().open()）
  */
 export function openCreateTaskModal(options: {
+	location?: Location;
+	project?: Project;
 	unscheduled?: boolean;
 	copyFrom?: GCTask;
 	app: App;
@@ -877,6 +961,7 @@ export function openCreateTaskModal(options: {
 	const close = openReactModal(
 		<TaskFormModal
 			mode="create"
+			project={options.project} location={options.location}
 			unscheduled={options.unscheduled}
 			copyFrom={options.copyFrom}
 			app={options.app}

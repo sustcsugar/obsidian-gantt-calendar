@@ -26,13 +26,13 @@ const PHONE_VIEWS: Array<{ type: CalendarViewType; icon: string }> = [
 	{ type: 'day', icon: 'sun' },
 	{ type: 'week', icon: 'layout' },
 	{ type: 'month', icon: 'grid' },
-	{ type: 'year', icon: 'map' },
+	{ type: 'home', icon: 'house' },
 	{ type: 'task', icon: 'list-checks' },
 ];
 
 export function MobileNavDock(): JSX.Element {
 	const plugin = usePlugin();
-	const viewType = useCalendarStore((s) => s.viewType);
+	const viewType = useCalendarStore((s) => s.viewType === 'year' ? 'home' : s.viewType);
 	const currentDate = useCalendarStore((s) => s.currentDate);
 	const startOnMonday = !!plugin.settings.startOnMonday;
 	useCalendarStore((s) => s.settingsVersion);
@@ -65,7 +65,6 @@ export function MobileNavDock(): JSX.Element {
 	// ===== 标题（与桌面工具栏同源，给面板顶部提供当前日期上下文） =====
 	const titleText = useMemo(() => {
 		switch (viewType) {
-			case 'year': return String(currentDate.getFullYear());
 			case 'month': return (i18n.t('common.monthsAbbr') as unknown as string[])[currentDate.getMonth()];
 			case 'week': {
 				const week = getWeekOfDate(currentDate, undefined, startOnMonday);
@@ -78,12 +77,11 @@ export function MobileNavDock(): JSX.Element {
 	}, [viewType, currentDate, startOnMonday]);
 
 	// ===== 日期导航（task 视图无日期概念，隐藏导航段） =====
-	const isCalendar = viewType === 'year' || viewType === 'month' || viewType === 'week' || viewType === 'day';
+	const isCalendar = viewType === 'month' || viewType === 'week' || viewType === 'day';
 
 	const navigate = (dir: -1 | 1) => {
 		const d = new Date(currentDate);
 		switch (viewType) {
-			case 'year': d.setFullYear(d.getFullYear() + dir); break;
 			case 'month': d.setMonth(d.getMonth() + dir); break;
 			case 'week': d.setDate(d.getDate() + 7 * dir); break;
 			case 'day': d.setDate(d.getDate() + dir); break;

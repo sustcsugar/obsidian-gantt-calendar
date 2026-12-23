@@ -5,7 +5,6 @@
 @import "components/task-card.css";
 @import "components/date-time-picker.css";
 @import "views/home.css";
-@import "views/year-view.css";
 @import "views/month-view.css";
 @import "components/tooltip.css";
 @import "views/week-view.css";
@@ -21,3 +20,4 @@
 @import "components/day-canvas.css";
 @import "components/edit-task-modal.css";
 @import "components/mobile.css";
+@import "views/embed.css";

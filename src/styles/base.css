@@ -139,25 +139,6 @@
 	align-content: start;
 }
 
-/* ==================== Year/Month/Week Layout ==================== */
-/* BEM命名: gc-view--year/--month/--week */
-.gc-view.gc-view--year {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-/* BEM: 年视图月份网格 — CSS auto-fill 响应式布局 */
-.gc-view--year .gc-year-view__months {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(250px, 300px));
-	justify-content: center;
-	gap: 12px;
-	width: 100%;
-	padding: 12px;
-	align-content: start;
-}
-
 /* ========================================
    月视图单一Grid布局（7行8列）— 网格式
    容器提供顶/左边界，格子用右/下边界拼合细线网格

@@ -304,7 +304,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const searchFiltered = !!librarySearch.trim();
 	const batch = libraryController.batch;
 	const batchAll = batch ? Math.max(4, batch.maxDepth + 2) : 4;
-	if (!sidebar && kind === 'home') return <HomeView mobile />;
+	if (!sidebar && (kind === 'home' || kind === 'year')) return <HomeView key={kind} mobile annualFirst={kind === 'year'} />;
 	return (
 		<MobileCompletionContext.Provider value={completion}>
 			<div ref={root} className={mobile('root')} data-sidebar={sidebar} data-compact-rows={compact ? 'true' : 'false'}>

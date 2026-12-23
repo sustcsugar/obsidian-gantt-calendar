@@ -1,3 +1,5 @@
+import { ProjectScope, useProjectIndex } from '../../projects/Scope';
+import { membership, projectName } from '../../projects/model';
 import { TreeClasses, BLOCKS, bem } from '../../utils/bem';
 import { useTreeListHost } from '../utils/useTreeListHost';
 import {
@@ -133,7 +135,11 @@ export function TreeList({
 		hold.current = null;
 	}
 	const plugin = usePlugin();
-	const { enabled, flat, tree, prefs, setPrefs, toggle: toggleMode, label: modeLabel } = useListMode(view);
+	const { enabled, flat: regularFlat, tree, prefs, setPrefs, toggle: toggleMode, label: modeLabel } = useListMode(view);
+	const projects=useProjectIndex(plugin.projects);
+	const [scope,setScope]=useState('');
+	const [grouped,setGrouped]=useState(false);
+	const flat=regularFlat||grouped;
 	const index = useCalendarStore((s) => s.hierarchy);
 	const compactTree = compact && view === 'mobile';
 	const search = query.trim().toLowerCase();
@@ -180,10 +186,27 @@ export function TreeList({
 		() => (reveals.query === search ? reveals.ids : new Set<string>()),
 		[search, reveals],
 	);
-	const { rows, branches, count } = useMemo(
-		() => projectList(index, tasks, filtered, search, collapsed, shown, flat),
-		[index, tasks, filtered, search, collapsed, shown, flat],
-	);
+	const { rows, branches, count, headings } = useMemo(()=>{
+		const scoped=scope?filtered.filter(t=>membership(t,projects)===scope):filtered;
+		const groups=new Map<string,GCTask[]>();
+		const headings=new Map<ListRow,string>();
+		if(grouped)for(const task of scoped){
+			const id=membership(task,projects);
+			if(!groups.has(id))groups.set(id,[]);
+			groups.get(id)!.push(task);
+		}
+		const ordered=grouped?Array.from(groups.values()).flat():scoped;
+		const result=projectList(index,tasks,ordered,search,collapsed,shown,flat);
+		if(grouped){
+			let last='';
+			for(const row of result.rows){
+				const id=membership(row.task,projects);
+				if(id!==last)headings.set(row,projectName(projects,id));
+				last=id;
+			}
+		}
+		return {...result,headings};
+	},[index,tasks,filtered,search,collapsed,shown,flat,projects,grouped,scope]);
 	const maxDepth = branches.reduce((m, r) => Math.max(m, r.depth + 1), 0);
 	useEffect(() => {
 		onCount?.(count);
@@ -491,6 +514,8 @@ export function TreeList({
 	}
 	return (
 		<>
+			{view!=='sidebar'&&<ProjectScope plugin={plugin} index={projects} scope={scope} change={setScope}
+				grouped={grouped} toggle={()=>setGrouped(v=>!v)}/>}
 			{showControls && enabled && (
 				<div className={TreeClasses.controls}>
 					{showModeToggle && (
@@ -524,7 +549,7 @@ export function TreeList({
 			<WindowList
 				items={rows}
 				itemKey={rowKey}
-				renderItem={render}
+				renderItem={row=>headings.has(row)?<><strong data-project-heading>{headings.get(row)}</strong>{render(row)}</>:render(row)}
 				className={[className, TreeClasses.scroll, TreeClasses[view], compactTree ? TreeClasses.mobileCompact : ''].filter(Boolean).join(' ')}
 				scrollRef={ref}
 			/>
