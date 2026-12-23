@@ -43,7 +43,7 @@ export interface TaskFileRef {
 import { parseTaskLine, taskBodyLines } from './step1';
 import { passesGlobalFilter, removeGlobalFilter } from './step2';
 import { detectFormat } from './step3';
-import { parseCheckboxStatus, parseTaskAttributes } from './step4';
+import { parseCheckboxStatus, parseDataviewDates, parseTaskAttributes } from './step4';
 import { extractTaskDescription, extractTags, extractTicktick, findMetadataValue } from './utils';
 
 // ==================== 主解析函数 ====================
@@ -258,6 +258,14 @@ export function parseSingleTaskLine(
     }
 
     if (detectedFormat === 'mixed') {
+        // Keep Tasks precedence for duplicate fields, but don't lose a complementary date.
+        const { dates, precisions } = parseDataviewDates(contentWithoutTicktick);
+        for (const field of ['dueDate', 'completionDate'] as const) {
+            if (task[field] || !dates[field]) continue;
+            task[field] = dates[field];
+            (task.datePrecision ??= {})[field] = precisions[field];
+            (task.dataviewDateFields ??= []).push(field);
+        }
         task.warning = '混用任务格式，请修改';
     }
 

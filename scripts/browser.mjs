@@ -443,9 +443,16 @@ async function checkTaskActions(page, selector) {
 	await bar.waitFor();
 	assert(await bar.evaluate(el => {
 		const buttons = Array.from(el.querySelectorAll('button'));
-		if (buttons.length !== 2) return false;
-		const [cancel, confirm] = buttons.map(b => b.getBoundingClientRect());
+		if (buttons.length !== (el.querySelector('h2') ? 3 : 2)) return false;
 		const title = el.querySelector('h2, strong').getBoundingClientRect();
+		if (el.querySelector('h2')) {
+			const toggle = buttons.shift();
+			if (toggle?.dataset.action !== 'expand' || el.scrollWidth > el.clientWidth) return false;
+			const rect = toggle.getBoundingClientRect();
+			if (rect.left < title.right || rect.right >= buttons[0].getBoundingClientRect().left
+				|| rect.height < 38 || toggle.scrollWidth > toggle.clientWidth) return false;
+		}
+		const [cancel, confirm] = buttons.map(b => b.getBoundingClientRect());
 		return title.right <= cancel.left && cancel.right < confirm.left
 			&& Math.abs(cancel.top - confirm.top) < 1 && cancel.height === confirm.height
 			&& cancel.height >= 38 && Math.abs(confirm.right - el.getBoundingClientRect().right) <= 20;
@@ -619,6 +626,11 @@ async function mobileWorkspaceCheck() {
 			await panel.waitFor({ state: 'hidden' });
 			await mode.click();
 			await page.locator('[data-main-top][data-mode="calendar"]').waitFor();
+			const today = page.locator('[data-agenda-group="open"]');
+			await today.tap();
+			assert.equal(await today.getAttribute('aria-expanded'), 'false');
+			await today.tap();
+			assert.equal(await today.getAttribute('aria-expanded'), 'true');
 			await mode.click();
 			await page.locator('[data-main-top][data-mode="task"]').waitFor();
 			await page.locator('.gc-mobile__text > span').first().waitFor();
@@ -628,6 +640,19 @@ async function mobileWorkspaceCheck() {
 			for (const key of ['Space', 'ArrowDown', 'Space']) await page.keyboard.press(key);
 			assert.deepEqual(await rows(), ['Early', 'Late']);
 			assert(await handles.nth(1).evaluate(el => el === document.activeElement));
+			await page.evaluate(() => window.setSampleLanguage('en'));
+			const trigger = panel.locator('[data-sort-field-trigger="0"]');
+			await trigger.tap();
+			await page.locator('[data-sort-field-option="completionDate"]').tap();
+			await trigger.getByText('Completion Date').waitFor();
+			assert(await trigger.locator('span:first-child').first().evaluate(el =>
+				el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.parentElement.clientHeight),
+			'Completion Date must be fully readable');
+			assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+			await page.screenshot({ path: `${dir}/mobile-completion-sort-${width}.png` });
+			await trigger.tap();
+			await page.locator('[data-sort-field-option="dueDate"]').tap();
+			await page.evaluate(() => window.setSampleLanguage('zh'));
 			console.log('mobile sort passed', width);
 			await page.keyboard.press('Escape');
 			await panel.waitFor({ state: 'hidden' });

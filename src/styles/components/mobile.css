@@ -102,8 +102,8 @@
 .gc-mobile__page {position:absolute;inset:0;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 .gc-mobile__scroll {padding-bottom:85px}
 .gc-mobile__group {overflow:hidden;border-radius:15px;background:var(--surface)}
-.gc-mobile__progress {padding:12px 5px 9px;gap:6px}
-.gc-mobile__progress small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-mobile__root button[data-agenda-group] {display:flex;width:100%;justify-content:flex-start;min-height:44px;gap:6px}
+.gc-mobile__progress small {margin-inline-start:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gc-mobile__row {min-height:54px;gap:0;border-bottom:1px solid var(--line)}
 .gc-mobile__row button {min-width:39px;min-height:45px;padding-inline:4px;color:var(--text-muted)}
 .gc-mobile__row button.gc-mobile__text {flex:1;min-width:0;align-items:stretch;text-align:start;flex-direction:column;color:var(--text-normal);font-size:15px;gap:1px}
@@ -239,6 +239,24 @@
 .gc-date-time-picker__popover[data-mobile=true] .gc-date-time-picker__footer button:focus-visible,
 .gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button:focus-visible {
  box-shadow:0 0 0 2px color-mix(in srgb,var(--interactive-accent) 45%,transparent);
+}
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] h2:has(+ [data-action=expand]) {
+ margin-right:0;
+}
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] button[data-action=expand] {
+ display:inline-flex;align-items:center;justify-content:center;gap:3px;
+ margin-right:auto;padding:0 4px;white-space:nowrap;
+ border:0;background:transparent;color:var(--text-accent);
+}
+.gc-modal__header [data-action=expand] span {display:flex}
+.gc-modal__header [data-action=expand] svg {width:15px;height:15px}
+@media(max-width:360px){
+ .gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions]:has([data-action=expand]) {
+  gap:5px;padding-inline:10px;
+ }
+ .gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] button:is([data-action=cancel],[data-action=save]) {
+  padding-inline:8px;
+ }
 }
 .gc-edit-task-modal[data-mobile=true] dialog[open] .gc-edit-task-modal__scroll-container:has(>button[aria-pressed]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .gc-edit-task-modal[data-mobile=true] dialog[open] .gc-edit-task-modal__scroll-container > button[aria-pressed]{min-height:60px;justify-content:center;padding:5px}
@@ -513,8 +531,8 @@
 @media(prefers-reduced-motion:no-preference){
  .gc-mobile__sort-rule[data-dragging] {transform:scale(1.01);transition:transform 120ms ease-out}
 }
-.gc-mobile__root .gc-mobile__sort-field-trigger {flex:1 1 auto;min-width:0;height:44px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--background-secondary);display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:14px}
-.gc-mobile__sort-field-trigger > span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc-mobile__root .gc-mobile__sort-field-trigger {flex:1 1 auto;min-width:0;height:auto;min-height:44px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--background-secondary);display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:14px}
+.gc-mobile__sort-field-trigger > span:first-child {min-width:0;white-space:normal;text-align:start;line-height:1.25;overflow-wrap:anywhere}
 .gc-mobile__sort-field-trigger > svg {flex:0 0 16px;width:16px;height:16px;color:var(--text-muted)}
 .gc-mobile__sort-direction,.gc-mobile__sort-delete {flex:0 0 44px;width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--background-secondary);display:flex;align-items:center;justify-content:center;padding:0}
 .gc-mobile__sort-add {width:100%;min-height:44px;margin-top:6px;border:1px dashed var(--line);border-radius:8px;background:var(--background-secondary);display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px}
@@ -525,7 +543,7 @@
 .gc-mobile__sort-used {margin-left:auto;font-size:11px;color:var(--text-muted)}
 @container (max-width:350px) {
  .gc-mobile__sort-rule {gap:4px}
- .gc-mobile__sort-field-trigger {padding:0 6px;font-size:13px}
+ .gc-mobile__root .gc-mobile__sort-field-trigger {padding:0 6px;font-size:13px}
 }
 .gc-mobile__top[data-main-top] [data-title-action][aria-pressed=true],
 .gc-mobile__top[data-main-top] [data-title-action]:not([data-title-action="sort"])[aria-expanded=true] {

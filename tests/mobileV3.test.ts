@@ -1,3 +1,4 @@
+import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 import { dateId, marks, move, grid, daily, library, sidebarExpired, swipeUnit, inlineTags, MOBILE_SORT_FIELDS, normalizeSortRules, defaultOrderForField, legacySortRules, resolveMobileSortRules } from '../src/ui/mobile/model';
 import type { GCTask } from '../src/types';
 
@@ -30,6 +31,33 @@ test('agenda excludes cancelled, avoids double counting late and ignores creatio
  const all=[t,late,task('c',{cancelled:true,dueDate:today}),task('d',{createdDate:today})];
  expect(daily(all,today,today)).toEqual({open:[t],done:[],late:[late]});
  expect(daily(all,move(today,1,'day'),today).late).toEqual([]);
+});
+test('Done filters by checkbox while completion sorting uses recorded dates, then undated tasks',()=>{
+ const tasks=[
+  '- [x] First due 📅 2027-01-01 ✅ 2027-01-31 17:20',
+  '- [x] Last due [due:: 2027-01-30] [completion:: 2027-01-12]',
+  '- [x] No record 📅 2026-12-31',
+  '- [ ] Open 📅 2027-01-02',
+  '- [x] Morning ✅ 2027-01-31 08:00',
+  '- [x] Mixed 📅 2027-01-03 [completion:: 2027-01-20]',
+ ].map((line,i)=>parseSingleTaskLine(line,'Inbox.md','Inbox',i)!);
+ const sorted=(order:'asc'|'desc')=>library(tasks,today,'done','','','',[{field:'completionDate',order}]).map(r=>r.task.lineNumber);
+ expect(sorted('asc')).toEqual([1,5,4,0,2]);
+ expect(sorted('desc')).toEqual([0,4,5,1,2]);
+});
+test('Done and calendar dots use the local completion day, keeping undated legacy coverage',()=>{
+ const before=move(today,-1,'day'),after=move(today,1,'day');
+ const finished=task('finished',{completed:true,completionDate:new Date(2027,0,31,23,59),dueDate:before});
+ const only=task('only',{completed:true,completionDate:today});
+ const earlier=task('earlier',{completed:true,completionDate:before,dueDate:today,startDate:move(today,-3,'day')});
+ const legacy=task('legacy',{completed:true,scheduledDate:today});
+ const open=task('open',{completionDate:today,dueDate:after});
+ const tasks=[finished,only,earlier,legacy,open,task('cancelled',{completed:true,cancelled:true,completionDate:today})];
+ expect(daily(tasks,today,today)).toEqual({open:[],late:[],done:[finished,only,legacy]});
+ expect(daily(tasks,before,today).done).toEqual([earlier]);
+ expect(marks([finished,only],today)).toEqual(new Map([[dateId(today),false]]));
+ expect(marks([earlier],today)).toEqual(new Map([[dateId(before),false]]));
+ expect(marks([task('active',{dueDate:today}),finished],today).get(dateId(today))).toBe(true);
 });
 test('combine library scope, path, tag and priority without losing orphan rows',()=>{
  const a=task('A',{priority:'high',tags:['design'],parentTid:'missing'});

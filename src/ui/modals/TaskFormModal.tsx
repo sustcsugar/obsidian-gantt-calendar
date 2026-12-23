@@ -375,7 +375,7 @@ export function TaskFormModal({
 		}));
 		setDatesChanged(true);
 	};
-	const title = isEdit ? i18n.t('modals.editTask.title') : i18n.t('modals.createTask.title');
+	const title = isEdit ? i18n.t('modals.editTask.title') : i18n.t(mobile ? 'mobile.new' : 'modals.createTask.title');
 	const parsed = mobile && !multiline && !batch.length && (!isEdit || contentChanged) ? inlineTags(description) : {text:description,tags:[]};
 	const displayTags = [...new Set([...selectedTags,...parsed.tags])];
 	const lines=description.split(RegularExpressions.taskTitleBreaks).map(s=>s.trim()).filter(Boolean);
@@ -698,6 +698,11 @@ export function TaskFormModal({
 		}
 		setPanel(null);
 	};
+	const expandButton = <button type="button" data-action="expand" className={ui.secondary} disabled={busy}
+		aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+		<Icon icon={expanded ? 'chevrons-up' : 'chevrons-down'} />{expanded ? i18n.t('taskForm.collapse') : i18n.t('taskForm.expand')}
+	</button>;
+	const showContinue = !isEdit && (!mobile || (expanded && !multiline && !batch.length));
 	const cancelButton = <button data-action="cancel" disabled={busy} onClick={handleClose}>{i18n.t('common.cancel')}</button>;
 	const saveButton = <button data-action="save" disabled={busy || !!conflict || (isEdit && !dirty) || ((!isEdit || allowEditContent) && !parsed.text.trim())}
 		className="mod-cta" onClick={() => void saveTask(continueMode)}>{busy ? '…' : multiline ? i18n.t('taskForm.batch',{count:lines.length}) : batch.length ? i18n.t('taskForm.batch', { count: batch.length + 1 }) : saveText}</button>;
@@ -708,7 +713,7 @@ export function TaskFormModal({
 	return (
 		<Modal open={open} onClose={handleClose} onExited={onClose} width={expanded ? 540 : 480} mobileSheet={mobile}
 			title={mobile && discard ? <span role="alert">{i18n.t('taskForm.unsaved')}</span> : title}
-			headerActions={mobile ? (discard ? discardActions : <>{cancelButton}{saveButton}</>) : undefined}>
+			headerActions={mobile ? (discard ? discardActions : <>{expandButton}{cancelButton}{saveButton}</>) : undefined}>
 			<div className={EditTaskModalClasses.block} data-expanded={expanded} data-mobile={mobile} aria-busy={busy}>
 				{mobile && <button data-sheet-grip onClick={e=>{if(e.detail===0)setExpanded(!expanded);}} aria-label={i18n.t('mobile.menu')} onPointerDown={e=>{
 					sheetStart.current=e.clientY;
@@ -836,13 +841,11 @@ export function TaskFormModal({
 				</div>}
 				{failure && <div role="alert">{failure}</div>}
 				{!mobile && discard && <div role="alert">{i18n.t('taskForm.unsaved')}</div>}
-				{(!mobile || !discard) && <div className={ui.buttons}>
+				{(!mobile || (showContinue && !discard)) && <div className={ui.buttons}>
 					{discard ? discardActions : <>
-						{(!isEdit || mobile) && <button data-action="expand" className={ui.secondary} disabled={busy} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-							<Icon icon={expanded ? 'chevrons-up' : 'chevrons-down'} />{expanded ? i18n.t('taskForm.collapse') : i18n.t('taskForm.expand')}
-						</button>}
+						{!mobile && !isEdit && expandButton}
 						{!mobile && cancelButton}
-						{!isEdit && (!mobile || (expanded&&!multiline&&!batch.length)) && <button data-action="continue" title="Ctrl / ⌘ + Enter" aria-pressed={continueMode} disabled={busy || (!mobile&&!description.trim())} onClick={() => mobile?setContinueMode(!continueMode):void saveTask(true)}>
+						{showContinue && <button data-action="continue" title="Ctrl / ⌘ + Enter" aria-pressed={continueMode} disabled={busy || (!mobile&&!description.trim())} onClick={() => mobile?setContinueMode(!continueMode):void saveTask(true)}>
 							{i18n.t('taskForm.continue')}
 						</button>}
 						{!mobile && saveButton}

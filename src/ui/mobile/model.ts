@@ -99,7 +99,13 @@ export const EXIT_ON_COMPLETE_STATUSES: ReadonlySet<string> = new Set(['incomple
 const overdue = (t:GCTask, today:string) => !t.cancelled && !t.completed && !!t.dueDate && dateId(t.dueDate)<today;
 // Count local calendar days, unaffected by DST or the time component.
 const ordinal=(d:Date)=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
+// Legacy checked tasks may have no recorded completion. Only those retain their planned days.
+export function agendaCompletion(t:GCTask) {
+ return t.completed && !t.cancelled ? t.completionDate : undefined;
+}
 function covers(t:GCTask,day:number){
+ const completed=agendaCompletion(t);
+ if(completed)return ordinal(completed)===day;
  return dateFields.some(f=>t[f]&&ordinal(t[f])===day) ||
   !!(t.startDate&&t.dueDate&&ordinal(t.startDate)<day&&day<ordinal(t.dueDate));
 }
@@ -112,6 +118,12 @@ export function marks(tasks:GCTask[],anchor:Date) {
  const active=new Int32Array(length+1),finished=new Int32Array(length+1);
  for(const t of tasks){
   if(t.cancelled)continue;
+  const completed=agendaCompletion(t);
+  if(completed){
+   const key=dateId(completed);
+   if(!map.has(key))map.set(key,false);
+   continue;
+  }
   for(const f of dateFields){
    const d=t[f];
    if(d){const key=dateId(d);map.set(key,!!map.get(key)||!t.completed);}

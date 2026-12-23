@@ -86,12 +86,13 @@
     "sortFields": {
       "priority": "Priority",
       "description": "Title",
-      "createdDate": "Created",
-      "startDate": "Start",
-      "scheduledDate": "Scheduled",
-      "dueDate": "Due",
-      "completionDate": "Completed"
+      "createdDate": "Created Date",
+      "startDate": "Start Date",
+      "scheduledDate": "Scheduled Date",
+      "dueDate": "Due Date",
+      "completionDate": "Completion Date"
     },
+    "noCompletionDate": "No completion date",
     "show": "View agenda"
   },
   "common": {

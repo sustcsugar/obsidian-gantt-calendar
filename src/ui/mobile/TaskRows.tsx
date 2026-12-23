@@ -1,7 +1,7 @@
 import { notifyTask } from '../mobile/feedback';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { taskPaletteStyle } from '../taskPalette';
-import { resolveAnchorDateField, type GCTask } from '../../types';
+import { resolveAnchorDateField, type GCTask, type SortField } from '../../types';
 import { bem, BLOCKS } from '../../utils/bem';
 import { i18n } from '../../i18n/i18n';
 import { Icon } from '../components/Icon';
@@ -15,7 +15,7 @@ import { deleteTask } from '../../contextMenu/commands/deleteTask';
 import { openEditTaskModal, openCreateTaskModal } from '../modals/TaskFormModal';
 import { useCalendarStore } from '../store/calendarStore';
 import { mobileDateFields } from './choiceIcons';
-import { dateFields, daily, dateId, unscheduled } from './model';
+import { agendaCompletion, dateFields, daily, dateId, unscheduled } from './model';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import type { ListRow } from '../utils/listProjection';
 import { taskKey, useMobileCompletion } from './MobileCompletion';
@@ -94,6 +94,7 @@ export interface MobileRowStatus {
 interface MobileRowProps extends MobileRowStatus {
  task:GCTask;
  date?:Date;
+ sortField?:SortField;
  onScheduled?:(day:Date)=>void;
  compact?:boolean;
  trailing?:ReactNode;
@@ -110,13 +111,16 @@ function highlighted(text:string,query?:string){
  return <>{text.slice(0,at)}<mark>{text.slice(at,at+needle.length)}</mark>{text.slice(at+needle.length)}</>;
 }
 
-function rowDates(task: GCTask, selected?: Date) {
- // The library and overdue list show the primary date first. Agenda rows already have a day heading.
- const anchor = selected ? null : resolveAnchorDateField(task);
+function rowDates(task: GCTask, selected?: Date, sortField?: SortField) {
+ const sorted = sortField === 'priority' || sortField === 'description' ? undefined : sortField;
+ if (sorted === 'completionDate' && !task.completionDate) return i18n.t('mobile.noCompletionDate');
+ // A day heading already identifies the date. In the library show the active sort key first.
+ const anchor = selected ? null : sorted && task[sorted] ? sorted : resolveAnchorDateField(task);
+ const timeFields = selected && agendaCompletion(task) ? ['completionDate'] as const : dateFields;
  const day = selected ?? (anchor && task[anchor]);
  if (!day) return null;
  const dayId = dateId(day);
- const times = dateFields.filter(field =>
+ const times = timeFields.filter(field =>
   field !== anchor && task[field] && task.datePrecision?.[field] === 'time'
   && (!selected || dateId(task[field]) === dayId)
  ).reverse();
@@ -125,7 +129,7 @@ function rowDates(task: GCTask, selected?: Date) {
  return fields.map((field, index) => {
   const value = task[field]!;
   const { icon, label } = mobileDateFields[field];
-  const name = label();
+  const name = field === 'completionDate' ? i18n.t('mobile.sortFields.completionDate') : label();
   const timed = task.datePrecision?.[field] === 'time';
   const showDay = field === anchor || dateId(value) !== dayId;
   const text = formatDate(value, !timed ? 'yyyy-MM-dd' : showDay ? 'yyyy-MM-dd HH:mm' : 'HH:mm');
@@ -143,6 +147,7 @@ function rowDates(task: GCTask, selected?: Date) {
 export function MobileRow({
  task:t,
  date,
+ sortField,
  onScheduled,
  compact=false,
  trailing,
@@ -189,7 +194,7 @@ export function MobileRow({
    {key:'delete',title:label('delete'),icon:'trash',onClick:()=>void deleteTask(app,t,()=>{})}
   ]
  ];
- const detail = rowDates(t, date);
+ const detail = rowDates(t, date, sortField);
  const recurrence=t.repeat?<Icon icon="repeat" aria-label={i18n.t('modals.editTask.recurrenceLabel')}/>:null;
  const compactInfo:ReactNode[] = detail?[detail]:[];
  const stats=row?.stats ?? progress;
@@ -248,15 +253,22 @@ export function MobileRow({
 
 export function AgendaList({tasks,date,today,compact=false}:{tasks:GCTask[];date:Date;today:Date;compact?:boolean}){
  const [hideLate,setHideLate]=useState(false),[showDone,setShowDone]=useState(false);
+ const [collapsedDay,setCollapsedDay]=useState<string|null>(null);
+ const day=dateId(date), expanded=collapsedDay!==day;
  const {late,open,done}=useMemo(()=>daily(tasks,date,today),[tasks,date,today]);
  const rows=(items:GCTask[],selected?:Date)=><div className={mobile('group')}>{items.map(t=>
   <div key={rowKey(t)} className={mobile('row-shell')}><MobileRow task={t} date={selected} compact={compact}/></div>
  )}</div>;
  return <>
-  {!!late.length&&<><button className={mobile('late')} aria-expanded={!hideLate} onClick={()=>setHideLate(!hideLate)}>
+  {!!late.length&&<><button type="button" data-agenda-group="late" className={mobile('late')} aria-expanded={!hideLate} onClick={()=>setHideLate(!hideLate)}>
    <Icon icon={hideLate?'chevron-right':'chevron-down'}/>{label('late')} · {late.length}</button>{!hideLate&&rows(late)}</>}
-  <div className={mobile('progress')}><strong>{dateId(date)===dateId(today)?label('today'):formatDate(date,'MM-dd')}</strong><small>{done.length} / {open.length+done.length}</small></div>
-  {open.length?rows(open,date):!done.length&&<p>{label('empty')}</p>}
-  {!!done.length&&<><button aria-expanded={showDone} onClick={()=>setShowDone(!showDone)}><Icon icon={showDone?'chevron-down':'chevron-right'}/>{label('done')} · {done.length}</button>{showDone&&rows(done,date)}</>}
+  <button type="button" data-agenda-group="open" className={mobile('progress')} aria-expanded={expanded}
+   onClick={()=>setCollapsedDay(expanded?day:null)}>
+   <Icon icon={expanded?'chevron-down':'chevron-right'}/>
+   <strong>{day===dateId(today)?label('today'):formatDate(date,'MM-dd')}</strong>
+   <small>{done.length} / {open.length+done.length}</small>
+  </button>
+  {expanded&&(open.length?rows(open,date):!done.length&&<p>{label('empty')}</p>)}
+  {!!done.length&&<><button type="button" data-agenda-group="done" aria-expanded={showDone} onClick={()=>setShowDone(!showDone)}><Icon icon={showDone?'chevron-down':'chevron-right'}/>{label('done')} · {done.length}</button>{showDone&&rows(done,date)}</>}
  </>;
 }

@@ -86,12 +86,13 @@
     "sortFields": {
       "priority": "优先级",
       "description": "标题",
-      "createdDate": "创建时间",
-      "startDate": "开始时间",
-      "scheduledDate": "规划时间",
-      "dueDate": "截止时间",
-      "completionDate": "完成时间"
+      "createdDate": "创建日期",
+      "startDate": "开始日期",
+      "scheduledDate": "计划日期",
+      "dueDate": "截止日期",
+      "completionDate": "完成日期"
     },
+    "noCompletionDate": "无完成日期",
     "show": "查看日程"
   },
   "common": {

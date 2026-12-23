@@ -270,7 +270,7 @@ export function serializeTask(
 	}
 
 	// 日期字段（固定顺序）
-	const dateOrder: Array<keyof MergedTask> = [
+	const dateOrder: DateFieldType[] = [
 		'createdDate',
 		'startDate',
 		'scheduledDate',
@@ -283,10 +283,10 @@ export function serializeTask(
 		const date = merged[field];
 
 		if (date instanceof Date) {
-			const precision = merged.datePrecision?.[field as keyof NonNullable<typeof merged.datePrecision>];
+			const precision = merged.datePrecision?.[field];
 			const formatStr = precision === 'time' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd';
 			const dateStr = formatDate(date, formatStr);
-			if (format === 'tasks') {
+			if (format === 'tasks' && !task.dataviewDateFields?.includes(field)) {
 				parts.push(`${getDateEmoji(field)} ${dateStr}`);
 			} else {
 				parts.push(`[${getDataviewField(field)}:: ${dateStr}]`);

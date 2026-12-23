@@ -422,7 +422,7 @@ test.each([' ','Enter'])('mobile sort rule keyboard pickup, cancel and drop with
   const handle=handles()[0];
   handle.focus();
   const press=(key:string)=>act(()=>{handle.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));});
-  expect(handle.getAttribute('aria-label')).toContain('截止时间');
+  expect(handle.getAttribute('aria-label')).toContain('截止日期');
   press(key);
   expect(live()).toContain('已拾起');
   press('ArrowDown');
@@ -675,10 +675,13 @@ test('mobile unscheduled batch retains only the failed tail, tags stay per line'
  const click=async(selector:string)=>act(async()=>document.querySelector<HTMLButtonElement>(selector)!.click());
  try{
   await act(async()=>root.render(createElement(TaskFormModal,{app:plugin.app,plugin,mode:'create',unscheduled:true,onSuccess:jest.fn(),onClose:jest.fn()})));
+  expect(document.querySelector('.gc-modal__header h2')?.textContent).toBe('创建任务');
   expect(document.querySelector('.gc-modal__header [data-action=save]')).toBeTruthy();
   const title=document.querySelector('textarea')!;
   expect(document.activeElement).not.toBe(title);
-  await click('[data-action=expand]');
+  expect(document.querySelector('.gc-edit-task-modal__buttons')).toBeNull();
+  await click('.gc-modal__header [data-action=expand]');
+  expect(document.querySelector('.gc-edit-task-modal__buttons [data-action=continue]')).toBeTruthy();
   const batch=Array.from(document.querySelectorAll('button')).find(x=>x.textContent==='批量创建')!;
   await act(async()=>batch.click());
   act(()=>{
@@ -824,7 +827,18 @@ test('mobile priority attribute opens a custom dropdown instead of the attribute
   expect(trigger!.getAttribute('aria-expanded')).toBe('false');
   expect(trigger!.textContent).toContain(highLabel);
   const header=document.querySelector('.gc-modal__header')!;
-  expect(Array.from(header.querySelectorAll('button'), b=>b.dataset.action)).toEqual(['cancel','save']);
+  expect(Array.from(header.querySelectorAll('button'), b=>b.dataset.action)).toEqual(['expand','cancel','save']);
+  const toggle=header.querySelector<HTMLButtonElement>('[data-action=expand]')!;
+  expect(document.querySelector('.gc-edit-task-modal__buttons')).toBeNull();
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(toggle.textContent).toContain('更多属性');
+  await act(async()=>toggle.click());
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(toggle.textContent).toContain('收起');
+  expect(document.querySelector('[data-editor-meta]')).toBeTruthy();
+  await act(async()=>toggle.click());
+  expect(document.querySelector('[data-editor-meta]')).toBeNull();
+  expect(document.querySelectorAll('[data-action=expand]')).toHaveLength(1);
   await act(async()=>header.querySelector<HTMLButtonElement>('[data-action=cancel]')!.click());
   await act(async()=>document.querySelector<HTMLButtonElement>('[data-action=resume]')!.click());
   expect(trigger!.textContent).toContain(highLabel);
@@ -1552,6 +1566,63 @@ async function openLibraryTab(host: HTMLElement, tab: string) {
  await act(async () => host.querySelector<HTMLButtonElement>('[data-filter-option="status"][data-value="' + tab + '"]')!.click());
  await act(async () => host.querySelector<HTMLButtonElement>('[data-title-action=filter]')!.click());
 }
+
+test('Done list switches its visible date and order when replacing Due Date with Completion Date', async () => {
+ await initializeI18n('en');
+ const tasks=[
+  completionTask(1,{completed:true,dueDate:new Date(2026,0,1),completionDate:new Date(2026,1,2)}),
+  completionTask(2,{completed:true,dueDate:new Date(2026,0,2),completionDate:new Date(2026,1,1)}),
+  completionTask(3,{completed:true,dueDate:new Date(2025,11,31)}),
+  completionTask(4),
+ ];
+ useCalendarStore.setState({tasksReady:true,tasks,viewType:'task',listPrefs:{}});
+ const {host,root}=await renderCompletionWorkspace(completionPluginFor(()=>tasks));
+ const click=async(selector:string)=>act(async()=>host.querySelector<HTMLButtonElement>(selector)!.click());
+ const dates=()=>Array.from(host.querySelectorAll('.gc-mobile__row time:first-of-type'),el=>el.textContent);
+ try {
+  await openLibraryTab(host,'done');
+  await click('[data-title-action=sort]');
+  await click('[data-sort-add]');
+  expect(dates()).toEqual(['2025-12-31','2026-01-01','2026-01-02']);
+  await click('[data-sort-field-trigger="0"]');
+  expect(Array.from(document.querySelectorAll('[data-sort-field-option]'),el=>el.textContent)).toEqual(
+   expect.arrayContaining(['Due Date','Start Date','Scheduled Date','Created Date','Completion Date']));
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-sort-field-option="completionDate"]')!.click());
+  expect(dates()).toEqual(['2026-02-01','2026-02-02']);
+  expect(rowContaining(host,'Task 2').querySelector('time [data-icon="check-circle"]')).toBeTruthy();
+  expect(rowContaining(host,'Task 3').textContent).toContain('No completion date');
+  await click('[data-sort-direction="0"]');
+  expect(dates()).toEqual(['2026-02-02','2026-02-01']);
+ } finally { act(()=>root.unmount());host.remove();useCalendarStore.setState({listPrefs:{}});await initializeI18n('zh'); }
+});
+
+test.each([false,true])('Today collapses independently of Overdue and Done (sidebar=%s)',async sidebar=>{
+ const date=getTodayInTimezone(), yesterday=new Date(date);
+ yesterday.setDate(date.getDate()-1);
+ const finished=new Date(date);
+ finished.setHours(16,25);
+ const tasks=[
+  completionTask(1,{dueDate:date}),completionTask(2,{dueDate:yesterday}),
+  completionTask(3,{completed:true,dueDate:yesterday,completionDate:finished,datePrecision:{completionDate:'time'}}),
+  completionTask(4,{completed:true,dueDate:date,completionDate:yesterday}),
+ ];
+ useCalendarStore.setState({tasksReady:true,currentDate:date,tasks,viewType:'day',listPrefs:{}});
+ const {host,root}=await renderCompletionWorkspace(completionPluginFor(()=>tasks),sidebar);
+ try {
+  const today=host.querySelector<HTMLButtonElement>('button.gc-mobile__progress')!;
+  expect(today.textContent).toContain('1 / 2');
+  await act(async()=>host.querySelector<HTMLButtonElement>('[data-agenda-group="done"]')!.click());
+  await act(async()=>today.click());
+  expect(today.getAttribute('aria-expanded')).toBe('false');
+  expect(rowContaining(host,'Task 1')).toBeUndefined();
+  expect(rowContaining(host,'Task 2')).toBeTruthy();
+  expect(rowContaining(host,'Task 3').querySelector('time')?.textContent).toBe('16:25');
+  expect(rowContaining(host,'Task 4')).toBeUndefined();
+  await act(async()=>today.click());
+  expect(today.getAttribute('aria-expanded')).toBe('true');
+  expect(rowContaining(host,'Task 1')).toBeTruthy();
+ } finally { act(()=>root.unmount());host.remove(); }
+});
 
 test('phone calendar shows the check immediately, holds, then collapses the completed row before removal', async () => {
  jest.useFakeTimers();

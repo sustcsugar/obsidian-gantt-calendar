@@ -42,9 +42,11 @@ Desktop captures use Obsidian 1.15.1 en-US with an isolated English sample vault
 
 ### Mobile
 
-Dates below task titles use `YYYY-MM-DD`. The icon identifies the date or time. A calendar with a check means due, a calendar with a clock means scheduled, and a play circle means start. The task library and overdue list show the due date first, falling back to the scheduled date and then the start date.
+Dates below task titles use `YYYY-MM-DD`. The icon identifies the date or time. A calendar with a check means due, a calendar with a clock means scheduled, and a play circle means start. By default, the task library and overdue list show the due date first, falling back to the scheduled date and then the start date.
 
-The task editor opens at the bottom of the screen and leaves the workspace visible without dimming it. Tap the description and the whole sheet slides up as the keyboard appears. When you search for a parent task or tag, the search panel also moves above the keyboard. The panel returns to the bottom when you hide the keyboard. In both compact and expanded modes, **Cancel** and **Save** stay in the top right as you scroll. The date, tag and recurrence panels also group **Cancel** and **OK** in the top right.
+Tap **Today**, **Overdue**, or **Done** in the agenda or sidebar to collapse or expand each group independently. Completed tasks appear under **Done** on their completion day. The calendar dots and daily counts follow the same rule. Older checked tasks without a completion date still appear on their planned days.
+
+The task editor opens at the bottom of the screen and leaves the workspace visible without dimming it. Tap the description and the whole sheet slides up as the keyboard appears. When you search for a parent task or tag, the search panel also moves above the keyboard. The panel returns to the bottom when you hide the keyboard. Tap **More** or **Less** beside the title to show or hide additional fields. In both compact and expanded modes, **Cancel** and **Save** stay in the top right as you scroll. The date, tag and recurrence panels also group **Cancel** and **OK** in the top right.
 
 Tap a priority, status or recurrence control to open its menu above or below the spot you tapped. Scroll inside the menu if space is limited.
 
@@ -54,7 +56,9 @@ The agenda, sidebar, recurrence end date and sync date filter use the plugin cal
 
 The sidebar groups the arrows and month on the left and the expand and more buttons on the right. Use the arrows to step one day at a time or tap the month to pick a date.
 
-In the task library, open **Sort** to add up to three rules. The top rule takes priority. Drag a handle to reorder, or focus it and press Space or Enter to pick up a rule. Move it with ↑ or ↓, then press Space or Enter to save the order. Esc cancels the move.
+In the task library, **Done** filters by checkbox status. To see when tasks were completed, put **Completion Date** first in **Sort**. A circled check marks the completion date under each title. Tasks without a recorded date show **No completion date** and sort last in either direction. Tree view keeps children with their parents. Use flat view for a single chronological list.
+
+Open **Sort** to add up to three rules. The top rule takes priority. Drag a handle to reorder, or focus it and press Space or Enter to pick up a rule. Move it with ↑ or ↓, then press Space or Enter to save the order. Esc cancels the move.
 
 | Agenda | Month | Task library | Filter | Search |
 | :---: | :---: | :---: | :---: | :---: |

@@ -38,6 +38,23 @@ function makeTask(line: string, filePath = 'notes/p.md', lineNumber = 1): GCTask
 	return task;
 }
 
+it.each([
+ ['📅 2027-01-01', '[completion:: 2027-01-31 09:15]'],
+ ['[due:: 2027-01-01]', '✅ 2027-01-31 09:15'],
+])('mixed due and completion dates survive a title edit: %s %s', async (due, completion) => {
+ const line = `- [x] Original ${due} ${completion}`;
+ const task = makeTask(line);
+ expect(task.dueDate).toEqual(new Date(2027, 0, 1));
+ expect(task.completionDate).toEqual(new Date(2027, 0, 31, 9, 15));
+ expect(task.datePrecision?.completionDate).toBe('time');
+ const files = { [task.filePath]: line };
+ const app = makeApp(files);
+ const updated = await updateTaskProperties(app, task, { content: 'Edited' }, ['tasks', 'dataview']);
+ expect(files[task.filePath]).toBe(`- [x] Edited ${due} ${completion}`);
+ await updateTaskCompletion(app, updated, false, ['tasks','dataview']);
+ expect(files[task.filePath]).toBe(`- [ ] Edited ${due}`);
+});
+
 it('TSK-139 · 清除父任务与完成周期合为一次写入，新一期不继承旧父任务', async () => {
 	const line = '- [ ] 复核 %%[tid:: T]%% %%[parent:: P]%% 🔁 every day for 2 times (1/2) 📅 2026-12-17';
 	const task = makeTask(line);

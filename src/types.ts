@@ -121,6 +121,7 @@ export interface GCTask {
 	 *  不参与缓存键与同步状态（那是 `filePath:lineNumber` 的协议键）。内存态，不写盘。 */
 	stableId?: string;
 	format?: 'tasks' | 'dataview'; // 源格式：用于写回时选择正确的字段样式
+	dataviewDateFields?: DateFieldType[]; // 混用格式时，保留来自 Dataview 的日期字段写法
 	priority: string;              // 优先级：highest, high, medium, normal, low, lowest（默认normal）
 	tags?: string[];               // 任务标签列表
 	createdDate?: Date;            // 创建日期

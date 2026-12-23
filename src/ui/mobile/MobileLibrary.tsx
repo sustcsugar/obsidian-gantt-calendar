@@ -147,6 +147,7 @@ export function MobileLibrary({
 				renderTask={(task, _index, row, meta) => (
 					<MobileRow
 						task={task}
+						sortField={controller.sortRules[0]?.field}
 						row={row}
 						trailing={meta.trailing}
 						compact={compact}
