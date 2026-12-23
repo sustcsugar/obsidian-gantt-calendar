@@ -5,11 +5,11 @@ const STORAGE_KEY = 'gantt-calendar:focus-v1';
 const MINUTE = 60000;
 export const durations = { focus: 25, break: 5, longBreak: 15 };
 export type Mode = keyof typeof durations;
-export interface Session { label: string; day: string; minutes: number; end: number }
+export interface Session { projectId?: string; label: string; day: string; minutes: number; end: number }
 interface ClockState {
 	mode: Mode;
 	sessions: Session[];
-	active?: { label: string; remaining: number; until: number | null };
+	active?: { projectId?: string; label: string; remaining: number; until: number | null };
 }
 function valid(data: unknown): data is ClockState {
 	if (!data || typeof data !== 'object') return false;
@@ -69,7 +69,7 @@ export class Pomodoro {
 		}
 		const day = new Date(end + getEffectiveTimezoneOffset() * MINUTE).toISOString().slice(0, 10);
 		if (mode === 'focus') {
-			const completed = { label: active.label, day, end, minutes: durations.focus };
+			const completed = { projectId: active.projectId, label: active.label, day, end, minutes: durations.focus };
 			const long = (sessions.filter(s => s.day === day).length + 1) % 4 === 0;
 			this.save({ mode: long ? 'longBreak' : 'break', sessions: [...sessions, completed] });
 		} else this.save({ mode: 'focus', sessions });
@@ -78,10 +78,10 @@ export class Pomodoro {
 	select(mode: Mode) {
 		if (!this.state.active) this.save({ ...this.state, mode });
 	}
-	start(label: string) {
+	start(label: string, projectId?: string) {
 		if (this.state.active) return;
 		const remaining = this.remaining();
-		this.save({ ...this.state, active: { label: label.trim(), remaining, until: Date.now() + remaining } });
+		this.save({ ...this.state, active: { projectId, label: label.trim(), remaining, until: Date.now() + remaining } });
 	}
 	pause() {
 		const { active } = this.state;

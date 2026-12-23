@@ -1,4 +1,5 @@
 import { addSettingChoice, addSettingSwitch } from '../settingChoice';
+import { label as projectLabel } from '../../projects/model';
 import { Setting } from 'obsidian';
 import { BaseBuilder } from './BaseBuilder';
 import type { BuilderConfig } from '../types';
@@ -41,6 +42,16 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 							void this.saveAndRefreshViews();
 						}));
 			});
+
+			for (const [key, text] of [['projectFolder','folder'],['projectTemplate','template'],['projectHeading','heading']] as const) {
+				addSetting(setting=>setting.setName(projectLabel('project')+' · '+projectLabel(text)).addText(input=>input
+					.setValue(this.plugin.settings[key]??'')
+					.setPlaceholder(key==='projectHeading'?projectLabel('tasks'):'')
+					.onChange(value=>{
+						this.plugin.settings[key]=value.trim();
+						void this.plugin.saveSettings();
+					})));
+			}
 
 			// 点击任务卡片行为
 			addSetting(setting => {

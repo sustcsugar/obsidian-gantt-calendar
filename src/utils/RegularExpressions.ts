@@ -3,6 +3,11 @@
  * 用于解析任务行和列表项
  */
 export class RegularExpressions {
+    public static readonly projectUnsafePath = /[\\:*?"<>|\p{Cc}]/u;
+    public static readonly projectField = /%%\[\s*gc-project\s*::[^\]]*\]%%/g;
+    public static readonly projectReserved = /%%\[\s*gc-project\s*::/;
+    public static readonly unsafeMove = /(?:\]\((?!https?:|mailto:)|\[\[(?:\.{1,2}\/|#)|\s\^[\w-]+\s*$)/;
+    public static readonly projectId = /^[\p{L}\p{N}][\p{L}\p{N}_.-]{0,99}$/u;
     public static readonly mobileTag = /(^|\s)#((?!\d+(?=\s|$))[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*)(?=\s|$)/gu;
     public static readonly repeatEnd = /^(.+?) (?:until (\d{4}-\d{2}-\d{2})|for (\d+) times \((\d+)\/(\d+)\))$/i;
     public static readonly taskTitleToken = /(?:^|\s)([#@!/])([^\s]*)$/;

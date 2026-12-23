@@ -18,6 +18,7 @@ type DatePrecisionMap = Partial<Record<DateFieldType, 'day' | 'time'>>;
  * 任务更新参数
  */
 export interface TaskUpdates {
+	projectLink?: string | null;
 	checkboxSymbol?: string;
 	completed?: boolean;
 	cancelled?: boolean;  // 取消状态，使用 [-] 复选框
@@ -222,6 +223,9 @@ export function serializeTask(
 	if (updates.metadataFields === null) {
 		outputMetadata = [];
 	}
+	if (updates.projectLink !== undefined) outputMetadata = updates.projectLink === null
+		? removeMetadataField(outputMetadata, 'gc-project')
+		: setMetadataField(outputMetadata, 'gc-project', updates.projectLink);
 	// updates 未提及 guid 时沿用任务自身的 feishuGuid（兼容同步系统只写字段、不写 metadata 的历史数据）
 	const effectiveGuid = updates.feishuGuid !== undefined ? updates.feishuGuid : merged.feishuGuid;
 	if (effectiveGuid === null) {

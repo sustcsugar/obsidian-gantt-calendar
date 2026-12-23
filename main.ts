@@ -1,3 +1,4 @@
+import type { ProjectRegistry } from './src/projects/registry';
 import { Pomodoro } from './src/tasks/pomodoro';
 import { notifyTask } from './src/ui/mobile/feedback';
 import { refreshTaskPalette } from './src/ui/taskPalette';
@@ -30,6 +31,7 @@ export default class GanttCalendarPlugin extends Plugin {
 	settings: GanttCalendarSettings;
 	taskCache: TaskStore;
 	pomodoro: Pomodoro;
+	projects: ProjectRegistry;
 	/** taskCache 初始化延迟句柄，onunload 时取消 */
 	private initTimeout: number | null = null;
 	/** store 订阅退订句柄，onunload 时取消 */

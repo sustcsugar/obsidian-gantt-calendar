@@ -31,6 +31,9 @@ export const DEFAULT_SETTINGS: GanttCalendarSettings = {
 	taskSortField: 'dueDate', // 默认排序字段：截止日期
 	taskSortOrder: 'asc', // 默认排序顺序：升序
 	defaultView: 'month', // 默认视图：月视图
+	projectFolder: 'Projects',
+	projectTemplate: '',
+	projectHeading: '',
 	newTaskHeading: undefined, // 默认添加到文件末尾
 	dailyNoteTemplatePath: '',
 	defaultTaskPriority: 'medium', // 默认中等优先级

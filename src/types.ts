@@ -306,6 +306,7 @@ export function setTaskMergeableField(task: GCTask, field: MergeableTaskField, v
  * 供视图渲染器和组件使用，替代 `plugin: any`
  */
 export interface IPluginContext {
+	projects?: import('./projects/registry').ProjectRegistry;
 	pomodoro?: import('./tasks/pomodoro').Pomodoro;
 	settings: GanttCalendarSettings;
 	saveSettings(): Promise<void>;

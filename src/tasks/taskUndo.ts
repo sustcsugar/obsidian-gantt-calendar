@@ -5,7 +5,7 @@ import { parseSingleTaskLine } from './taskParser/main';
 import type { GCTask } from '../types';
 import type { TaskUpdates } from './taskSerializer';
 import { HierarchyWriteError, setParentByTid } from './taskHierarchyUpdater';
-import { type PropertyWrite, takePropertyWrite, TaskConflictError, getPluginTaskCache, refreshTaskView, updateTaskProperties, processTaskFile } from './taskUpdater';
+import { projectValues, type PropertyWrite, takePropertyWrite, TaskConflictError, getPluginTaskCache, refreshTaskView, updateTaskProperties, processTaskFile } from './taskUpdater';
 import { Logger } from '../utils/logger';
 import { i18n } from '../i18n/i18n';
 
@@ -36,6 +36,7 @@ interface RelationshipSnapshot {
 }
 
 type TaskUndoSnapshot =
+	| {type:'move'; restore:()=>Promise<void>}
 	| (RelationshipSnapshot & { type: 'relationship' })
 	| {
 		type: 'properties';
@@ -98,6 +99,11 @@ export class TaskUndoService {
 		this.showUndoNotice(successMessage);
 	}
 
+	registerMove(restore:()=>Promise<void>,message:string) {
+		this.snapshot={type:'move',restore};
+		this.showUndoNotice(message);
+	}
+
 	registerDeletedLine(input: Omit<Extract<TaskUndoSnapshot, { type: 'delete' }>, 'type'>, successMessage: string): void {
 		this.snapshot = {
 			type: 'delete',
@@ -116,7 +122,8 @@ export class TaskUndoService {
 		this.dismissUndo = undefined;
 
 		try {
-			if (target.type === 'relationship') {
+			if (target.type === 'move') await target.restore();
+			else if (target.type === 'relationship') {
 				const { app, task, previous, current, enabledFormats } = target;
 				if (task.parentTid !== current) throw new TaskConflictError('Invalid relationship snapshot');
 				await setParentByTid(app, task, previous ?? null, getPluginTaskCache(app)?.getAllTasks('taskUndo.undo') ?? [], enabledFormats);
@@ -132,7 +139,8 @@ export class TaskUndoService {
 		} catch (error) {
 			Logger.error('taskUndo', 'Failed to undo task operation:', error);
 			const conflict = error instanceof TaskConflictError || error instanceof HierarchyWriteError;
-			this.result(conflict ? i18n.t('taskHierarchy.conflict') : i18n.t('contextMenu.commands.undoFailed'), 8000);
+			this.result(target.type==='move'&&error instanceof TaskConflictError?error.message:
+				conflict ? i18n.t('taskHierarchy.conflict') : i18n.t('contextMenu.commands.undoFailed'), 8000);
 			return false;
 		}
 	}
@@ -149,6 +157,13 @@ export class TaskUndoService {
 			for (const key of Object.keys(updates) as (keyof TaskUpdates)[]) {
 				if (updates[key] === undefined) continue;
 				if (key === 'datePrecision') continue; // Restored per date, never replace unrelated precision.
+				if (key === 'projectLink') {
+					if (!write || JSON.stringify(projectValues(latest))!==JSON.stringify(projectValues(write.after)))
+						throw new TaskConflictError('Project link changed');
+					if(projectValues(write.before).length>1 && latest.content!==write.after.content)throw new TaskConflictError('Project conflict');
+					inverse.projectLink=projectValues(write.before)[0]??null;
+					continue;
+				}
 				if (key === 'tags') {
 					const expected = write ? write.after.tags : updates.tags;
 					if (JSON.stringify(latest.tags ?? []) !== JSON.stringify(expected ?? [])) throw new TaskConflictError('Tags changed again');

@@ -1,5 +1,6 @@
 import { App, TFile } from 'obsidian';
-import { GCTask } from '../types';
+import { GCTask, type IPluginContext } from '../types';
+import { label, membership, readProject, writable } from '../projects/model';
 import { serializeTask, TaskUpdates } from './taskSerializer';
 import { configuredStatuses } from './taskStatus';
 import { taskBodyLines } from './taskParser/step1';
@@ -87,6 +88,25 @@ export function getGlobalTaskFilter(app: App): string {
 }
 
 export class TaskConflictError extends Error {}
+
+export function projectValues(task:GCTask) {
+	return task.metadataFields?.filter(f=>f.key==='gc-project').map(f=>f.value)??[];
+}
+
+/** Preserve Markdown, including unknown tokens, on a project-only edit or move. */
+export function changeProjectLink(line:string, value:string|null):string {
+	if(value!==null&&!RegularExpressions.projectId.test(value))throw new TaskConflictError('Invalid project');
+	const body=line.trimEnd();
+	const suffix=line.slice(body.length);
+	const field=value===null?'':'%%[gc-project:: '+value+']%%';
+	let seen=false;
+	const next=body.replace(RegularExpressions.projectField,()=>{
+		if(seen)return '';
+		seen=true;
+		return field;
+	});
+	return (seen?next.trimEnd():field?body+' '+field:body)+suffix;
+}
 
 type FormField = 'description' | 'tags' | 'priority' | 'repeat' | 'status' |
 	'createdDate' | 'startDate' | 'dueDate' | 'scheduledDate' | 'completionDate' | 'cancelledDate';
@@ -331,6 +351,11 @@ export async function updateTaskProperties(
 		const marker = line.match(RegularExpressions.taskRegex);
 		if (!marker) throw new TaskConflictError('Invalid task format');
 		const serialize = (patch: TaskUpdates) => {
+			if (patch.projectLink !== undefined) {
+				if (JSON.stringify(projectValues(latest))!==JSON.stringify(projectValues(task)))
+					throw new TaskConflictError('Project link changed');
+				if (Object.keys(patch).length===1) return changeProjectLink(line,patch.projectLink);
+			}
 			// 日周月视图将拖拽精度附在 task 上，只采纳本次修改的日期字段。
 			const precision = { ...latest.datePrecision };
 			for (const key of Object.keys(task.datePrecision ?? {}) as (keyof typeof precision)[]) {
@@ -347,9 +372,27 @@ export async function updateTaskProperties(
 		} else {
 			lines[index] = serialize(change.updates);
 		}
-		if (change.nextOccurrence) lines.splice(index + 1, 0, serialize(change.nextOccurrence));
+		if (change.nextOccurrence) {
+			const next=serialize(change.nextOccurrence);
+			const host=app as App & {plugins?:{getPlugin?:(key:string)=>IPluginContext|undefined}};
+			const projects=host.plugins?.getPlugin?.('gantt-calendar')?.projects?.snapshot();
+			if(projects){
+				const parsed=parseSingleTaskLine(next,file.path,file.name,index+2,['tasks','dataview'],getGlobalTaskFilter(app),configuredStatuses(app));
+				const owner=parsed?membership(parsed,projects):':missing';
+				const destination=readProject(file.path,lines);
+				const current=projects.byPath.get(file.path);
+				if(destination?.id!==current?.id||destination?.status!==current?.status||
+					(destination&&(!projects.byId.has(destination.id)||!writable(destination)))||
+					(owner!=='none'&&(!projects.byId.has(owner)||!writable(projects.byId.get(owner)!))))
+					throw new TaskConflictError(label('closedRepeat'));
+			}
+			lines.splice(index+1,0,next);
+		}
 		const updated = parseSingleTaskLine(lines[index], task.filePath, task.fileName, index + 1, ['tasks', 'dataview'], getGlobalTaskFilter(app), configuredStatuses(app));
 		if (!updated) throw new TaskConflictError('Invalid task after update');
+		const link=change.updates.projectLink;
+		if(link!==undefined && !(undo&&line===undo.written&&undo.before.filePath===file.path) && JSON.stringify(projectValues(updated))!==JSON.stringify(link===null?[]:[link]))
+			throw new TaskConflictError('Invalid project link');
 		if (updates === change.updates && !change.nextOccurrence && !change.undo) receipt = { task, before: latest, after: updated, original: line, written: lines[index] };
 		return { ...updated, stableId: task.stableId };
 	});

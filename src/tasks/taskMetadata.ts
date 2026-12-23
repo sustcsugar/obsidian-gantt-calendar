@@ -22,6 +22,7 @@ export const HIERARCHY_METADATA_KEYS = {
 
 /** 展示层需要过滤掉的保留键 */
 export const RESERVED_METADATA_KEYS: ReadonlySet<string> = new Set([
+	'gc-project',
 	HIERARCHY_METADATA_KEYS.tid,
 	HIERARCHY_METADATA_KEYS.parent,
 ]);

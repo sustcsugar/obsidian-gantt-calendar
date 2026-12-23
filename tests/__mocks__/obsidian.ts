@@ -1,4 +1,9 @@
 // Minimal mock for Obsidian module used in tests
+export {parse as parseYaml} from 'yaml';
+export class MarkdownRenderChild {
+	cleanup?:()=>void;
+	register(fn:()=>void){this.cleanup=fn;}
+}
 export class App {}
 export class TFile {
 	path = "";
@@ -51,4 +56,3 @@ export class Notice {
 
 	constructor(_message: string, _timeout?: number) {}
 }
-

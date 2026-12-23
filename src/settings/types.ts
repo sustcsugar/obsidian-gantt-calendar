@@ -39,6 +39,9 @@ export interface GanttCalendarSettings {
 	taskSortField: SortField; // 任务排序字段
 	taskSortOrder: SortOrder; // 任务排序顺序
 	defaultView: CalendarViewType; // 默认视图
+	projectFolder?: string;
+	projectTemplate?: string;
+	projectHeading?: string;
 	newTaskHeading?: string; // 新任务插入的标题（留空则添加到文件末尾）
 	dailyNoteTemplatePath: string;
 	defaultTaskPriority: 'highest' | 'high' | 'medium' | 'low' | 'lowest' | 'normal'; // 默认任务优先级

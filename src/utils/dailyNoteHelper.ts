@@ -11,9 +11,11 @@ import { i18n } from '../i18n/i18n';
 import { formatDate } from '../dateUtils/dateUtilsIndex';
 import { HierarchyWriteError, prepareParent } from '../tasks/taskHierarchyUpdater';
 import { getPluginTaskCache, processTaskFile, refreshTaskView, TaskConflictError } from '../tasks/taskUpdater';
+import { taskBodyLines } from '../tasks/taskParser/step1';
 import { parseSingleTaskLine } from '../tasks/taskParser/main';
 import { serializeTask } from '../tasks/taskSerializer';
-import type { GCTask } from '../types';
+import type { GCTask, IPluginContext } from '../types';
+import { label, projectInsertion, readProject, writable, type Project } from '../projects/model';
 import type { DailyNoteIndex } from './dailyNoteSettingsBridge';
 import { getDailyNote as getDailyNoteFromIndex, createDailyNote } from 'obsidian-daily-notes-interface';
 import { showConfirmDialog } from '../ui/modals/ConfirmDialog';
@@ -83,6 +85,8 @@ function searchFolderRecursive(
  * 新任务数据接口
  */
 export interface CreateTaskData {
+	projectLink?:string|null;
+	validateTarget?:(file:TFile,declared:Project|undefined)=>void;
 	status?: string;
 	receipt?: CreationReceipt;
 	parent?: GCTask;
@@ -97,6 +101,16 @@ export interface CreateTaskData {
 	cancelledDate?: Date | null;
 	tags?: string[];
 	datePrecision?: Record<string, 'day' | 'time'>;
+}
+
+/** Resolve the same file for both the route preview and the actual manual daily-note write. */
+export function manualDay(app:App,settings:GanttCalendarSettings,date:Date) {
+	const folder=settings.dailyNotePath??'DailyNotes';
+	const prefix=folder&&folder!=='/'?(folder.endsWith('/')?folder:folder+'/'):'';
+	const relative=formatDate(date,settings.dailyNoteNameFormat||'yyyy-MM-dd')+'.md';
+	const name=relative.split('/').pop();
+	const candidates=app.vault.getMarkdownFiles().filter(f=>f.path.startsWith(prefix)&&f.name===name);
+	return {path:candidates[0]?.path??prefix+relative,file:candidates[0],ambiguous:candidates.length>1};
 }
 
 /**
@@ -139,21 +153,9 @@ export async function createTaskInDailyNote(
 	}
 
 	// 手动模式
-	const { dailyNotePath, dailyNoteNameFormat } = settings;
-
-	// 修复嵌套文件夹格式 bug：提取纯文件名用于搜索
-	const fullFormatResult = formatDate(new Date(), dailyNoteNameFormat);
-	const fileName = fullFormatResult.split('/').pop()! + '.md';
-
-	const searchResult = findDailyNoteRecursive(app, dailyNotePath, fileName);
-
-	if (searchResult) {
-		return insertTaskToFile(app, searchResult.file, taskData, settings);
-	} else {
-		// 创建新文件时使用完整格式路径（支持嵌套文件夹）
-		const filePath = `${dailyNotePath}/${fullFormatResult}.md`;
-		return await handleMissingDailyNote(app, filePath, taskData, settings);
-	}
+	const {file,path,ambiguous}=manualDay(app,settings,new Date());
+	if(ambiguous)throw new TaskConflictError(label('dailyConflict'));
+	return file?insertTaskToFile(app,file,taskData,settings):handleMissingDailyNote(app,path,taskData,settings);
 }
 
 /**
@@ -261,11 +263,21 @@ function recoverCreation(receipt: CreationReceipt, lines: string[]): GCTask {
 	return { ...task, lineNumber: located[0] + 1 };
 }
 
-async function insertTaskToFile(
+export async function createTaskInProject(plugin:IPluginContext, target:Project, data:CreateTaskData):Promise<GCTask|null>{
+	const latest=plugin.projects?.snapshot().byId.get(target.id);
+	const file=plugin.app.vault.getFileByPath(target.path);
+	if(!latest || !file || latest.path!==target.path || latest.status!==target.status || !writable(latest))
+		throw new TaskConflictError(label('invalid'));
+	return insertTaskToFile(plugin.app,file,data,plugin.settings,target);
+}
+
+export async function insertTaskToFile(
 	app: App,
 	file: TFile,
 	data: CreateTaskData,
-	settings: GanttCalendarSettings
+	settings: GanttCalendarSettings,
+	project?: Project,
+	atEnd=false
 ): Promise<GCTask> {
 	const formats = settings.enabledTaskFormats ?? ['tasks'];
 	const receipt = data.receipt ?? {};
@@ -280,14 +292,18 @@ async function insertTaskToFile(
 
 	try {
 		return await processTaskFile(app, file, lines => {
-			const heading = settings.newTaskHeading;
+			if(project && file.path!==project.path) throw new TaskConflictError(label('invalid'));
+			const declared=readProject(file.path,lines);
+			data.validateTarget?.(file,declared);
+			if(declared && (!declared.id||!writable(declared)))throw new TaskConflictError(label('invalid'));
+			const heading = project || atEnd ? undefined : settings.newTaskHeading;
 			const headingIndex = heading ? findHeadingIndex(lines, heading) : -1;
 			if (heading && headingIndex === -1) {
 				lines.push('', heading.startsWith('#') ? heading : `## ${heading}`, '');
-			} else if (!heading && lines[lines.length - 1].trim()) {
+			} else if (!project && !heading && lines[lines.length - 1].trim()) {
 				lines.push('');
 			}
-			const index = headingIndex === -1 ? lines.length : findLastContentLineIndex(lines, headingIndex) + 1;
+			const index = project ? projectInsertion(lines,project,settings.projectHeading) : headingIndex === -1 ? lines.length : findLastContentLineIndex(lines, headingIndex) + 1;
 			const task: GCTask = {
 				filePath: file.path, fileName: file.name, lineNumber: index + 1,
 				content: data.description, description: data.description,
@@ -295,9 +311,18 @@ async function insertTaskToFile(
 				metadataFields: parentTid ? [{ key: 'parent', value: parentTid }] : undefined,
 			};
 			const format = formats.includes('dataview') ? 'dataview' : 'tasks';
+			if(!project && declared && data.projectLink===undefined) task.metadataFields=[...task.metadataFields??[],{key:'gc-project',value:'none'}];
 			const body = serializeTask(app, task, data, format);
 			const line = `- ${body}`;
 			const created = parseSingleTaskLine(line, file.path, file.name, index + 1, ['tasks', 'dataview'], settings.globalTaskFilter, settings.taskStatuses);
+			const links=created?.metadataFields?.filter(f=>f.key==='gc-project')??[];
+			if(links.length>1 || (data.validateTarget || project) && (links[0]?.value??null)!==(data.projectLink??null))
+				throw new TaskConflictError(label('invalid'));
+			if(data.validateTarget){
+				const probe=lines.slice();
+				probe.splice(index,0,line);
+				if(!Array.from(taskBodyLines(probe)).includes(index))throw new TaskConflictError(label('ambiguous'));
+			}
 			if (!created || created.parentTid !== parentTid) throw new TaskConflictError('Invalid task');
 			receipt.pending = {
 				task: created, line, count: lines.filter(existing => existing === line).length,
