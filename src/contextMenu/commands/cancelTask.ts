@@ -1,4 +1,5 @@
-import { App, Notice } from 'obsidian';
+import { notifyTask } from '../../ui/mobile/feedback';
+import { App } from 'obsidian';
 import type { GCTask } from '../../types';
 import { updateTaskProperties, refreshTaskView } from '../../tasks/taskUpdater';
 import { taskUndo } from '../../tasks/taskUndo';
@@ -23,13 +24,13 @@ export async function cancelTask(
 	try {
 		// 如果任务已经是取消状态，则不处理
 		if (task.status === 'canceled' || task.cancelled) {
-			new Notice(i18n.t('contextMenu.commands.cancel.alreadyCancelled'));
+			notifyTask(i18n.t('contextMenu.commands.cancel.alreadyCancelled'));
 			return;
 		}
 
 		// 如果任务已完成，先询问是否要取消
 		if (task.completed) {
-			new Notice(i18n.t('contextMenu.commands.cancel.cannotCancelDone'));
+			notifyTask(i18n.t('contextMenu.commands.cancel.cannotCancelDone'));
 			return;
 		}
 
@@ -53,6 +54,6 @@ export async function cancelTask(
 		onRefresh();
 	} catch (error) {
 		Logger.error('cancelTask', 'Failed to cancel task:', error);
-		new Notice(i18n.t('contextMenu.commands.cancelFailed'));
+		notifyTask(i18n.t('contextMenu.commands.cancelFailed'));
 	}
 }

@@ -1,4 +1,5 @@
-import { App, Notice } from 'obsidian';
+import { notifyTask } from '../../ui/mobile/feedback';
+import { App } from 'obsidian';
 import type { GCTask } from '../../types';
 import { updateTaskProperties, refreshTaskView } from '../../tasks/taskUpdater';
 import { taskUndo } from '../../tasks/taskUndo';
@@ -22,13 +23,13 @@ export async function restoreTask(
 	try {
 		// 如果任务已完成，不能恢复
 		if (task.completed) {
-			new Notice(i18n.t('contextMenu.commands.restore.alreadyDone'));
+			notifyTask(i18n.t('contextMenu.commands.restore.alreadyDone'));
 			return;
 		}
 
 		// 如果任务不是取消状态（已经是正常状态），提示已经恢复
 		if (!task.cancelled) {
-			new Notice(i18n.t('contextMenu.commands.restore.alreadyRestored'));
+			notifyTask(i18n.t('contextMenu.commands.restore.alreadyRestored'));
 			return;
 		}
 
@@ -51,6 +52,6 @@ export async function restoreTask(
 		onRefresh();
 	} catch (error) {
 		Logger.error('restoreTask', 'Failed to restore task:', error);
-		new Notice(i18n.t('contextMenu.commands.restoreFailed'));
+		notifyTask(i18n.t('contextMenu.commands.restoreFailed'));
 	}
 }

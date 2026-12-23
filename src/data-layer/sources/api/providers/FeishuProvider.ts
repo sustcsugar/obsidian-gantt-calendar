@@ -1,3 +1,4 @@
+import { notifyTask } from '../../../../ui/mobile/feedback';
 /**
  * 飞书（Lark）数据源
  *
@@ -5,7 +6,7 @@
  * API 文档: https://open.feishu.cn/document/server-docs/docs/task-v1/task-list
  */
 
-import { requestUrl, Notice } from 'obsidian';
+import { requestUrl } from 'obsidian';
 import { APIDataSource, APIResponse, APITaskDTO } from '../APIDataSource';
 import type { DataSourceConfig } from '../../../types';
 import { Logger } from '../../../../utils/logger';
@@ -534,7 +535,7 @@ export class FeishuProvider extends APIDataSource {
                     this.tokenExpireAt = now + (expiresIn - 60) * 1000; // 提前1分钟过期
 
                     Logger.info('FeishuProvider', 'Token refreshed successfully');
-                    new Notice(i18n.t('sync.feishuAuthRenewed'), 3000);
+                    notifyTask(i18n.t('sync.feishuAuthRenewed'), 3000);
 
                     // 通知外部更新配置
                     this.notifyConfigUpdate();

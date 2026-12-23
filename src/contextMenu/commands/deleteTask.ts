@@ -1,4 +1,5 @@
-import { App, Notice, TFile } from 'obsidian';
+import { notifyTask } from '../../ui/mobile/feedback';
+import { App, TFile } from 'obsidian';
 import type { GCTask } from '../../types';
 import { refreshTaskView, processTaskFile, TaskConflictError, getGlobalTaskFilter, getPluginTaskCache, locateTaskLine } from '../../tasks/taskUpdater';
 import { taskUndo } from '../../tasks/taskUndo';
@@ -21,7 +22,7 @@ export async function deleteTask(
 	try {
 		const file = app.vault.getAbstractFileByPath(task.filePath);
 		if (!(file instanceof TFile)) {
-			new Notice(i18n.t('contextMenu.commands.deleteTask.fileNotFound'));
+			notifyTask(i18n.t('contextMenu.commands.deleteTask.fileNotFound'));
 			return;
 		}
 
@@ -55,10 +56,10 @@ export async function deleteTask(
 		onRefresh();
 	} catch (error) {
 		if (error instanceof TaskConflictError) {
-			new Notice(i18n.t('contextMenu.commands.deleteTask.taskNotFound'));
+			notifyTask(i18n.t('contextMenu.commands.deleteTask.taskNotFound'));
 			return;
 		}
 		Logger.error('deleteTask', 'Failed to delete task:', error);
-		new Notice(i18n.t('contextMenu.commands.deleteFailed'));
+		notifyTask(i18n.t('contextMenu.commands.deleteFailed'));
 	}
 }

@@ -1,5 +1,6 @@
+import { notifyTask } from './src/ui/mobile/feedback';
 import { refreshTaskPalette } from './src/ui/taskPalette';
-import { Plugin, Notice, Platform, setIcon } from 'obsidian';
+import { Plugin, Platform, setIcon } from 'obsidian';
 import { GCMainView, GC_VIEW_ID } from './src/GCMainView';
 import { GCSidebarView, GC_SIDEBAR_VIEW_ID } from './src/GCSidebarView';
 import { GanttCalendarSettingTab } from './src/settings';
@@ -200,7 +201,7 @@ export default class GanttCalendarPlugin extends Plugin {
 			}
 		} catch (error) {
 			Logger.error('Main', 'Saving view preferences failed', error);
-			new Notice(i18n.t('gantt.preferenceSaveFailed'));
+			notifyTask(i18n.t('gantt.preferenceSaveFailed'));
 		}
 	}
 
@@ -284,7 +285,7 @@ export default class GanttCalendarPlugin extends Plugin {
 					await this.loadLastSyncTime();
 				}).catch(error => {
 					Logger.error('Main', 'Failed to initialize task cache:', error);
-					new Notice(i18n.t('main.taskCacheInitFailed'));
+					notifyTask(i18n.t('main.taskCacheInitFailed'));
 				});
 			}, 0);
 		});

@@ -1,3 +1,4 @@
+import { releaseSettingChoices } from './settingChoice';
 import { App, PluginSettingTab, type IconName, type SettingDefinitionItem, SettingPage } from 'obsidian';
 import type GanttCalendarPlugin from '../../main';
 import { GeneralSettingsBuilder } from './builders/GeneralSettingsBuilder';
@@ -31,7 +32,13 @@ class BuilderTabSettingPage extends SettingPage {
 		this.title = title;
 	}
 
+	override hide(): void {
+		releaseSettingChoices(this.containerEl);
+		super.hide();
+	}
+
 	display(): void {
+		releaseSettingChoices(this.containerEl);
 		this.containerEl.empty();
 		this.renderContent(this.containerEl, () => this.display());
 	}

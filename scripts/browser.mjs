@@ -375,6 +375,64 @@ async function mobileSheetCheck(bundle) {
 	}
 }
 
+async function mobileChoicesCheck(page, width) {
+	await page.locator('.gc-mobile__text').first().waitFor();
+	if (width === 320) await page.evaluate(() => window.setSampleLanguage('en'));
+	await page.evaluate(w => {
+		document.body.classList.add('is-mobile', 'is-phone');
+		document.body.style.padding = '0';
+		document.body.style.setProperty('--text-accent', 'var(--interactive-accent)');
+		if (w === 390) document.body.classList.add('theme-dark');
+		window.showUndoSample('First');
+		window.showUndoSample('Task updated');
+	}, width);
+	const bar = page.locator('[data-feedback-slot=undo]');
+	await bar.waitFor();
+	assert.equal(await bar.count(), 1);
+	assert.match(await bar.innerText(), /Task updated/);
+	assert.deepEqual(await bar.locator('button').evaluate(el => [
+		el.offsetHeight, parseFloat(getComputedStyle(el, '::before').height),
+	]), [44, 28]);
+	await page.screenshot({ path: `${dir}/mobile-undo-${width}.png` });
+	await page.locator('.gc-mobile__text').last().tap();
+	await page.locator('[data-action=expand]').tap();
+	const status = page.locator('[data-choice=status]');
+	await status.waitFor();
+	assert(await page.locator('.gc-edit-task-modal__schedule .gc-edit-task-modal__date-input-container')
+		.evaluateAll(items => items.length === 3 && new Set(items.map(el => el.getBoundingClientRect().left)).size === 1));
+	await status.tap();
+	const menu = page.locator('[data-choice-menu=status]');
+	await menu.waitFor();
+	assert(await menu.evaluate(el => el.querySelector('[aria-checked=true]') === document.activeElement));
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Escape');
+	assert(await status.evaluate(el => el === document.activeElement));
+	await status.tap();
+	await menu.waitFor();
+	assert(await menu.evaluate(el => {
+		const box = el.getBoundingClientRect();
+		return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight && box.top >= 0
+			&& el.querySelectorAll('[aria-checked=true]').length === 1
+			&& el.querySelectorAll('[data-choice-icon]').length >= 7
+			&& Array.from(el.querySelectorAll('button')).every(b => b.offsetHeight >= 44);
+	}), 'Keep all status choices readable and reachable');
+	await page.screenshot({ path: `${dir}/mobile-status-${width}.png` });
+	await menu.locator('[data-value=important]').tap();
+	await status.locator('[data-choice-icon=star]').waitFor({ state: 'attached' });
+	await page.locator('[data-action=repeat]').tap();
+	await page.locator('[data-choice=frequency]').tap();
+	await page.locator('dialog [data-choice-menu=frequency] [data-value=weekly]').tap();
+	assert(await page.locator('[data-choice=anchor]').evaluate(el =>
+		el.getBoundingClientRect().right <= innerWidth && el.children[1].scrollWidth <= el.children[1].clientWidth));
+	await page.locator('[data-choice=end]').tap();
+	await page.locator('dialog [data-choice-menu=end] [data-value=until]').tap();
+	await page.locator('[data-repeat-until] button').tap();
+	await page.locator('dialog [data-day-only] button[aria-label*="-0"]').first().tap();
+	assert.equal(await page.locator('select, input[type=date]').count(), 0);
+	await page.screenshot({ path: `${dir}/mobile-repeat-${width}.png` });
+	console.log('mobile feedback and choices passed', width);
+}
+
 async function mobileWorkspaceCheck() {
 	const { outputFiles } = await build({
 		entryPoints: ['tests/browser/mobileSort.jsx'],
@@ -458,6 +516,9 @@ async function mobileWorkspaceCheck() {
 			assert.deepEqual(await rows(), ['Early', 'Late']);
 			assert(await handles.nth(1).evaluate(el => el === document.activeElement));
 			console.log('mobile sort passed', width);
+			await page.keyboard.press('Escape');
+			await panel.waitFor({ state: 'hidden' });
+			await mobileChoicesCheck(page, width);
 		} finally {
 			await page.close();
 		}

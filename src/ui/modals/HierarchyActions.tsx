@@ -1,3 +1,4 @@
+import { isMobileWorkspace } from '../utils/platform';
 import { useRef, useState } from 'react';
 import type { GCTask, IPluginContext } from '../../types';
 import { i18n } from '../../i18n/i18n';
@@ -56,7 +57,7 @@ function ParentPicker({ options, close }: { options: ActionOptions; close: () =>
 		}
 	};
 	return (
-		<Modal open onClose={() => { if (!pending.current) close(); }} title={i18n.t('gantt.quick')} width={440}>
+		<Modal mobileSheet={isMobileWorkspace()} open onClose={() => { if (!pending.current) close(); }} title={i18n.t('gantt.quick')} width={440}>
 			<p>{task.description}</p>
 			<ParentTaskSelector candidates={candidates} selectedTaskKey={parent && getTaskKey(parent)} focusOnOpen
 				onSelect={choice => { if (!busy) select(choice); }} />
@@ -86,7 +87,7 @@ export function hierarchyActions(options: ActionOptions) {
 
 export function showSchedule(lines: string[]) {
 	const close = openReactModal(
-		<Modal open title={i18n.t('gantt.schedule')} onClose={() => close()} width={420}>
+		<Modal mobileSheet={isMobileWorkspace()} open title={i18n.t('gantt.schedule')} onClose={() => close()} width={420}>
 			<section data-schedule-details>{lines.map((line, index) => <p key={index}>{line}</p>)}</section>
 			<button onClick={() => close()}>{i18n.t('common.close')}</button>
 		</Modal>
@@ -96,7 +97,7 @@ export function showSchedule(lines: string[]) {
 export function searchGantt(tasks: GCTask[], locate: (task: GCTask) => void) {
 	const label = i18n.t('gantt.search');
 	const close = openReactModal(
-		<Modal open title={label} onClose={() => close()} width={480}>
+		<Modal mobileSheet={isMobileWorkspace()} open title={label} onClose={() => close()} width={480}>
 			<ParentTaskSelector candidates={tasks} searchLabel={label} focusOnOpen onSelect={task => {
 				close();
 				if (task) locate(task);

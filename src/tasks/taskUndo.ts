@@ -1,3 +1,4 @@
+import { mobileFeedback } from '../ui/mobile/feedback';
 import { App, Notice, TFile } from 'obsidian';
 import { taskBodyLines } from './taskParser/step1';
 import { parseSingleTaskLine } from './taskParser/main';
@@ -64,6 +65,7 @@ type TaskUndoSnapshot =
  * 避免恢复本身失败后被重复触发。
  */
 export class TaskUndoService {
+	private dismissUndo?: () => void;
 	private snapshot: TaskUndoSnapshot | null = null;
 
 	constructor(
@@ -110,6 +112,8 @@ export class TaskUndoService {
 
 		// 先清空槽位：恢复失败时不会再次触发同一条撤销。
 		this.snapshot = null;
+		this.dismissUndo?.();
+		this.dismissUndo = undefined;
 
 		try {
 			if (target.type === 'relationship') {
@@ -123,12 +127,12 @@ export class TaskUndoService {
 			} else {
 				await this.undoDeletedLine(target);
 			}
-			this.noticeFactory(i18n.t('contextMenu.commands.undoSuccess'), 5000);
+			this.result(i18n.t('contextMenu.commands.undoSuccess'), 5000);
 			return true;
 		} catch (error) {
 			Logger.error('taskUndo', 'Failed to undo task operation:', error);
 			const conflict = error instanceof TaskConflictError || error instanceof HierarchyWriteError;
-			this.noticeFactory(conflict ? i18n.t('taskHierarchy.conflict') : i18n.t('contextMenu.commands.undoFailed'), 8000);
+			this.result(conflict ? i18n.t('taskHierarchy.conflict') : i18n.t('contextMenu.commands.undoFailed'), 8000);
 			return false;
 		}
 	}
@@ -234,8 +238,17 @@ export class TaskUndoService {
 		onRefresh();
 	}
 
+	private result(message: string, timeout: number) {
+		if (!mobileFeedback('message', { message, timeout })) this.noticeFactory(message, timeout);
+	}
+
 	private showUndoNotice(message: string): void {
 		const snapshot = this.snapshot;
+		this.dismissUndo = mobileFeedback('undo', {
+			message, timeout: 8000,
+			action: { label: i18n.t('contextMenu.commands.undoAction'), icon: 'undo-2', run: () => void this.undo(snapshot) },
+		});
+		if (this.dismissUndo) return;
 		const notice = this.noticeFactory(message, 8000);
 		const button = this.buttonFactory();
 		button.textContent = snapshot?.type === 'relationship' ? i18n.t('taskHierarchy.undoLink') : i18n.t('contextMenu.commands.undoAction');

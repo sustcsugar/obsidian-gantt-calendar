@@ -399,6 +399,7 @@
 		gap: 6px;
 	}
 	.gc-tag-selector__pill {
+		height:auto;box-shadow:none;
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;

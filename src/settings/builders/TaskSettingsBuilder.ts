@@ -1,3 +1,4 @@
+import { addSettingChoice, addSettingSwitch } from '../settingChoice';
 import { Setting } from 'obsidian';
 import { BaseBuilder } from './BaseBuilder';
 import { FolderSuggest } from '../components';
@@ -36,9 +37,8 @@ export class TaskSettingsBuilder extends BaseBuilder {
 
 			// 启用的任务格式
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.tasks.basic.taskFormat.name'))
-					.setDesc(i18n.t('settings.tasks.basic.taskFormat.description'))
-					.addDropdown(drop => {
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.tasks.basic.taskFormat.name'))
+					.setDesc(i18n.t('settings.tasks.basic.taskFormat.description')), drop => {
 						drop.addOptions({
 							'tasks': i18n.t('settings.tasks.basic.taskFormat.options.tasks'),
 							'dataview': i18n.t('settings.tasks.basic.taskFormat.options.dataview'),
@@ -59,14 +59,12 @@ export class TaskSettingsBuilder extends BaseBuilder {
 
 			// 任务文本是否显示 Global Filter
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.tasks.basic.showGlobalFilter.name'))
-					.setDesc(i18n.t('settings.tasks.basic.showGlobalFilter.description'))
-					.addToggle(toggle => toggle
-						.setValue(this.plugin.settings.showGlobalFilterInTaskText)
-						.onChange((value) => {
+				addSettingSwitch(this.containerEl, setting.setName(i18n.t('settings.tasks.basic.showGlobalFilter.name'))
+					.setDesc(i18n.t('settings.tasks.basic.showGlobalFilter.description')),
+						this.plugin.settings.showGlobalFilterInTaskText, (value) => {
 							this.plugin.settings.showGlobalFilterInTaskText = value;
 							void this.saveAndRefreshViews();
-						}));
+						});
 			});
 
 			// 任务笔记文件夹路径
@@ -107,9 +105,8 @@ export class TaskSettingsBuilder extends BaseBuilder {
 
 			// 默认任务优先级
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.tasks.creation.defaultPriority.name'))
-					.setDesc(i18n.t('settings.tasks.creation.defaultPriority.description'))
-					.addDropdown(drop => drop
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.tasks.creation.defaultPriority.name'))
+					.setDesc(i18n.t('settings.tasks.creation.defaultPriority.description')), drop => drop
 						.addOptions({
 							'highest': i18n.t('settings.tasks.creation.defaultPriority.options.highest'),
 							'high': i18n.t('settings.tasks.creation.defaultPriority.options.high'),

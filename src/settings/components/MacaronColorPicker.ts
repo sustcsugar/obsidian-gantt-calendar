@@ -34,7 +34,9 @@ export class MacaronColorPicker {
 		setCssProps(grid, { gridTemplateColumns: `repeat(${columns}, 1fr)` });
 
 		colors.forEach(color => {
-			const swatch = grid.createDiv(cls.macaronSwatch);
+			const swatch = grid.createEl('button', { cls: cls.macaronSwatch, attr: {
+				type: 'button', 'aria-label': color, 'aria-pressed': String(color === this.config.currentColor),
+			}});
 			setCssProps(swatch, { backgroundColor: color });
 			if (color === this.config.currentColor) {
 				setCssProps(swatch, { outline: '2px solid var(--interactive-accent)', outlineOffset: '1px' });
@@ -55,6 +57,7 @@ export class MacaronColorPicker {
 			const bgColor = swatch.style.backgroundColor;
 			const isSelected = bgColor === selectedColor || rgbToHex(bgColor) === selectedColor;
 
+			swatch.setAttribute('aria-pressed', String(isSelected));
 			if (isSelected) {
 				setCssProps(swatch, { outline: '2px solid var(--interactive-accent)', outlineOffset: '1px' });
 			} else {

@@ -11,8 +11,9 @@
 | 症状或变更 | 起点与边界 |
 |---|---|
 | 移动端日程和任务 | [平台判断](../../src/ui/utils/platform.ts)、[移动入口](../../src/ui/mobile/MobileWorkspace.tsx)、[手势](../../src/ui/mobile/MobileAgenda.tsx)、[日期与筛选](../../src/ui/mobile/model.ts) 和 [样式](../../src/styles/components/mobile.css)。桌面窄窗保留桌面入口，移动侧栏日期独立。 |
+| 手机提示、菜单与日期 | [提示宿主](../../src/ui/mobile/MobileFeedbackHost.tsx)由全局弹窗宿主挂载。移动单选复用 [MobileChoice](../../src/ui/mobile/MobileChoice.tsx)，图标查 [choiceIcons](../../src/ui/mobile/choiceIcons.ts)。[DayPicker](../../src/ui/components/DateTimePicker.tsx) 选日即返回，任务区间保留确认步骤。嵌套弹层挂到当前打开的 dialog。 |
 | 主视图、侧栏或加载骨架 | [插件入口](../../main.ts)、[主视图](../../src/GCMainView.ts)、[侧栏](../../src/GCSidebarView.ts) 挂载 React，[App](../../src/ui/App.tsx) 管视图和提供器，[侧栏面板](../../src/ui/sidebar/SidebarApp.tsx) 按需挂载 |
-| 宿主设置与同步 | [设置入口](../../src/settings/SettingTab.ts) 使用 Builder 创建原生控件。同步配置、飞书状态文件与插件数据只留在用户环境，验收库仅生成测试设置。|
+| 宿主设置与同步 | [设置入口](../../src/settings/SettingTab.ts) 保留宿主分组与索引。移动端的选项、开关、档位及日期经[设置适配](../../src/settings/settingChoice.ts)挂载，重绘和隐藏前释放。同步配置、飞书状态文件与插件数据只留在用户环境，验收库仅生成测试设置。|
 | 视图设置与恢复 | [默认设置](../../src/settings/constants.ts)、[状态与分视图筛选](../../src/ui/store/calendarStore.ts)、[持久化测试](../../tests/viewFiltersPersistence.test.ts)。修改筛选时验证默认状态、显式清空与重开 |
 | 编辑或菜单 | [卡片预设](../../src/components/TaskCard/presets/)、[命令](../../src/contextMenu/commands/)、[弹窗桥接](../../src/ui/modals/) 与[快捷关联](../../src/ui/modals/HierarchyActions.tsx)。共享悬浮内容在 [tooltip](../../src/components/tooltip/)，宿主桥接负责释放事件和挂载点 |
 | 扫描与写回 | [TaskStore](../../src/TaskStore.ts) 对接[数据层](../../src/data-layer/)的仓库、事件与 Markdown 数据源。检查[解析与序列化](../../src/tasks/)、[字段契约](../../tests/taskFieldContract.test.ts)、[写回保护](../../tests/ganttWriteback.test.ts) |

@@ -1,5 +1,5 @@
+import { notifyTask } from '../mobile/feedback';
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
-import { Notice } from 'obsidian';
 import type { GCTask } from '../../types';
 import { resolveAnchorDateField } from '../../types';
 import type { DateFieldType } from '../../settings/types';
@@ -118,7 +118,7 @@ export function DailyTimelinePanel(): JSX.Element {
 				useCalendarStore.getState().notifyTasksUpdated(plugin.taskCache.getAllTasks('DailyTimelinePanel.handleAllDayDrop'), task.filePath);
 			} catch (error) {
 				Logger.error('DailyTimelinePanel', 'Set all-day failed:', error);
-				new Notice(i18n.t('views.dayView.updateTaskFailed'));
+				notifyTask(i18n.t('views.dayView.updateTaskFailed'));
 			}
 		})();
 	}, [candidates, day, app, plugin, startField, endField, enabledFormats]);

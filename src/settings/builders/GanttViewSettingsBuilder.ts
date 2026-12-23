@@ -1,3 +1,4 @@
+import { addSettingChoice } from '../settingChoice';
 import { Setting } from 'obsidian';
 import { BaseBuilder } from './BaseBuilder';
 import type { BuilderConfig, DateFieldType } from '../types';
@@ -19,9 +20,8 @@ export class GanttViewSettingsBuilder extends BaseBuilder {
 
 			// 起始字段
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.ganttView.startField.name'))
-					.setDesc(i18n.t('settings.ganttView.startField.description'))
-					.addDropdown(drop => drop
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.ganttView.startField.name'))
+					.setDesc(i18n.t('settings.ganttView.startField.description')), drop => drop
 						.addOptions({
 						'createdDate': i18n.t('settings.ganttView.dateFieldOptions.createdDate'),
 						'startDate': i18n.t('settings.ganttView.dateFieldOptions.startDate'),
@@ -41,9 +41,8 @@ export class GanttViewSettingsBuilder extends BaseBuilder {
 
 			// 结束字段
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.ganttView.endField.name'))
-					.setDesc(i18n.t('settings.ganttView.endField.description'))
-					.addDropdown(drop => drop
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.ganttView.endField.name'))
+					.setDesc(i18n.t('settings.ganttView.endField.description')), drop => drop
 						.addOptions({
 						'createdDate': i18n.t('settings.ganttView.dateFieldOptions.createdDate'),
 						'startDate': i18n.t('settings.ganttView.dateFieldOptions.startDate'),

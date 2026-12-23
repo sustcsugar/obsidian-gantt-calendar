@@ -83,6 +83,7 @@ export function TagSelector({ allTasks, initialTags, onChange }: TagSelectorProp
 			<input
 				type="text"
 				className={TagSelectorClasses.elements.searchInput}
+				aria-label={i18n.t('modals.createTask.tags.searchOrCreate')}
 				placeholder={i18n.t('modals.createTask.tags.searchOrCreate')}
 				value={query}
 				onChange={(e) => setQuery(e.target.value)}
@@ -168,27 +169,20 @@ function TagPillChip({ fullPath, selected, count, onToggle }: TagPillChipProps):
 	].join(' ');
 
 	return (
-		<span
+		<button
+			type="button"
 			className={classes}
-			role="option"
-			aria-selected={selected}
-			tabIndex={0}
+			aria-pressed={selected}
 			data-tag={fullPath}
 			onClick={(e) => {
 				e.preventDefault();
 				e.stopPropagation();
 				onToggle();
 			}}
-			onKeyDown={(e) => {
-				if (e.key === 'Enter' || e.key === ' ') {
-					e.preventDefault();
-					onToggle();
-				}
-			}}
 		>
 			<ColorDot fullPath={fullPath} />
 			<span>{`#${fullPath}`}</span>
 			{count !== undefined ? <span className={TagSelectorClasses.elements.pillCount}>{count}</span> : null}
-		</span>
+		</button>
 	);
 }

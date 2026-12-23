@@ -1,3 +1,4 @@
+import { addSettingChoice, addSettingSwitch } from '../settingChoice';
 import { Setting } from 'obsidian';
 import { BaseBuilder } from './BaseBuilder';
 import type { BuilderConfig } from '../types';
@@ -23,9 +24,8 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 
 			// 默认视图
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.general.defaultView.name'))
-					.setDesc(i18n.t('settings.general.defaultView.description'))
-					.addDropdown(drop => drop
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.general.defaultView.name'))
+					.setDesc(i18n.t('settings.general.defaultView.description')), drop => drop
 						.addOptions({
 							'day': i18n.t('settings.general.defaultView.options.day'),
 							'week': i18n.t('settings.general.defaultView.options.week'),
@@ -43,9 +43,8 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 
 			// 点击任务卡片行为
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.general.taskCardClickAction.name'))
-					.setDesc(i18n.t('settings.general.taskCardClickAction.description'))
-					.addDropdown(drop => drop
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.general.taskCardClickAction.name'))
+					.setDesc(i18n.t('settings.general.taskCardClickAction.description')), drop => drop
 						.addOption('openFile', i18n.t('settings.general.taskCardClickAction.options.openFile'))
 						.addOption('editModal', i18n.t('settings.general.taskCardClickAction.options.editModal'))
 						.setValue(this.plugin.settings.taskCardClickAction || 'openFile')
@@ -57,45 +56,38 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 
 			// 开发者模式
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.general.debugMode.name'))
-					.setDesc(i18n.t('settings.general.debugMode.description'))
-					.addToggle(toggle => toggle
-						.setValue(this.plugin.settings.enableDebugMode)
-						.onChange((value) => {
+				addSettingSwitch(this.containerEl, setting.setName(i18n.t('settings.general.debugMode.name'))
+					.setDesc(i18n.t('settings.general.debugMode.description')),
+						this.plugin.settings.enableDebugMode, (value) => {
 							this.plugin.settings.enableDebugMode = value;
 							void this.saveAndRefreshViews();
-						}));
+						});
 			});
 
 			// 任务父子关系
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.general.taskHierarchy.name'))
-					.setDesc(i18n.t('settings.general.taskHierarchy.description'))
-					.addToggle(toggle => toggle
-						.setValue(this.plugin.settings.enableTaskHierarchy)
-						.onChange((value) => {
+				addSettingSwitch(this.containerEl, setting.setName(i18n.t('settings.general.taskHierarchy.name'))
+					.setDesc(i18n.t('settings.general.taskHierarchy.description')),
+						this.plugin.settings.enableTaskHierarchy, (value) => {
 							this.plugin.settings.enableTaskHierarchy = value;
 							void this.saveAndRefreshViews();
-						}));
+						});
 			});
 
 			// 视图导航按钮显示文本
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.general.showNavButtonText.name'))
-					.setDesc(i18n.t('settings.general.showNavButtonText.description'))
-					.addToggle(toggle => toggle
-						.setValue(this.plugin.settings.showViewNavButtonText)
-						.onChange((value) => {
+				addSettingSwitch(this.containerEl, setting.setName(i18n.t('settings.general.showNavButtonText.name'))
+					.setDesc(i18n.t('settings.general.showNavButtonText.description')),
+						this.plugin.settings.showViewNavButtonText, (value) => {
 							this.plugin.settings.showViewNavButtonText = value;
 							void this.saveAndRefreshViews();
-						}));
+						});
 			});
 
 			// 语言选择
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.general.language.name'))
-					.setDesc(i18n.t('settings.general.language.description'))
-					.addDropdown(drop => drop
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.general.language.name'))
+					.setDesc(i18n.t('settings.general.language.description')), drop => drop
 						.addOption('system', i18n.t('settings.general.language.options.system'))
 						.addOption('en', i18n.t('settings.general.language.options.en'))
 						.addOption('zh', i18n.t('settings.general.language.options.zh'))
@@ -118,12 +110,11 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 
 			// 时区设置
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.general.timezoneFormat.timezone.name'))
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.general.timezoneFormat.timezone.name'))
 					.setDesc(
 						i18n.t('settings.general.timezoneFormat.timezone.description') +
 						'\n\n' + i18n.t('settings.general.timezoneFormat.timezone.dstNote')
-					)
-					.addDropdown(drop => {
+					), drop => {
 						for (const [key, label] of Object.entries(TIMEZONE_OPTIONS)) {
 							drop.addOption(key, key === 'null' ? i18n.t('settings.general.timezoneFormat.timezone.followSystem') : label);
 						}
@@ -138,9 +129,8 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 
 			// 时间格式
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.general.timezoneFormat.timeFormat.name'))
-					.setDesc(i18n.t('settings.general.timezoneFormat.timeFormat.description'))
-					.addDropdown(drop => drop
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.general.timezoneFormat.timeFormat.name'))
+					.setDesc(i18n.t('settings.general.timezoneFormat.timeFormat.description')), drop => drop
 						.addOption('24h', i18n.t('settings.general.timezoneFormat.timeFormat.24h'))
 						.addOption('12h', i18n.t('settings.general.timezoneFormat.timeFormat.12h'))
 						.setValue(this.plugin.settings.timeFormat || '24h')

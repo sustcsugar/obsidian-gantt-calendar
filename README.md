@@ -44,6 +44,10 @@ Desktop captures use Obsidian 1.15.1 en-US with an isolated English sample vault
 
 The task editor opens at the bottom of the screen and leaves the workspace visible without dimming it. Tap the description and the whole sheet slides up as the keyboard appears. It returns to the bottom when you hide the keyboard. On short screens, scroll inside the sheet to reach **Save**.
 
+Expand the editor and tap the status beside the source note. Each status has an icon and a name. A check marks the current choice. Tap **Save** to write the change. After a reversible action, tap **Undo** in the compact notice within eight seconds. A newer action replaces the previous undo offer.
+
+The agenda, sidebar, recurrence end date and sync date filter use the plugin calendar. On phones, tap a day to select it immediately in these pickers. Task scheduling still lets you set a range and time before confirming.
+
 The sidebar groups the arrows and month on the left and the expand and more buttons on the right. Use the arrows to step one day at a time or tap the month to pick a date.
 
 In the task library, open **Sort** to add up to three rules. The top rule takes priority. Drag a handle to reorder, or focus it and press Space or Enter to pick up a rule. Move it with ↑ or ↓, then press Space or Enter to save the order. Esc cancels the move.

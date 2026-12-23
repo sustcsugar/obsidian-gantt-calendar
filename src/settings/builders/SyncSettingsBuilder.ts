@@ -1,4 +1,6 @@
-import { Setting, SettingGroup, Notice, Platform, requestUrl, TextComponent } from 'obsidian';
+import { addSettingChoice, addSettingSwitch, addSettingRange, addSettingDay } from '../settingChoice';
+import { notifyTask } from '../../ui/mobile/feedback';
+import { Setting, SettingGroup, Platform, requestUrl } from 'obsidian';
 import { showConfirmDialog } from '../../ui/modals/ConfirmDialog';
 import { BaseBuilder } from './BaseBuilder';
 import type { BuilderConfig, SyncConfiguration } from '../types';
@@ -105,9 +107,8 @@ export class SyncSettingsBuilder extends BaseBuilder {
 
 			// Sync direction
 			addSetting(setting =>
-				setting.setName(i18n.t('settings.sync.direction.name'))
-					.setDesc(i18n.t('settings.sync.direction.description'))
-					.addDropdown(drop => drop
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.sync.direction.name'))
+					.setDesc(i18n.t('settings.sync.direction.description')), drop => drop
 						.addOptions({
 							'bidirectional': i18n.t('settings.sync.direction.options.bidirectional'),
 							'import-only': i18n.t('settings.sync.direction.options.importOnly'),
@@ -124,9 +125,8 @@ export class SyncSettingsBuilder extends BaseBuilder {
 
 			// Conflict resolution
 			addSetting(setting =>
-				setting.setName(i18n.t('settings.sync.conflictResolution.name'))
-					.setDesc(i18n.t('settings.sync.conflictResolution.description'))
-					.addDropdown(drop => drop
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.sync.conflictResolution.name'))
+					.setDesc(i18n.t('settings.sync.conflictResolution.description')), drop => drop
 						.addOptions({
 							'local-win': i18n.t('settings.sync.conflictResolution.options.localWin'),
 							'remote-win': i18n.t('settings.sync.conflictResolution.options.remoteWin'),
@@ -143,17 +143,14 @@ export class SyncSettingsBuilder extends BaseBuilder {
 
 			// Auto sync interval
 			addSetting(setting =>
-				setting.setName(i18n.t('settings.sync.autoSyncInterval.name'))
-					.setDesc(i18n.t('settings.sync.autoSyncInterval.description'))
-					.addSlider(slider => slider
-						.setLimits(0, 120, 5)
-						.setValue(syncConfig.syncInterval)
-						.onChange((value: number) => {
+				addSettingRange(this.containerEl, setting.setName(i18n.t('settings.sync.autoSyncInterval.name'))
+					.setDesc(i18n.t('settings.sync.autoSyncInterval.description')),
+						0, 120, 5, syncConfig.syncInterval, (value: number) => {
 							this.runAsync(async () => {
 								this.updateSyncConfig({ syncInterval: value });
 								await this.saveAndRefreshViews();
 							});
-						}))
+						})
 			);
 
 			// Action buttons
@@ -295,7 +292,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 						if (!syncConfig.api) syncConfig.api = {} as NonNullable<SyncConfiguration['api']>;
 						syncConfig.api.tasklistGuid = '';
 						await this.saveAndRefreshAll();
-						new Notice(i18n.t('settings.sync.taskListCards.deselectNotice'));
+						notifyTask(i18n.t('settings.sync.taskListCards.deselectNotice'));
 					});
 				};
 			} else {
@@ -317,7 +314,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 						await this.saveAndRefreshAll();
 						const msg = i18n.t('settings.sync.taskListCards.switchNotice', { name: tl.name });
 						const suffix = switching ? i18n.t('settings.sync.taskListCards.switchNoticeFullSync') : '';
-						new Notice(msg + suffix);
+						notifyTask(msg + suffix);
 					});
 				};
 			}
@@ -445,7 +442,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					.onClick(() => {
 						this.runAsync(async () => {
 							if (!this.pendingAuthCode || this.pendingAuthCode.length < 10) {
-								new Notice(i18n.t('settings.sync.oauth.invalidCodeNotice'));
+								notifyTask(i18n.t('settings.sync.oauth.invalidCodeNotice'));
 								return;
 							}
 							await this.exchangeFeishuAuthCode(syncConfig, this.pendingAuthCode);
@@ -484,7 +481,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 						.setTooltip(i18n.t('settings.sync.oauth.copyTokenTooltip'))
 						.onClick(() => {
 							this.runAsync(() => navigator.clipboard.writeText(syncConfig.api?.accessToken ?? ''));
-							new Notice(i18n.t('settings.sync.oauth.copiedNotice'));
+							notifyTask(i18n.t('settings.sync.oauth.copiedNotice'));
 						}))
 			);
 
@@ -554,7 +551,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 								});
 								await this.saveAndRefreshViews();
 								await this.saveAndRefreshAll();
-								new Notice(i18n.t('settings.sync.oauth.resetAuth.notice'));
+								notifyTask(i18n.t('settings.sync.oauth.resetAuth.notice'));
 							});
 						}))
 			);
@@ -569,13 +566,13 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		const clientId = apiConfig?.clientId || apiConfig?.appId;
 
 		if (!clientId) {
-			new Notice(i18n.t('settings.sync.oauth.pleaseConfigureAppId'));
+			notifyTask(i18n.t('settings.sync.oauth.pleaseConfigureAppId'));
 			return;
 		}
 
 		// 移动端 webview 中 window.open 授权页不可靠且无 obsidian:// 回调，OAuth 仅桌面端可用
 		if (Platform.isMobile) {
-			new Notice(i18n.t('settings.sync.oauth.desktopOnly'));
+			notifyTask(i18n.t('settings.sync.oauth.desktopOnly'));
 			return;
 		}
 
@@ -586,12 +583,12 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		});
 
 		window.open(authUrl, '_blank');
-		new Notice(i18n.t('settings.sync.oauth.completeAuthInBrowser'));
+		notifyTask(i18n.t('settings.sync.oauth.completeAuthInBrowser'));
 	}
 
 	private async exchangeFeishuAuthCode(_syncConfig: SyncConfiguration, code: string): Promise<void> {
 		try {
-			new Notice(i18n.t('settings.sync.oauth.exchangingCode'));
+			notifyTask(i18n.t('settings.sync.oauth.exchangingCode'));
 
 			const currentSyncConfig = this.getSyncConfiguration();
 			const apiConfig = currentSyncConfig.api;
@@ -600,7 +597,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			const clientSecret = apiConfig?.clientSecret || apiConfig?.appSecret || '';
 
 			if (!clientId) {
-				new Notice(i18n.t('settings.sync.oauth.pleaseConfigureAppIdAndSecret'));
+				notifyTask(i18n.t('settings.sync.oauth.pleaseConfigureAppIdAndSecret'));
 				return;
 			}
 
@@ -640,22 +637,22 @@ export class SyncSettingsBuilder extends BaseBuilder {
 
 			this.updateSyncConfig({ api: updateData });
 			await this.saveAndRefreshViews();
-			new Notice(i18n.t('settings.sync.oauth.authSuccess'));
+			notifyTask(i18n.t('settings.sync.oauth.authSuccess'));
 			await this.saveAndRefreshAll();
 		} catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
 			Logger.error('SyncSettingsBuilder', 'Authorization failed', error);
 			if (errorMsg.includes('invalid_grant') || errorMsg.includes('expired') || errorMsg.includes('过期') || errorMsg.includes('invalid_grant')) {
-				new Notice(i18n.t('settings.sync.oauth.codeExpired'), 8000);
+				notifyTask(i18n.t('settings.sync.oauth.codeExpired'), 8000);
 			} else {
-				new Notice(i18n.t('settings.sync.oauth.authFailed', { error: errorMsg }), 8000);
+				notifyTask(i18n.t('settings.sync.oauth.authFailed', { error: errorMsg }), 8000);
 			}
 		}
 	}
 
 	private async refreshFeishuToken(_syncConfig: SyncConfiguration): Promise<void> {
 		try {
-			new Notice(i18n.t('settings.sync.oauth.tokenRefreshing'));
+			notifyTask(i18n.t('settings.sync.oauth.tokenRefreshing'));
 
 			const currentSyncConfig = this.getSyncConfiguration();
 			const apiConfig = currentSyncConfig.api;
@@ -665,12 +662,12 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			const refreshToken = apiConfig?.refreshToken;
 
 			if (!clientId) {
-				new Notice(i18n.t('settings.sync.oauth.pleaseConfigureAppId'));
+				notifyTask(i18n.t('settings.sync.oauth.pleaseConfigureAppId'));
 				return;
 			}
 
 			if (!refreshToken) {
-				new Notice(i18n.t('settings.sync.oauth.noRefreshToken'));
+				notifyTask(i18n.t('settings.sync.oauth.noRefreshToken'));
 				return;
 			}
 
@@ -701,11 +698,11 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			});
 
 			await this.saveAndRefreshViews();
-			new Notice(i18n.t('settings.sync.oauth.tokenRefreshSuccess'));
+			notifyTask(i18n.t('settings.sync.oauth.tokenRefreshSuccess'));
 			await this.saveAndRefreshAll();
 		} catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
-			new Notice(i18n.t('settings.sync.oauth.tokenRefreshFailed', { error: errorMsg }));
+			notifyTask(i18n.t('settings.sync.oauth.tokenRefreshFailed', { error: errorMsg }));
 		}
 	}
 
@@ -725,7 +722,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		const apiConfig = syncConfig.api;
 
 		if (!apiConfig?.accessToken) {
-			new Notice(i18n.t('settings.sync.connectionTest.unauthorized'));
+			notifyTask(i18n.t('settings.sync.connectionTest.unauthorized'));
 			return;
 		}
 
@@ -734,7 +731,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			? FeishuOAuth.formatExpireTime(apiConfig.tokenExpireAt)
 			: i18n.t('settings.sync.connectionTest.expireUnknown');
 
-		new Notice(i18n.t('settings.sync.connectionTest.testing'));
+		notifyTask(i18n.t('settings.sync.connectionTest.testing'));
 
 		try {
 			const requestFetch = FeishuHttpClient.createRequestFetch(requestUrl);
@@ -765,7 +762,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				}
 			}
 
-			new Notice(parts.join('\n'), 10000);
+			notifyTask(parts.join('\n'), 10000);
 		} catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
 
@@ -801,7 +798,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				parts.push(i18n.t('settings.sync.connectionTest.possibleNetwork'));
 			}
 
-			new Notice(parts.join('\n'), 12000);
+			notifyTask(parts.join('\n'), 12000);
 			Logger.error('SyncSettingsBuilder', 'Connection test failed', error);
 		}
 	}
@@ -825,11 +822,9 @@ export class SyncSettingsBuilder extends BaseBuilder {
 
 			// Enable toggle
 			addSetting(setting =>
-				setting.setName(i18n.t('settings.sync.pushFilter.enabled.name'))
-					.setDesc(i18n.t('settings.sync.pushFilter.enabled.description'))
-					.addToggle(toggle => toggle
-						.setValue(pushFilter.enabled)
-						.onChange((value: boolean) => {
+				addSettingSwitch(this.containerEl, setting.setName(i18n.t('settings.sync.pushFilter.enabled.name'))
+					.setDesc(i18n.t('settings.sync.pushFilter.enabled.description')),
+						pushFilter.enabled, (value: boolean) => {
 							this.runAsync(async () => {
 								if (!syncConfig.pushFilter) {
 									syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
@@ -837,14 +832,13 @@ export class SyncSettingsBuilder extends BaseBuilder {
 								syncConfig.pushFilter.enabled = value;
 								await this.saveAndRefreshViews();
 							});
-						}))
+						})
 			);
 
 			// Completion status filter
 			addSetting(setting =>
-				setting.setName(i18n.t('settings.sync.pushFilter.completionStatus.name'))
-					.setDesc(i18n.t('settings.sync.pushFilter.completionStatus.description'))
-					.addDropdown(drop => drop
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.sync.pushFilter.completionStatus.name'))
+					.setDesc(i18n.t('settings.sync.pushFilter.completionStatus.description')), drop => drop
 						.addOptions({
 							'all': i18n.t('settings.sync.pushFilter.completionStatus.options.all'),
 							'incomplete-only': i18n.t('settings.sync.pushFilter.completionStatus.options.incompleteOnly'),
@@ -864,20 +858,15 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			// Date filter
 			addSetting(setting => {
 				const dateSetting = setting.setName(i18n.t('settings.sync.pushFilter.dateFilter.name'))
-					.setDesc(i18n.t('settings.sync.pushFilter.dateFilter.description'))
-					.addText(text => {
-						text.inputEl.type = 'date';
-						text.setValue(pushFilter.sinceDate || '');
-						text.onChange((value: string) => {
-							this.runAsync(async () => {
-								if (!syncConfig.pushFilter) { syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER }; }
-								syncConfig.pushFilter.sinceDate = value;
-								updateActiveBtn();
-								await this.plugin.saveSettings();
-							});
-						});
+					.setDesc(i18n.t('settings.sync.pushFilter.dateFilter.description'));
+				const setDay = addSettingDay(this.containerEl, dateSetting, pushFilter.sinceDate || '', value => {
+					this.runAsync(async () => {
+						if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
+						syncConfig.pushFilter.sinceDate = value;
+						updateActiveBtn();
+						await this.plugin.saveSettings();
 					});
-				const dateInputEl = dateSetting.components[0] as TextComponent;
+				});
 				const quickBtns: HTMLButtonElement[] = [];
 				const updateActiveBtn = (activeEl?: HTMLButtonElement | null) => {
 					for (const b of quickBtns) {
@@ -896,7 +885,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 							this.runAsync(async () => {
 								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
 								syncConfig.pushFilter.sinceDate = '';
-								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = '';
+								setDay(syncConfig.pushFilter.sinceDate);
 								updateActiveBtn(btn.buttonEl);
 								await this.plugin.saveSettings();
 							});
@@ -910,7 +899,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
 								const d = new Date(); d.setDate(d.getDate() - 7);
 								syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
-								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
+								setDay(syncConfig.pushFilter.sinceDate);
 								updateActiveBtn(btn.buttonEl);
 								await this.plugin.saveSettings();
 							});
@@ -924,7 +913,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
 								const d = new Date(); d.setDate(d.getDate() - 30);
 								syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
-								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
+								setDay(syncConfig.pushFilter.sinceDate);
 								updateActiveBtn(btn.buttonEl);
 								await this.plugin.saveSettings();
 							});
@@ -938,7 +927,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
 								const d = new Date(); d.setDate(d.getDate() - 90);
 								syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
-								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
+								setDay(syncConfig.pushFilter.sinceDate);
 								updateActiveBtn(btn.buttonEl);
 								await this.plugin.saveSettings();
 							});
@@ -952,7 +941,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
 								const d = new Date(); d.setDate(d.getDate() - 180);
 								syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
-								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
+								setDay(syncConfig.pushFilter.sinceDate);
 								updateActiveBtn(btn.buttonEl);
 								await this.plugin.saveSettings();
 							});
@@ -966,7 +955,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 								if (!syncConfig.pushFilter) syncConfig.pushFilter = { ...DEFAULT_PUSH_FILTER };
 								const d = new Date(); d.setDate(d.getDate() - 365);
 								syncConfig.pushFilter.sinceDate = d.toISOString().slice(0, 10);
-								if (dateInputEl?.inputEl) dateInputEl.inputEl.value = d.toISOString().slice(0, 10);
+								setDay(syncConfig.pushFilter.sinceDate);
 								updateActiveBtn(btn.buttonEl);
 								await this.plugin.saveSettings();
 							});
@@ -1056,7 +1045,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			const apiConfig = syncConfig.api;
 
 			if (!apiConfig?.accessToken) {
-				new Notice(i18n.t('settings.sync.notices.authRequired'));
+				notifyTask(i18n.t('settings.sync.notices.authRequired'));
 				return;
 			}
 
@@ -1064,13 +1053,13 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			const clientSecret = apiConfig.clientSecret || apiConfig.appSecret;
 
 			if (!clientId || !clientSecret) {
-				new Notice(i18n.t('settings.sync.notices.configRequired'));
+				notifyTask(i18n.t('settings.sync.notices.configRequired'));
 				return;
 			}
 
 			const tasklistGuid = apiConfig.tasklistGuid;
 			if (!tasklistGuid) {
-				new Notice(i18n.t('settings.sync.notices.selectTaskList'));
+				notifyTask(i18n.t('settings.sync.notices.selectTaskList'));
 				return;
 			}
 
@@ -1108,7 +1097,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			try {
 				await provider.validateAuth();
 			} catch {
-				new Notice(i18n.t('settings.sync.connectionTest.authExpired'), 8000);
+				notifyTask(i18n.t('settings.sync.connectionTest.authExpired'), 8000);
 				return;
 			}
 
@@ -1126,27 +1115,27 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			if (result.details.length > 0) {
 				showSyncResultModal(this.plugin.app, i18n.t('settings.sync.testSync.complete', { summary }), result);
 			} else if (result.errors.length > 0) {
-				new Notice(i18n.t('settings.sync.testSync.completeWithErrors', { summary, errors: result.errors.join('\n') }), 10000);
+				notifyTask(i18n.t('settings.sync.testSync.completeWithErrors', { summary, errors: result.errors.join('\n') }), 10000);
 			} else {
-				new Notice(i18n.t('settings.sync.testSync.complete', { summary }));
+				notifyTask(i18n.t('settings.sync.testSync.complete', { summary }));
 			}
 		} catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
-			new Notice(i18n.t('settings.sync.testSync.error', { error: errorMsg }));
+			notifyTask(i18n.t('settings.sync.testSync.error', { error: errorMsg }));
 		}
 	}
 
 	// ==================== Task List Operations ====================
 
 	private async fetchFeishuTaskLists(): Promise<void> {
-		new Notice(i18n.t('settings.sync.notices.fetchingTaskLists'));
+		notifyTask(i18n.t('settings.sync.notices.fetchingTaskLists'));
 
 		try {
 			const config = this.getSyncConfiguration();
 			const accessToken = config.api?.accessToken;
 
 			if (!accessToken) {
-				new Notice(i18n.t('settings.sync.notices.authRequired'));
+				notifyTask(i18n.t('settings.sync.notices.authRequired'));
 				return;
 			}
 
@@ -1164,9 +1153,9 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			await this.saveAndRefreshAll();
 
 			if (taskLists.length === 0) {
-				new Notice(i18n.t('settings.sync.notices.noTaskLists'));
+				notifyTask(i18n.t('settings.sync.notices.noTaskLists'));
 			} else {
-				new Notice(i18n.t('settings.sync.notices.taskListsFetched', { count: taskLists.length }));
+				notifyTask(i18n.t('settings.sync.notices.taskListsFetched', { count: taskLists.length }));
 			}
 
 			Logger.debug('SyncSettingsBuilder', 'Feishu task lists',
@@ -1182,11 +1171,11 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			const errorMsg = error instanceof Error ? error.message : String(error);
 
 			if (errorMsg.includes('401') || errorMsg.includes('403')) {
-				new Notice(i18n.t('settings.sync.notices.authFailed401'));
+				notifyTask(i18n.t('settings.sync.notices.authFailed401'));
 			} else if (errorMsg.includes('network') || errorMsg.includes('fetch')) {
-				new Notice(i18n.t('settings.sync.notices.networkError'));
+				notifyTask(i18n.t('settings.sync.notices.networkError'));
 			} else {
-				new Notice(i18n.t('settings.sync.notices.fetchFailed', { error: errorMsg }));
+				notifyTask(i18n.t('settings.sync.notices.fetchFailed', { error: errorMsg }));
 			}
 
 			Logger.error('SyncSettingsBuilder', 'Failed to fetch Feishu task lists', error);
@@ -1198,7 +1187,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		const apiConfig = syncConfig?.api;
 
 		if (!apiConfig?.accessToken) {
-			new Notice(i18n.t('settings.sync.notices.authRequired'));
+			notifyTask(i18n.t('settings.sync.notices.authRequired'));
 			return;
 		}
 
@@ -1206,7 +1195,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		const clientSecret = apiConfig.clientSecret || apiConfig.appSecret;
 
 		if (!clientId || !clientSecret) {
-			new Notice(i18n.t('settings.sync.notices.configRequired'));
+			notifyTask(i18n.t('settings.sync.notices.configRequired'));
 			return;
 		}
 
@@ -1248,7 +1237,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				});
 			});
 
-			new Notice(i18n.t('settings.sync.testWrite.creating', { name: tasklistName }), 5000);
+			notifyTask(i18n.t('settings.sync.testWrite.creating', { name: tasklistName }), 5000);
 
 			let created = 0;
 			let failed = 0;
@@ -1272,7 +1261,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					created++;
 
 					if (i % 3 === 0) {
-						new Notice(i18n.t('settings.sync.testWrite.progress', { current: created }));
+						notifyTask(i18n.t('settings.sync.testWrite.progress', { current: created }));
 					}
 				} catch (err) {
 					failed++;
@@ -1282,12 +1271,12 @@ export class SyncSettingsBuilder extends BaseBuilder {
 
 			const failedPart = failed > 0 ? i18n.t('settings.sync.testWrite.resultFailed', { failed }) : '';
 				const msg = i18n.t('settings.sync.testWrite.result', { created, failed: failedPart }) + i18n.t('settings.sync.testWrite.listLabel', { name: tasklistName });
-			new Notice(msg, 8000);
+			notifyTask(msg, 8000);
 			Logger.info('SyncSettingsBuilder', 'Test write result', { tasklistGuid, created, failed });
 		} catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
 			Logger.error('SyncSettingsBuilder', 'Test write failed', error);
-			new Notice(i18n.t('settings.sync.testWrite.failed', { error: errorMsg }));
+			notifyTask(i18n.t('settings.sync.testWrite.failed', { error: errorMsg }));
 		}
 	}
 
@@ -1296,7 +1285,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		const apiConfig = syncConfig?.api;
 
 		if (!apiConfig?.accessToken) {
-			new Notice(i18n.t('settings.sync.notices.authRequired'));
+			notifyTask(i18n.t('settings.sync.notices.authRequired'));
 			return;
 		}
 
@@ -1304,12 +1293,12 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		const clientSecret = apiConfig.clientSecret || apiConfig.appSecret;
 
 		if (!clientId || !clientSecret) {
-			new Notice(i18n.t('settings.sync.notices.configRequired'));
+			notifyTask(i18n.t('settings.sync.notices.configRequired'));
 			return;
 		}
 
 		try {
-			new Notice(i18n.t('settings.sync.clearTasks.fetching', { name: tasklistName }));
+			notifyTask(i18n.t('settings.sync.clearTasks.fetching', { name: tasklistName }));
 
 			const requestFetch = FeishuHttpClient.createRequestFetch(requestUrl);
 			const tasks = await FeishuTaskApi.getTasksByTaskList(
@@ -1320,11 +1309,11 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			);
 
 			if (tasks.length === 0) {
-				new Notice(i18n.t('settings.sync.clearTasks.empty', { name: tasklistName }));
+				notifyTask(i18n.t('settings.sync.clearTasks.empty', { name: tasklistName }));
 				return;
 			}
 
-			new Notice(i18n.t('settings.sync.clearTasks.deleting', { count: tasks.length }));
+			notifyTask(i18n.t('settings.sync.clearTasks.deleting', { count: tasks.length }));
 
 			const provider = new FeishuProvider({
 				enabled: true,
@@ -1363,7 +1352,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					await provider.deleteFeishuTask(task.task_guid);
 					deleted++;
 					if (deleted % 10 === 0) {
-						new Notice(i18n.t('settings.sync.clearTasks.progress', { current: deleted, total: tasks.length }));
+						notifyTask(i18n.t('settings.sync.clearTasks.progress', { current: deleted, total: tasks.length }));
 					}
 				} catch (err) {
 					failed++;
@@ -1373,12 +1362,12 @@ export class SyncSettingsBuilder extends BaseBuilder {
 
 			const failedPart = failed > 0 ? i18n.t('settings.sync.clearTasks.resultFailed', { failed }) : '';
 				const msg = i18n.t('settings.sync.clearTasks.result', { deleted, failed: failedPart });
-			new Notice(msg, 8000);
+			notifyTask(msg, 8000);
 			Logger.info('SyncSettingsBuilder', 'Clear tasklist result:', { deleted, failed });
 		} catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
 			Logger.error('SyncSettingsBuilder', 'Failed to clear tasklist tasks', error);
-			new Notice(i18n.t('settings.sync.clearTasks.failed', { error: errorMsg }));
+			notifyTask(i18n.t('settings.sync.clearTasks.failed', { error: errorMsg }));
 		}
 	}
 }

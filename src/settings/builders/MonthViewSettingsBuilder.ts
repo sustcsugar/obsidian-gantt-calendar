@@ -1,3 +1,4 @@
+import { addSettingRange } from '../settingChoice';
 import { Setting } from 'obsidian';
 import { BaseBuilder } from './BaseBuilder';
 import type { BuilderConfig } from '../types';
@@ -19,17 +20,14 @@ export class MonthViewSettingsBuilder extends BaseBuilder {
 
 			// 月视图农历字号
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.monthView.lunarFontSize.name'))
-					.setDesc(i18n.t('settings.monthView.lunarFontSize.description'))
-					.addSlider(slider => slider
-						.setLimits(8, 18, 1)
-						.setValue(this.plugin.settings.monthLunarFontSize)
-						.onChange((value) => {
+				addSettingRange(this.containerEl, setting.setName(i18n.t('settings.monthView.lunarFontSize.name'))
+					.setDesc(i18n.t('settings.monthView.lunarFontSize.description')),
+						8, 18, 1, this.plugin.settings.monthLunarFontSize, (value) => {
 							void (async () => {
 								this.plugin.settings.monthLunarFontSize = value;
 								await this.saveAndRefreshViews();
 							})();
-						}));
+						});
 			});
 		});
 	}

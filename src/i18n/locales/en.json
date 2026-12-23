@@ -1,5 +1,10 @@
 {
   "mobile": {
+    "palette": "Palette",
+    "previousYear": "Previous year",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "nextYear": "Next year",
     "agenda": "Agenda",
     "library": "Tasks",
     "taskMode": "Task mode",

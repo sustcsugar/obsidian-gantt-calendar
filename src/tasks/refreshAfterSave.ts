@@ -1,4 +1,4 @@
-import { Notice } from 'obsidian';
+import { notifyTask } from '../ui/mobile/feedback';
 import { i18n } from '../i18n/i18n';
 import type { GCTask, IPluginContext } from '../types';
 import { confirmSavedTask, useCalendarStore } from '../ui/store/calendarStore';
@@ -17,7 +17,7 @@ export async function refreshAfterSave(
 			return true;
 		} catch (error) {
 			Logger.error('refreshAfterSave', filePath, error);
-			if (attempt === 0) new Notice(i18n.t('gantt.savedRefreshFailed'));
+			if (attempt === 0) notifyTask(i18n.t('gantt.savedRefreshFailed'));
 		}
 	}
 	// 确认值来自文件锁内序列化后的原行。若外部编辑已发布了新一代任务，不覆盖新结果。

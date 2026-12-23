@@ -1,3 +1,7 @@
+import { setIcon } from 'obsidian';
+import { statusIcon } from '../../ui/mobile/choiceIcons';
+import { createStatusColor } from './statusColor';
+import { isMobileWorkspace } from '../../ui/utils/platform';
 import type GanttCalendarPlugin from '../../../main';
 import { TaskStatus, ThemeColors, getCurrentThemeMode, getLegacyColor } from '../../tasks/taskStatus';
 import { SettingsStatusCardClasses } from '../../utils/bem';
@@ -35,7 +39,11 @@ export class TaskStatusCard {
 		// Live preview pill: shows [symbol] name with actual status colors
 		const symbol = status.symbol === ' ' ? ' ' : status.symbol;
 		this.previewEl = header.createDiv(cls.dot);
-		this.previewEl.setText(`[${symbol}]  ${status.name}`);
+		if (isMobileWorkspace()) {
+			setIcon(this.previewEl.createSpan(), statusIcon(status.key));
+			this.previewEl.createSpan({ text: status.name });
+			header.createEl('code', {text: `[${symbol}]`, cls: cls.key});
+		} else this.previewEl.setText(`[${symbol}]  ${status.name}`);
 		this.updatePreview();
 
 		if (isCustom) {
@@ -43,13 +51,17 @@ export class TaskStatusCard {
 
 			if (onEdit) {
 				const editBtn = btnGroup.createEl('button', cls.editBtn);
-				editBtn.setText('✎');
+				if (isMobileWorkspace()) setIcon(editBtn, 'pencil');
+				else editBtn.setText('✎');
+				editBtn.setAttribute('aria-label', i18n.t('common.edit') + ' ' + status.name);
 				editBtn.addEventListener('click', onEdit);
 			}
 
 			if (onDelete) {
 				const deleteBtn = btnGroup.createEl('button', cls.deleteBtn);
-				deleteBtn.setText('×');
+				if (isMobileWorkspace()) setIcon(deleteBtn, 'trash-2');
+				else deleteBtn.setText('×');
+				deleteBtn.setAttribute('aria-label', i18n.t('common.delete') + ' ' + status.name);
 				deleteBtn.addEventListener('click', () => { void onDelete(); });
 			}
 		}
@@ -101,6 +113,11 @@ export class TaskStatusCard {
 		const labelRow = field.createDiv(cls.colorLabel);
 		labelRow.createSpan({ text: label, cls: cls.colorLabelText });
 
+		if (isMobileWorkspace()) {
+			const {input, swatch} = createStatusColor(field, label, currentColor);
+			input.addEventListener('input', () => { void this.updateColor(plugin, status, themeMode, colorType, input.value, swatch); });
+			return;
+		}
 		const swatchWrapper = labelRow.createDiv(cls.swatchWrapper);
 		const hiddenInput = swatchWrapper.createEl('input', {
 			type: 'color',

@@ -1,10 +1,11 @@
+import { notifyTask } from '../ui/mobile/feedback';
 /**
  * Daily Note Helper
  *
  * 处理 Daily Note 的检测、创建和任务插入逻辑
  */
 
-import { App, Notice, TFile, TFolder } from 'obsidian';
+import { App, TFile, TFolder } from 'obsidian';
 import type { GanttCalendarSettings } from '../settings';
 import { i18n } from '../i18n/i18n';
 import { formatDate } from '../dateUtils/dateUtilsIndex';
@@ -127,7 +128,7 @@ export async function createTaskInDailyNote(
 				{ confirmText: '创建', cancelText: '取消' }
 			);
 			if (!confirmed) {
-				new Notice(i18n.t('dailyNote.createCancelled'));
+				notifyTask(i18n.t('dailyNote.createCancelled'));
 				return null;
 			}
 			file = await createDailyNote(momentDate);
@@ -172,7 +173,7 @@ async function handleMissingDailyNote(
 	);
 
 	if (!confirmed) {
-		new Notice(i18n.t('dailyNote.createCancelled'));
+		notifyTask(i18n.t('dailyNote.createCancelled'));
 		return null;
 	}
 

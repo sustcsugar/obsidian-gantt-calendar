@@ -1,4 +1,5 @@
-import { Notice, type App } from 'obsidian';
+import { notifyTask } from '../ui/mobile/feedback';
+import { type App } from 'obsidian';
 import { RegularExpressions } from './RegularExpressions';
 import { i18n } from '../i18n/i18n';
 import { openFileInExistingLeaf } from './fileOpener';
@@ -83,7 +84,7 @@ export class LinkRenderer {
 						if (file) {
 							await openFileInExistingLeaf(app, file.path, 0);
 						} else {
-							new Notice(i18n.t('common.fileNotFound', { path: notePath }));
+							notifyTask(i18n.t('common.fileNotFound', { path: notePath }));
 						}
 					})();
 				});

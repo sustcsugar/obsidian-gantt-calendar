@@ -1,3 +1,4 @@
+import { taskUndo } from '../../src/tasks/taskUndo';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Platform } from 'obsidian';
@@ -23,3 +24,9 @@ initializeI18n('zh').then(() => {
 		<PluginContext.Provider value={plugin}><MobileWorkspace sidebar={document.body.hasAttribute('data-sidebar')} /></PluginContext.Provider>,
 	);
 });
+
+window.showUndoSample = message => taskUndo.registerDeletedLine({
+	app: {}, filePath: 'demo.md', lineIndex: 0, line: '- [ ] Plan', onRefresh() {},
+}, message);
+
+window.setSampleLanguage = initializeI18n;

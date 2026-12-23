@@ -1,3 +1,6 @@
+import { MobileChoice } from '../mobile/MobileChoice';
+import { statusIcon } from '../mobile/choiceIcons';
+import { notifyTask } from '../mobile/feedback';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { isMobileWorkspace } from '../utils/platform';
 import { inlineTags } from '../mobile/model';
@@ -11,7 +14,6 @@ import { completeRecurringTask } from '../../tasks/recurringTaskCompleter';
 import { getNextOccurrence, parseRepeatRule, withinLimit } from '../../tasks/recurrenceCalculator';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { checkFormEdits, TaskConflictError, TaskEditConflict } from '../../tasks/taskUpdater';
-import { Notice } from 'obsidian';
 import type { App } from 'obsidian';
 import type { GCTask, IPluginContext } from '../../types';
 import type { CreateTaskData, CreationReceipt } from '../../utils/dailyNoteHelper';
@@ -92,19 +94,20 @@ function getPriorityOptions(): PriorityOption[] {
 	];
 }
 
-function getDateFields(): DateFieldDef[] {
+function getDateFields(mobile: boolean): DateFieldDef[] {
 	return [
-		{ key: 'createdDate', label: i18n.t('modals.createTask.dateFields.created') },
-		{ key: 'startDate', label: i18n.t('modals.createTask.dateFields.start') },
-		{ key: 'scheduledDate', label: i18n.t('modals.createTask.dateFields.scheduled') },
-		{ key: 'dueDate', label: i18n.t('modals.createTask.dateFields.due') },
-		{ key: 'completionDate', label: i18n.t('modals.createTask.dateFields.completion') },
-		{ key: 'cancelledDate', label: i18n.t('modals.createTask.dateFields.cancelled') },
+		{ key: 'createdDate', icon: 'calendar-plus', label: mobile ? i18n.t('common.dateLabels.created') : i18n.t('modals.createTask.dateFields.created') },
+		{ key: 'startDate', icon: 'play-circle', label: mobile ? i18n.t('common.dateLabels.start') : i18n.t('modals.createTask.dateFields.start') },
+		{ key: 'scheduledDate', icon: 'calendar-clock', label: mobile ? i18n.t('common.dateLabels.scheduled') : i18n.t('modals.createTask.dateFields.scheduled') },
+		{ key: 'dueDate', icon: 'calendar-check', label: mobile ? i18n.t('common.dateLabels.due') : i18n.t('modals.createTask.dateFields.due') },
+		{ key: 'completionDate', icon: 'check-circle', label: mobile ? i18n.t('common.dateLabels.done') : i18n.t('modals.createTask.dateFields.completion') },
+		{ key: 'cancelledDate', icon: 'ban', label: mobile ? i18n.t('common.dateLabels.cancelled') : i18n.t('modals.createTask.dateFields.cancelled') },
 	];
 }
 
 /** 日期字段定义 */
 interface DateFieldDef {
+	icon: string;
 	key: string;
 	label: string;
 }
@@ -173,7 +176,7 @@ export function TaskFormModal({
 	const cache = context?.taskCache ?? getPluginTaskCache(app);
 	const hierarchyEnabled = context?.settings?.enableTaskHierarchy !== false && (!task || isHierarchyEligible(task));
 	const priorityOptions = useMemo(getPriorityOptions, []);
-	const dateFields = useMemo(getDateFields, []);
+	const dateFields = useMemo(() => getDateFields(mobile), [mobile]);
 
 	// ========== 表单状态 ==========
 	const [priority, setPriority] = useState<PriorityOption['value']>(
@@ -382,16 +385,16 @@ export function TaskFormModal({
 			if (!plugin) return;
 			const desc = description.trim().replace(/[\r\n]+/g, ' ');
 			if (!desc) {
-				new Notice(i18n.t('modals.createTask.errorEmptyDescription'));
+				notifyTask(i18n.t('modals.createTask.errorEmptyDescription'));
 				descriptionRef.current?.focus();
 				return;
 			}
 			if (!mobile && dates.createdDate && dates.dueDate && dates.createdDate > dates.dueDate) {
-				new Notice(i18n.t('modals.createTask.errorDateOrder'));
+				notifyTask(i18n.t('modals.createTask.errorDateOrder'));
 				return;
 			}
 			if (dates.startDate && dates.dueDate && isDueBeforeStart(dates.startDate, dates.dueDate, datePrecision)) {
-				new Notice(i18n.t('modals.createTask.errorStartDueOrder'));
+				notifyTask(i18n.t('modals.createTask.errorStartDueOrder'));
 				return;
 			}
 			try {
@@ -412,7 +415,7 @@ export function TaskFormModal({
 				};
 				const titles = multiline ? lines : [desc, ...batch];
 				if (mobile && titles.some(s=>!inlineTags(s).text)) {
-					new Notice(i18n.t('modals.createTask.errorEmptyDescription'));
+					notifyTask(i18n.t('modals.createTask.errorEmptyDescription'));
 					return;
 				}
 				const saved: GCTask[] = [];
@@ -457,14 +460,14 @@ export function TaskFormModal({
 						app, task: created, current: created.parentTid, enabledFormats: plugin.settings.enabledTaskFormats,
 					}, i18n.t('modals.createTask.success'));
 				} else {
-					new Notice(i18n.t('modals.createTask.success'));
+					notifyTask(i18n.t('modals.createTask.success'));
 				}
 				saved.forEach(item => onCreated?.(item));
 				onSuccess();
 			} catch (error) {
 				Logger.error('CreateTaskModal', 'Error creating task:', error);
 				if (parentSelection) notifyHierarchyError(error);
-				else new Notice(i18n.t('modals.createTask.error', { error: (error as Error).message }));
+				else notifyTask(i18n.t('modals.createTask.error', { error: (error as Error).message }));
 			}
 			return;
 		}
@@ -472,7 +475,7 @@ export function TaskFormModal({
 		// 编辑模式
 		if (!task) return;
 		if (dates.startDate && dates.dueDate && isDueBeforeStart(dates.startDate, dates.dueDate, datePrecision)) {
-			new Notice(i18n.t('modals.editTask.errorStartDueOrder'));
+			notifyTask(i18n.t('modals.editTask.errorStartDueOrder'));
 			return;
 		}
 		try {
@@ -527,7 +530,7 @@ export function TaskFormModal({
 			} else if (!recurring && !parentChanged) {
 				taskUndo.registerProperty({ app, oldTask: task, updates, enabledFormats: formats, onRefresh: onSuccess }, i18n.t('modals.editTask.success'));
 			} else {
-				new Notice(i18n.t('modals.editTask.success'));
+				notifyTask(i18n.t('modals.editTask.success'));
 			}
 			onSuccess();
 			const scheduled=dates.dueDate??dates.scheduledDate??dates.startDate;
@@ -541,7 +544,7 @@ export function TaskFormModal({
 			if (parentChanged) notifyHierarchyError(err);
 			else {
 				Logger.error('editTask', 'Failed to update task', err);
-				new Notice(i18n.t('modals.editTask.error'));
+				notifyTask(i18n.t('modals.editTask.error'));
 			}
 		}
 	};
@@ -604,9 +607,9 @@ export function TaskFormModal({
 	const dateId = useId();
 	const dateControl = (field: DateFieldDef) => (
 		<div key={field.key} className={ui.dateItem}>
-			<label className={ui.dateLabel} htmlFor={dateId + field.key}>{field.label}</label>
+			<label className={ui.dateLabel} htmlFor={dateId + field.key}>{mobile && <Icon icon={field.icon}/>}{field.label}</label>
 			<div className={ui.dateInputContainer}>
-				<DateTimePicker inputId={dateId + field.key} value={dates[field.key]} placeholder={i18n.t('modals.editTask.datePlaceholder')}
+				<DateTimePicker fieldLabel={field.label} inputId={dateId + field.key} value={dates[field.key]} placeholder={i18n.t('modals.editTask.datePlaceholder')}
 					openRef={field.key === 'dueDate' ? openDates : undefined}
 					onDismiss={quickField==='dueDate'&&!dirty ? handleClose : undefined}
 					selection={{ field: field.key, dates, precision: datePrecision, implicit: implicitDue, phase: 'first', locked: durationLocked }}
@@ -705,14 +708,20 @@ export function TaskFormModal({
 					else if(dy > 34){if(expanded)setExpanded(false);else handleClose();}
 				}}/>}
 				<div className={ui.scrollContainer} inert={busy || discard || !!panel}>
-					{task && mobile && expanded && <button className={ui.source} disabled={dirty} onClick={()=>{setOpen(false);void openFileInExistingLeaf(app,task.filePath,task.lineNumber);}}><Icon icon="file-text"/>{task.filePath} · {task.lineNumber}</button>}
+					{mobile && expanded && <div data-editor-meta>
+						{task && <button className={ui.source} disabled={dirty} onClick={()=>{setOpen(false);void openFileInExistingLeaf(app,task.filePath,task.lineNumber);}}><Icon icon="file-text"/><span>{task.filePath}</span> · {task.lineNumber}</button>}
+						<MobileChoice kind="status" label={i18n.t('taskForm.state')} value={status}
+							options={(statuses.some(s => s.key === status) ? statuses : [{key: status, name: status}, ...statuses])
+								.map(s => ({ value:s.key, label:s.name, icon:statusIcon(s.key) }))}
+							onSelect={changeStatus}/>
+					</div>}
 					{task && !mobile && <small className={ui.source} title={task.filePath}><Icon icon="file-text" />{task.filePath} · {task.lineNumber}</small>}
 					<div className={ui.headline}>
-						<select hidden={mobile&&!expanded} aria-label={i18n.t('taskForm.state')} value={status} onChange={e => changeStatus(e.target.value)}
+						{!mobile && <select aria-label={i18n.t('taskForm.state')} value={status} onChange={e => changeStatus(e.target.value)}
 							title={statuses.find(s => s.key === status)?.name}>
 							{!statuses.some(s => s.key === status) && <option value={status}>{status}</option>}
 							{statuses.map(s => <option key={s.key} value={s.key}>{s.symbol === ' ' ? '○' : s.symbol} {s.name}</option>)}
-						</select>
+						</select>}
 						{!isEdit || allowEditContent ? <textarea ref={descriptionRef} rows={multiline?5:1}
 							onCompositionStart={() => setComposing(true)}
 							onCompositionEnd={() => setComposing(false)}
@@ -755,7 +764,7 @@ export function TaskFormModal({
 					</div>}
 					{batch.length > 0 && <details open>
 						<summary>{i18n.t('taskForm.batch', { count: batch.length + 1 })}</summary>
-						{batch.map((line, index) => <div key={index}>{line} <button aria-label={i18n.t('common.clear')} onClick={() => setBatch(batch.filter((_, i) => index !== i))}>×</button></div>)}
+						{batch.map((line, index) => <div key={index}>{line} <button aria-label={i18n.t('common.clear')} onClick={() => setBatch(batch.filter((_, i) => index !== i))}>{mobile ? <Icon icon="x"/> : "×"}</button></div>)}
 						<button onClick={() => { setDescription([description, ...batch].join(' ')); setBatch([]); }}>{i18n.t('taskForm.join')}</button>
 					</details>}
 					{mobile && continueMode && <small role="status">{i18n.t('taskForm.continue')} · {createdCount}</small>}
@@ -774,7 +783,7 @@ export function TaskFormModal({
 						{mobile&&!isEdit&&!batch.length&&<button disabled={multiline&&lines.length>1} onClick={()=>{setMultiline(!multiline);setContinueMode(false);}}>{i18n.t(multiline?'mobile.single':'mobile.batch')}</button>}
 						{hierarchyEnabled && eligibleChildren.length > 0 && <details>
 							<summary>{i18n.t('taskForm.children')} · {eligibleChildren.filter(t => t.completed).length}/{eligibleChildren.length}</summary>
-							{eligibleChildren.map(t => <div key={getTaskKey(t)}>{t.completed ? '✓' : '○'} {t.description}</div>)}
+							{eligibleChildren.map(t => <div key={getTaskKey(t)}>{mobile ? <Icon icon={t.completed ? 'check-square' : 'square'}/> : t.completed ? '✓' : '○'} {t.description}</div>)}
 						</details>}
 						<button className={ui.secondary} aria-expanded={more} onClick={() => setMore(!more)}>
 							<Icon icon={more ? 'chevron-down' : 'chevron-right'} />{i18n.t('taskForm.lifecycle')}

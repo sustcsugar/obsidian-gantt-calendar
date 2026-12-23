@@ -1,6 +1,9 @@
-import { App, Modal } from 'obsidian';
+import { createStatusColor } from '../components/statusColor';
+import { isMobileWorkspace } from '../../ui/utils/platform';
+import type { App } from 'obsidian';
+import { StatusForm } from './StatusForm';
 import type GanttCalendarPlugin from '../../../main';
-import { MacaronColorPicker } from '../components';
+import { MacaronColorPicker } from '../components/MacaronColorPicker';
 import { SettingsStatusModalClasses } from '../../utils/bem';
 import { TaskStatus, validateStatusSymbol } from '../../tasks/taskStatus';
 import { i18n } from '../../i18n/i18n';
@@ -9,7 +12,7 @@ import { i18n } from '../../i18n/i18n';
  * 编辑自定义状态模态框
  * 预填当前值，支持修改所有可编辑字段（key 不可修改以保证数据完整性）
  */
-export class EditCustomStatusModal extends Modal {
+export class EditCustomStatusModal extends StatusForm {
 	private plugin: GanttCalendarPlugin;
 	private existingStatus: TaskStatus;
 
@@ -32,19 +35,14 @@ export class EditCustomStatusModal extends Modal {
 	private onStatusEdited?: () => void;
 
 	constructor(app: App, plugin: GanttCalendarPlugin, status: TaskStatus, onStatusEdited?: () => void) {
-		super(app);
+		super(app, i18n.t('modals.editStatus.title'));
 		this.plugin = plugin;
 		this.existingStatus = status;
 		this.onStatusEdited = onStatusEdited;
 	}
 
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.empty();
+	protected render(contentEl: HTMLElement) {
 		const cls = SettingsStatusModalClasses.elements;
-
-		contentEl.createEl('h2', { text: i18n.t('modals.editStatus.title'), cls: cls.title });
-
 		// 状态名称
 		const nameField = contentEl.createDiv(cls.field);
 		nameField.createEl('label', { text: i18n.t('modals.editStatus.name.label'), cls: cls.label });
@@ -96,19 +94,21 @@ export class EditCustomStatusModal extends Modal {
 		this.renderThemeSection(contentEl, 'dark');
 
 		// 马卡龙配色（仅用于亮色背景）
-		const macaronField = contentEl.createDiv(cls.field);
-		macaronField.createEl('label', { text: i18n.t('modals.editStatus.colors.macaronLabel'), cls: cls.label });
-		const macaronContainer = macaronField.createDiv();
-		new MacaronColorPicker({
-			container: macaronContainer,
-			currentColor: this.lightBgColorInput.value,
-			onColorChange: (color) => {
-				this.lightBgColorInput.value = color;
-				if (this.lightBgSwatch) {
-					this.lightBgSwatch.style.backgroundColor = color;
-				}
-			},
-		}).render();
+		if (!isMobileWorkspace()) {
+			const macaronField = contentEl.createDiv(cls.field);
+			macaronField.createEl('label', { text: i18n.t('modals.editStatus.colors.macaronLabel'), cls: cls.label });
+			const macaronContainer = macaronField.createDiv();
+			new MacaronColorPicker({
+				container: macaronContainer,
+				currentColor: this.lightBgColorInput.value,
+				onColorChange: (color) => {
+					this.lightBgColorInput.value = color;
+					if (this.lightBgSwatch) {
+						this.lightBgSwatch.style.backgroundColor = color;
+					}
+				},
+			}).render();
+		}
 
 		// 按钮容器
 		const footer = contentEl.createDiv(cls.footer);
@@ -161,22 +161,7 @@ export class EditCustomStatusModal extends Modal {
 		const field = parent.createDiv(cls.colorField);
 		field.createSpan({ text: label, cls: cls.colorLabel });
 
-		const wrapper = field.createDiv(cls.swatchWrapper);
-		const input = wrapper.createEl('input', {
-			type: 'color',
-			cls: cls.hiddenInput,
-		});
-		input.value = defaultColor;
-
-		const swatch = wrapper.createDiv(cls.swatch);
-		swatch.style.backgroundColor = defaultColor;
-
-		swatch.addEventListener('click', () => input.click());
-		input.addEventListener('input', () => {
-			swatch.style.backgroundColor = input.value;
-		});
-
-		return { input, swatch };
+		return createStatusColor(field, label, defaultColor);
 	}
 
 	private saveCustomStatus() {
@@ -239,10 +224,5 @@ export class EditCustomStatusModal extends Modal {
 		const existing = field.querySelector(`.${cls.error}`);
 		if (existing) existing.remove();
 		field.createDiv(cls.error).setText(message);
-	}
-
-	onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
 	}
 }

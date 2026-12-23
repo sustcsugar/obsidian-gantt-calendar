@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
 interface MobileDismissHandlers {
+	captureKeys?: boolean;
 	outside(): void;
 	keyDown(event: KeyboardEvent): void;
 	/** 判断一次点击是否仍属于当前临时层；缺省时保留标题行与弹层内部点击。 */
@@ -16,6 +17,7 @@ export function useMobileDismiss(
 	root: RefObject<HTMLElement | null>,
 	handlers: MobileDismissHandlers,
 ) {
+	const capture = handlers.captureKeys ?? false;
 	const latest = useRef(handlers);
 	useEffect(() => {
 		latest.current = handlers;
@@ -37,10 +39,10 @@ export function useMobileDismiss(
 		};
 		const keyDown = (event: KeyboardEvent) => latest.current.keyDown(event);
 		doc.addEventListener('click', click, true);
-		win.addEventListener('keydown', keyDown);
+		win.addEventListener('keydown', keyDown, capture);
 		return () => {
 			doc.removeEventListener('click', click, true);
-			win.removeEventListener('keydown', keyDown);
+			win.removeEventListener('keydown', keyDown, capture);
 		};
-	}, [active, root]);
+	}, [active, root, capture]);
 }

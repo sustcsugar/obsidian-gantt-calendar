@@ -1,4 +1,5 @@
-import { App, Notice } from 'obsidian';
+import { notifyTask } from '../../ui/mobile/feedback';
+import { App } from 'obsidian';
 import type { GCTask } from '../../types';
 import { updateTaskProperties, refreshTaskView } from '../../tasks/taskUpdater';
 import { taskUndo } from '../../tasks/taskUndo';
@@ -37,6 +38,6 @@ export async function setTaskPriority(
 		onRefresh();
 	} catch (err) {
 		Logger.error('setPriority', 'Failed to update task priority', err);
-		new Notice(i18n.t('contextMenu.commands.priorityUpdateFailed'));
+		notifyTask(i18n.t('contextMenu.commands.priorityUpdateFailed'));
 	}
 }

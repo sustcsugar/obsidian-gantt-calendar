@@ -1,3 +1,5 @@
+import { Icon } from '../components/Icon';
+import { isMobileWorkspace } from '../utils/platform';
 import { useState, type JSX } from 'react';
 import type { App } from 'obsidian';
 import type { SyncResult } from '../../data-layer/feishu-sync/FeishuTaskSync';
@@ -43,7 +45,7 @@ export function SyncResultDialog({ title, result, onClose }: SyncResultDialogPro
 	const activeStats = stats.filter(s => s.hasData);
 
 	return (
-		<Modal open={open} onClose={handleClose} title={title}>
+		<Modal mobileSheet={isMobileWorkspace()} open={open} onClose={handleClose} title={title}>
 			<div
 				className={[C.elements.summary, ...(activeStats.length === 0 ? [C.modifiers.summaryMuted] : [])].join(' ')}
 			>
@@ -51,7 +53,7 @@ export function SyncResultDialog({ title, result, onClose }: SyncResultDialogPro
 					? i18n.t('modals.syncResult.noChange')
 					: activeStats.map(stat => (
 							<span key={stat.label} className={C.elements.summaryItem}>
-								{`${stat.label} ${stat.count} 个`}
+								{`${stat.label} ${stat.count}`}
 							</span>
 					  ))}
 			</div>
@@ -73,7 +75,7 @@ export function SyncResultDialog({ title, result, onClose }: SyncResultDialogPro
 								].join(' ')}
 							>
 								<span className={C.elements.detailIcon}>{`${idx + 1}.`}</span>
-								<span className={C.elements.detailIcon}>{detail.skippedReason ? '⏭' : detail.success ? '✅' : '❌'}</span>
+								<span className={C.elements.detailIcon}><Icon icon={detail.skippedReason ? 'skip-forward' : detail.success ? 'check-circle' : 'x-circle'}/></span>
 
 								{isConflict && detail.conflictResolution ? (
 									<>

@@ -1,3 +1,4 @@
+import { notifyTask } from '../mobile/feedback';
 import {
 	createContext,
 	useCallback,
@@ -7,7 +8,6 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import { Notice } from 'obsidian';
 import type { GCTask } from '../../types';
 import { resolveAnchorDateField } from '../../types';
 import { updateTaskCompletion } from '../../tasks/taskUpdater';
@@ -183,7 +183,7 @@ export function useMobileCompletionController(
 				if (pending.current.get(key) === token) pending.current.delete(key);
 				if (mounted.current && entriesRef.current.get(key)?.token === token) {
 					finish(key, token);
-					new Notice(i18n.t('mobile.failed'));
+					notifyTask(i18n.t('mobile.failed'));
 				}
 			}
 		},

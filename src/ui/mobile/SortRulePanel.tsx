@@ -1,10 +1,8 @@
 import { useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent, type PointerEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { ChoiceMenu } from './MobileChoice';
 import { i18n } from '../../i18n/i18n';
 import type { SortField, SortOrder } from '../../types';
-import { DropdownMenuClasses } from '../../utils/bem';
 import { Icon } from '../components/Icon';
-import { useMobileDismiss } from './useMobileDismiss';
 import { label, mobile } from './TaskRows';
 import { defaultOrderForField, MAX_MOBILE_SORT_RULES, MOBILE_SORT_FIELDS, type MobileSortRule } from './model';
 
@@ -25,7 +23,6 @@ const ruleLabel = (rule: MobileSortRule) =>
 	i18n.t('mobile.sortRuleLabel', { field: fieldLabel(rule.field), order: orderLabel(rule.order) });
 
 interface SortFieldMenuProps {
-	anchor: DOMRect;
 	value: SortField;
 	used: ReadonlySet<SortField>;
 	trigger: HTMLElement;
@@ -33,69 +30,14 @@ interface SortFieldMenuProps {
 	onClose: () => void;
 }
 
-function SortFieldMenu({ anchor, value, used, trigger, onSelect, onClose }: SortFieldMenuProps): JSX.Element {
-	const ref = useRef<HTMLDivElement | null>(null);
-	const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
-	useLayoutEffect(() => {
-		const el = ref.current;
-		if (!el) return;
-		const rect = el.getBoundingClientRect();
-		const left = Math.max(8, Math.min(anchor.left, window.innerWidth - rect.width - 8));
-		const below = anchor.bottom + 4;
-		const top = below + rect.height <= window.innerHeight - 8 ? below : Math.max(8, anchor.top - rect.height - 4);
-		setPosition({ top, left });
-	}, [anchor]);
-	useMobileDismiss(true, ref, {
-		inside: (target) => !!ref.current?.contains(target) || trigger.contains(target),
-		outside: () => onClose(),
-		keyDown: (event) => {
-			if (event.key !== 'Escape') return;
-			event.preventDefault();
-			event.stopPropagation();
-			onClose();
-		},
-	});
-	return createPortal(
-		<div
-			ref={ref}
-			className={`${DropdownMenuClasses.container} ${mobile('sort-field-menu')}`}
-			data-sort-field-menu
-			role="menu"
-			aria-label={i18n.t('mobile.sortFieldTitle')}
-			style={{
-				position: 'fixed',
-				top: position?.top ?? anchor.bottom + 4,
-				left: position?.left ?? anchor.left,
-				visibility: position ? 'visible' : 'hidden',
-			}}
-		>
-			{MOBILE_SORT_FIELDS.map((field) => {
-				const isUsed = used.has(field);
-				return (
-					<button
-						key={field}
-						type="button"
-						role="menuitemradio"
-						aria-checked={field === value}
-						disabled={isUsed}
-						data-sort-field-option={field}
-						data-used={isUsed ? 'true' : undefined}
-						className={`${DropdownMenuClasses.item}${field === value ? ` ${DropdownMenuClasses.itemChecked}` : ''}`}
-						onClick={() => {
-							if (isUsed) return;
-							onSelect(field);
-							onClose();
-						}}
-					>
-						<span className={DropdownMenuClasses.itemLabel}>{fieldLabel(field)}</span>
-						{isUsed && <span className={mobile('sort-used')}>{i18n.t('mobile.sortUsed')}</span>}
-						{field === value && <Icon icon="check" className={DropdownMenuClasses.itemCheck} />}
-					</button>
-				);
-			})}
-		</div>,
-		activeDocument.body,
-	);
+function SortFieldMenu({ value, used, trigger, onSelect, onClose }: SortFieldMenuProps) {
+	return <ChoiceMenu kind="sort" label={i18n.t('mobile.sortFieldTitle')} value={value}
+		trigger={trigger} className={mobile('sort-field-menu')} onClose={onClose}
+		onSelect={field => onSelect(field as SortField)}
+		options={MOBILE_SORT_FIELDS.map(field => ({
+			value: field, label: fieldLabel(field), disabled: used.has(field),
+			hint: used.has(field) ? i18n.t('mobile.sortUsed') : undefined,
+		}))}/>;
 }
 
 interface SortRulePanelProps {
@@ -106,7 +48,7 @@ interface SortRulePanelProps {
 
 /** 手机任务库多规则排序面板：空状态、增删规则、字段下拉、方向切换与即时生效。 */
 export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps): JSX.Element {
-	const [fieldMenu, setFieldMenu] = useState<{ index: number; anchor: DOMRect; trigger: HTMLElement } | null>(null);
+	const [fieldMenu, setFieldMenu] = useState<{ index: number; trigger: HTMLElement } | null>(null);
 	const [live, setLive] = useState('');
 	const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
 	const [drag, setDrag] = useState<{
@@ -275,7 +217,7 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 										setFieldMenu(
 											fieldMenu?.index === index
 												? null
-												: { index, anchor: event.currentTarget.getBoundingClientRect(), trigger: event.currentTarget },
+												: { index, trigger: event.currentTarget },
 										)
 									}
 								>
@@ -319,7 +261,6 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 			</span>
 			{fieldMenu && triggers.current[fieldMenu.index] && (
 				<SortFieldMenu
-					anchor={fieldMenu.anchor}
 					trigger={fieldMenu.trigger}
 					value={rules[fieldMenu.index].field}
 					used={new Set(rules.filter((_, i) => i !== fieldMenu.index).map((rule) => rule.field))}

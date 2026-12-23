@@ -1,5 +1,10 @@
 {
   "mobile": {
+    "palette": "调色板",
+    "previousYear": "上一年",
+    "previousMonth": "上个月",
+    "nextMonth": "下个月",
+    "nextYear": "下一年",
     "agenda": "日程",
     "library": "任务",
     "taskMode": "任务模式",

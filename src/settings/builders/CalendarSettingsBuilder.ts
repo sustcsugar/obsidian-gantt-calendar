@@ -1,3 +1,4 @@
+import { addSettingSwitch } from '../settingChoice';
 import { Setting } from 'obsidian';
 import { SettingsClasses } from '../../utils/bem';
 import { BaseBuilder } from './BaseBuilder';
@@ -32,17 +33,15 @@ export class CalendarSettingsBuilder extends BaseBuilder {
 
 			// 使用 Obsidian 日记设置开关
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.calendar.useObsidianDailyNote.name'))
-					.setDesc(i18n.t('settings.calendar.useObsidianDailyNote.description'))
-					.addToggle(toggle => toggle
-						.setValue(this.plugin.settings.followObsidianDailyNote)
-						.onChange((value) => {
+				addSettingSwitch(this.containerEl, setting.setName(i18n.t('settings.calendar.useObsidianDailyNote.name'))
+					.setDesc(i18n.t('settings.calendar.useObsidianDailyNote.description')),
+						this.plugin.settings.followObsidianDailyNote, (value) => {
 							void (async () => {
 								this.plugin.settings.followObsidianDailyNote = value;
 								await this.saveAndRefreshViews();
 								updateVisibility();
 							})();
-						}));
+						});
 			});
 
 			// === Obsidian 模式设置（只读） ===

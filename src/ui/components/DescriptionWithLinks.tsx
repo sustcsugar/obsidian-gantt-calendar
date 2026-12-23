@@ -1,6 +1,6 @@
+import { notifyTask } from '../mobile/feedback';
 import { Fragment, useMemo, type JSX } from 'react';
 import type { App } from 'obsidian';
-import { Notice } from 'obsidian';
 import { RegularExpressions } from '../../utils/RegularExpressions';
 import { LinkClasses } from '../../utils/bem';
 import { i18n } from '../../i18n/i18n';
@@ -122,7 +122,7 @@ export function DescriptionWithLinks({ text, app }: { text: string; app: App }):
 									if (file) {
 										await openFileInExistingLeaf(app, file.path, 0);
 									} else {
-										new Notice(i18n.t('common.fileNotFound', { path: link.href }));
+										notifyTask(i18n.t('common.fileNotFound', { path: link.href }));
 									}
 								})();
 							}}

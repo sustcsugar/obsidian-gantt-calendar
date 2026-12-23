@@ -112,7 +112,12 @@ test('mobile agenda and sidebar do not share navigation state',async()=>{
    createElement(MobileWorkspace),createElement(MobileWorkspace,{sidebar:true}))));
   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(2);
   const panels=host.querySelectorAll('.gc-mobile__top');
-  await act(async()=>panels[1].querySelectorAll('button')[1].click());
+  for(const panel of panels){
+   await act(async()=>panel.querySelector<HTMLButtonElement>('[data-title-action=more]')!.click());
+   expect(panel.parentElement!.querySelector('[data-popover=more]')).toBeTruthy();
+   await act(async()=>panel.querySelector<HTMLButtonElement>('[data-title-action=more]')!.click());
+  }
+  await act(async()=>panels[1].querySelector<HTMLButtonElement>('.gc-mobile__title + button')!.click());
   expect(useCalendarStore.getState().currentDate).toEqual(now);
   expect(host.querySelectorAll('.gc-mobile__row')).toHaveLength(1);
   await act(async()=>host.querySelector<HTMLButtonElement>('.gc-mobile__handle')!.click());
@@ -153,7 +158,8 @@ test('mobile main title row replaces the dock with an icon mode toggle, month st
   ]);
   expect(mode.querySelector('.gc-mobile__mode-track,.gc-mobile__mode-thumb')).toBeNull();
   const title=top.querySelector<HTMLElement>('.gc-mobile__title')!;
-  const dateInput=title.querySelector<HTMLInputElement>('input[type=date]')!;
+  expect(title.querySelector('input[type=date]')).toBeNull();
+  const dateInput=title.querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!;
   expect(title.textContent?.trim()).toBe(`${date.getFullYear()}-01`);
   expect(dateInput.value).toBe(`${date.getFullYear()}-01-15`);
   expect(left.querySelector('[data-title-action=prev]')!.nextElementSibling).toBe(title);
@@ -650,13 +656,15 @@ test('mobile hierarchy batch actions live in the task overflow menu',async()=>{
   await act(async()=>root.render(createElement(PluginContext.Provider,{value:treePlugin},createElement(MobileWorkspace))));
   await act(async()=>host.querySelector<HTMLButtonElement>('[data-title-action=more]')!.click());
   const menu=host.querySelector<HTMLElement>('[data-popover=more]')!;
-  const batch=menu.querySelector<HTMLSelectElement>('[data-tree-batch]')!;
+  const batch=menu.querySelector<HTMLButtonElement>('button[data-tree-batch]')!;
   expect(batch).toBeTruthy();
-  await act(async()=>{batch.value='1';batch.dispatchEvent(new Event('change',{bubbles:true}));});
+  act(()=>batch.click());
+  act(()=>document.querySelector<HTMLButtonElement>('[data-choice-menu=levels] [data-value="1"]')!.click());
   expect(Array.from(host.querySelectorAll('.gc-mobile__text > span'),n=>n.textContent)).toEqual(['Plan']);
   await act(async()=>host.querySelector<HTMLButtonElement>('[data-title-action=more]')!.click());
-  const again=host.querySelector<HTMLSelectElement>('[data-tree-batch]')!;
-  await act(async()=>{again.value='4';again.dispatchEvent(new Event('change',{bubbles:true}));});
+  const again=host.querySelector<HTMLButtonElement>('button[data-tree-batch]')!;
+  act(()=>again.click());
+  act(()=>document.querySelector<HTMLButtonElement>('[data-choice-menu=levels] [data-value="4"]')!.click());
   expect(Array.from(host.querySelectorAll('.gc-mobile__text > span'),n=>n.textContent)).toEqual(['Plan','Research']);
  }finally{act(()=>root.unmount());host.remove();useCalendarStore.setState({listPrefs:{}});}
 });
@@ -793,15 +801,20 @@ test('mobile sidebar shows a compact year-month but keeps its exact day and navi
  try{
   await act(async()=>root.render(createElement(PluginContext.Provider,{value:plugin},createElement(MobileWorkspace,{sidebar:true}))));
   const top=host.querySelector<HTMLElement>('[data-sidebar-top]')!;
-  const picker=top.querySelector<HTMLInputElement>('input[type=date]')!;
-  act(()=>{
-   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(picker,'2026-12-31');
-   picker.dispatchEvent(new Event('change',{bubbles:true}));
-  });
-  expect(top.querySelector('label')?.textContent).toBe('2026-12');
-  act(()=>top.querySelectorAll('button')[1].click());
-  expect(picker.value).toBe('2027-01-01');
-  expect(top.querySelector('label')?.textContent).toBe('2027-01');
+  const picker=top.querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!;
+  const month=new Date(picker.value+'T00:00:00');
+  const last=new Date(month.getFullYear(),month.getMonth()+1,0);
+  const next=new Date(month.getFullYear(),month.getMonth()+1,1);
+  const iso=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  act(()=>picker.click());
+  const panel=document.querySelector<HTMLElement>('[data-day-only]')!;
+  expect(panel.querySelector('[data-time]')).toBeNull();
+  act(()=>panel.querySelector<HTMLButtonElement>('button[aria-label="'+iso(last)+'"]')!.click());
+  expect(picker.value).toBe(iso(last));
+  expect(document.querySelector('[data-day-only]')).toBeNull();
+  act(()=>top.querySelectorAll('button')[2].click());
+  expect(picker.value).toBe(iso(next));
+  expect(picker.textContent).toBe(iso(next).slice(0,7));
  }finally{act(()=>root.unmount());host.remove();}
 });
 test('mobile library keeps siblings under their cross-file parent and remembers separate sort mode',async()=>{
@@ -1986,4 +1999,161 @@ test('virtualized phone library still plays the completion exit before removing 
   host.remove();
   jest.useRealTimers();
  }
+});
+
+test('expanded phone form uses named status icons, selection and keyboard dismissal, including custom states',async()=>{
+ const host=document.body.createDiv(),root=createRoot(host);
+ const task:GCTask={fileName:'demo',filePath:'demo.md',lineNumber:1,content:'- [ ] Plan',description:'Plan',completed:false,priority:'normal'};
+ const { ALL_BUILTIN_STATUSES }=await import('../src/tasks/taskStatus');
+ const statuses=[...ALL_BUILTIN_STATUSES,{...ALL_BUILTIN_STATUSES[0],key:'waiting',symbol:'w',name:'Waiting'}];
+ const custom={...plugin,settings:{...plugin.settings,taskStatuses:statuses}};
+ const close=jest.fn();
+ try{
+  await act(async()=>root.render(createElement(TaskFormModal,{app:plugin.app,plugin:custom,mode:'edit',task,allowEditContent:true,enabledFormats:['tasks'],onSuccess:jest.fn(),onClose:close})));
+  act(()=>document.querySelector<HTMLButtonElement>('[data-sheet-grip]')!.click());
+  expect(document.querySelector('.gc-edit-task-modal select')).toBeNull();
+  const dates=document.querySelectorAll<HTMLButtonElement>('.gc-edit-task-modal__schedule button[aria-haspopup=dialog]');
+  expect(dates).toHaveLength(3);
+  act(()=>dates[0].click());
+  expect(document.querySelector('[data-date-mask]')).toBeTruthy();
+  act(()=>{document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));});
+  expect(document.activeElement).toBe(dates[0]);
+  const trigger=document.querySelector<HTMLButtonElement>('[data-choice="status"]')!;
+  act(()=>trigger.click());
+  const options=Array.from(document.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]'));
+  expect(options.map(o=>o.textContent)).toEqual(statuses.map(s=>s.name));
+  expect(new Set(options.map(o=>o.querySelector<HTMLElement>('[data-choice-icon]')?.dataset.choiceIcon)).size).toBe(statuses.length);
+  expect(options[0].getAttribute('aria-checked')).toBe('true');
+  act(()=>options.at(-1)!.click());
+  expect(trigger.textContent).toContain('Waiting');
+  expect(document.activeElement).toBe(trigger);
+  act(()=>trigger.click());
+  act(()=>{ document.activeElement!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); });
+  expect(document.querySelector('[role=menu]')).toBeNull();
+  expect(document.querySelector('[data-action=save]')).toBeTruthy();
+  expect(close).not.toHaveBeenCalled();
+ }finally{act(()=>root.unmount());host.remove();}
+});
+
+test('phone repeat settings use internal frequency, anchor and end-date choices',async()=>{
+ const {RepeatSection}=await import('../src/ui/modals/RepeatSection');
+ const host=document.body.createDiv(),root=createRoot(host);
+ const change=jest.fn<void,[string|null,boolean]>();
+ const click=(q:string)=>act(()=>document.querySelector<HTMLButtonElement>(q)!.click());
+ try{
+  act(()=>root.render(createElement(RepeatSection,{value:'every day',prefix:'editTask',onChange:change})));
+  expect(host.querySelector('select,input[type=radio],input[type=date]')).toBeNull();
+  click('[data-choice=frequency]');
+  click('[data-choice-menu=frequency] [data-value=weekly]');
+  click('[data-choice=anchor]');
+  click('[data-choice-menu=anchor] [data-value=done]');
+  click('[data-choice=end]');
+  click('[data-choice-menu=end] [data-value=until]');
+  click('[data-repeat-until] button');
+  click('[data-day-only] button[aria-label*="-0"],[data-day-only] button[aria-label*="-1"]');
+  expect(change.mock.calls.at(-1)?.[0]).toContain('week');
+  expect(change.mock.calls.at(-1)?.[0]).toContain('when done');
+  expect(change.mock.calls.at(-1)?.[0]).toContain(' until ');
+ }finally{act(()=>root.unmount());host.remove();}
+});
+
+test('settings use the same phone choices, release the portal and keep the desktop API', async()=>{
+ const {addSettingChoice,releaseSettingChoices}=await import('../src/settings/settingChoice');
+ const container=document.body.createDiv();
+ const controlEl=container.createDiv();
+ const addDropdown=jest.fn();
+ const setting={controlEl,nameEl:{textContent:'View'},addDropdown} as unknown as import('obsidian').Setting;
+ const changed=jest.fn();
+ const render=()=>addSettingChoice(container,setting,choice=>choice.addOptions({day:'Day',week:'Week'}).setValue('week').onChange(changed));
+ try{
+  act(render);
+  const button=controlEl.querySelector<HTMLButtonElement>('[data-choice=setting]')!;
+  expect(button.textContent).toBe('Week');
+  expect(addDropdown).not.toHaveBeenCalled();
+  act(()=>button.click());
+  act(()=>document.querySelector<HTMLButtonElement>('[data-choice-menu=setting] [data-value=day]')!.click());
+  expect(changed).toHaveBeenCalledWith('day');
+  expect(button.textContent).toBe('Day');
+  act(()=>button.click());
+  act(()=>releaseSettingChoices(container));
+  expect(document.querySelector('[data-choice-menu=setting]')).toBeNull();
+  Object.assign(Platform,{isMobile:false,isPhone:false});
+  render();
+  expect(addDropdown).toHaveBeenCalledTimes(1);
+ }finally{act(()=>releaseSettingChoices(container));container.remove();}
+});
+
+test('phone status color uses presets and validated hex without opening a system picker',async()=>{
+ const {createStatusColor}=await import('../src/settings/components/statusColor');
+ const host=document.body.createDiv();
+ const {input}=createStatusColor(host,'Background','#112233');
+ try{
+  expect(host.querySelector('input[type=color]')).toBeNull();
+  const hex=host.querySelector<HTMLInputElement>('input[type=text]')!;
+  const enter=(s:string)=>{hex.value=s;hex.dispatchEvent(new Event('change'));};
+  enter('xyz');
+  expect(input.value).toBe('#112233');
+  enter('aAbB33');
+  expect(input.value.toLowerCase()).toBe('#aabb33');
+  host.querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
+  expect(input.value.toLowerCase()).toBe('#ff6b6b');
+  expect(hex.value).toBe(input.value);
+ }finally{host.remove();}
+});
+
+test('phone settings share accessible switches, discrete values and the day picker',async()=>{
+ const {addSettingSwitch,addSettingRange,addSettingDay,releaseSettingChoices}=await import('../src/settings/settingChoice');
+ const host=document.body.createDiv();
+ const setting={controlEl:host,nameEl:{textContent:'Choice'}} as unknown as import('obsidian').Setting;
+ const change=jest.fn();
+ const tap=(selector:string)=>act(()=>document.querySelector<HTMLButtonElement>(selector)!.click());
+ try{
+  act(()=>{
+   addSettingSwitch(host,setting,false,change);
+   addSettingRange(host,setting,0,120,5,10,change);
+   addSettingDay(host,setting,'2026-12-21',change);
+  });
+  tap('[role=switch]');
+  expect(change).toHaveBeenLastCalledWith(true);
+  tap('[data-choice=setting]');
+  tap('[data-choice-menu=setting] [data-value="15"]');
+  expect(change).toHaveBeenLastCalledWith(15);
+  tap('[data-day-trigger]');
+  tap('[data-day-only] button[aria-label="2026-12-23"]');
+  expect(change).toHaveBeenLastCalledWith('2026-12-23');
+  expect(host.querySelector('select,input[type=date],input[type=range]')).toBeNull();
+ }finally{act(()=>releaseSettingChoices(host));host.remove();}
+});
+
+test('phone custom status forms use the plugin sheet and close without changing settings',async()=>{
+ const {initModalHost,destroyModalHost}=await import('../src/ui/modals/modalHost');
+ const {AddCustomStatusModal,EditCustomStatusModal}=await import('../src/settings/modals');
+ const {ALL_BUILTIN_STATUSES}=await import('../src/tasks/taskStatus');
+ const saveSettings=jest.fn();
+ const settings={saveSettings,settings:{taskStatuses:ALL_BUILTIN_STATUSES}} as unknown as import('../main').default;
+ try{
+  await act(async()=>initModalHost());
+  for(const form of [new AddCustomStatusModal(plugin.app,settings),new EditCustomStatusModal(plugin.app,settings,ALL_BUILTIN_STATUSES[2])]){
+   await act(async()=>form.open());
+   const sheet=document.querySelector<HTMLElement>('[data-mobile-sheet]')!;
+   expect(sheet.querySelectorAll('[data-status-color]')).toHaveLength(4);
+   expect(sheet.querySelector('input[type=color]')).toBeNull();
+   await act(async()=>sheet.querySelector<HTMLButtonElement>('.gc-modal__close-btn')!.click());
+   expect(document.querySelector('[data-mobile-sheet]')).toBeNull();
+  }
+  expect(saveSettings).not.toHaveBeenCalled();
+ }finally{act(()=>destroyModalHost());}
+});
+
+test('phone tag buttons expose their selection and a labelled search field',async()=>{
+ const {TagSelector}=await import('../src/ui/modals/TagSelector');
+ const host=document.body.createDiv(),root=createRoot(host);
+ const change=jest.fn();
+ try{
+  act(()=>root.render(createElement(TagSelector,{initialTags:['a/b'],allTasks:[],onChange:change})));
+  expect(host.querySelector('input[aria-label]')).toBeTruthy();
+  const chip=host.querySelector<HTMLButtonElement>('button[data-tag="a/b"][aria-pressed=true]')!;
+  act(()=>chip.click());
+  expect(change).toHaveBeenCalledWith([]);
+ }finally{act(()=>root.unmount());host.remove();}
 });

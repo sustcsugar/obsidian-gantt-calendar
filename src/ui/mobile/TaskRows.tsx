@@ -1,6 +1,6 @@
+import { notifyTask } from '../mobile/feedback';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { taskPaletteStyle } from '../taskPalette';
-import { Notice } from 'obsidian';
 import { resolveAnchorDateField, type GCTask } from '../../types';
 import { bem, BLOCKS } from '../../utils/bem';
 import { i18n } from '../../i18n/i18n';
@@ -147,7 +147,7 @@ export function MobileRow({
    else await updateTaskCompletion(app,t,!t.completed,formats);
    await taskCache.refreshFile(t.filePath);
    useCalendarStore.getState().notifyTasksUpdated(taskCache.getAllTasks('TaskRows.toggle'),t.filePath);
-  }catch{new Notice(label('failed'));}
+  }catch{notifyTask(label('failed'));}
   finally{pending.delete(key);setBusy(false);}
  };
  const actions=[
@@ -161,22 +161,24 @@ export function MobileRow({
  const fields=dateFields.filter(f=>t[f]&&(!date||dateId(t[f])===dateId(date)));
  const time=fields.filter(f=>t.datePrecision?.[f]==='time').reverse().map(f=>formatDate(t[f]!,'HH:mm')).join(' – ');
  const stamp=!date&&(t.dueDate??t.scheduledDate??t.startDate);
- const detail=[stamp?formatDate(stamp,'MM-dd'):'',time,t.repeat?'↻':''].filter(Boolean).join(' · ');
+ const detail=[stamp?formatDate(stamp,'MM-dd'):'',time].filter(Boolean).join(' · ');
 
+ const recurrence=t.repeat?<Icon icon="repeat" aria-label={i18n.t('modals.editTask.recurrenceLabel')}/>:null;
  const compactInfo:ReactNode[] = detail?[detail]:[];
  const stats=row?.stats ?? progress;
  const warning=row?.warning || relationWarning;
  const hidden=row?.hidden ?? hiddenCount ?? 0;
  if(compact){
+  if(recurrence)compactInfo.push(recurrence);
   if(stats)compactInfo.push(<span key="stats" data-tree-stats>{stats.leafDone}/{stats.leafTotal}</span>);
   if(warning)compactInfo.push(
-   <span key="warning" role="img" aria-label={i18n.t('views.listMode.relationWarning')} title={i18n.t('views.listMode.relationWarning')}>⚠</span>
+   <span key="warning" role="img" aria-label={i18n.t('views.listMode.relationWarning')} title={i18n.t('views.listMode.relationWarning')}><Icon icon="alert-triangle"/></span>
   );
   if(searchHit)compactInfo.push(<span key="hit" className={mobile('hit')}><mark>{searchHit}</mark></span>);
  }
  const info=compact
   ?compactInfo.length?<small>{compactInfo.map((part,i)=><Fragment key={i}>{i>0?' · ':null}{part}</Fragment>)}</small>:null
-  :detail?<small>{detail}</small>:null;
+  :detail||recurrence?<small>{detail} {recurrence}</small>:null;
  const revealCount=!compact&&hiddenCount&&hiddenCount>0&&onRevealHidden?hiddenCount:0;
  const hasStatus=!compact&&!!(progress||relationWarning||searchHit||revealCount);
  return <ContextMenuTrigger sections={[{items:actions}]}>
@@ -204,7 +206,7 @@ export function MobileRow({
     {progress&&<span className={mobile('stats')} title={i18n.t('views.listMode.progress',{done:progress.leafDone,total:progress.leafTotal})}>
      <progress max={progress.leafTotal} value={progress.leafDone}/><small>{progress.leafDone}/{progress.leafTotal}</small>
     </span>}
-    {relationWarning&&<span className={mobile('warning')} role="img" aria-label={i18n.t('views.listMode.relationWarning')} title={i18n.t('views.listMode.relationWarning')}>⚠</span>}
+    {relationWarning&&<span className={mobile('warning')} role="img" aria-label={i18n.t('views.listMode.relationWarning')} title={i18n.t('views.listMode.relationWarning')}><Icon icon="alert-triangle"/></span>}
     {searchHit&&<span className={mobile('hit')}><mark>{searchHit}</mark></span>}
     {revealCount>0&&onRevealHidden&&<button type="button" className={mobile('reveal')} aria-label={i18n.t('views.listMode.showHidden',{count:revealCount})}
       onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();onRevealHidden();}}>+{revealCount}</button>}

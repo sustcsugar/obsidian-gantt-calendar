@@ -675,3 +675,43 @@
 		padding: 7px 10px;
 	}
 }
+
+button.gc-settings-status-card__macaron-swatch {
+ padding:0;box-shadow:none;border:1px solid var(--background-modifier-border);
+}
+.is-mobile :is(.gc-settings-status-modal__color-row,.gc-settings-status-card__color-row) {
+ display:grid;grid-template-columns:minmax(0,1fr);gap:10px;
+}
+.is-mobile [data-status-color] {display:flex;align-items:center;justify-content:flex-start;gap:8px}
+.is-mobile [data-status-color] input[type=text] {min-height:44px;width:9em;font-size:16px;font-variant-numeric:tabular-nums}
+.is-mobile [data-status-color] + details summary {font-size:14px;line-height:40px;color:var(--text-accent)}
+.is-mobile [data-status-color] + details .gc-settings-status-card__macaron-grid {gap:6px}
+.is-mobile [data-status-color] + details button.gc-settings-status-card__macaron-swatch {
+ width:100%;height:40px;border-radius:9px;
+}
+button[data-gc-setting-switch] {
+ position:relative;display:flex;align-items:center;min-height:44px;width:48px;
+ background:transparent;border:0;box-shadow:none;padding:0;
+}
+button[data-gc-setting-switch]::before {
+ content:"";width:48px;height:28px;border-radius:16px;background:var(--background-modifier-border-hover);
+}
+button[data-gc-setting-switch]::after {
+ content:"";position:absolute;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;
+ background:var(--text-on-accent);box-shadow:var(--shadow-s);
+}
+button[data-gc-setting-switch][aria-checked=true]::before {background:var(--interactive-accent)}
+button[data-gc-setting-switch][aria-checked=true]::after {inset-inline-start:23px}
+.is-mobile .setting-item-control button[data-day-trigger] {
+ min-height:44px;border:0;box-shadow:none;background:var(--background-secondary);border-radius:10px;font-size:14px;
+}
+.is-mobile .gc-settings-status-card__grid {
+ width:100%;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;
+}
+.is-mobile .gc-settings-status-card__card {min-width:0;padding:12px;gap:8px;border-radius:14px}
+.is-mobile .gc-settings-status-card__dot {gap:6px;overflow-wrap:anywhere;font-size:14px}
+.is-mobile .gc-settings-status-card__dot svg {width:16px;height:16px}
+.is-mobile .gc-settings-status-card__btn-group {margin-inline-start:auto}
+.is-mobile .gc-settings-status-card__header button {width:44px;height:44px;border-radius:10px;box-shadow:none}
+.is-mobile .gc-settings-status-modal__input {min-height:44px;font-size:16px}
+.is-mobile .gc-settings-status-modal__footer button {min-height:44px;border-radius:10px}

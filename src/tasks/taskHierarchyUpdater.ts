@@ -1,3 +1,4 @@
+import { notifyTask } from '../ui/mobile/feedback';
 /**
  * 任务父子关系的写入器。
  *
@@ -8,7 +9,7 @@
  * 子任务列表不落盘，由 taskHierarchy.buildTaskHierarchy 反查得到。
  */
 
-import { App, Notice } from 'obsidian';
+import { App } from 'obsidian';
 import type { GCTask } from '../types';
 import { i18n } from '../i18n/i18n';
 import { Logger } from '../utils/logger';
@@ -61,7 +62,7 @@ export function hierarchyErrorMessage(error: unknown): string {
 
 /** 弹一条 Notice 并记日志；不向上抛，避免打断 UI 交互 */
 export function notifyHierarchyError(error: unknown): void {
-	new Notice(hierarchyErrorMessage(error));
+	notifyTask(hierarchyErrorMessage(error));
 	if (error instanceof HierarchyWriteError) {
 		Logger.warn('taskHierarchyUpdater', `Hierarchy write rejected: ${error.code}`, error.message);
 	} else {

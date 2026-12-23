@@ -1,3 +1,6 @@
+import { DayPicker } from '../components/DateTimePicker';
+import { MobileChoice } from './MobileChoice';
+import { priorityIcons as PRIORITY_ICONS, statusIcon } from './choiceIcons';
 import { useEffect, useRef, useState } from 'react';
 import { i18n } from '../../i18n/i18n';
 import type GanttCalendarPlugin from '../../../main';
@@ -23,22 +26,12 @@ type TitleAction = 'filter' | 'sort' | 'more' | 'search';
 type FilterMenuKey = 'status' | 'priority' | 'tag';
 const STATUS_ICONS: Record<LibraryStatus, string> = {
 	all: 'list-checks',
-	incomplete: 'square',
+	incomplete: statusIcon('todo'),
 	unscheduled: 'calendar-x',
 	late: 'alarm-clock',
-	done: 'check-circle',
-	cancelled: 'ban',
+	done: statusIcon('done'),
+	cancelled: statusIcon('canceled'),
 };
-const PRIORITY_ICONS: Record<string, string> = {
-	'': 'layers',
-	highest: 'chevrons-up',
-	high: 'chevron-up',
-	medium: 'arrow-up',
-	normal: 'minus',
-	low: 'arrow-down',
-	lowest: 'chevrons-down',
-};
-
 export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const plugin = usePlugin(), store = useCalendarStore;
 	const tasks = store((s) => s.tasks), ready = store((s) => s.tasksReady);
@@ -46,7 +39,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const [today, setToday] = useState(getTodayInTimezone);
 	const [sideDate, setSideDate] = useState(today);
 	const [expanded, setExpanded] = useState(false);
-	const [more, setMore] = useState(false), [timeline, setTimeline] = useState(false);
+	const [timeline, setTimeline] = useState(false);
 	const [popover, setPopover] = useState<Popover>('');
 	const [filterMenu, setFilterMenu] = useState<FilterMenuKey | ''>('');
 	const [searchOpen, setSearchOpen] = useState(false);
@@ -177,7 +170,6 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	};
 	const switchSpace = (task: boolean) => {
 		closeTemporaryLayers();
-		setMore(false);
 		store.getState().setViewType(task ? 'task' : 'day');
 	};
 	const unit = expanded && !sidebar ? 'month' : 'day';
@@ -220,10 +212,11 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	useEffect(() => () => {
 		if (closingTimer.current !== null) window.clearTimeout(closingTimer.current);
 	}, []);
-	useMobileDismiss(library && (!!popover || searchOpen), root, {
+	useMobileDismiss(!!popover || searchOpen, root, {
 		inside: (target) => {
 			if (target.closest('[data-popover]')) return true;
-			if (target.closest('[data-sort-field-menu]')) return true;
+			if (target.closest('[data-choice-menu]')) return true;
+			if (target.closest('[data-day-trigger]')) return false;
 			if (searchOpen) return !!target.closest('[data-search-surface]');
 			return !!target.closest('[data-title-action]');
 		},
@@ -322,18 +315,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 							<button aria-label={label('prev')} onClick={() => step(-1)}>
 								<Icon icon="chevron-left" />
 							</button>
-							<label className={mobile('title')}>
-								{dateId(date).slice(0, 7)}
-								<input
-									type="date"
-									aria-label={label('dates')}
-									value={dateId(date)}
-									onChange={(e) => {
-										const val = e.target.value;
-										if (val) navigate(new Date(val + 'T00:00:00'));
-									}}
-								/>
-							</label>
+							<DayPicker className={mobile('title')} navigation value={date} label={label('dates')} onPick={navigate}/>
 							<button aria-label={label('next')} onClick={() => step(1)}>
 								<Icon icon="chevron-right" />
 							</button>
@@ -347,7 +329,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 					<button data-sidebar-expand aria-label={label('main')} onClick={() => void reveal()}>
 						<Icon icon="expand" />
 					</button>
-					<button aria-label={label('menu')} aria-expanded={more} onClick={() => setMore(!more)}>
+					<button aria-label={label('menu')} data-title-action="more" aria-expanded={popover === 'more'} onClick={() => togglePopover('more')}>
 						<Icon icon="ellipsis" />
 					</button>
 				</div>
@@ -458,18 +440,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 										>
 											<Icon icon="chevron-left" />
 										</button>
-										<label className={mobile('title')} data-title-action="date">
-											{dateId(date).slice(0, 7)}
-											<input
-												type="date"
-												aria-label={label('dates')}
-												value={dateId(date)}
-												onChange={(e) => {
-													const val = e.target.value;
-													if (val) navigate(new Date(val + 'T00:00:00'));
-												}}
-											/>
-										</label>
+										<DayPicker className={mobile('title')} navigation value={date} label={label('dates')} onPick={navigate}/>
 										<button
 											type="button"
 											aria-label={label('next')}
@@ -483,13 +454,9 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 								<button
 									type="button"
 									aria-label={label('menu')}
-									aria-expanded={library ? popover === 'more' : more}
+									aria-expanded={popover === 'more'}
 									data-title-action="more"
-									onClick={() =>
-										library
-											? togglePopover('more')
-											: setMore(!more)
-									}
+									onClick={() => togglePopover('more')}
 								>
 									<Icon icon="ellipsis" />
 								</button>
@@ -610,37 +577,22 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 					onClear={libraryController.clearSort}
 				/>
 			)}
-			{library && popover === 'more' && (
+			{popover === 'more' && (
 				<div className={mobile('popover')} data-popover="more">
-					{libraryController.treeEnabled && !libraryController.flat && batch && (
-						<label className={mobile('batch')}>
-							<span>{label('levels')}</span>
-							<select
-								data-tree-batch
-								aria-label={label('levels')}
-								value=""
-								onChange={(e) => {
-									const level = Number(e.target.value);
-									if (!level) return;
-									batch.depth(level);
-									setPopover('');
-								}}
-							>
-								<option disabled value="">
-									{label('levels')}
-								</option>
-								<option value="1">{label('collapseAll')}</option>
-								{Array.from({ length: Math.max(0, batch.maxDepth - 1) }, (_, i) => (
-									<option key={i + 2} value={i + 2}>
-										{i18n.t('mobile.toLevel', { level: i + 2 })}
-									</option>
-								))}
-								<option value={batchAll}>{label('expandAll')}</option>
-							</select>
-						</label>
+					{sidebar && <button type="button" onClick={() => {setTimeline(!timeline);setPopover('');}}>
+						<Icon icon={timeline ? 'list' : 'clock'}/>{label(timeline ? 'agenda' : 'timeline')}
+					</button>}
+					{library && libraryController.treeEnabled && !libraryController.flat && batch && (
+						<MobileChoice kind="levels" label={label('levels')} options={[
+							{value:'1',label:label('collapseAll'),icon:'chevrons-up'},
+							...Array.from({ length: Math.max(0,batch.maxDepth-1) }, (_,i) => ({
+								value:String(i+2), label:i18n.t('mobile.toLevel',{level:i+2}), icon:'list-tree',
+							})),
+							{value:String(batchAll),label:label('expandAll'),icon:'chevrons-down'},
+						]} onSelect={level => { batch.depth(Number(level)); setPopover(''); }}/>
 					)}
 					<button type="button" onClick={() => void refresh()}>
-						{label('refresh')}
+						<Icon icon="refresh-cw"/>{label('refresh')}
 					</button>
 					<button
 						type="button"
@@ -649,21 +601,11 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 							void syncFeishuTasks(plugin as GanttCalendarPlugin);
 						}}
 					>
-						{i18n.t('toolbar.syncButton.defaultTitle')}
+						<Icon icon="cloud"/>{i18n.t('toolbar.syncButton.defaultTitle')}
 					</button>
 					<button type="button" onClick={settings}>
-						{label('settings')}
+						<Icon icon="settings"/>{label('settings')}
 					</button>
-				</div>
-			)}
-			{more && !library && (
-				<div className={mobile('menu')} onClick={() => setMore(false)}>
-					{sidebar && <button onClick={() => setTimeline(!timeline)}>{label(timeline ? 'agenda' : 'timeline')}</button>}
-					<button onClick={() => void refresh()}>{label('refresh')}</button>
-					<button onClick={() => void syncFeishuTasks(plugin as GanttCalendarPlugin)}>
-						{i18n.t('toolbar.syncButton.defaultTitle')}
-					</button>
-					<button onClick={settings}>{label('settings')}</button>
 				</div>
 			)}
 			{!ready ? (

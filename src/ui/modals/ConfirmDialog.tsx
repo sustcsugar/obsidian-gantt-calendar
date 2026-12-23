@@ -1,3 +1,4 @@
+import { isMobileWorkspace } from '../utils/platform';
 import { useState, type JSX } from 'react';
 import type { App } from 'obsidian';
 import { i18n } from '../../i18n/i18n';
@@ -30,7 +31,7 @@ export function ConfirmDialog({ title, message, options, onResult }: ConfirmDial
 	};
 
 	return (
-		<Modal open={open} onClose={() => settle(false)} title={title}>
+		<Modal mobileSheet={isMobileWorkspace()} open={open} onClose={() => settle(false)} title={title}>
 			<p className={bem(BLOCKS.CONFIRM_MODAL, 'message')}>{message}</p>
 			<div className={bem(BLOCKS.CONFIRM_MODAL, 'actions')}>
 				<button

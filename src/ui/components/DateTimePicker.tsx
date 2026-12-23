@@ -1,10 +1,11 @@
+import { usePickerPortal, usePickerDismiss } from './usePickerPortal';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useImperativeHandle, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { endpoint, ordinal, parseClock, pickDate, replaceDate, timed, type Selection } from './taskDateRange';
 import { isMobileWorkspace } from '../utils/platform';
 import { TimeWheel } from './TimeWheel';
-import { DateTimePickerClasses, setCssProps } from '../../utils/bem';
+import { DateTimePickerClasses } from '../../utils/bem';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { i18n } from '../../i18n/i18n';
 import { Icon } from './Icon';
@@ -15,6 +16,8 @@ export interface DateTimePickerProps {
 	openRef?: Ref<() => void>;
 	onDismiss?: () => void;
 	inputId?: string;
+	fieldLabel?: string;
+	dayTrigger?: { label: string; text: string; className?: string; navigation?: boolean };
 	selection: Selection;
 	onChange: (draft: Selection) => void;
 	/** 未设置时的占位文本 */
@@ -72,20 +75,16 @@ function relativeLabel(d: Date, now: Date): string | null {
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-export function DateTimePicker({ selection, value, onChange, placeholder, openRef, inputId, onDismiss }: DateTimePickerProps): JSX.Element {
+export function DateTimePicker({ selection, value, onChange, placeholder, openRef, inputId, fieldLabel, onDismiss, dayTrigger }: DateTimePickerProps): JSX.Element {
 	const rootRef = useRef<HTMLDivElement | null>(null);
 	const popoverRef = useRef<HTMLDivElement | null>(null);
-	// portal 挂载容器：带 block 类，使 `.gc-date-time-picker .gc-date-time-picker__xxx`
-	// 后代选择器在 body 下继续匹配（否则面板布局整体失效）；零尺寸不占布局
-	const [containerEl] = useState(() => {
-		const el = createDiv(DateTimePickerClasses.block);
-		setCssProps(el, { width: '0', height: '0', overflow: 'visible' });
-		document.body.appendChild(el);
-		return el;
-	});
-	useEffect(() => () => containerEl.remove(), [containerEl]);
+	const containerEl = usePickerPortal(rootRef);
 	const [open, setOpen] = useState(false);
-	const dismiss = () => { setOpen(false); onDismiss?.(); };
+	const close = () => {
+		setOpen(false);
+		rootRef.current?.querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')?.focus({preventScroll:true});
+	};
+	const dismiss = () => { close(); onDismiss?.(); };
 	const [viewYear, setViewYear] = useState(() => new Date().getFullYear());
 	const [viewMonth, setViewMonth] = useState(() => new Date().getMonth() + 1);
 	const [inputText, setInputText] = useState<string | null>(null);
@@ -93,27 +92,7 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 
 	const now = useMemo(() => new Date(), []);
 
-	// 弹层外点击 / Esc 关闭（未确定的草稿直接丢弃）
-	useEffect(() => {
-		if (!open) return;
-		const onDocMouseDown = (e: MouseEvent) => {
-			const target = e.target as Node;
-			if (isMobileWorkspace() || rootRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
-			setOpen(false);
-		};
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') {
-				if (isMobileWorkspace()) e.stopImmediatePropagation(); else e.stopPropagation();
-				dismiss();
-			}
-		};
-		document.addEventListener('mousedown', onDocMouseDown);
-		document.addEventListener('keydown', onKeyDown, true);
-		return () => {
-			document.removeEventListener('mousedown', onDocMouseDown);
-			document.removeEventListener('keydown', onKeyDown, true);
-		};
-	}, [open]);
+	usePickerDismiss(open, containerEl, rootRef, popoverRef, dismiss, setOpen);
 
 	// 面板定位（portal 到 body 后用 fixed 坐标）：下方空间不足翻转到上方，
 	// 右侧溢出改为右对齐；弹窗/页面滚动与窗口缩放时跟随重算
@@ -168,6 +147,11 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 	};
 	const selectDay = (date: Date) => {
 		if (invalid) return;
+		if (dayTrigger) {
+			onChange(replaceDate(draft, startOfDay(date), false));
+			close();
+			return;
+		}
 		show(pickDate(draft, date));
 		goTo(date);
 	};
@@ -185,7 +169,7 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 	const confirm = () => {
 		if (invalid || reversed) return;
 		onChange(draft);
-		setOpen(false);
+		close();
 	};
 	const applyDateText = () => {
 		if (inputText === null) return;
@@ -205,6 +189,7 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 		return timed(s, key) ? label + ' ' + formatDate(date, 'HH:mm') : label;
 	};
 	const mobile = isMobileWorkspace();
+	const displayDate = dateLabel(selection, selection.field);
 	const initialTime = () => {
 		const now = new Date();
 		return mobile && (!current || isSameDay(current, now)) ? Math.min(1435,Math.ceil((now.getHours()*60+now.getMinutes())/5)*5) : 540;
@@ -227,13 +212,23 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 	);
 	const monthLabel = i18n.t('modals.dateTimePicker.monthFormat', { year: viewYear, month: viewMonth });
 	return (
-		<div className={DateTimePickerClasses.block} ref={rootRef}>
+		<div className={dayTrigger ? dayTrigger.className : DateTimePickerClasses.block} ref={rootRef}
+			data-title-action={dayTrigger?.navigation ? 'date' : undefined}>
+			{dayTrigger ? <button type="button" data-day-trigger aria-label={[dayTrigger.label, value && dayTrigger.text].filter(Boolean).join(' ')}
+				aria-haspopup="dialog" aria-expanded={open} value={value ? formatDate(value,'yyyy-MM-dd') : ''}
+				onClick={openPanel}>{dayTrigger.text}</button> : (
 			<div className={DateTimePickerClasses.elements.trigger}>
-				<input
+				{mobile ? <button type="button" id={inputId} className={DateTimePickerClasses.elements.input}
+					aria-label={[fieldLabel, displayDate].filter(Boolean).join(' ')}
+					aria-haspopup="dialog" aria-expanded={open} data-empty={!value || undefined}
+					onClick={openPanel}>
+					<span>{displayDate || i18n.t('mobile.dates')}</span>
+					{!value && <Icon icon="calendar"/>}
+				</button> : <input
 						className={DateTimePickerClasses.elements.input}
-						id={inputId} readOnly={mobile}
+						id={inputId}
 						type="text"
-						value={inputText ?? dateLabel(selection, selection.field)}
+						value={inputText ?? displayDate}
 						placeholder={placeholder ?? ''}
 						spellCheck={false}
 						onChange={(e) => setInputText(e.target.value)}
@@ -245,11 +240,11 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 								(e.target as HTMLInputElement).blur();
 							}
 						}}
-					/>
+					/>}
 				{value ? (
 					<button
 						className={DateTimePickerClasses.elements.triggerClear}
-						aria-label={i18n.t('common.clear')}
+						aria-label={mobile ? [i18n.t('common.clear'), fieldLabel].join(' ') : i18n.t('common.clear')}
 						onClick={(e) => {
 							e.stopPropagation();
 							onChange(replaceDate(selection, null, false));
@@ -259,21 +254,22 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 						<Icon icon="x" />
 					</button>
 				) : null}
-					<button
+				{!mobile && <button
 						className={[DateTimePickerClasses.elements.triggerIcon, open ? 'is-open' : ''].join(' ')}
 						aria-expanded={open}
+						aria-label={i18n.t('modals.dateTimePicker.title')}
 						tabIndex={-1}
 						onClick={() => open ? setOpen(false) : openPanel()}
 					>
 						<Icon icon="calendar" />
-					</button>
-			</div>
+					</button>}
+			</div>)}
 
 			{open && mobile && createPortal(<div data-date-mask onClick={dismiss}/>,containerEl)}
 			{open ? createPortal(
 				<div
 					className={DateTimePickerClasses.elements.popover} data-mobile={mobile}
-					role="dialog"
+					role="dialog" aria-label={dayTrigger?.label ?? i18n.t('modals.dateTimePicker.title')} data-day-only={!!dayTrigger || undefined}
 					ref={popoverRef}
 					style={{
 						position: 'fixed',
@@ -285,8 +281,8 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 				>
 					<div className={controls.footer}>
 						<button className={controls.nowButton} onClick={dismiss}>{i18n.t('common.cancel')}</button>
-						<strong>{i18n.t('modals.dateTimePicker.title')}</strong>
-						<button className={controls.okButton} disabled={!!reversed || invalid} onClick={confirm}>{i18n.t('modals.dateTimePicker.ok')}</button>
+						<strong>{dayTrigger?.label ?? i18n.t('modals.dateTimePicker.title')}</strong>
+						{!dayTrigger && <button className={controls.okButton} disabled={!!reversed || invalid} onClick={confirm}>{i18n.t('modals.dateTimePicker.ok')}</button>}
 					</div>
 					{shared && <div className={controls.tabs}>
 						{tabs.map(([key, label]) => <button key={key} aria-pressed={field === key} disabled={invalid}
@@ -309,20 +305,20 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 						{/* 左侧：日历 */}
 						<div className={DateTimePickerClasses.elements.calendar}>
 							<div className={DateTimePickerClasses.elements.header}>
-								<button className={DateTimePickerClasses.elements.navButton} aria-label="<<" tabIndex={-1}
+								<button className={DateTimePickerClasses.elements.navButton} aria-label={i18n.t('mobile.previousYear')} tabIndex={mobile ? 0 : -1}
 									onClick={() => setViewYear(viewYear - 1)}>
 									<Icon icon="chevrons-left" />
 								</button>
-								<button className={DateTimePickerClasses.elements.navButton} aria-label="<" tabIndex={-1}
+								<button className={DateTimePickerClasses.elements.navButton} aria-label={i18n.t('mobile.previousMonth')} tabIndex={mobile ? 0 : -1}
 									onClick={() => { if (viewMonth === 1) { setViewYear(viewYear - 1); setViewMonth(12); } else setViewMonth(viewMonth - 1); }}>
 									<Icon icon="chevron-left" />
 								</button>
 								<span className={DateTimePickerClasses.elements.monthLabel}>{monthLabel}</span>
-								<button className={DateTimePickerClasses.elements.navButton} aria-label=">" tabIndex={-1}
+								<button className={DateTimePickerClasses.elements.navButton} aria-label={i18n.t('mobile.nextMonth')} tabIndex={mobile ? 0 : -1}
 									onClick={() => { if (viewMonth === 12) { setViewYear(viewYear + 1); setViewMonth(1); } else setViewMonth(viewMonth + 1); }}>
 									<Icon icon="chevron-right" />
 								</button>
-								<button className={DateTimePickerClasses.elements.navButton} aria-label=">>" tabIndex={-1}
+								<button className={DateTimePickerClasses.elements.navButton} aria-label={i18n.t('mobile.nextYear')} tabIndex={mobile ? 0 : -1}
 									onClick={() => setViewYear(viewYear + 1)}>
 									<Icon icon="chevrons-right" />
 								</button>
@@ -347,8 +343,9 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 										<button
 											key={day.getTime()}
 											className={classes}
-											tabIndex={-1}
+											tabIndex={mobile ? 0 : -1}
 											aria-label={formatDate(day, 'yyyy-MM-dd')}
+											aria-pressed={isSameDay(current, day)}
 											data-between={endpoint(field) && start && due && ordinal(start) < ordinal(day) && ordinal(day) < ordinal(due) || undefined}
 											onPointerMove={e => { if (e.pointerType === 'mouse') setHover(day); }}
 											onPointerLeave={() => setHover(null)}
@@ -361,10 +358,10 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 							</div>
 							<div className={controls.shortcuts}>
 								<small>{current ? formatDate(current, 'yyyy-MM-dd') : '—'}</small>
-								<button onClick={() => show({ ...replaceDate(draft, null, false), phase: 'first' })}>{i18n.t('modals.dateTimePicker.clearDate')}</button>
+								{!dayTrigger && <button onClick={() => show({ ...replaceDate(draft, null, false), phase: 'first' })}>{i18n.t('modals.dateTimePicker.clearDate')}</button>}
 							</div>
 						</div>
-						<div className={controls.dial}>
+						{!dayTrigger && <div className={controls.dial}>
 							<input readOnly={mobile} aria-label={i18n.t('modals.dateTimePicker.timePlaceholder')} inputMode="numeric"
 								placeholder={i18n.t('modals.dateTimePicker.allDay')} aria-invalid={invalid}
 								value={clock ?? (current && timed(draft) ? formatDate(current, 'HH:mm') : '')}
@@ -390,9 +387,9 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 							<button onClick={() => show(current && timed(draft) ? replaceDate(draft, startOfDay(current), false) : atTime(initialTime()))}>
 								{timed(draft) ? i18n.t('modals.dateTimePicker.clearTime') : i18n.t('modals.dateTimePicker.addTime')}
 							</button>
-						</div>
+						</div>}
 					</div>
-					<div role="status">
+					{!dayTrigger && <><div role="status">
 						{invalid ? i18n.t('modals.dateTimePicker.invalid') : reversed ? i18n.t('modals.editTask.errorStartDueOrder')
 							: endpoint(field) && (start && due && ordinal(start) <= ordinal(due)
 								? i18n.t('modals.dateTimePicker.range', { start: formatDate(start, 'MM/dd'), end: formatDate(due, 'MM/dd'), count: ordinal(due) - ordinal(start) + 1 })
@@ -408,10 +405,24 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 								goTo(end);
 							}}>+{n}m</button>)}
 						</>}
-					</div>
+					</div></>}
 				</div>,
 				containerEl
 			) : null}
 		</div>
 	);
+}
+
+
+export function DayPicker({ value, label, navigation, className, onPick }: {
+	value: Date | null;
+	label: string;
+	navigation?: boolean;
+	className?: string;
+	onPick: (date: Date) => void;
+}) {
+	return <DateTimePicker value={value} dayTrigger={{
+		label, navigation, className, text: value ? formatDate(value, navigation ? 'yyyy-MM' : 'yyyy-MM-dd') : label,
+	}} selection={{field:'day', dates:{day:value}, precision:{day:'day'}, phase:'first', implicit:false, locked:false}}
+		onChange={next => { if (next.dates.day) onPick(next.dates.day); }}/>;
 }

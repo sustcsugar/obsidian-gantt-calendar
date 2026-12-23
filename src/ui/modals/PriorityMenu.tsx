@@ -1,3 +1,5 @@
+import { ChoiceMenu } from '../mobile/MobileChoice';
+import { priorityIcons } from '../mobile/choiceIcons';
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { DropdownMenuClasses, PriorityMenuClasses } from '../../utils/bem';
@@ -35,6 +37,13 @@ export function PriorityMenu({
 	onSelect,
 	onClose,
 }: PriorityMenuProps): JSX.Element {
+	if (mobile && trigger.current) return <ChoiceMenu kind="priority" label={label} value={value}
+		className={PriorityMenuClasses.block} trigger={trigger.current} onSelect={onSelect} onClose={onClose}
+		options={options.map(o => ({...o,icon:priorityIcons[o.value]}))}/>;
+	return <DesktopPriorityMenu {...{anchor,options,value,label,mobile,trigger,onSelect,onClose}}/>;
+}
+
+function DesktopPriorityMenu({anchor,options,value,label,mobile,trigger,onSelect,onClose}: PriorityMenuProps) {
 	const ref = useRef<HTMLDivElement | null>(null);
 	const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
 

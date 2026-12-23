@@ -2,12 +2,12 @@
  * 飞书相关命令
  */
 
-import { Notice } from 'obsidian';
 import type GanttCalendarPlugin from '../../main';
 import { FeishuProvider } from '../data-layer/sources/api/providers/FeishuProvider';
 import { createFeishuSyncService } from '../data-layer/feishu-sync/syncService';
 import { DEFAULT_PUSH_FILTER } from '../utils/taskFilter';
-import { setCssProps } from '../utils/bem';
+import { showSyncProgress } from '../ui/mobile/syncProgress';
+import { mobileFeedback, notifyTask } from '../ui/mobile/feedback';
 
 import { showSyncResultModal, syncSkipReasonLabel } from '../ui/modals/SyncResultDialog';
 import { i18n } from '../i18n/i18n';
@@ -51,7 +51,7 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 		const apiConfig = syncConfig.api;
 
 		if (!apiConfig?.accessToken) {
-			new Notice(i18n.t('commands.sync.authRequired'));
+			notifyTask(i18n.t('commands.sync.authRequired'));
 			return;
 		}
 
@@ -59,7 +59,7 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 		const clientSecret = apiConfig.clientSecret || apiConfig.appSecret;
 
 		if (!clientId || !clientSecret) {
-			new Notice(i18n.t('commands.sync.configRequired'));
+			notifyTask(i18n.t('commands.sync.configRequired'));
 			return;
 		}
 
@@ -98,39 +98,23 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 		try {
 			await provider.validateAuth();
 		} catch {
-			new Notice(i18n.t('commands.sync.authExpired'), 8000);
+			notifyTask(i18n.t('commands.sync.authExpired'), 8000);
 			return;
 		}
 
 		// 授权有效，开始同步流程
 		plugin.setSyncStatus(i18n.t('commands.sync.syncing'));
 		const controller = new AbortController();
-		const progressNotice = new Notice(i18n.t('commands.sync.syncingFeishu'), 0);
-		const stopBtn = progressNotice.messageEl.createEl('button', { text: i18n.t('commands.sync.stopSync') });
-		setCssProps(stopBtn, { marginLeft: '12px', padding: '2px 10px', cursor: 'pointer' });
-		stopBtn.onclick = () => {
-			controller.abort();
-			stopBtn.disabled = true;
-			stopBtn.textContent = i18n.t('commands.sync.stopped');
-		};
-
-		const syncEngine = createFeishuSyncService(plugin.app, provider, plugin.settings, syncConfig, controller.signal, (msg: string) => {
-			const container = progressNotice.messageEl;
-			container.empty();
-			container.createSpan({ text: msg });
-			if (!stopBtn.disabled && !controller.signal.aborted) {
-				const btn = container.createEl('button', { text: i18n.t('commands.sync.stopSync') });
-				setCssProps(btn, { marginLeft: '12px', padding: '2px 10px', cursor: 'pointer' });
-				btn.onclick = () => {
-					controller.abort();
-					btn.remove();
-				};
+		const progress = showSyncProgress(controller);
+		const run = async () => {
+			try {
+				const engine = createFeishuSyncService(plugin.app, provider, plugin.settings, syncConfig, controller.signal, message => progress.update(message));
+				return await engine.sync();
+			} finally {
+				progress.hide();
 			}
-		});
-
-		const result = await syncEngine.sync();
-
-		progressNotice.hide();
+		};
+		const result = await run();
 
 		// 状态栏显示同步结果，10 秒后恢复就绪
 		if (result.errors.length > 0) {
@@ -154,27 +138,29 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 		// 有详细变更记录时展示结果
 		if (result.details.length > 0) {
 			if (isAutoSync) {
-				// 自动同步：每个任务一条 Notice
-				new Notice(i18n.t('commands.sync.autoSyncComplete', { summary }), 8000);
-				for (let idx = 0; idx < result.details.length; idx++) {
-					const detail = result.details[idx];
+				const message = i18n.t('commands.sync.autoSyncComplete', { summary });
+				const details = result.details.map((detail, idx) => {
 					const icon = detail.skippedReason ? '⏭' : detail.success ? '✅' : '❌';
 					let msg = `${idx + 1}/${result.details.length} ${icon} ${detail.label} - ${detail.taskDescription}`;
 					if (detail.skippedReason) msg += ' (' + syncSkipReasonLabel(detail.skippedReason) + ')';
 					if (detail.error) msg += ` (${detail.error})`;
-					new Notice(msg, 6000);
+					return msg;
+				});
+				if (!mobileFeedback('message', {message: [message, ...details].join('\n'), timeout: 8000})) {
+					notifyTask(message, 8000);
+					for (const detail of details) notifyTask(detail, 6000);
 				}
 			} else {
 				showSyncResultModal(plugin.app, i18n.t('commands.sync.feishuSyncComplete', { summary }), result);
 			}
 		} else if (result.errors.length > 0) {
-			new Notice(i18n.t('commands.sync.syncComplete', { summary }) + "\n" + result.errors.join("\n"), 10000);
+			notifyTask(i18n.t('commands.sync.syncComplete', { summary }) + "\n" + result.errors.join("\n"), 10000);
 		} else {
-			new Notice(i18n.t('commands.sync.syncComplete', { summary }));
+			notifyTask(i18n.t('commands.sync.syncComplete', { summary }));
 		}
 	} catch (error) {
 		const errorMsg = error instanceof Error ? error.message : String(error);
-		new Notice(i18n.t('commands.sync.syncError', { error: errorMsg }));
+		notifyTask(i18n.t('commands.sync.syncError', { error: errorMsg }));
 		plugin.setSyncStatus(i18n.t('commands.sync.syncFailed'));
 		window.setTimeout(() => plugin.clearSyncStatus(), 10000);
 	}

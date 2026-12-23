@@ -1,4 +1,5 @@
-import { App, Notice } from 'obsidian';
+import { notifyTask } from '../../ui/mobile/feedback';
+import { App } from 'obsidian';
 import type { GCTask } from '../../types';
 import type { TaskStatusType } from '../../tasks/taskStatus';
 import { updateTaskProperties, refreshTaskView } from '../../tasks/taskUpdater';
@@ -39,6 +40,6 @@ export async function setTaskStatus(
 		onRefresh();
 	} catch (err) {
 		Logger.error('setTaskStatus', 'Failed to update task status', err);
-		new Notice(i18n.t('contextMenu.commands.statusUpdateFailed'));
+		notifyTask(i18n.t('contextMenu.commands.statusUpdateFailed'));
 	}
 }

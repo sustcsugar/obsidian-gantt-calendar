@@ -1,4 +1,5 @@
-import { App, Notice } from 'obsidian';
+import { notifyTask } from '../../ui/mobile/feedback';
+import { App } from 'obsidian';
 import type { GCTask } from '../../types';
 import type { TaskUpdates } from '../../tasks/taskSerializer';
 import { updateTaskProperties, refreshTaskView } from '../../tasks/taskUpdater';
@@ -61,6 +62,6 @@ export async function postponeTask(
 		onRefresh();
 	} catch (err) {
 		Logger.error('postponeTask', 'Failed to postpone task', err);
-		new Notice(i18n.t('contextMenu.commands.postponeFailed'));
+		notifyTask(i18n.t('contextMenu.commands.postponeFailed'));
 	}
 }

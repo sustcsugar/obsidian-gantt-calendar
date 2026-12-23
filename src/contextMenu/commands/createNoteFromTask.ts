@@ -1,4 +1,5 @@
-import { App, Notice, normalizePath, TFile } from 'obsidian';
+import { notifyTask } from '../../ui/mobile/feedback';
+import { App, normalizePath, TFile } from 'obsidian';
 import type { GCTask } from '../../types';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { updateTaskProperties, refreshTaskView } from '../../tasks/taskUpdater';
@@ -66,7 +67,7 @@ export async function openExistingNote(
 	if (dest) {
 		const leaf = app.workspace.getLeaf(false);
 		await leaf.openFile(dest);
-		new Notice(i18n.t('contextMenu.commands.createNote.alreadyExists'));
+		notifyTask(i18n.t('contextMenu.commands.createNote.alreadyExists'));
 	}
 }
 
@@ -187,7 +188,7 @@ export async function createNoteFromTaskCore(
 	try {
 		// 1) 检查文件名是否有效
 		if (!fileName) {
-			new Notice(i18n.t('contextMenu.commands.createNote.emptyFileName'));
+			notifyTask(i18n.t('contextMenu.commands.createNote.emptyFileName'));
 			return;
 		}
 
@@ -200,7 +201,7 @@ export async function createNoteFromTaskCore(
 		// 4) 检查整个 vault 中是否存在同名文件
 		const existingFileInVault = app.metadataCache.getFirstLinkpathDest(fileName, task.filePath);
 		if (existingFileInVault) {
-			new Notice(i18n.t('contextMenu.commands.createNote.existsInPath', { fileName }));
+			notifyTask(i18n.t('contextMenu.commands.createNote.existsInPath', { fileName }));
 			const leaf = app.workspace.getLeaf(false);
 			await leaf.openFile(existingFileInVault);
 			// 直接将任务改为双链，方便后续跳转
@@ -213,7 +214,7 @@ export async function createNoteFromTaskCore(
 		const filePath = normalizePath(`${defaultPath}/${fileName}.md`);
 		const existingFile = app.vault.getAbstractFileByPath(filePath);
 		if (existingFile instanceof TFile) {
-			new Notice(i18n.t('contextMenu.commands.createNote.existsInDir', { fileName }));
+			notifyTask(i18n.t('contextMenu.commands.createNote.existsInDir', { fileName }));
 			const leaf = app.workspace.getLeaf(false);
 			await leaf.openFile(existingFile);
 			// 仍将任务内容改为双链，方便后续跳转
@@ -239,14 +240,14 @@ export async function createNoteFromTaskCore(
 		const leaf = app.workspace.getLeaf(false);
 		await leaf.openFile(file);
 
-		new Notice(i18n.t('contextMenu.commands.noteCreated', { fileName: fileName + '.md' }));
+		notifyTask(i18n.t('contextMenu.commands.noteCreated', { fileName: fileName + '.md' }));
 
 		// 9) 更新源任务行为双链，使用 updateTaskProperties 保留 tags 等元数据
 		await updateTaskProperties(app, task, { content: options.wikiLinkContent }, enabledFormats);
 		await refreshTaskView(app, task.filePath);
 	} catch (error) {
 		Logger.error('createNoteFromTask', 'Failed to create note from task:', error);
-		new Notice(i18n.t('contextMenu.commands.noteCreateFailed'));
+		notifyTask(i18n.t('contextMenu.commands.noteCreateFailed'));
 	}
 }
 

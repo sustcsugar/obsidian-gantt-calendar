@@ -1,3 +1,4 @@
+import { addSettingChoice, addSettingSwitch } from '../settingChoice';
 import { Setting } from 'obsidian';
 import { BaseBuilder } from './BaseBuilder';
 import type { BuilderConfig } from '../types';
@@ -21,9 +22,8 @@ export class CalendarViewSettingsBuilder extends BaseBuilder {
 
 			// 一周开始日
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.calendarView.weekStart.name'))
-					.setDesc(i18n.t('settings.calendarView.weekStart.description'))
-					.addDropdown(drop => {
+				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.calendarView.weekStart.name'))
+					.setDesc(i18n.t('settings.calendarView.weekStart.description')), drop => {
 						drop.addOptions({ 'monday': i18n.t('settings.calendarView.weekStart.options.monday'), 'sunday': i18n.t('settings.calendarView.weekStart.options.sunday') });
 						drop.setValue(this.plugin.settings.startOnMonday ? 'monday' : 'sunday');
 						drop.onChange((value) => {
@@ -44,30 +44,26 @@ export class CalendarViewSettingsBuilder extends BaseBuilder {
 
 			// 显示农历日期
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.calendarView.lunarFestival.showLunar.name'))
-					.setDesc(i18n.t('settings.calendarView.lunarFestival.showLunar.description'))
-					.addToggle(toggle => toggle
-						.setValue(this.plugin.settings.showLunar)
-						.onChange((value) => {
+				addSettingSwitch(this.containerEl, setting.setName(i18n.t('settings.calendarView.lunarFestival.showLunar.name'))
+					.setDesc(i18n.t('settings.calendarView.lunarFestival.showLunar.description')),
+						this.plugin.settings.showLunar, (value) => {
 							void (async () => {
 								this.plugin.settings.showLunar = value;
 								await this.saveAndRefreshViews();
 							})();
-						}));
+						});
 			});
 
 			// 显示节日与节气
 			addSetting(setting => {
-				setting.setName(i18n.t('settings.calendarView.lunarFestival.showFestivals.name'))
-					.setDesc(i18n.t('settings.calendarView.lunarFestival.showFestivals.description'))
-					.addToggle(toggle => toggle
-						.setValue(this.plugin.settings.showFestivals)
-						.onChange((value) => {
+				addSettingSwitch(this.containerEl, setting.setName(i18n.t('settings.calendarView.lunarFestival.showFestivals.name'))
+					.setDesc(i18n.t('settings.calendarView.lunarFestival.showFestivals.description')),
+						this.plugin.settings.showFestivals, (value) => {
 							void (async () => {
 								this.plugin.settings.showFestivals = value;
 								await this.saveAndRefreshViews();
 							})();
-						}));
+						});
 			});
 		});
 	}

@@ -1,3 +1,4 @@
+import { i18n } from '../../i18n/i18n';
 import { useEffect, useRef, type JSX, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -139,6 +140,7 @@ export function Modal({
 					exit="exit"
 					transition={easeOutTransition(MOTION.dur.normal)}
 					onMouseDown={(e) => {
+						if (mobileSheet && e.currentTarget.ownerDocument.querySelector('[data-choice-menu]')) return;
 						if (closeOnClickOutside && e.target === e.currentTarget) onClose();
 					}}
 				>
@@ -153,7 +155,7 @@ export function Modal({
 						{title !== undefined ? (
 							<div className={ModalClasses.header}>
 								<h2 className={ModalClasses.title}>{title}</h2>
-								<button className={ModalClasses.closeBtn} aria-label="Close" onClick={onClose}>
+								<button className={ModalClasses.closeBtn} aria-label={i18n.t('common.close')} onClick={onClose}>
 									<Icon icon="x" />
 								</button>
 							</div>
