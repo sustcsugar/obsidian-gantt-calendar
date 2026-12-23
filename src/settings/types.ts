@@ -38,6 +38,11 @@ export interface GanttCalendarSettings {
 	taskStatuses: TaskStatus[]; // 任务状态配置（包含颜色）
 	taskSortField: SortField; // 任务排序字段
 	taskSortOrder: SortOrder; // 任务排序顺序
+	disabledViews?: string[];
+	homeHideFocus?: boolean;
+	homeHideAnnual?: boolean;
+	homeHideProjects?: boolean;
+	memo?: import('../memo').MemoSettings;
 	defaultView: CalendarViewType; // 默认视图
 	projectFolder?: string;
 	projectTemplate?: string;

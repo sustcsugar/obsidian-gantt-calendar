@@ -3,6 +3,18 @@
  * 用于解析任务行和列表项
  */
 export class RegularExpressions {
+    static readonly memoLine = /^([-*+] +(?:\[([^\]])\] +)?(?:(\d{4}-\d\d-\d\d) +)?(?:<time>)?((?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)(?:<\/time>)? +)(.+)$/;
+    static readonly memoHeading = /^(#{1,6})[ \t]+\S/;
+    static readonly memoBlock = / +(\^[\w-]+)$/;
+    static readonly memoWords = /\s+/;
+    static readonly memoBreaks = /\r?\n/g;
+    static readonly memoTrash = /^<!--gc-memo-trash:([^\s]+)-->$/;
+    static readonly memoLegacyTrash = /\s+(?:%%)?\[?deletedAt::?\s*([^\]]+)\]?(?:%%)?$/i;
+    static readonly memoTrashID = /^- (\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\d* (.+) deletedAt: \d{14,}$/;
+    static readonly memoQueryID = /^(?:- )?\d{14,} (.+?) (\[.*\])(?: pinnedAt: (\d+))?$/;
+    static readonly memoTask = /^\s*[-+*] +\[[^\]]\] /;
+    static readonly memoMedia = /!\[|https?:\/\/\S+\.(?:png|gif|jpe?g|webp)/i;
+    static readonly memoTag = /(?:^|\s)#[\p{L}\p{N}_/-]+/gu;
     public static readonly projectDay = /^\d{4}-\d{2}-\d{2}$/;
     public static readonly projectUnsafePath = /[\\:*?"<>|\p{Cc}]/u;
     public static readonly projectField = /%%\[\s*gc-project\s*::[^\]]*\]%%/g;

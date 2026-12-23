@@ -1,0 +1,120 @@
+import { useState } from 'react';
+import { Button,TextArea } from '../ui/components/Controls';
+import { Icon } from '../ui/components/Icon';
+import { usePlugin } from '../ui/pluginContext';
+import { DropdownMenu,type MenuItemDef } from '../ui/components/DropdownMenu';
+import { openEditTaskModal } from '../ui/modals/TaskFormModal';
+import { promptForText } from '../ui/modals/TextPrompt';
+import { showConfirmDialog } from '../ui/modals/ConfirmDialog';
+import { notifyTask } from '../ui/mobile/feedback';
+import { openFileInExistingLeaf } from '../utils/fileOpener';
+import { updateTaskCompletion } from '../tasks/taskUpdater';
+import { completeRecurringTask } from '../tasks/recurringTaskCompleter';
+import { resolveAnchorDateField } from '../types';
+import { Markdown,message,quickMemo } from './Composer';
+import { type Entry, memoLink,copyMemos,keyOf,tr,replaceEntry,removeEntry,restoreEntry,commentEntry } from './model';
+import { storeFor,settings,today,now } from './service';
+import { parseSingleTaskLine } from '../tasks/taskParser/main';
+import { review } from './review';
+import { shareMemo } from './share';
+
+
+export function report(error:unknown){notifyTask(message(error));}
+export function MemoCard({row,selected,toggle,chooseTag,reviewing,masked}:{
+ row:Entry;selected:boolean;toggle:()=>void;chooseTag:(tag:string)=>void;reviewing:boolean;masked:boolean
+}){
+ const plugin=usePlugin(),store=storeFor(plugin),config=settings(plugin);
+ const [edit,setEdit]=useState<string>();
+ const [busy,setBusy]=useState(false);
+ const [shown,setShown]=useState(false);
+ const hidden=masked&&!shown;
+ const {app}=plugin;
+ const mark=store.snapshot().local.marks[keyOf(row)]??{};
+ const task=row.checkbox!==undefined;
+ const source=()=>openFileInExistingLeaf(app,row.path,row.line+1);
+ const formats=plugin.settings.enabledTaskFormats;
+ const taskItem=()=>{
+  const parsed=parseSingleTaskLine(row.raw.split('\n')[0],row.path,row.path.split('/').pop(),row.line+1,
+   ['tasks','dataview'],plugin.settings.globalTaskFilter,plugin.settings.taskStatuses);
+  if(!parsed||row.node)return;
+  return plugin.taskCache.getAllTasks('Memo').find(t=>t.filePath===row.path&&t.lineNumber===row.line+1&&
+   t.checkboxSymbol===parsed.checkboxSymbol&&t.content===parsed.content);
+ };
+ async function run(action:()=>unknown){
+  if(busy)return;
+  setBusy(true);
+  try{await action();}
+  catch(e){report(e);}
+  finally{setBusy(false);}
+ }
+ const editNow=()=>{
+  if(!task)return setEdit(row.body);
+  const item=taskItem();
+  if(item)openEditTaskModal(app,item,formats,()=>{},true,plugin);
+  else void source();
+ };
+ const toggleTask=async()=>{
+  const item=taskItem();
+  if(!item)return source();
+  if(item.repeat&&!item.completed)await completeRecurringTask(app,item,formats,resolveAnchorDateField(item)??'dueDate');
+  else await updateTaskCompletion(app,item,!item.completed,formats);
+ };
+ const actions:MenuItemDef[]=[];
+ function add(key:string,title:string,icon:string,act:()=>unknown){
+  actions.push({key,title,icon,onClick:()=>void run(act)});
+ }
+ add('source',tr('定位原文','Open source'),'file-text',source);
+ add('copy',tr('复制文本','Copy text'),'copy',()=>navigator.clipboard.writeText(copyMemos([row],config)));
+ add('image',tr('导出图片','Export image'),'image',()=>shareMemo([row],config));
+ const link=memoLink(row);
+ if(row.deleted){
+  if(!row.legacy)add('restore',tr('恢复','Restore'),'undo-2',()=>store.modify(row,t=>restoreEntry(t,row)));
+  else add('recover',tr('复制到新随想','Copy to new memo'),'notebook-pen',()=>quickMemo(plugin,row.day,row.body));
+ }else{
+  add('edit',tr('编辑','Edit'),'pencil',editNow);
+  add('pin',mark.pin?tr('取消置顶','Unpin'):tr('置顶','Pin'),'pin',()=>store.mark([row],{pin:!mark.pin}));
+  add('archive',mark.archive?tr('取消归档','Unarchive'):tr('归档','Archive'),'archive',()=>store.mark([row],{archive:!mark.archive}));
+  add('review',mark.due?tr('停止复习','Stop review'):tr('加入复习','Add to review'),'book-open',()=>store.mark([row],{due:mark.due?undefined:today()}));
+  add('quote',tr('引用到新随想','Quote in new memo'),'quote',()=>quickMemo(plugin,undefined,link+'\n> '+row.body));
+  if(!task){
+   add('comment',tr('添加评论','Comment'),'message-circle',async()=>{
+    const body=await promptForText(tr('评论','Comment'),row.body.slice(0,50));
+    if(body)await store.modify(row,t=>commentEntry(t,row,now().slice(0,5)+' '+body));
+   });
+   if(!row.block)add('delete',tr('移至回收站','Move to trash'),'trash-2',async()=>{
+    if(await showConfirmDialog(app,tr('移至回收站','Move to trash'),row.body,{isDestructive:true}))
+     await store.modify(row,t=>removeEntry(t,row));
+   });
+  }
+ }
+ const ratings=[['again',tr('重来','Again')],['hard',tr('困难','Hard')],['good',tr('记得','Good')],['easy',tr('简单','Easy')]] as const;
+ return <article data-pinned={!!mark.pin} aria-busy={busy} data-selected={selected}
+  draggable={!hidden&&!edit} onDragStart={e=>e.dataTransfer.setData('text/plain',link)}>
+  <header>
+   {!hidden&&<Button aria-label={tr('选择','Select')} aria-pressed={selected} onClick={toggle}><Icon icon={selected?'square-check':'square'}/></Button>}
+   {mark.pin&&<Icon icon="pin"/>}
+   <Button onClick={()=>void source()}><time>{row.day} · {row.time}</time></Button>
+   {task&&!row.deleted&&!hidden&&<Button aria-label={tr('切换任务状态','Toggle task')} onClick={()=>void run(toggleTask)}>[{row.checkbox}]</Button>}
+   {masked&&<Button aria-label={tr('切换遮蔽','Toggle mask')} onClick={()=>setShown(!shown)}><Icon icon={hidden?'eye':'eye-off'}/></Button>}
+   {!hidden&&<DropdownMenu sections={[{items:actions}]}>{trigger=><Button {...trigger} aria-label={tr('更多操作','More actions')}><Icon icon="ellipsis"/></Button>}</DropdownMenu>}
+  </header>
+  {hidden?<small>••••••••</small>:edit!==undefined?<div>
+   <TextArea rows={4} aria-label={tr('编辑随想','Edit memo')} value={edit} onChange={e=>setEdit(e.target.value)}/>
+   <div data-memo-tools>
+    <Button onClick={()=>setEdit(undefined)}>{tr('取消','Cancel')}</Button>
+    <Button intent="primary" disabled={!edit.trim()||busy} onClick={()=>void run(async()=>{
+     await store.modify(row,t=>replaceEntry(t,row,edit));setEdit(undefined);
+    })}>{tr('保存','Save')}</Button>
+   </div>
+  </div>:<div onDoubleClick={()=>{if(!row.deleted)editNow();}}>
+   <Markdown text={row.body+(row.children?'\n'+row.children:'')} path={row.path}/>
+   {config.sourcePath&&<small>{row.path}</small>}
+   {!!row.tags.length&&<footer>{row.tags.map(tag=><Button key={tag} onClick={()=>chooseTag(tag)}>{tag}</Button>)}</footer>}
+  </div>}
+  {!hidden&&!!mark.history?.length&&<details>
+   <summary>{tr('复习记录','Review history')} · {mark.history.length} {mark.due&&' → '+mark.due}</summary>
+   {mark.history.slice().reverse().map(item=><div key={item.day}>{item.day} · {ratings.find(([key])=>key===item.rating)?.[1]} → {item.due}</div>)}
+  </details>}
+  {!hidden&&reviewing&&<footer>{ratings.map(([key,label])=><Button key={key} onClick={()=>store.mark([row],review(mark,key,today(),config))}>{label}</Button>)}</footer>}
+ </article>;
+}

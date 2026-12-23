@@ -1,0 +1,181 @@
+section[data-memo] {
+ --memo-rule:color-mix(in srgb,var(--text-muted) 15%,transparent);
+ --memo-tint:color-mix(in srgb,var(--interactive-accent) 9%,var(--background-primary));
+ display:flex;
+ flex-direction:column;
+ container-type:inline-size;
+ box-sizing:border-box;
+ min-width:0;
+ min-height:0;
+ width:100%;
+ height:100%;
+ flex:1;
+ align-items:center;
+ padding:12px 16px;
+ gap:8px;
+ color:var(--text-normal);
+}
+[data-memo] [data-memo-top],
+[data-memo] [data-memo-feed],
+[data-memo] > [data-memo-compose] {
+ width:100%;
+ max-width:960px;
+ min-width:0;
+}
+[data-memo-top] {
+ display:flex;
+ flex-direction:column;
+ flex-shrink:1;
+ max-height:74%;
+ overflow:auto;
+ gap:8px;
+ padding:2px;
+}
+[data-memo] [data-memo-compose] {
+ display:flex;
+ flex-direction:column;
+ gap:6px;
+ padding:12px;
+ border:1px solid var(--background-modifier-border);
+ border-radius:14px;
+ background:var(--background-primary);
+ box-shadow:var(--shadow-s);
+}
+[data-memo] [data-memo-compose]:focus-within {
+ border-color:var(--interactive-accent);
+}
+[data-memo] [data-memo-compose] textarea,
+[data-memo] article textarea {
+ display:block;
+ background:transparent;
+ border:none;
+ box-shadow:none;
+ resize:vertical;
+ padding:4px;
+ font-size:var(--font-text-size);
+ line-height:1.55;
+ width:100%;
+ min-height:66px;
+ max-height:35vh;
+}
+[data-memo-tools],[data-memo-tags],[data-memo-feed] article > header,
+[data-memo-feed] article footer {
+ display:flex;
+ align-items:center;
+ gap:5px;
+ flex-wrap:wrap;
+}
+[data-memo-tools] strong {font-size:18px;letter-spacing:-.45px;margin-inline-end:8px}
+[data-memo-tools] [data-space] {flex:1}
+[data-memo] :is([data-memo-tools],[data-memo-feed],[data-memo-tags]) button[data-gc-control] {
+ min-height:29px;
+ height:auto;
+ max-width:100%;
+ min-width:28px;
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ gap:6px;
+ border:0;
+ background:transparent;
+ box-shadow:none;
+ color:var(--text-muted);
+ border-radius:8px;
+ font-size:var(--font-ui-small);
+ padding:5px 7px;
+ margin:0;
+}
+[data-memo] :is([data-memo-tools],[data-memo-feed],[data-memo-tags]) button[data-gc-control]:hover {
+ color:var(--text-normal);
+ background:var(--background-modifier-hover);
+}
+[data-memo] :is([data-memo-tools],[data-memo-feed],[data-memo-tags]) button[data-gc-control][aria-pressed=true] {
+ color:var(--text-accent);
+ background:var(--memo-tint,var(--background-secondary));
+}
+[data-memo] [data-memo-tools] button[data-gc-control][data-intent=primary] {
+ background:var(--interactive-accent);color:var(--text-on-accent);
+ margin-inline-start:auto;padding:6px 14px;
+}
+[data-memo] [data-memo-tools] button[data-intent=primary]:disabled {opacity:.55}
+[data-memo] [data-gc-icon] {display:inline-flex;--icon-size:16px}
+[data-memo-tools] input[type=search] {
+ flex:1 1 150px;min-width:0;height:32px;
+ background:var(--background-secondary);border:none;border-radius:9px;
+}
+[data-memo-tools] input[type=text] {width:68px;min-width:0;font-variant-numeric:tabular-nums}
+[data-memo] [data-memo-compose] input[type=file] {display:none}
+[data-memo] small,[data-memo] time,[data-memo-feed] > p {
+ font-size:var(--font-ui-smaller);
+ color:var(--text-muted);
+ font-variant-numeric:tabular-nums;
+ overflow-wrap:anywhere;
+}
+[data-memo] [role=alert] {color:var(--text-error)}
+[data-memo] [data-memo-feed] {flex:1;min-height:0}
+[data-memo-feed] > div {height:100%;overflow:auto;overscroll-behavior:contain}
+[data-memo-feed] > p {text-align:center;padding:22px}
+[data-memo-feed] > div:empty {display:none}
+[data-memo-feed] article {
+ margin:2px 2px 10px;
+ border:1px solid var(--memo-rule);
+ padding:10px 16px 14px;
+ border-radius:14px;
+ background:var(--background-primary);
+ overflow-wrap:anywhere;
+ break-inside:avoid;
+ transition:border-color .15s;
+}
+[data-memo-feed] article:is([data-selected=true],[data-pinned=true]) {
+ background:var(--memo-tint);border-color:var(--interactive-accent);
+}
+[data-memo-feed] article > header > button:last-child {margin-inline-start:auto}
+[data-memo-feed] article footer button[data-gc-control] {font-size:12px;color:var(--text-accent);background:var(--memo-tint)}
+[data-memo-markdown] {min-width:0;overflow-wrap:anywhere;line-height:1.6;user-select:text}
+[data-memo-markdown] img {max-width:100%;height:auto;border-radius:10px}
+[data-memo-markdown] p {margin:6px 0 10px}
+[data-memo-markdown] :is(pre,table) {max-width:100%;overflow:auto}
+[data-memo-gallery] {columns:280px;column-gap:10px}
+[data-memo-layout=chat] article {
+ margin-inline-end:10%;
+ border-end-start-radius:2px;
+ background:var(--background-secondary);
+}
+[data-memo-layout=chat] [data-memo-feed] > div > div:nth-child(even) article {
+ margin-inline:10% 0;
+ border-radius:14px 14px 2px 14px;
+ background:var(--memo-tint);
+}
+[data-memo-layout=timeline] article {
+ margin-inline-start:12px;
+ border-radius:0;
+ border:none;
+ border-inline-start:2px solid var(--interactive-accent);
+}
+[data-memo-layout=table] article {
+ display:grid;
+ grid-template-columns:minmax(190px,1fr) minmax(0,3fr);
+ align-items:start;
+ gap:12px;
+ border-radius:0;
+ border-width:0 0 1px;
+ margin-bottom:0;
+}
+[data-memo][data-compact=true] article {padding:5px 10px;margin-bottom:6px}
+[data-memo][data-focus=true] :is([data-memo-feed],[data-memo-top]) {max-width:670px}
+[data-memo][data-focus=true] article {border-color:transparent;box-shadow:none}
+[data-memo][data-sidebar=true] {padding:6px}
+[data-memo-tags] {overflow-x:auto;flex-wrap:nowrap;min-height:34px}
+[data-memo-tags] button {flex-shrink:0}
+@container (width < 520px){
+ [data-memo-layout=table] article {grid-template-columns:minmax(0,1fr)}
+ [data-memo] [data-memo-compose] {padding:8px}
+ [data-memo-tools],[data-memo-feed] article > header {gap:2px}
+ [data-memo] [data-memo-compose] textarea {min-height:50px}
+ [data-memo-feed] article {padding:8px}
+}
+@media (pointer:coarse){
+ [data-memo] :is([data-memo-tools],[data-memo-feed],[data-memo-tags]) button[data-gc-control] {min-height:40px;min-width:40px}
+ [data-memo] :is(textarea,input) {font-size:16px}
+ section[data-memo] {padding:6px 8px max(6px,env(safe-area-inset-bottom))}
+}
