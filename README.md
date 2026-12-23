@@ -19,21 +19,77 @@ Keep tasks in their original notes. Bring scattered work into calendar, Gantt an
 
 | Capability | What you get |
 | --- | --- |
-| **Seven views** | Home summarizes task outcomes. Day, Week, Month, Year, Tasks and Gantt share one task index and write edits back to the original Markdown. |
+| **Six views** | Home summarizes task outcomes and annual plans. Day, Week, Month, Tasks and Gantt share one task index and write edits back to the original Markdown. |
 | **Direct manipulation** | Drag, resize, complete or edit tasks in place. Quick create/edit adds batch paste, recurrence preview, stale-edit protection and snapshot undo. |
 | **Two task syntaxes** | Use Tasks emoji, Dataview inline fields or both, with priorities, tags, custom statuses and recurring tasks. |
 | **Cross-note hierarchy** | Parent and child tasks can live in different notes; Gantt shows parent rollups and progress without changing the stored dates. |
 | **Desktop + mobile** | Floating Task List and Daily Timeline sidebars on desktop; agenda, a searchable task library with status, priority and tag filters, and the full editor on phones. Gantt is desktop-only. |
-| **Tailored workspace** | Daily Notes, timezone and time format, lunar calendar and festivals, year heatmap, Gantt date fields, task-card display and status settings. |
+| **Tailored workspace** | Daily Notes, timezone and time format, lunar calendar and festivals, annual heatmap in Home, Gantt date fields, task-card display and status settings. |
 
 ## Home
 
 Choose **Home** on the desktop toolbar or **More → Home** in the mobile calendar or task library. You can also run **Open home** or select Home as the default view in General settings.
 
-- **Task review** shows weekly or monthly completions, tasks created, on-time rate and focus minutes. An ongoing week or month is compared with the same span of the previous period. The on-time rate counts only comparable deadlines. For a timed deadline, a same-day completion needs a recorded time to qualify.
+- **Task review** shows weekly or monthly completions, tasks created, on-time rate and focus minutes. The monthly chart fits every day in one row, with fewer date labels on narrow screens. An ongoing week or month is compared with the same span of the previous period. The on-time rate counts only comparable deadlines. For a timed deadline, a same-day completion needs a recorded time to qualify.
 - **Completion history** shows the selected period, all completions or undated items. Select a daily bar, month, best day or top tag to see the details. Search by title, tag or path and open the original note from a result.
 - **Year in review** shows completions, active days, longest streak, monthly totals, a daily heatmap and top tags. Task statistics reflect the current task index. Editing, reopening or deleting a task changes the results. Checked tasks with no completion date appear only in All and Undated history. Cancelled items and recurrence previews are excluded from completion counts.
+- **Annual heatmap** defaults to completion dates. **Planned** uses one date per task, preferring due, then scheduled, then start. It includes open and completed tasks and recurrence previews up to the configured limit. Cancelled tasks are excluded. Tag filters affect plans only. Select a month to expand its calendar, then a day to see completions or open Day view. Select the year to return to this year. Existing Year shortcuts and default view settings open **Home · Annual plans**. Embedded reviews show completions within their own scope.
 - **Pomodoro** uses 25-minute focus sessions followed by a 5-minute break, with a 15-minute break after every fourth session of the day. Start each interval manually, pause, resume or reset. Type a topic or search unfinished tasks to use a title. The timer continues across views and restores from timestamps on reopening. Only full focus sessions count toward the day they finish. Topics, timer state and sessions stay in local storage for this vault on this device. The timer leaves notes untouched and does not sync between devices. Alerts can be delayed while the system is suspended.
+
+## Project notes and embedded views
+
+Run **Use current note as a project** in a Markdown note and confirm to add a unique `gc-project-id` property. You can also set a text property such as `gc-project-id: gc-170` yourself. Keep the ID when renaming the note to retain the same project command. Give copies a fresh ID.
+
+Run **Insert calendar block** or paste this block into a project note to see progress, tasks, a calendar, Gantt and review.
+
+```gantt-calendar
+view: project
+```
+
+Reference a project by ID in another note. This example lists its open tasks by due date.
+
+```gantt-calendar
+view: list
+project: gc-170
+status: open
+sort: due
+```
+
+- All views use `gantt-calendar`. Set `view` to `project` (default), `overview`, `list`, `calendar`, `gantt`, `review`, `home` or `pomodoro`. Omitting `project` inherits the project of the note containing the block. In ordinary notes the `project` view requires an ID and other views default to the vault. The timer and focus history are shared within this vault on this device.
+- Set `status` to `all`, `open`, `done` or `cancelled`. Set `sort` to `due`, `scheduled`, `start`, `completion` or `description`. Dates sort in ascending order with missing dates last.
+- Tasks inherit their project note. Add `%%[gc-project:: gc-170]%%` to a task in another note to link it or use `%%[gc-project:: none]%%` to opt out. Tasks still follow the global filter. Removing the block leaves the original tasks intact.
+- `gc-status` defaults to `active`. Adding to a `paused` project requires confirmation. Completed and archived projects remain viewable. Duplicate IDs disable direct commands. If the project changes and saving stops, reselect the destination at the top of the form.
+
+### Creating projects and saving tasks
+
+Choose **New project** on Home, in the task list or in the command palette. The default creates a Markdown note with a project panel in `Projects`. General settings let you change the folder, vault-relative template path and task heading (enter only the text of the level-two heading). Custom templates support `{{title}}` and `{{date}}`. Include the block above if you want a panel. Leave the project ID out of the template. For an existing file, change the name or confirm conversion of the ordinary note.
+
+| Action | Where the Markdown goes |
+| --- | --- |
+| Global creation or sidebar plus with no project | Today’s daily note, using your daily heading setting |
+| Choose A with automatic placement | The task section of A |
+| Choose A and pin the daily note or another note | The pinned file, with A’s ID on the task line. Ordinary notes append at the end |
+| Pin project note B without selecting a project | Inherits B. Choose no project to opt out |
+| Reassign or unassign an existing task | Update the original line in place. Inheriting from the note removes the override |
+| Move to project note… | Confirm to move the line into the destination task section and update ownership |
+
+If a search finds no project, choose **New project**. Your draft and pinned location survive creation. Cancelling the task leaves the project intact. Save pending edits before moving. Moves check both files and stop for indented children, attached text or risky relative links. Undo is available while both files are unchanged. If prompted, inspect both notes before retrying.
+
+Use **Manage projects** to edit a goal (`gc-goal`), pause, complete, archive or restore. Removing a project declaration removes only its ID. Explicit links then appear as missing. For duplicate IDs, select the copy and confirm a new ID. Existing explicit references retain the original ID. Filter or group the task list by project. Home review, history and annual charts use current ownership. Focus sessions retain the project at start. Older sessions without a project stay unassigned.
+
+### Commands and hotkeys
+
+| Creation command | Default destination | Suggested shortcut |
+| --- | --- | --- |
+| Create task | Today’s daily note | Ctrl / ⌘ + Shift + J |
+| Create task in current note | Pinned to the current Markdown note | Assign as needed |
+| Create task in current project | Active project note | Ctrl / ⌘ + Shift + K |
+| Create task in a project… | Search and choose a project | Ctrl / ⌘ + Shift + L |
+| Create task in project · Project name | Specific project, even from another note | Assign individually |
+
+Search for **Gantt Calendar** in **Settings → Hotkeys** to assign shortcuts. Existing bindings are preserved. Global creation and the sidebar plus button default to today’s daily note. Project panels preselect their project. Tasks append under `## Tasks` or `## 任务`. A missing heading is created and ambiguous headings stop the write. Switch projects or return to the daily note at the top of the creation form.
+
+The palette also offers new, open and manage project commands, plus edit, archive, restore and remove project identity for the current note. On an indexed task line, edit, assign, unassign, move, open its project or start a focus session for it. Other commands open review or completion history and start, pause, resume or stop the timer. Availability depends on context.
 
 ## Screenshots
 
@@ -44,8 +100,8 @@ Desktop captures use Obsidian 1.15.1 en-US with an isolated English sample vault
 | Day | Week | Month |
 | :---: | :---: | :---: |
 | [![Day view with an hourly timeline beside the daily note.](docs/images/desktop/day.png)](docs/images/desktop/day.png) | [![Week view with all-day tasks and a seven-column hourly grid.](docs/images/desktop/week.png)](docs/images/desktop/week.png) | [![Month view with multi-day bars and an overflow marker.](docs/images/desktop/month.png)](docs/images/desktop/month.png) |
-| **Year** | **Tasks** | **Date range** |
-| [![Year view with daily task counts and a heatmap.](docs/images/desktop/year.png)](docs/images/desktop/year.png) | [![Task view listing status, priority, dates and tags.](docs/images/desktop/tasks.png)](docs/images/desktop/tasks.png) | [![Task date range menu with All, Day, Week and Month.](docs/images/desktop/task-date-filter.png)](docs/images/desktop/task-date-filter.png) |
+| **Annual heatmap in Home** | **Tasks** | **Date range** |
+| [![Home with annual completion dates and monthly totals.](docs/images/desktop/year.png)](docs/images/desktop/year.png) | [![Task view listing status, priority, dates and tags.](docs/images/desktop/tasks.png)](docs/images/desktop/tasks.png) | [![Task date range menu with All, Day, Week and Month.](docs/images/desktop/task-date-filter.png)](docs/images/desktop/task-date-filter.png) |
 | **Sidebars** | **Create task** | **Month overflow** |
 | [![Right sidebar with Task List and Daily Timeline beside Gantt.](docs/images/desktop/sidebars.png)](docs/images/desktop/sidebars.png) | [![Create New Task modal with title, date, priority and tag fields.](docs/images/desktop/task-form.png)](docs/images/desktop/task-form.png) | [![Day overflow popover listing tasks that did not fit in the month cell.](docs/images/desktop/month-overflow.png)](docs/images/desktop/month-overflow.png) |
 

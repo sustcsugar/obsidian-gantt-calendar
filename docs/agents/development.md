@@ -14,7 +14,7 @@
 | 手机提示、菜单与日期 | [提示宿主](../../src/ui/mobile/MobileFeedbackHost.tsx)由全局弹窗宿主挂载。移动单选复用 [MobileChoice](../../src/ui/mobile/MobileChoice.tsx)，图标查 [choiceIcons](../../src/ui/mobile/choiceIcons.ts)。[DayPicker](../../src/ui/components/DateTimePicker.tsx) 选日即返回，任务区间保留确认步骤。嵌套弹层挂到当前打开的 dialog。[属性面板](../../src/ui/modals/AttributeDialog.tsx) 用 showModal 进入浏览器顶层，独立使用主面板的 `--gc-sheet-inset` 避让键盘。手机任务面板通过 [Modal](../../src/ui/components/Modal.tsx) 的 headerActions 提供右上角操作。[菜单定位](../../src/ui/mobile/useChoicePosition.ts) 记录横向点击位置，按可视区域上下余量选边。 |
 | 主视图、侧栏或加载骨架 | [插件入口](../../main.ts)、[主视图](../../src/GCMainView.ts)、[侧栏](../../src/GCSidebarView.ts) 挂载 React，[App](../../src/ui/App.tsx) 管视图和提供器，[侧栏面板](../../src/ui/sidebar/SidebarApp.tsx) 按需挂载 |
 | 宿主设置与同步 | [设置入口](../../src/settings/SettingTab.ts) 保留宿主分组与索引。移动端的选项、开关、档位及日期经[设置适配](../../src/settings/settingChoice.ts)挂载，重绘和隐藏前释放。同步配置、飞书状态文件与插件数据只留在用户环境，验收库仅生成测试设置。|
-| 首页任务统计与专注 | [首页](../../src/ui/views/home/HomeView.tsx) 和[复盘计算](../../src/ui/views/home/review.ts)从当前任务索引读取，按完成日期聚合。[时钟](../../src/tasks/pomodoro.ts)由插件实例持有，记录按库保存在设备本地。测试入口为 tests/home.test.ts、tests/homeView.test.ts 和 tests/browser/home.jsx。 |
+| 首页任务统计与专注 | [首页](../../src/ui/views/home/HomeView.tsx) 和[复盘计算](../../src/ui/views/home/review.ts)从当前任务索引读取，按完成日期聚合。[年度热力图](../../src/ui/views/home/Annual.tsx)复用同一索引，排期取截止、计划、开始中的首个有效日期，并纳入周期预览。原 year 命令和默认值保留，打开首页的年度排期。[时钟](../../src/tasks/pomodoro.ts)由插件实例持有，记录按库保存在设备本地。测试入口为 tests/home.test.ts、tests/homeView.test.ts 和 tests/browser/home.jsx。 |
 | 视图设置与恢复 | [默认设置](../../src/settings/constants.ts)、[状态与分视图筛选](../../src/ui/store/calendarStore.ts)、[持久化测试](../../tests/viewFiltersPersistence.test.ts)。修改筛选时验证默认状态、显式清空与重开 |
 | 编辑或菜单 | [卡片预设](../../src/components/TaskCard/presets/)、[命令](../../src/contextMenu/commands/)、[弹窗桥接](../../src/ui/modals/) 与[快捷关联](../../src/ui/modals/HierarchyActions.tsx)。共享悬浮内容在 [tooltip](../../src/components/tooltip/)，宿主桥接负责释放事件和挂载点 |
 | 扫描与写回 | [TaskStore](../../src/TaskStore.ts) 对接[数据层](../../src/data-layer/)的仓库、事件与 Markdown 数据源。检查[解析与序列化](../../src/tasks/)、[字段契约](../../tests/taskFieldContract.test.ts)、[写回保护](../../tests/ganttWriteback.test.ts) |
@@ -25,6 +25,10 @@
 | 父条跨度、进度或筛选 | [关系索引](../../src/tasks/hierarchy/taskHierarchy.ts) → [筛选和行转换](../../src/gantt/adapters/taskDataAdapter.ts) → [视图与折叠投影](../../src/ui/views/GanttView.tsx)。汇总排期是展示值，保留父项原计划。查[跨视图测试](../../tests/calendarHierarchy.test.ts) |
 | 分割线、定位、窗口错位 | [SVG 渲染器](../../src/gantt/wrappers/svgGanttRenderer.ts)、[窗口](../../src/gantt/wrappers/viewport.ts)、[日期几何](../../src/gantt/wrappers/dateGeometry.ts)、[指针拖动](../../src/gantt/wrappers/taskDragController.ts) |
 | 横线、竖线、时间条 | [甘特 CSS](../../src/styles/views/gantt.css) 分别平铺一行分隔线和两行底色。日期竖线在[网格](../../src/gantt/wrappers/gridRenderer.ts)，[表头](../../src/gantt/wrappers/headerRenderer.ts)与[条形](../../src/gantt/wrappers/drawBar.ts)共用日期坐标。运行 `npm run test:visual` |
+
+## 项目笔记与命令
+
+[注册入口](../../src/commands/conditional.ts)加载[项目索引](../../src/projects/registry.ts)、[命令](../../src/projects/commands.ts)和唯一的 [gantt-calendar 处理器](../../src/projects/CalendarBlock.tsx)。[配置与归属](../../src/projects/model.ts)读取源笔记和显式引用。动态命令 ID 由项目 ID 派生。项目与日记共用 [创建写入](../../src/utils/dailyNoteHelper.ts)。[项目生命周期](../../src/projects/lifecycle.ts)负责模板和属性。[创建路由](../../src/projects/routing.ts)分开解析归属与写入位置，编辑改绑仍经 updateTaskProperties。[显式移动](../../src/projects/move.ts)使用同步锁和逐文件快照，回滚与撤销均校验原文。改动后用 tests/projectBlocks.test.ts、tests/projectIntegration.test.ts 和 tests/projectWorkflow.test.ts 核对命令生命周期、写入保护和卸载。scripts/browser.mjs 用合成库验证嵌套新建和固定位置。
 
 ## 静态规则与人工审查
 

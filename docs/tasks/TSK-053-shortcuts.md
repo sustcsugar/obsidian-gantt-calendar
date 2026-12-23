@@ -1,10 +1,10 @@
 # TSK-053 快捷键体系
 
-Status: open
+Status: partial
 Priority: unknown
 Area: 交互
+Verification: needs-regression
 Aliases: T11
-Verification: unverified
 Related: TSK-074, TSK-086
 
 ## 基线复核 · 2026-12-15
@@ -21,3 +21,21 @@ Related: TSK-074, TSK-086
 ## 迁移来源 · 2026-12-15
 
 > **120** T11 快捷键体系
+
+## 进展
+
+- 2026-12-23 · open → partial · 补充全局、当前项目、项目选择及动态项目创建命令。保留已有命令 ID，由用户在宿主设置绑定，待真实设备复核。
+
+## 2026-12-23 · 项目创建入口
+
+- [TSK-208](TSK-208-project-blocks.md) 补充创建任务、当前项目、搜索选择、按项目 ID 直达、标记当前笔记及插入代码块。已有九条命令保持 ID 和行为。建议组合键在双语 README，宿主保留绑定权。
+- 自动化 · tests/projectIntegration.test.ts 校验 14 条固定命令及项目命令增删，tests/projectBlocks.test.ts 核对重命名、归档与重复 ID。桌面与触屏合成测试见关联详情。待真实 Obsidian 验证已绑定项目快捷键改名、重启、注销和输入法冲突。
+
+- 2026-12-23 · partial → in-progress · 补齐项目生命周期、光标任务、首页定位与计时命令。
+
+- 2026-12-23 · in-progress → partial · 新增 19 条命令，已校验注册及上下文，未覆盖用户快捷键，等待实际设备验证。
+
+## 2026-12-23 · 命令扩展
+
+- 固定命令从 14 条扩展到 33 条，另按有效可写项目 ID 注册直达命令。新增项目管理 7 条、当前笔记及光标任务 6 条、首页定位 2 条、计时与专注 4 条。
+- 自动化 · tests/projectIntegration.test.ts 验证命令 ID、当前笔记位置、真实任务上下文、归档可用性、任务专注归属与暂停。桌面和触屏均未绑定用户按键，待真实 Obsidian 复核命令面板可见性、输入法与自定义快捷键。

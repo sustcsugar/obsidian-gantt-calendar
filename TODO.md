@@ -40,12 +40,15 @@
 - [TSK-205 统一移动端任务提示、选择菜单和日期控件](docs/tasks/TSK-205-mobile-ui-consistency.md) · P1 · partial · needs-regression
 - [TSK-206 Home 视图集成任务复盘、完成记录和年度任务画像](docs/tasks/TSK-206-home-review.md) · P1 · partial · needs-regression
 - [TSK-207 在 Home 使用番茄时钟并汇总专注记录](docs/tasks/TSK-207-home-pomodoro.md) · P1 · partial · needs-regression
+- [TSK-208 统一 Markdown 嵌入视图与项目任务写入](docs/tasks/TSK-208-project-blocks.md) · P1 · partial · needs-regression
+- [TSK-209 将年度排期与完成热力图整合至 Home](docs/tasks/TSK-209-home-year.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-198 在任务缓存日志中标明调用方](docs/tasks/TSK-198-cache-caller-log.md) · P2 · in-progress · unverified
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
 - [TSK-015 跨文件三级关系与性能验收](docs/tasks/TSK-015-hierarchy-qa.md) · unknown · in-progress · needs-regression
 - [TSK-016 复核父子关系访问器与写入契约](docs/tasks/TSK-016-hierarchy-audit.md) · unknown · partial · needs-regression
 - [TSK-017 树形列表、键盘与移动端真机验收](docs/tasks/TSK-017-tree-qa.md) · unknown · partial · needs-regression
+- [TSK-053 快捷键体系](docs/tasks/TSK-053-shortcuts.md) · unknown · partial · needs-regression
 
 ## 待办
 
@@ -84,7 +87,6 @@
 - [TSK-049 列表虚拟化与日期范围索引](docs/tasks/TSK-049-virtual-list.md) · unknown · open · unverified
 - [TSK-050 减少硬编码颜色](docs/tasks/TSK-050-tokens.md) · unknown · open · needs-regression
 - [TSK-052 限制模态框焦点](docs/tasks/TSK-052-focus.md) · unknown · open · needs-regression
-- [TSK-053 快捷键体系](docs/tasks/TSK-053-shortcuts.md) · unknown · open · unverified
 - [TSK-054 轻量自然语言日期识别](docs/tasks/TSK-054-dates.md) · unknown · open · unverified
 - [TSK-055 拖动边缘自动滚动](docs/tasks/TSK-055-autoscroll.md) · unknown · open · unverified
 - [TSK-059 空库首次安装引导](docs/tasks/TSK-059-onboarding.md) · unknown · open · unverified
