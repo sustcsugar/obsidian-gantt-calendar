@@ -45,6 +45,7 @@
 - [TSK-209 将年度排期与完成热力图整合至 Home](docs/tasks/TSK-209-home-year.md) · P1 · partial · needs-regression
 - [TSK-210 首页展示项目进度、计划日期和投入统计](docs/tasks/TSK-210-home-projects.md) · P1 · partial · needs-regression
 - [TSK-212 统一桌面及跨端 UI 组件并建立组件清单](docs/tasks/TSK-212-desktop-ui.md) · P1 · partial · needs-regression
+- [TSK-215 整合主页与项目设置、视图开关、工具栏和日视图](docs/tasks/TSK-215-workspace-views.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-198 在任务缓存日志中标明调用方](docs/tasks/TSK-198-cache-caller-log.md) · P2 · in-progress · unverified
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
@@ -52,6 +53,7 @@
 - [TSK-016 复核父子关系访问器与写入契约](docs/tasks/TSK-016-hierarchy-audit.md) · unknown · partial · needs-regression
 - [TSK-017 树形列表、键盘与移动端真机验收](docs/tasks/TSK-017-tree-qa.md) · unknown · partial · needs-regression
 - [TSK-053 快捷键体系](docs/tasks/TSK-053-shortcuts.md) · unknown · partial · needs-regression
+- [TSK-213 支持随想速记与 Thino 历史记录及配置迁移](docs/tasks/TSK-213-memo-capture.md) · unknown · partial · needs-regression
 
 ## 待办
 
@@ -134,3 +136,4 @@
 - [TSK-120 评估大型模块拆分及设置与网络解耦](docs/tasks/TSK-120-module-scope.md) · unknown · needs-triage · unverified
 - [TSK-121 评估统一 React 与命令式悬浮运行时](docs/tasks/TSK-121-tooltip-runtime.md) · unknown · needs-triage · unverified
 - [TSK-124 核验远端 Verify 并校准 Linux 甘特性能预算](docs/tasks/TSK-124-linux-budgets.md) · unknown · needs-triage · needs-regression
+- [TSK-214 项目任务标题支持 Markdown 层级并统一预览与写入](docs/tasks/TSK-214-project-heading-level.md) · unknown · needs-triage · unverified

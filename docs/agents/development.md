@@ -26,6 +26,10 @@
 | 分割线、定位、窗口错位 | [SVG 渲染器](../../src/gantt/wrappers/svgGanttRenderer.ts)、[窗口](../../src/gantt/wrappers/viewport.ts)、[日期几何](../../src/gantt/wrappers/dateGeometry.ts)、[指针拖动](../../src/gantt/wrappers/taskDragController.ts) |
 | 横线、竖线、时间条 | [甘特 CSS](../../src/styles/views/gantt.css) 分别平铺一行分隔线和两行底色。日期竖线在[网格](../../src/gantt/wrappers/gridRenderer.ts)，[表头](../../src/gantt/wrappers/headerRenderer.ts)与[条形](../../src/gantt/wrappers/drawBar.ts)共用日期坐标。运行 `npm run test:visual` |
 
+## 工作区和随想
+
+[视图开关](../../src/settings/views.ts)统一处理默认值、旧版 year 和关闭视图后的回退。桌面[工具栏插槽](../../src/ui/components/ToolbarSlot.tsx)只接收当前窗口控件。日视图空档在 [dayPlan](../../src/ui/views/dayPlan.ts) 计算。主视图和侧栏共享[随想索引](../../src/memo/service.ts)，[记录格式](../../src/memo/model.ts)和[本地接收](../../src/memo/localCapture.ts)分别测试。命令 open-memo-view、quick-memo 和 memo-selection 在[通用注册入口](../../src/commands/common.ts)装配。只使用合成笔记测试导入、移动和回收，不在真实库启动 HTTP 验收。
+
 ## 项目笔记与命令
 
 [注册入口](../../src/commands/conditional.ts)加载[项目索引](../../src/projects/registry.ts)、[命令](../../src/projects/commands.ts)和唯一的 [gantt-calendar 处理器](../../src/projects/CalendarBlock.tsx)。[配置与归属](../../src/projects/model.ts)读取源笔记和显式引用。动态命令 ID 由项目 ID 派生。项目与日记共用 [创建写入](../../src/utils/dailyNoteHelper.ts)。[项目生命周期](../../src/projects/lifecycle.ts)负责模板和属性。[创建路由](../../src/projects/routing.ts)分开解析归属与写入位置，编辑改绑仍经 updateTaskProperties。[显式移动](../../src/projects/move.ts)使用同步锁和逐文件快照，回滚与撤销均校验原文。改动后用 tests/projectBlocks.test.ts、tests/projectIntegration.test.ts 和 tests/projectWorkflow.test.ts 核对命令生命周期、写入保护和卸载。scripts/browser.mjs 用合成库验证嵌套新建和固定位置。
