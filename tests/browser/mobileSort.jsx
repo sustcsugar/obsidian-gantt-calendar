@@ -11,13 +11,16 @@ import { installObsidianDom } from '../harness/obsidianDom';
 
 installObsidianDom();
 Object.assign(Platform, { isMobile: true, isPhone: true });
-const tasks = ['Early', 'Late'].map((description, i) => ({
+const hierarchy = document.body.hasAttribute('data-hierarchy');
+const names = ['Early', 'Late'];
+if (hierarchy) names.push(...Array.from({ length: 10 }, (_, i) => 'Project ' + i));
+const tasks = names.map((description, i) => ({
 	filePath: 'demo.md', fileName: 'demo', lineNumber: i + 1, description,
 	content: '- [ ] ' + description, completed: false, priority: i ? 'high' : 'low',
 	dueDate: new Date(2027, 0, i + 1),
 }));
 useCalendarStore.setState({ tasksReady: true, tasks, viewType: 'task', listPrefs: {} });
-const plugin = { app: {}, settings: { enableTaskHierarchy: false, startOnMonday: true, enabledTaskFormats: ['tasks'] } };
+const plugin = { app: {}, settings: { enableTaskHierarchy: hierarchy, startOnMonday: true, enabledTaskFormats: ['tasks'] } };
 initializeI18n('zh').then(() => {
 	initModalHost();
 	createRoot(document.querySelector('main')).render(

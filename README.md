@@ -44,7 +44,7 @@ Desktop captures use Obsidian 1.15.1 en-US with an isolated English sample vault
 
 Dates below task titles use `YYYY-MM-DD`. The icon identifies the date or time. A calendar with a check means due, a calendar with a clock means scheduled, and a play circle means start. The task library and overdue list show the due date first, falling back to the scheduled date and then the start date.
 
-The task editor opens at the bottom of the screen and leaves the workspace visible without dimming it. Tap the description and the whole sheet slides up as the keyboard appears. It returns to the bottom when you hide the keyboard. In both compact and expanded modes, **Cancel** and **Save** stay in the top right as you scroll. The date, tag and recurrence panels also group **Cancel** and **OK** in the top right.
+The task editor opens at the bottom of the screen and leaves the workspace visible without dimming it. Tap the description and the whole sheet slides up as the keyboard appears. When you search for a parent task or tag, the search panel also moves above the keyboard. The panel returns to the bottom when you hide the keyboard. In both compact and expanded modes, **Cancel** and **Save** stay in the top right as you scroll. The date, tag and recurrence panels also group **Cancel** and **OK** in the top right.
 
 Tap a priority, status or recurrence control to open its menu above or below the spot you tapped. Scroll inside the menu if space is limited.
 

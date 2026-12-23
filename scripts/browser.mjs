@@ -247,7 +247,7 @@ async function mobileSheetCheck(bundle) {
 	page.on('pageerror', error => console.error(error.message));
 	try {
 		await page.setContent(`<!doctype html><html data-test-motion>
-			<body class="is-mobile is-phone" style="--background-modifier-cover:rgba(0,0,0,.4);--safe-area-inset-bottom:34px;--safe-area-inset-top:63px">
+			<body data-hierarchy class="is-mobile is-phone" style="--background-modifier-cover:rgba(0,0,0,.4);--safe-area-inset-bottom:34px;--safe-area-inset-top:63px">
 				<main style="height:calc(100vh - var(--keyboard-height, 0px))"></main>
 			</body></html>`);
 		for (const path of ['styles.css', 'tests/browser/host.css']) await page.addStyleTag({ path });
@@ -349,6 +349,69 @@ async function mobileSheetCheck(bundle) {
 		assert(await input.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'A wrapped description should show both lines');
 		await input.fill('Early');
 		assert.deepEqual(await geometry(), bounds, 'Short descriptions return to compact height');
+		await keyboard(0);
+		await page.locator('[data-action=expand]').tap();
+		const parent = page.locator('[data-action=parent]');
+		await parent.tap();
+		const dialog = page.locator('dialog[open]');
+		const search = dialog.locator('.gc-parent-selector__search-input');
+		const visibleSearch = async (top, bottom, field = search) => {
+			const state = await field.evaluate(el => {
+				const panel = el.closest('dialog');
+				const r = panel.getBoundingClientRect();
+				const field = el.getBoundingClientRect();
+				return { open: panel.open, focused: document.activeElement === el, top: r.top, bottom: r.bottom,
+					inputTop: field.top, inputBottom: field.bottom };
+			});
+			assert(state.open && state.focused && state.top >= top && Math.abs(state.bottom - bottom) < 1
+				&& state.inputTop >= top && state.inputBottom <= bottom,
+				'Attribute search should stay focused above the keyboard ' + JSON.stringify(state));
+		};
+		await search.tap();
+		await keyboard(620);
+		await visibleSearch(71, 254);
+		await keyboard(362);
+		await visibleSearch(71, 512);
+		await viewport(512, 0);
+		await search.fill('missing');
+		await visibleSearch(71, 512);
+		await search.fill('Late');
+		await visibleSearch(71, 512);
+		await viewport(512, 180);
+		await visibleSearch(188, 692);
+		await keyboard(0);
+		await visibleSearch(188, 692);
+		await viewport(874, 0);
+		await visibleSearch(71, 874);
+		await resize(512);
+		await viewport(512, 0);
+		await keyboard(362);
+		await visibleSearch(71, 512);
+		assert.equal(await search.inputValue(), 'Late');
+		const match = dialog.getByRole('option');
+		assert.equal(await match.count(), 1);
+		const option = await match.boundingBox();
+		assert(option.y + option.height <= 512);
+		await match.tap();
+		assert.equal(await dialog.count(), 0);
+		assert.match(await parent.innerText(), /Late/);
+		assert.equal(await input.inputValue(), 'Early');
+		await keyboard(0);
+		await resize(874);
+		await viewport(874, 0);
+		await parent.tap();
+		await search.tap();
+		await keyboard(362);
+		await visibleSearch(71, 512);
+		await dialog.locator('.gc-edit-task-modal__popup-bar button').tap();
+		assert.equal(await dialog.count(), 0);
+		assert.match(await parent.innerText(), /Late/);
+		await keyboard(0);
+		await page.locator('[data-action=tags]').tap();
+		const tagSearch = dialog.locator('.gc-tag-selector__search-input');
+		await tagSearch.tap();
+		await viewport(512, 0);
+		await visibleSearch(71, 512, tagSearch);
 		await page.goto('about:blank');
 		await page.setContent('<!doctype html><body data-sidebar><main style="height:100dvh"></main></body>');
 		for (const path of ['styles.css', 'tests/browser/host.css']) await page.addStyleTag({ path });

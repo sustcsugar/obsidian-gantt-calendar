@@ -149,8 +149,9 @@
 .gc-modal__overlay[data-mobile-sheet=true] {
  /* 仅补偿布局缩短和窗口平移后仍被遮住的部分。透明层保留外部点击。 */
  --gc-sheet-inset:max(calc(var(--keyboard-height,0px) - var(--gc-layout-shrink,0px) - var(--gc-vv-top,0px)),var(--gc-kb-bottom,0px));
+ --gc-sheet-top:calc(8px + max(var(--gc-vv-top,0px),var(--safe-area-inset-top,env(safe-area-inset-top,0px))));
  box-sizing:border-box;align-items:flex-end;background:transparent;
- padding:calc(8px + max(var(--gc-vv-top,0px),var(--safe-area-inset-top,env(safe-area-inset-top,0px)))) 0 0;
+ padding:var(--gc-sheet-top) 0 0;
 }
 .gc-modal__overlay[data-mobile-sheet=true] > .gc-modal__panel {
  box-sizing:border-box;width:min(100%,540px)!important;max-width:100%!important;
@@ -176,10 +177,19 @@
 .gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__buttons {flex-wrap:wrap;gap:5px;margin-top:8px}
 .gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__buttons button {min-height:40px}
 .gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__buttons [aria-pressed=true]{color:var(--text-accent);background:var(--background-modifier-hover)}
+/* showModal 的顶层 dialog 不跟随主面板的 translate。用同一键盘留量定位，
+   保持内部的固定定位菜单和日期选择器仍相对视口布局。 */
 .gc-edit-task-modal[data-mobile=true] dialog[open] {
- inset:auto 0 0;margin:0 auto;width:min(100%,540px);max-width:100%;max-height:88dvh;
+ inset:auto 0 var(--gc-sheet-inset,0px);margin:0 auto;width:min(100%,540px);max-width:100%;
+ max-height:min(88dvh,calc(100% - var(--gc-sheet-top,8px) - var(--gc-sheet-inset,0px)),var(--gc-kb-vvh,100%));
+ overflow-y:auto;overscroll-behavior:contain;transition:none;
  border-radius:18px 18px 0 0;padding:14px 14px max(18px,env(safe-area-inset-bottom));
  box-shadow:0 -8px 24px rgba(0,0,0,.18);
+}
+@media(prefers-reduced-motion:no-preference){
+ .gc-edit-task-modal[data-mobile=true] dialog[open] {
+  transition:bottom var(--gc-sheet-duration,var(--gc-dur-normal)) var(--gc-ease-out);
+ }
 }
 /* 属性面板是编辑抽屉上方的二级底部面板；透明遮罩让编辑面板保持可见，
    不再被整屏灰色 dialog::backdrop 覆盖，关闭仍由 Cancel 或点击面板外区域完成。 */
@@ -679,7 +689,7 @@ button.gc-mobile__choice > span:last-child svg {width:15px;height:15px}
 .gc-modal__overlay[data-mobile-sheet=true] .gc-modal__close-btn {min-width:36px;min-height:36px}
 .gc-modal__overlay[data-mobile-sheet=true] .gc-confirm-modal__button {border-radius:10px;min-height:44px}
 .gc-modal__overlay[data-mobile-sheet=true] :is(.gc-parent-selector__search-input,.gc-tag-selector__search-input) {
- min-height:44px;font-size:16px;border-radius:10px;
+ min-height:44px;font-size:16px;border-radius:10px;outline-offset:-2px;
 }
 .gc-modal__overlay[data-mobile-sheet=true] .gc-parent-selector__item {
  flex-direction:column;align-items:stretch;gap:3px;width:100%;min-width:0;min-height:48px;height:auto;border-radius:9px;
