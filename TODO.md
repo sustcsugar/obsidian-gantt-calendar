@@ -6,6 +6,7 @@
 
 - [TSK-061 核实日周月单次排序与等价性](docs/tasks/TSK-061-sort.md) · P0 · partial · needs-regression
 - [TSK-125 完善任务并发保护、文档归档与验证证据](docs/tasks/TSK-125-engineering-governance.md) · P0 · partial · unverified
+- [TSK-211 跨文件任务移动中断恢复与项目写入保护](docs/tasks/TSK-211-project-recovery.md) · P0 · partial · needs-regression
 - [TSK-103 统一任务字段检测、提取与清理规则](docs/tasks/TSK-103-field-table.md) · P1 · partial · needs-regression
 - [TSK-138 创建和编辑任务共用紧凑日期时间与连续选区](docs/tasks/TSK-138-task-date-range.md) · P1 · partial · needs-regression
 - [TSK-139 重设计快速创建与完整编辑任务面板](docs/tasks/TSK-139-task-form.md) · P1 · partial · needs-regression
@@ -42,6 +43,7 @@
 - [TSK-207 在 Home 使用番茄时钟并汇总专注记录](docs/tasks/TSK-207-home-pomodoro.md) · P1 · partial · needs-regression
 - [TSK-208 统一 Markdown 嵌入视图与项目任务写入](docs/tasks/TSK-208-project-blocks.md) · P1 · partial · needs-regression
 - [TSK-209 将年度排期与完成热力图整合至 Home](docs/tasks/TSK-209-home-year.md) · P1 · partial · needs-regression
+- [TSK-210 首页展示项目进度、计划日期和投入统计](docs/tasks/TSK-210-home-projects.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-198 在任务缓存日志中标明调用方](docs/tasks/TSK-198-cache-caller-log.md) · P2 · in-progress · unverified
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression

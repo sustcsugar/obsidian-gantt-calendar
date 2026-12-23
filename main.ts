@@ -1,3 +1,4 @@
+import { checkRecovery } from './src/projects/Maintenance';
 import type { ProjectRegistry } from './src/projects/registry';
 import { Pomodoro } from './src/tasks/pomodoro';
 import { notifyTask } from './src/ui/mobile/feedback';
@@ -125,6 +126,7 @@ export default class GanttCalendarPlugin extends Plugin {
 
 		// 启动时自动打开侧边栏
 		this.app.workspace.onLayoutReady(() => {
+			void checkRecovery(this).catch((e:Error)=>notifyTask(e.message));
 			void activateSidebarView(this.app);
 		});
 	}

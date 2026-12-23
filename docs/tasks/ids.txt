@@ -207,3 +207,5 @@ TSK-206-home-review.md
 TSK-207-home-pomodoro.md
 TSK-208-project-blocks.md
 TSK-209-home-year.md
+TSK-210-home-projects.md
+TSK-211-project-recovery.md

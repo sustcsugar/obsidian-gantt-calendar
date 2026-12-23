@@ -1,13 +1,13 @@
 import type { TFile } from 'obsidian';
 import type { GCTask, IPluginContext } from '../types';
 import { SyncManager } from '../data-layer/sync/syncManager';
-import { SyncStateManager } from '../data-layer/feishu-sync/syncState';
 import { changeProjectLink, latestTaskInFile, processTaskFile, projectValues, refreshTaskView, TaskConflictError } from '../tasks/taskUpdater';
 import { parseSingleTaskLine } from '../tasks/taskParser/main';
 import { taskBodyLines } from '../tasks/taskParser/step1';
 import { RegularExpressions } from '../utils/RegularExpressions';
 import { notifyTask } from '../ui/mobile/feedback';
 import { label, membership, projectInsertion, type Project } from './model';
+import { clearMove, stageMove, remapMovedTasks } from './journal';
 import { assertCurrent } from './routing';
 
 type Snapshot={file:TFile;path:string;before:string;after:string};
@@ -31,45 +31,31 @@ async function transfer(plugin:IPluginContext,add:Snapshot,remove:Snapshot,p:Pro
 		for(const line of (reverse?s.before:s.after).split('\n'))lines.push(line);
 	});
 	if(!same(add)||!same(remove)||await vault.read(remove.file)!==remove.before)changed();
+	await stageMove(app,add,remove);
 	try{
 		await replace(add);
 		if(!same(add)||await vault.read(add.file)!==add.after)throw uncertain();
 		await replace(remove);
 	}catch(error){
 		// A rejected host write can have committed. Only compensate a verified insertion.
-		if(!inserted)throw error;
+		if(!inserted){clearMove(app);throw error;}
 		if(!same(add)||!same(remove))throw uncertain();
 		const [src,dst]=await Promise.all([vault.read(remove.file),vault.read(add.file)]).catch(()=>{throw uncertain();});
-		if(dst===add.before && src!==remove.after)throw error;
+		if(dst===add.before && src!==remove.after){clearMove(app);throw error;}
 		if(dst!==add.after)throw uncertain();
 		if(!removalStarted || src!==remove.after){
 			if(!removalStarted || src===remove.before){
 				await replace(add,true).catch(()=>{throw uncertain();});
+				clearMove(app);
 				throw error;
 			}
 			throw uncertain();
 		}
 	}
 	await Promise.all([add,remove].map(s=>refreshTaskView(app,s.path,plugin.taskCache)));
-	if([add,remove].some(s=>s.after.includes('[guid::')||s.before.includes('[guid::'))){
-		try {
-			const state=new SyncStateManager(app);
-			await state.load();
-			let dirty=false;
-			for(const s of [add,remove]){
-				const lines=s.after.split('\n');
-				for(const i of taskBodyLines(lines)){
-					const guid=parseSingleTaskLine(lines[i],s.path,s.file.name,i+1,['tasks','dataview'],plugin.settings.globalTaskFilter)?.feishuGuid;
-					const record=guid&&state.getRecord(guid);
-					if(guid&&record){
-						state.setRecord(guid,{...record,obsidianTaskId:SyncStateManager.makeTaskId(s.path,i+1)});
-						dirty=true;
-					}
-				}
-			}
-			if(dirty)await state.save();
-		}catch{notifyTask(label('syncPending'));}
-	}
+	try{await remapMovedTasks(plugin,[add,remove]);}
+	catch{notifyTask(label('syncPending'));return;}
+	clearMove(app);
 }
 
 export async function moveTask(plugin:IPluginContext,task:GCTask,p:Project){

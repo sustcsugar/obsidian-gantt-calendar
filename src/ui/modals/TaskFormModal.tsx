@@ -198,6 +198,7 @@ export function TaskFormModal({
 		if(location && location!=='daily')return location.path;
 		return (!location&&owner?.path)||dailyPath(context);
 	},[mode,context,task,location,owner]);
+	const previewFile=useMemo(()=>mode==='create'&&target?app.vault.getFileByPath?.(target):null,[app,mode,target]);
 	const daily=mode==='create'&&(location==='daily'||(!location&&!owner));
 	const inherited=target&&!daily?projects.byPath.get(target):undefined;
 	const moved=!!(owner&&picked&&owner.path!==picked.path);
@@ -415,6 +416,11 @@ export function TaskFormModal({
 	const lines=description.split(RegularExpressions.taskTitleBreaks).map(s=>s.trim()).filter(Boolean);
 	const saveText = isEdit ? i18n.t('common.save') : i18n.t('common.add');
 	// ========== 保存逻辑 ==========
+	const confirmDeadline=async()=>{
+		const due=projects.byId.get(assignment)?.due;
+		if(!due||!dates.dueDate||formatDate(dates.dueDate)<=due||isEdit&&!assignmentChanged&&!datesChanged)return true;
+		return showConfirmDialog(app,projectLabel('dueDay'),projectLabel('overrun',{due}));
+	};
 	const confirmParent=async()=>{
 		if(!context?.projects||!hierarchyEnabled||!parentSelection||isEdit&&!parentChanged&&!assignmentChanged)return true;
 		const parent=membership(parentSelection,projects);
@@ -466,8 +472,10 @@ export function TaskFormModal({
 				let expected=target;
 				if(plugin.projects){
 					if(daily)expected=dailyPath(plugin);
+					if(expected&&expected===target&&previewFile&&app.vault.getFileByPath(expected)!==previewFile)
+						throw new TaskConflictError(projectLabel('changed'));
 					if(expected!==target&&!await showConfirmDialog(app,projectLabel('saveIn'),projectLabel('shift',{before:target,after:expected})))return;
-					if(!await approveRename()||!await approveRoute(plugin,choice,location)||!await confirmParent())return;
+					if(!await approveRename()||!await approveRoute(plugin,choice,location)||!await confirmDeadline()||!await confirmParent())return;
 				}
 				const saved: GCTask[] = [];
 				try {
@@ -533,7 +541,7 @@ export function TaskFormModal({
 		try {
 			const updates: TaskUpdates = {};
 			if(contentChanged&&RegularExpressions.projectReserved.test(parsed.text))return notifyTask(projectLabel('reserved',{line:1}));
-			if(!await confirmParent())return;
+			if(!await confirmDeadline()||!await confirmParent())return;
 			if(assignmentChanged&&context?.projects){
 				if(!await approveRename()||!await approveAssignment(context,choice??inherited))return;
 				updates.projectLink=project==='none'?'none':owner?.id??null;
@@ -760,9 +768,13 @@ export function TaskFormModal({
 		}
 		setPanel(null);
 	};
+	const statusChoice = <MobileChoice kind="status" compact={!mobile} label={i18n.t('taskForm.state')} value={status}
+		options={(statuses.some(s => s.key === status) ? statuses : [{key: status, name: status}, ...statuses])
+			.map(s => ({ value:s.key, label:s.name, icon:statusIcon(s.key) }))}
+		onSelect={changeStatus}/>;
 	const expandButton = <button type="button" data-action="expand" className={ui.secondary} disabled={busy}
 		aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-		<Icon icon={expanded ? 'chevrons-up' : 'chevrons-down'} />{expanded ? i18n.t('taskForm.collapse') : i18n.t('taskForm.expand')}
+		<Icon icon={(mobile ? !expanded : expanded) ? 'chevrons-up' : 'chevrons-down'} />{expanded ? i18n.t('taskForm.collapse') : i18n.t('taskForm.expand')}
 	</button>;
 	const showContinue = !isEdit && (!mobile || (expanded && !multiline && !batch.length));
 	const cancelButton = <button data-action="cancel" disabled={busy} onClick={handleClose}>{i18n.t('common.cancel')}</button>;
@@ -789,10 +801,7 @@ export function TaskFormModal({
 				<div className={ui.scrollContainer} inert={busy || discard || !!panel}>
 					{mobile && expanded && <div data-editor-meta>
 						{task && <button className={ui.source} disabled={dirty} onClick={()=>{setOpen(false);void openFileInExistingLeaf(app,task.filePath,task.lineNumber);}}><Icon icon="file-text"/><span>{task.filePath}</span> · {task.lineNumber}</button>}
-						<MobileChoice kind="status" label={i18n.t('taskForm.state')} value={status}
-							options={(statuses.some(s => s.key === status) ? statuses : [{key: status, name: status}, ...statuses])
-								.map(s => ({ value:s.key, label:s.name, icon:statusIcon(s.key) }))}
-							onSelect={changeStatus}/>
+						{statusChoice}
 					</div>}
 					{context?.projects&&<div data-project-fields>
 						<button type="button" className={ui.source} data-project-target disabled={busy}
@@ -813,11 +822,7 @@ export function TaskFormModal({
 					</small>}
 					{task && !mobile && <small className={ui.source} title={task.filePath}><Icon icon="file-text" />{task.filePath} · {task.lineNumber}</small>}
 					<div className={ui.headline}>
-						{!mobile && <select aria-label={i18n.t('taskForm.state')} value={status} onChange={e => changeStatus(e.target.value)}
-							title={statuses.find(s => s.key === status)?.name}>
-							{!statuses.some(s => s.key === status) && <option value={status}>{status}</option>}
-							{statuses.map(s => <option key={s.key} value={s.key}>{s.symbol === ' ' ? '○' : s.symbol} {s.name}</option>)}
-						</select>}
+						{!mobile && statusChoice}
 						{!isEdit || allowEditContent ? <textarea ref={descriptionRef} rows={multiline?5:1}
 							onCompositionStart={() => setComposing(true)}
 							onCompositionEnd={() => setComposing(false)}

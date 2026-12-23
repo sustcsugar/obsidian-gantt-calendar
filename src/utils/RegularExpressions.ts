@@ -3,6 +3,7 @@
  * 用于解析任务行和列表项
  */
 export class RegularExpressions {
+    public static readonly projectDay = /^\d{4}-\d{2}-\d{2}$/;
     public static readonly projectUnsafePath = /[\\:*?"<>|\p{Cc}]/u;
     public static readonly projectField = /%%\[\s*gc-project\s*::[^\]]*\]%%/g;
     public static readonly projectReserved = /%%\[\s*gc-project\s*::/;

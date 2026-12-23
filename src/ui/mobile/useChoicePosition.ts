@@ -5,7 +5,7 @@ export function choiceAlignment(event: MouseEvent<HTMLElement>, { left, width } 
 	return (event.detail || event.clientX) && width ? Math.min(1, Math.max(0, (event.clientX - left) / width)) : 0.5;
 }
 
-export function useChoicePosition(ref: RefObject<HTMLElement | null>, trigger: HTMLElement, alignment = 0.5, shortcutBounds?: DOMRect) {
+export function useChoicePosition(ref: RefObject<HTMLElement | null>, trigger: HTMLElement, alignment: number | 'left' = 0.5, shortcutBounds?: DOMRect) {
 	const [position, setPosition] = useState<CSSProperties>();
 	const doc = trigger.ownerDocument;
 	useLayoutEffect(() => {
@@ -25,10 +25,10 @@ export function useChoicePosition(ref: RefObject<HTMLElement | null>, trigger: H
 			const desired = Math.min(el.scrollHeight + 2, height, win.innerHeight * 0.6);
 			const openAbove = below < desired && above > below;
 			const h = Math.max(0, Math.min(desired, openAbove ? above : below));
-			const center = r.left + r.width * alignment;
+			const left = alignment === 'left' ? r.left : r.left + r.width * alignment - el.offsetWidth / 2;
 			setPosition({
 				top: Math.max(y, Math.min(openAbove ? r.top - gap - h : r.bottom + gap, y + height - h)),
-				left: Math.max(x, Math.min(center - el.offsetWidth / 2, x + width - el.offsetWidth)),
+				left: Math.max(x, Math.min(left, x + width - el.offsetWidth)),
 				maxWidth: width, maxHeight: h,
 			});
 		};

@@ -680,7 +680,10 @@ test('mobile unscheduled batch retains only the failed tail, tags stay per line'
   const title=document.querySelector('textarea')!;
   expect(document.activeElement).not.toBe(title);
   expect(document.querySelector('.gc-edit-task-modal__buttons')).toBeNull();
+  const arrow=()=>document.querySelector('.gc-modal__header [data-action=expand] [data-icon]')?.getAttribute('data-icon');
+  expect(arrow()).toBe('chevrons-up');
   await click('.gc-modal__header [data-action=expand]');
+  expect(arrow()).toBe('chevrons-down');
   expect(document.querySelector('.gc-edit-task-modal__buttons [data-action=continue]')).toBeTruthy();
   const batch=Array.from(document.querySelectorAll('button')).find(x=>x.textContent==='批量创建')!;
   await act(async()=>batch.click());

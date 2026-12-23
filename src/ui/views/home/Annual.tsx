@@ -1,3 +1,4 @@
+import { TagTimeline } from './Insights';
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { generateMonthCalendar } from '../../../calendar/calendarGenerator';
 import { formatDate } from '../../../dateUtils/dateUtilsIndex';
@@ -170,6 +171,7 @@ export function Annual({index,tasks,today,annualFirst,embedded,selection,select,
 				{heat && <small className={home('legend')}>{thresholds.map(n=>
 					<span key={n}><i data-level={level(n)}/>{n}{n>=2?'＋':''}</span>)}</small>}
 			</footer>
+			{!planned&&<TagTimeline tasks={tasks} year={year} pick={(tag,m)=>{setMonth(undefined);pick({date:year+'-'+String(m).padStart(2,'0'),tag});}}/>}
 			{!planned && !!data.tags.length && <div className={home('tags')} aria-label={label('tags')}>
 				{data.tags.slice(0,6).map(([tag,count])=><button key={tag} className={home('chip')}
 					onClick={()=>{setMonth(undefined);pick({date:String(year),tag});}}>#{tag} · {count}</button>)}

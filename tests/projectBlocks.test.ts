@@ -51,7 +51,7 @@ test('insert at real task heading and reject stale identity or ambiguous section
  expect(()=>projectInsertion([...note.slice(0,-1),'```text','open fence'],a)).toThrow();
  expect(()=>projectInsertion([...note,'## 任务'],a)).toThrow();
  expect(()=>projectInsertion(note,b)).toThrow();
- expect(()=>projectInsertion([...note.slice(0,2),'gc-status: archived',...note.slice(2)],a)).toThrow();
+ expect(()=>projectInsertion([...note.slice(0,2),'gc-project-status: archived',...note.slice(2)],a)).toThrow();
 });
 test('write once to the selected Markdown file and reject deletion or replaced frontmatter',async()=>{
  let raw=note.join('\n');

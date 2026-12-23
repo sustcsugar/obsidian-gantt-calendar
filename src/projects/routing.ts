@@ -60,17 +60,42 @@ export async function approveRoute(plugin:IPluginContext,choice:Assignment,locat
 	return true;
 }
 
+// A template can introduce an owner that was not present when the user chose the destination.
+export async function approveNewDaily(plugin:IPluginContext,p:Project,owner:Project|undefined,confirm:(question:string)=>Promise<boolean>){
+	const registry=plugin.projects!;
+	const index=registry.snapshot();
+	const other=index.byId.get(p.id);
+	if(!p.id||!writable(p)||index.duplicates.has(p.id)||other&&other.path!==p.path)throw new TaskConflictError(label('invalid'));
+	registry.accept(p.path,p);
+	if(p.status==='paused'&&!await confirm(label('confirmPaused')))return false;
+	if(p.id!==owner?.id&&!await confirm(label('confirmRoute',{owner:owner?.path??label('none'),path:p.path})))return false;
+	return owner?.id??'none';
+}
+
 export async function saveRoutedTask(plugin:IPluginContext,choice:Assignment,location:Location,data:CreateTaskData,expectedPath?:string){
 	const {app,settings,projects}=plugin;
+	if(projects?.ready===false)throw new TaskConflictError(label('notReady'));
 	const index=projects!.snapshot();
 	const {path,destination,owner,link}=route(index,choice,location);
 	const target=path??dailyPath(plugin);
 	if(expectedPath && target!==expectedPath)throw new TaskConflictError(label('changed'));
-	const physical=destination??index.byPath.get(target);
+	let physical=destination??index.byPath.get(target);
+	const original=app.vault.getFileByPath(target);
 	if(physical)assertCurrent(index,physical);
 	if(owner && owner.id!==physical?.id)await verifyOwner(plugin,owner);
 	const input:CreateTaskData={...data,projectLink:!path&&physical?owner?.id??'none':link,
+		onDailyCreated:async file=>{
+			if(original||file.path!==target||dailyPath(plugin)!==target)throw new TaskConflictError(label('changed'));
+			const p=readProject(file.path,(await app.vault.read(file)).split('\n'));
+			if(!p)return true;
+			const choice=await approveNewDaily(plugin,p,owner,q=>showConfirmDialog(app,label('saveIn'),q));
+			if(!choice)return false;
+			physical=p;
+			input.projectLink=choice;
+			return true;
+		},
 		validateTarget:(file,declared)=>{
+			if((original&&original!==file)||(!path&&dailyPath(plugin)!==target))throw new TaskConflictError(label('changed'));
 			if(file.path!==target || file!==app.vault.getFileByPath(target) || declared?.id!==physical?.id || declared?.status!==physical?.status)
 				throw new TaskConflictError(label('changed'));
 			if(owner)assertCurrent(projects!.snapshot(),owner);

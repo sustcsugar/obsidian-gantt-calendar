@@ -159,3 +159,33 @@ test.each([
 	const base = new Date(2026, 11, 20);
 	expect(getOccurrencesInRange(rule!, base, base, new Date(2027, 0, 1))).toHaveLength(count);
 });
+
+test('desktop task editor shows semantic status icons, restores focus and saves the chosen status',async()=>{
+	installFormDom();
+	const host=document.body.createDiv();
+	const root=createRoot(host);
+	const {ALL_BUILTIN_STATUSES}=await import('../src/tasks/taskStatus');
+	const statuses=[...ALL_BUILTIN_STATUSES,{...ALL_BUILTIN_STATUSES[0],key:'waiting',name:'Waiting',symbol:'w'}];
+	const plugin={settings:{enableTaskHierarchy:false,taskStatuses:statuses}} as IPluginContext;
+	const task=formTask();
+	const update=jest.mocked(updateTaskProperties);
+	update.mockReset().mockResolvedValue(task);
+	try{
+		await act(async()=>root.render(createElement(TaskFormModal,{app:new App(),plugin,mode:'edit',task,allowEditContent:true,enabledFormats:['tasks'],onSuccess:jest.fn(),onClose:jest.fn()})));
+		const trigger=document.querySelector<HTMLButtonElement>('.gc-edit-task-modal__headline [data-choice=status]');
+		expect(trigger).toBeTruthy();
+		act(()=>trigger!.click());
+		const items=Array.from(document.querySelectorAll<HTMLButtonElement>('[data-choice-menu=status] [role=menuitemradio]'));
+		expect(items.map(item=>item.textContent)).toEqual(statuses.map(s=>s.name));
+		expect(items.map(item=>item.querySelector<HTMLElement>('[data-choice-icon]')?.dataset.choiceIcon))
+			.toEqual(['circle','check-circle','star','ban','clock','help-circle','play-circle','bookmark']);
+		expect(items[0].getAttribute('aria-checked')).toBe('true');
+		act(()=>items[1].click());
+		expect(trigger!.querySelector('[data-choice-icon="check-circle"]')).toBeTruthy();
+		expect(document.activeElement).toBe(trigger);
+		expect(update).not.toHaveBeenCalled();
+		await act(async()=>document.querySelector<HTMLButtonElement>('[data-action=save]')!.click());
+		expect(update.mock.calls[0][2]).toMatchObject({status:'done',completed:true,cancelled:false});
+		expect(update.mock.calls[0][2].completionDate).toBeInstanceOf(Date);
+	}finally{act(()=>root.unmount());host.remove();}
+});

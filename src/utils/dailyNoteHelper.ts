@@ -86,6 +86,7 @@ function searchFolderRecursive(
  */
 export interface CreateTaskData {
 	projectLink?:string|null;
+	onDailyCreated?:(file:TFile)=>Promise<boolean>;
 	validateTarget?:(file:TFile,declared:Project|undefined)=>void;
 	status?: string;
 	receipt?: CreationReceipt;
@@ -147,6 +148,7 @@ export async function createTaskInDailyNote(
 			}
 			file = await createDailyNote(momentDate);
 			dailyNoteIndex.invalidate();
+			if(file && taskData.onDailyCreated && !await taskData.onDailyCreated(file))return null;
 		}
 
 		return file ? insertTaskToFile(app, file, taskData, settings) : null;
@@ -182,6 +184,7 @@ async function handleMissingDailyNote(
 	await createDailyNoteFromTemplate(app, filePath, settings.dailyNoteTemplatePath);
 	const file = app.vault.getAbstractFileByPath(filePath);
 	if (!(file instanceof TFile)) throw new TaskConflictError(filePath);
+	if(taskData.onDailyCreated && !await taskData.onDailyCreated(file))return null;
 	return insertTaskToFile(app, file, taskData, settings);
 }
 

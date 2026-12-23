@@ -8,17 +8,20 @@ export type Mode = keyof typeof durations;
 export interface Session { projectId?: string; label: string; day: string; minutes: number; end: number }
 interface ClockState {
 	mode: Mode;
+	lengths?:Partial<Record<Mode,number>>;
 	sessions: Session[];
 	active?: { projectId?: string; label: string; remaining: number; until: number | null };
 }
+const validMinutes=(value:unknown):value is number=>typeof value==='number'&&Number.isInteger(value)&&value>=1&&value<=180;
 function valid(data: unknown): data is ClockState {
 	if (!data || typeof data !== 'object') return false;
-	const { mode, sessions, active } = data as ClockState;
+	const { mode, sessions, active, lengths } = data as ClockState;
+	if(lengths!==undefined&&(!lengths||typeof lengths!=='object'||!Object.values(lengths).every(validMinutes)))return false;
 	return Object.prototype.hasOwnProperty.call(durations, mode) && Array.isArray(sessions)
 		&& sessions.every(s => s && typeof s.day === 'string' && typeof s.label === 'string'
 			&& Number.isFinite(s.minutes) && Number.isFinite(s.end))
 		&& (!active || (typeof active.label === 'string' && Number.isFinite(active.remaining)
-			&& active.remaining >= 0 && active.remaining <= durations[mode] * MINUTE
+			&& active.remaining >= 0 && active.remaining <= (lengths?.[mode]??durations[mode]) * MINUTE
 			&& (active.until === null || Number.isFinite(active.until))));
 }
 
@@ -43,9 +46,14 @@ export class Pomodoro {
 		this.listeners.add(listener);
 		return () => { this.listeners.delete(listener); };
 	};
+	minutes(mode=this.state.mode){return this.state.lengths?.[mode]??durations[mode];}
+	configure(mode:Mode,minutes:number){
+		if(this.state.active||!validMinutes(minutes))return;
+		this.save({...this.state,lengths:{...this.state.lengths,[mode]:minutes}});
+	}
 	remaining() {
 		const { active, mode } = this.state;
-		if (!active) return durations[mode] * MINUTE;
+		if (!active) return this.minutes(mode) * MINUTE;
 		return active.until === null ? active.remaining : Math.max(0, active.until - Date.now());
 	}
 	private save(next: ClockState) {
@@ -64,15 +72,15 @@ export class Pomodoro {
 		const end = active.until;
 		const delay = end - Date.now();
 		if (delay > 0) {
-			this.alarm = window.setTimeout(() => this.schedule(), Math.min(delay, durations[mode] * MINUTE));
+			this.alarm = window.setTimeout(() => this.schedule(), Math.min(delay, this.minutes(mode) * MINUTE));
 			return;
 		}
 		const day = new Date(end + getEffectiveTimezoneOffset() * MINUTE).toISOString().slice(0, 10);
 		if (mode === 'focus') {
-			const completed = { projectId: active.projectId, label: active.label, day, end, minutes: durations.focus };
+			const completed = { projectId: active.projectId, label: active.label, day, end, minutes: this.minutes(mode) };
 			const long = (sessions.filter(s => s.day === day).length + 1) % 4 === 0;
-			this.save({ mode: long ? 'longBreak' : 'break', sessions: [...sessions, completed] });
-		} else this.save({ mode: 'focus', sessions });
+			this.save({ lengths:this.state.lengths,mode: long ? 'longBreak' : 'break', sessions: [...sessions, completed] });
+		} else this.save({ lengths:this.state.lengths,mode: 'focus', sessions });
 		this.notify(mode);
 	}
 	select(mode: Mode) {
@@ -95,7 +103,7 @@ export class Pomodoro {
 	}
 	reset() {
 		if (this.state.active && !this.remaining()) return this.schedule();
-		this.save({ mode: this.state.mode, sessions: this.state.sessions });
+		this.save({ ...this.state,active:undefined });
 	}
 	dispose() {
 		window.clearTimeout(this.alarm);

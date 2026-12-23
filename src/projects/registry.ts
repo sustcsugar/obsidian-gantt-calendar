@@ -4,6 +4,7 @@ import { declaration, projectIndex, type Project } from './model';
 
 /** Only metadata events change project identity. Ordinary task edits don't rebuild commands. */
 export class ProjectRegistry {
+	ready=false;
 	private index=projectIndex([]);
 	private listeners=new Set<()=>void>();
 	snapshot=()=>this.index;
@@ -31,7 +32,7 @@ export class ProjectRegistry {
 		const read=(file:TFile)=>declaration(file.path,metadataCache.getFileCache(file)?.frontmatter);
 		const change=(file:TFile)=>{
 			const p=read(file),old=entries.get(file.path);
-			if(old?.id===p?.id&&old?.status===p?.status&&old?.goal===p?.goal)return;
+			if(old?.id===p?.id&&old?.status===p?.status&&old?.goal===p?.goal&&old?.start===p?.start&&old?.due===p?.due)return;
 			if(p)entries.set(p.path,p);
 			else entries.delete(file.path);
 			publish();
@@ -48,6 +49,6 @@ export class ProjectRegistry {
 		plugin.registerEvent(vault.on('rename',scan));
 		plugin.registerEvent(vault.on('delete',file=>{if(entries.delete(file.path))publish();}));
 		scan();
-		plugin.app.workspace.onLayoutReady(scan);
+		plugin.app.workspace.onLayoutReady(()=>{this.ready=true;scan();});
 	}
 }

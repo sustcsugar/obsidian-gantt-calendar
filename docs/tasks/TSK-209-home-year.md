@@ -28,3 +28,7 @@ Home 可切换年度完成和排期热力图，支持日期下钻及移动端，
 - 自动化 · 合成 Markdown 覆盖跨年、年末时刻、闰日、周期预览、日期回退、取消和多标签。tests/homeView.test.ts 检查年度切换、展开和跳日，tests/calendarHierarchy.test.ts 覆盖旧入口和标签。全量运行与性能样本见 artifacts/verify-full.json。
 - 桌面 · Chrome 模拟宿主 1280px 浅色、820px 深色验证月份、记录检索、峰值日和排期切换，核对年度与展开月截图。
 - 触屏 · Chrome 390px 中文与 320px 英文验证窄屏换行和日期下钻。真实 Obsidian 图标、真机触控、主题与大字号仍待验证，测试宿主不渲染图标。
+
+### 2026-12-23 · 年度标签活动
+
+- 年度画像按标签展示每月真实完成数，点选月份和标签联动完成记录。tests/projectInsights.test.ts 检查标签按月聚合。

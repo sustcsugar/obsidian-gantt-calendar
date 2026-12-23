@@ -14,6 +14,7 @@ export interface Choice {
 }
 interface ChoiceProps {
 	kind: string;
+	compact?: boolean;
 	label: string;
 	value?: string;
 	options: Choice[];
@@ -24,7 +25,7 @@ function ChoiceIcon({ option }: { option?: Choice }) {
 	return option?.icon ? <span className={bem(BLOCKS.MOBILE, 'choice-icon')} aria-hidden="true" data-choice-icon={option.icon}><Icon icon={option.icon}/></span> : null;
 }
 
-export function ChoiceMenu({ kind, label, value, options, onSelect, onClose, trigger, alignment, shortcutBounds, className }: ChoiceProps & {
+export function ChoiceMenu({ kind, compact, label, value, options, onSelect, onClose, trigger, alignment, shortcutBounds, className }: ChoiceProps & {
 	trigger: HTMLElement;
 	alignment?: number;
 	shortcutBounds?: DOMRect;
@@ -32,7 +33,7 @@ export function ChoiceMenu({ kind, label, value, options, onSelect, onClose, tri
 	onClose: () => void;
 }) {
 	const ref = useRef<HTMLDivElement>(null);
-	const position = useChoicePosition(ref, trigger, alignment, shortcutBounds);
+	const position = useChoicePosition(ref, trigger, compact ? 'left' : alignment, shortcutBounds);
 	const doc = trigger.ownerDocument;
 	useMobileDismiss(true, ref, {
 		captureKeys: true,
@@ -55,7 +56,7 @@ export function ChoiceMenu({ kind, label, value, options, onSelect, onClose, tri
 		},
 	});
 	return createPortal(
-		<div ref={ref} role="menu" aria-label={label} data-mobile="true" data-choice-menu={kind}
+		<div ref={ref} role="menu" aria-label={label} data-mobile={!compact} data-choice-menu={kind}
 			data-sort-field-menu={kind === 'sort' || undefined}
 			className={[menu.container, className].filter(Boolean).join(' ')}
 			style={{ position:'fixed', opacity: position ? 1 : 0, ...position }}>
@@ -84,6 +85,12 @@ export function MobileChoice(props: ChoiceProps) {
 		<button type="button" className={bem(BLOCKS.MOBILE,'choice')} data-choice={props.kind}
 			data-tree-batch={props.kind === 'levels' || undefined}
 			aria-haspopup="menu" aria-expanded={!!anchor}
+			title={props.compact ? selected?.label : undefined}
+			onKeyDown={e => {
+				if (!props.compact || anchor || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+				e.preventDefault();
+				setAnchor({trigger:e.currentTarget, alignment:0.5});
+			}}
 			aria-label={[props.label,selected?.label].filter(Boolean).join(' ')}
 			onClick={e => setAnchor(anchor ? null : { trigger: e.currentTarget, alignment: choiceAlignment(e) })}>
 			<ChoiceIcon option={selected}/>

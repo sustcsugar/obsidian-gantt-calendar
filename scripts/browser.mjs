@@ -575,6 +575,17 @@ async function homeCheck() {
 			await page.locator('[data-portrait]').waitFor();
 			assert(await page.locator('.gc-home').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
 			await page.screenshot({path:`${dir}/home-${width}.png`});
+			const focus=page.locator('[data-focus-history]');
+			const board=page.locator('[data-project-board]');
+			for(const block of [focus,board])assert(await block.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+			await board.screenshot({path:`${dir}/projects-${width}.png`});
+			await focus.locator('[data-focus-day="2026-12-23"]').click();
+			assert.equal(await focus.locator('[data-focus-item]').count(),3);
+			await focus.screenshot({path:`${dir}/daily-focus-${width}.png`});
+			await focus.locator('[aria-pressed=false]').first().click();
+			assert.equal(await focus.locator('[data-focus-day]').count(),31);
+			await focus.locator('[data-all-focus]').click();
+			assert.equal(await focus.locator('[data-focus-item]').count(),3);
 			await page.locator('[data-clock-action=start]').click();
 			await page.locator('[data-clock-action=pause]').click();
 			await page.locator('[data-clock-action=resume]').click();
@@ -651,6 +662,26 @@ async function homeCheck() {
 			await page.locator('[data-choice-menu=project] [data-value=none]').click();
 			assert.equal(await page.locator('[data-record]').count(),0);
 			await page.evaluate(()=>window.projectDraft());
+			if(!mobile){
+				const status=page.locator('.gc-edit-task-modal__headline [data-choice=status]');
+				const choices=page.locator('[data-choice-menu=status]');
+				await status.click();
+				await choices.waitFor();
+				assert.equal(await choices.locator('[role=menuitemradio] [data-choice-icon]').count(),7);
+				assert.equal(await choices.locator('[aria-checked=true]').getAttribute('data-value'),'todo');
+				const triggerBox=await status.boundingBox();
+				const menuBox=await choices.boundingBox();
+				assert(Math.abs(triggerBox.x-menuBox.x)<2 && menuBox.y>=triggerBox.y+triggerBox.height);
+				await page.keyboard.press('Escape');
+				assert(await status.evaluate(el=>el===document.activeElement));
+				await page.keyboard.press('ArrowDown');
+				await choices.waitFor();
+				await page.keyboard.press('ArrowDown');
+				await page.keyboard.press('Enter');
+				await status.locator('[data-choice-icon=check-circle]').waitFor({state:'attached'});
+				await status.click();
+				await choices.locator('[data-value=todo]').click();
+			}
 			await page.locator('.gc-edit-task-modal textarea').first().fill('Draft stays here');
 			await page.locator('[data-project-target]').first().click();
 			await page.locator('[data-project-panel=choose] input').pressSequentially('Launch');
@@ -658,6 +689,7 @@ async function homeCheck() {
 			const panel=page.locator('[data-project-panel=newProject]');
 			await panel.waitFor();
 			assert.equal(await panel.locator('input').first().inputValue(),'Launch');
+			assert.equal(await panel.locator('[data-day-trigger]').count(),2);
 			assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
 			await page.screenshot({path:`${dir}/project-new-${width}.png`});
 			await page.locator('.mod-cta:visible').last().click();

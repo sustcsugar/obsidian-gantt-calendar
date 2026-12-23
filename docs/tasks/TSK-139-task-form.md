@@ -68,3 +68,8 @@ Verification: needs-regression
 - [Modal](../../src/ui/components/Modal.tsx) 打开及宽度变化时记录内边距，初次取值最多 48px，避免键盘已展开时把键盘高度写进面板。单纯聚焦、键盘高度变化及可视区平移均不重测。[旧版 WebKit 的描述框](../../src/ui/modals/TaskFormModal.tsx) 在不支持 field-sizing 时按内容高度补齐换行，仍受样式高度上限约束。桌面及批量输入保持原行为。
 - iOS 17.5 模拟器，独立 WKWebView，使用示例任务的双行英文描述与 Obsidian 1.15.1 样式。系统中文键盘占 380px，测试壳在键盘弹起时把底部安全区模拟为 374px。修复前内容区由 228px 缩到 32px。修复后面板高度保持 335px，底边 852 → 472 → 852，内容区始终 246px，保存底边 799 → 419 → 799。证据为本地 artifacts/large-inset-before.png、artifacts/large-inset-final.png 和同名日志。完整 Obsidian 真机和第三方九宫格仍待复验，保持 partial / needs-regression。
 - 自动化与桌面 · npm run verify 12 步通过（3c51dae2-7ffb-497a-bb07-5068cf555450，76 套 1001 项，lint 0 错误 64 警告），node scripts/check-evidence.mjs 通过。Chrome 复测底部安全区增大、清零、双信号、双行换行与恢复单行及桌面网格。未做 Obsidian 桌面人工验收。体验库 main.js、styles.css、manifest.json 与根目录逐字节一致。
+
+### 2026-12-23 · 移动端面板验收
+
+- M11 · 用户本轮确认验收通过。沿用用户的验收结论，未在本轮重新进行真机键盘测试。
+- M22 · 手机标题栏的 More 向上展开、Less 向下收起，桌面方向保留。tests/mobileWorkspace.test.ts 检查两种状态。

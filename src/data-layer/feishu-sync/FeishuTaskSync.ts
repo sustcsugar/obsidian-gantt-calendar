@@ -6,6 +6,8 @@
  * 核心流程: fetch → match → detect → apply
  */
 
+import { pendingMove } from '../../projects/journal';
+import { label as projectLabel } from '../../projects/model';
 import { App, TFile } from 'obsidian';
 import type { ListItemCache } from 'obsidian';
 import type { GCTask } from '../../types';
@@ -132,6 +134,7 @@ export class FeishuTaskSync {
 
     // 命令、自动同步和设置测试可各自创建引擎，必须按库互斥。
     protected async exclusive(run: () => Promise<SyncResult>): Promise<SyncResult> {
+        if(pendingMove(this.app))return {pushed:0,pulled:0,conflicted:0,skipped:1,errors:[projectLabel('recoverTitle')],details:[]};
         return SyncManager.withProtocolLock(this.app.vault, run, () => ({
             pushed: 0, pulled: 0, conflicted: 0, skipped: 1, errors: [], details: [],
         }));

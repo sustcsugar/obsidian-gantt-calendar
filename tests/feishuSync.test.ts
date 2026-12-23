@@ -953,3 +953,25 @@ it.each(['remote-win', 'newest-win'] as const)('TSK-057 %s overlapping title con
     expect(candidate.remote).toEqual(previous.remote);
     expect(await candidate.engine().sync()).toEqual(await previous.engine().sync());
 });
+
+it.each(['sync','testSync'] as const)('TSK-211 %s skips remote reads and writes until a move is recovered',async method=>{
+ const {app,engine,provider,process}=fixture('bidirectional');
+ Object.assign(app,{loadLocalStorage:()=>({add:{path:'A.md'},remove:{path:'B.md'},offset:0,size:1})});
+ expect(await engine()[method]()).toMatchObject({skipped:1,pushed:0,pulled:0});
+ expect(provider.fetchAllFeishuTasks).not.toHaveBeenCalled();
+ expect(process).not.toHaveBeenCalled();
+});
+
+it('TSK-211 restart after both writes repairs changed locations without altering synchronization baselines',async()=>{
+ const {app,provider}=fixture('bidirectional');
+ const {remapMovedTasks}=await import('../src/projects/journal');
+ const state=new SyncStateManager(app);
+ await state.load();
+ state.setRecord('r1',{obsidianTaskId:'old.md:5',lastSyncAt:'now',feishuUpdatedAt:'1',lastSyncedContent:'saved'});
+ await state.save();
+ await remapMovedTasks({app,settings:{globalTaskFilter:''}} as import('../src/types').IPluginContext,
+  [{path:'A.md',after:'# Tasks\n- [ ] Test %%[guid:: r1]%%'}]);
+ await state.load();
+ expect(state.getRecord('r1')).toMatchObject({obsidianTaskId:'A.md:2',lastSyncedContent:'saved'});
+ expect(provider.fetchAllFeishuTasks).not.toHaveBeenCalled();
+});

@@ -23,7 +23,7 @@ Keep tasks in their original notes. Bring scattered work into calendar, Gantt an
 | **Direct manipulation** | Drag, resize, complete or edit tasks in place. Quick create/edit adds batch paste, recurrence preview, stale-edit protection and snapshot undo. |
 | **Two task syntaxes** | Use Tasks emoji, Dataview inline fields or both, with priorities, tags, custom statuses and recurring tasks. |
 | **Cross-note hierarchy** | Parent and child tasks can live in different notes; Gantt shows parent rollups and progress without changing the stored dates. |
-| **Desktop + mobile** | Floating Task List and Daily Timeline sidebars on desktop; agenda, a searchable task library with status, priority and tag filters, and the full editor on phones. Gantt is desktop-only. |
+| **Desktop + mobile** | Floating Task List and Daily Timeline sidebars on desktop; agenda, a searchable task library with status, priority and tag filters, and the full editor on phones. The task editor uses the same status icons on desktop and mobile. Gantt is desktop-only. |
 | **Tailored workspace** | Daily Notes, timezone and time format, lunar calendar and festivals, annual heatmap in Home, Gantt date fields, task-card display and status settings. |
 
 ## Home
@@ -34,7 +34,8 @@ Choose **Home** on the desktop toolbar or **More → Home** in the mobile calend
 - **Completion history** shows the selected period, all completions or undated items. Select a daily bar, month, best day or top tag to see the details. Search by title, tag or path and open the original note from a result.
 - **Year in review** shows completions, active days, longest streak, monthly totals, a daily heatmap and top tags. Task statistics reflect the current task index. Editing, reopening or deleting a task changes the results. Checked tasks with no completion date appear only in All and Undated history. Cancelled items and recurrence previews are excluded from completion counts.
 - **Annual heatmap** defaults to completion dates. **Planned** uses one date per task, preferring due, then scheduled, then start. It includes open and completed tasks and recurrence previews up to the configured limit. Cancelled tasks are excluded. Tag filters affect plans only. Select a month to expand its calendar, then a day to see completions or open Day view. Select the year to return to this year. Existing Year shortcuts and default view settings open **Home · Annual plans**. Embedded reviews show completions within their own scope.
-- **Pomodoro** uses 25-minute focus sessions followed by a 5-minute break, with a 15-minute break after every fourth session of the day. Start each interval manually, pause, resume or reset. Type a topic or search unfinished tasks to use a title. The timer continues across views and restores from timestamps on reopening. Only full focus sessions count toward the day they finish. Topics, timer state and sessions stay in local storage for this vault on this device. The timer leaves notes untouched and does not sync between devices. Alerts can be delayed while the system is suspended.
+- **Pomodoro** defaults to 25-minute focus sessions followed by a 5-minute break, with a 15-minute break after every fourth session of the day. Start each interval manually, pause, resume or reset. Type a topic or search unfinished tasks to use a title. The timer continues across views and restores from timestamps on reopening. Only full focus sessions count toward the day they finish. Topics, timer state and sessions stay in local storage for this vault on this device. The timer leaves notes untouched and does not sync between devices. Alerts can be delayed while the system is suspended. Set each interval independently to 1–180 minutes while idle.
+- **Daily focus** shows weekly or monthly minutes, rounds and active days. Select a day for topics, end times, projects and durations. Choose all history for earlier sessions. The annual portrait also breaks down completed tasks by tag and month.
 
 ## Project notes and embedded views
 
@@ -58,7 +59,7 @@ sort: due
 - All views use `gantt-calendar`. Set `view` to `project` (default), `overview`, `list`, `calendar`, `gantt`, `review`, `home` or `pomodoro`. Omitting `project` inherits the project of the note containing the block. In ordinary notes the `project` view requires an ID and other views default to the vault. The timer and focus history are shared within this vault on this device.
 - Set `status` to `all`, `open`, `done` or `cancelled`. Set `sort` to `due`, `scheduled`, `start`, `completion` or `description`. Dates sort in ascending order with missing dates last.
 - Tasks inherit their project note. Add `%%[gc-project:: gc-170]%%` to a task in another note to link it or use `%%[gc-project:: none]%%` to opt out. Tasks still follow the global filter. Removing the block leaves the original tasks intact.
-- `gc-status` defaults to `active`. Adding to a `paused` project requires confirmation. Completed and archived projects remain viewable. Duplicate IDs disable direct commands. If the project changes and saving stops, reselect the destination at the top of the form.
+- `gc-project-status` defaults to `active`. Older notes can still use `gc-status`. The new key takes precedence and saving project settings replaces the old key. Adding to a `paused` project requires confirmation. Completed and archived projects remain viewable. Duplicate IDs disable direct commands. If the project changes and saving stops, reselect the destination at the top of the form.
 
 ### Creating projects and saving tasks
 
@@ -76,6 +77,24 @@ Choose **New project** on Home, in the task list or in the command palette. The 
 If a search finds no project, choose **New project**. Your draft and pinned location survive creation. Cancelling the task leaves the project intact. Save pending edits before moving. Moves check both files and stop for indented children, attached text or risky relative links. Undo is available while both files are unchanged. If prompted, inspect both notes before retrying.
 
 Use **Manage projects** to edit a goal (`gc-goal`), pause, complete, archive or restore. Removing a project declaration removes only its ID. Explicit links then appear as missing. For duplicate IDs, select the copy and confirm a new ID. Existing explicit references retain the original ID. Filter or group the task list by project. Home review, history and annual charts use current ownership. Focus sessions retain the project at start. Older sessions without a project stay unassigned.
+
+### Project plans and statistics
+
+Choose dates when creating or editing a project, or add these optional dates to the project note’s YAML frontmatter.
+
+```yaml
+---
+gc-project-id: gc-170
+gc-project-status: active
+gc-project-start: 2026-12-01
+gc-project-due: 2026-12-31
+---
+```
+
+- **Home → Projects** shows goals, dates, progress and risks. Create project tasks directly. Warnings appear within seven days of the deadline, when overdue and before saving a task due beyond the project deadline. Task dates remain independent. Progress excludes canceled and virtual tasks and counts only leaves when hierarchy is enabled. Confirm closure once all counted tasks in a nonempty project are done.
+- **Project statistics** follow the selected review week or month. Completions use completion dates and minutes use session end dates. Deltas compare the equivalent previous period. Dated completions include parents and can differ from progress.
+- **Bind by tag** in the project editor previews real, unassigned tasks without explicit exclusions. Confirm to keep tags and locations while adding ownership. A conflict stops the batch and retains saved rows.
+- **Write protection** rechecks the daily note date, project and file. A daily note template that declares another project requires confirmation. Canceling leaves the new note intact. During a move local storage holds paths, fingerprints and insertion bounds. Interrupted moves pause Feishu sync. Check both notes in project management. Only a verified extra insertion with the original intact can be rolled back after confirmation. If either side changed, review both files manually before resuming.
 
 ### Commands and hotkeys
 

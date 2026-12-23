@@ -34,6 +34,6 @@ export function ProjectScope({plugin,index,scope,change,grouped,toggle}:{
 		<MobileChoice kind="project" label={label('assign')} value={scope} options={options} onSelect={change}/>
 		{toggle&&<button data-group-project aria-pressed={grouped} onClick={toggle} title={label('group')} aria-label={label('group')}><Icon icon="group"/></button>}
 		<button title={label('manage')} aria-label={label('manage')} onClick={()=>openPicker(plugin,'manage')}><Icon icon="folder-cog"/></button>
-		<button title={label('newProject')} aria-label={label('newProject')} onClick={()=>openPicker(plugin,'newProject')}><Icon icon="folder-plus"/></button>
+		{toggle&&<button title={label('newProject')} aria-label={label('newProject')} onClick={()=>openPicker(plugin,'newProject')}><Icon icon="folder-plus"/></button>}
 	</div>;
 }

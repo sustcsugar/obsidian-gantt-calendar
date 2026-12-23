@@ -1,5 +1,6 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { TFile } from 'obsidian';
+import { Migration, Recovery } from './Maintenance';
 import type { IPluginContext } from '../types';
 import { Modal } from '../ui/components/Modal';
 import { Icon } from '../ui/components/Icon';
@@ -10,7 +11,9 @@ import { isMobileWorkspace } from '../ui/utils/platform';
 import { bem, BLOCKS } from '../utils/bem';
 import { openFileInExistingLeaf } from '../utils/fileOpener';
 import { i18n } from '../i18n/i18n';
-import { label, writable, type Project } from './model';
+import { DayPicker } from '../ui/components/DateTimePicker';
+import { formatDate } from '../dateUtils/dateUtilsIndex';
+import { label, writable, isDay, type ProjectDates, type Project } from './model';
 import { markProject, modifyProject, newProject, projectPath, statuses, type Status } from './lifecycle';
 import type { Assignment, Location } from './routing';
 
@@ -27,10 +30,10 @@ export function impact(plugin:IPluginContext,path:string,id?:string){
 	}
 	return {path,inside,linked};
 }
-export async function updateProject(plugin:IPluginContext,p:Project,status:Status|null,goal?:string){
+export async function updateProject(plugin:IPluginContext,p:Project,status:Status|null,goal?:string,dates?:ProjectDates){
 	const prompt=status?label('confirmStatus',{path:p.path,state:stateName(status)}):label('effect',impact(plugin,p.path,p.id));
 	if((!status||p.status!==status)&&!await showConfirmDialog(plugin.app,status?label('editProject'):label('unmark'),prompt))return false;
-	await modifyProject(plugin,p,status?{status,goal}:null);
+	await modifyProject(plugin,p,status?{status,goal,dates}:null);
 	return true;
 }
 
@@ -54,6 +57,16 @@ export function Picker({plugin,mode,current,pick,clear,close}:Props){
 	const [editing,setEditing]=useState(current);
 	const [goal,setGoal]=useState(current?.goal??'');
 	const [status,setStatus]=useState(current?.status??'active');
+	const [dates,setDates]=useState<ProjectDates>({start:current?.start,due:current?.due});
+	const dateInputs=<div data-project-dates>{(['start','due'] as const).map(key=>{
+		const value=dates[key];
+		const name=label(key==='start'?'startDay':'dueDay');
+		return <div key={key}>{value&&<small>{name}</small>}
+			<DayPicker label={name} value={value&&isDay(value)?new Date(value+'T00:00:00'):null}
+				onPick={date=>setDates(old=>({...old,[key]:formatDate(date)}))}/>
+			{value&&<button aria-label={label('clearDay')+' · '+name} onClick={()=>setDates(old=>({...old,[key]:undefined}))}><Icon icon="x"/></button>}
+		</div>;
+	})}</div>;
 	const [busy,setBusy]=useState(false);
 	const [error,setError]=useState('');
 	const creating=screen==='newProject',edit=screen==='editProject';
@@ -88,10 +101,10 @@ export function Picker({plugin,mode,current,pick,clear,close}:Props){
 		setError('');
 		try{
 			if(creating){
-				const project=await newProject(plugin,title,folder,template);
+				const project=await newProject(plugin,title,folder,template,dates);
 				notifyTask(label('created',{path:project.path}));
 				finish(project);
-			}else if(editing && await updateProject(plugin,editing,remove?null:status as Status,goal)){
+			}else if(editing && await updateProject(plugin,editing,remove?null:status as Status,goal,dates)){
 				if(mode==='manage')show(mode);
 				else close();
 			}
@@ -113,22 +126,26 @@ export function Picker({plugin,mode,current,pick,clear,close}:Props){
 				<label>{label('name')}<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
 				<label>{label('folder')}<input value={folder} onChange={e=>setFolder(e.target.value)}/></label>
 				<label>{label('template')}<input value={template} onChange={e=>setTemplate(e.target.value)}/></label>
+				{dateInputs}
 				<small>{path||label('badPath')}</small>
 				{existing(path)&&!index.byPath.has(path)&&<button onClick={()=>void convert(path)}>{label('convert')}</button>}
 			</fieldset>:edit&&editing?<fieldset disabled={busy}>
 				<strong>{editing.path}</strong><small>{editing.id}</small>
 				<label>{label('goal')}<input value={goal} onChange={e=>setGoal(e.target.value)}/></label>
+				{dateInputs}
 				<span>{label('state')}</span>
 				<div data-project-states>{statuses.map(value=><button key={value} aria-pressed={value===status}
 					onClick={()=>setStatus(value)}>{stateName(value)}</button>)}</div>
 				<button onClick={()=>finish(editing)}><Icon icon="file-text"/>{label('openProject')}</button>
+				{writable(editing)&&<Migration plugin={plugin} p={editing} busy={busy} setBusy={setBusy}/>}
 				<button data-danger onClick={()=>void save(true)}>{label('unmark')}</button>
 			</fieldset>:<>
+				{screen==='manage'&&<Recovery plugin={plugin}/>}
 				<input type="search" aria-label={label('search')} placeholder={label('search')} value={q}
 					onChange={e=>search(e.target.value)} onKeyDown={e=>{
 						if(!e.nativeEvent.isComposing&&e.key==='Enter'&&choices.length===1&&screen!=='manage')finish(choices[0]);
 					}}/>
-				{screen!=='openProject'&&<button data-project-new onClick={()=>{setTitle(q.trim());show('newProject');}}>
+				{screen!=='openProject'&&<button data-project-new onClick={()=>{setTitle(q.trim());setDates({});show('newProject');}}>
 					<Icon icon="plus"/>{label('newProject')}</button>}
 				{clear&&<>
 					<button onClick={()=>{pick?.('none');close();}}><Icon icon="circle-off"/>{label('none')}</button>
@@ -137,7 +154,7 @@ export function Picker({plugin,mode,current,pick,clear,close}:Props){
 				{choices.map(p=><button key={p.path} disabled={busy||!p.id} data-project-id={p.id} onClick={()=>{
 					if(index.duplicates.has(p.id))return void convert(p.path,p);
 					if(screen!=='manage')return finish(p);
-					setEditing(p);setGoal(p.goal??'');setStatus(p.status);show('editProject');
+					setEditing(p);setDates({start:p.start,due:p.due});setGoal(p.goal??'');setStatus(p.status);show('editProject');
 				}}>
 					<Icon icon={p.id===current?.id?'check':'folder'}/><span>{p.path}</span>
 					<small>{index.byId.has(p.id)?stateName(p.status):label(p.id?'repair':'conflict')}</small>

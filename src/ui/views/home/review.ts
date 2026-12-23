@@ -62,7 +62,7 @@ export function summarize(index: ReturnType<typeof buildReview>, start: Date, pe
 		if (aligned < until) until.setTime(aligned.getTime());
 	}
 	const previous = index.done.filter(t => t.completionDate >= prior && t.completionDate < until).length;
-	return { days, tasks, eligible, onTime, created: index.created.filter(inRange).length, end, previous };
+	return { days, tasks, eligible, onTime, created: index.created.filter(inRange).length, end, previous, prior, until };
 }
 
 export function portrait(index: ReturnType<typeof buildReview>, year: number) {

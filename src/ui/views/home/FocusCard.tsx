@@ -1,7 +1,8 @@
 import { membership, type ProjectIndex } from '../../../projects/model';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { GCTask } from '../../../types';
-import { durations, type Pomodoro, type Mode } from '../../../tasks/pomodoro';
+import { label as projectText } from '../../../projects/model';
+import type { Pomodoro, Mode } from '../../../tasks/pomodoro';
 import { isVirtualTask } from '../../../tasks/virtualTaskGenerator';
 import { taskKey } from '../../utils/taskKey';
 import { Icon } from '../../components/Icon';
@@ -17,7 +18,7 @@ function Countdown({ clock }: { clock: Pomodoro }) {
 	}, [active]);
 	const seconds = Math.ceil(clock.remaining() / 1000);
 	const pad = (n: number) => String(n).padStart(2, '0');
-	const progress = 1 - seconds / (durations[mode] * 60);
+	const progress = 1 - seconds / (clock.minutes(mode) * 60);
 	return <div className={home('clock')} role="timer" aria-label={label(mode)}>
 		<svg viewBox="0 0 120 120" aria-hidden="true">
 			<circle cx="60" cy="60" r="56" />
@@ -55,6 +56,11 @@ export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:s
 					aria-pressed={mode === value} onClick={() => clock.select(value)}>{label(value)}</button>)}
 		</div>
 		<Countdown clock={clock}/>
+		{!active&&<label data-clock-length>{projectText('duration')}
+			<input type="number" min="1" max="180" step="1" key={mode} defaultValue={clock.minutes(mode)}
+				onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}
+				onBlur={e=>{clock.configure(mode,e.target.valueAsNumber);e.target.value=String(clock.minutes(mode));}}/>
+		</label>}
 		{mode === 'focus' && <div className={home('topic')} onBlur={e => {
 			if (!e.currentTarget.contains(e.relatedTarget)) setSuggest(false);
 		}}>

@@ -14,6 +14,7 @@ import { taskKey } from '../../utils/taskKey';
 import { buildReview, periodStart, step, summarize, type Period } from './review';
 import { home, label, type HomeKey, type Selection } from './shared';
 import { Annual } from './Annual';
+import { ProjectBoard, FocusHistory } from './Insights';
 import { FocusCard } from './FocusCard';
 
 type Index = ReturnType<typeof buildReview>;
@@ -186,6 +187,10 @@ export function HomeView({ mobile=false, annualFirst=false, embeddedTasks, embed
 				<details className={home('rules')}><summary>{label('scopeNote')}</summary><small>{label('rule')}</small></details>
 			</section>
 			{pomodoro && !reviewOnly && <FocusCard key={embeddedProject??scope} scope={embeddedProject??scope} projects={projects} clock={pomodoro} today={formatDate(today)} tasks={tasks}/>}
+			{pomodoro&&!reviewOnly&&plugin.projects&&!embeddedTasks&&<ProjectBoard tasks={pool} projects={projects} scope={scope}
+				filter={v=>{setScope(v);setSelection('period');}} today={today} start={formatDate(start)} end={formatDate(review.end)}
+				prior={formatDate(review.prior)} until={formatDate(review.until)} last={formatDate(end)} clock={pomodoro}/>}
+			{pomodoro&&!reviewOnly&&<FocusHistory key={'focus-'+(embeddedProject??scope)} projects={projects} today={today} clock={pomodoro} scope={embeddedProject??scope}/>}
 			{!annualFirst && annual}
 		</div>
 	</div>;

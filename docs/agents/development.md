@@ -30,6 +30,8 @@
 
 [注册入口](../../src/commands/conditional.ts)加载[项目索引](../../src/projects/registry.ts)、[命令](../../src/projects/commands.ts)和唯一的 [gantt-calendar 处理器](../../src/projects/CalendarBlock.tsx)。[配置与归属](../../src/projects/model.ts)读取源笔记和显式引用。动态命令 ID 由项目 ID 派生。项目与日记共用 [创建写入](../../src/utils/dailyNoteHelper.ts)。[项目生命周期](../../src/projects/lifecycle.ts)负责模板和属性。[创建路由](../../src/projects/routing.ts)分开解析归属与写入位置，编辑改绑仍经 updateTaskProperties。[显式移动](../../src/projects/move.ts)使用同步锁和逐文件快照，回滚与撤销均校验原文。改动后用 tests/projectBlocks.test.ts、tests/projectIntegration.test.ts 和 tests/projectWorkflow.test.ts 核对命令生命周期、写入保护和卸载。scripts/browser.mjs 用合成库验证嵌套新建和固定位置。
 
+[中断凭据](../../src/projects/journal.ts)记录移动前后的文件摘要，在启动或项目管理中核对两端并恢复本地映射。存在未处理凭据时飞书同步暂停。[标签绑定](../../src/projects/migration.ts)使用受保护的属性更新。[首页统计](../../src/projects/insights.ts)和[项目与专注面板](../../src/ui/views/home/Insights.tsx)分别计算叶子进度、按完成日的同期趋势与按结束日的专注历史。修改统计后运行 tests/projectInsights.test.ts，修改恢复协议后运行 tests/projectWorkflow.test.ts 和 tests/feishuSync.test.ts。
+
 ## 静态规则与人工审查
 
 [ESLint 配置](../../eslint.config.mjs)以 [eslint-plugin-obsidianmd](https://github.com/obsidianmd/eslint-plugin) 官方 `recommended` 为基线，采用 flat config 的 `defineConfig` 与 `globalIgnores`，再叠加[本地规则](../../scripts/project-rules.mjs)。官方推荐集已包含 ESLint core、typescript-eslint、obsidianmd 以及 import/security/depend/json 规则，无需重复叠加基础推荐集。`npm run lint` 必须从项目根执行 `eslint .`，让规则同时检查插件源码、`package.json`、`manifest.json` 与 `LICENSE`；不要缩窄为只检查 `src`。构建产物、文档、示例库、嵌套 worktree 以及不在 `tsconfig.json` 中的 Node 工具和配置由 `globalIgnores` 排除；测试源码继续参与检查并补齐 Jest 全局。规则覆盖要带 `files`，避免 `@typescript-eslint/*` 规则落到 JSON 或 LICENSE。

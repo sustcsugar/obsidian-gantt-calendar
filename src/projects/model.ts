@@ -8,7 +8,16 @@ import { isVirtualTask } from '../tasks/virtualTaskGenerator';
 type Key = keyof typeof import('../i18n/locales/en.json')['project'];
 export const label = (key:Key, params?:Record<string,unknown>)=>i18n.t(`project.${key}`,params);
 
-export interface Project {
+export interface ProjectDates {start?:string;due?:string}
+export function isDay(value:string){
+	if(!RegularExpressions.projectDay.test(value))return false;
+	const date=new Date(value+'T00:00:00Z');
+	return Number.isFinite(+date)&&date.toISOString().slice(0,10)===value;
+}
+export function checkDates({start,due}:ProjectDates){
+	if((start&&!isDay(start))||(due&&!isDay(due))||(start&&due&&start>due))throw Error(label('dateError'));
+}
+export interface Project extends ProjectDates {
 	id:string;
 	path:string;
 	status:string;
@@ -17,12 +26,20 @@ export interface Project {
 export function validId(id:unknown):id is string {
 	return typeof id==='string' && id!=='none' && RegularExpressions.projectId.test(id);
 }
+export function readProjectStatus(data:object):unknown {
+	if('gc-project-status' in data)return data['gc-project-status'];
+	return 'gc-status' in data ? data['gc-status'] : 'active';
+}
+
 export function declaration(path:string, data:unknown):Project|undefined {
 	if (!data || typeof data!=='object' || !('gc-project-id' in data)) return;
 	const id=data['gc-project-id'];
-	const status='gc-status' in data ? data['gc-status'] : 'active';
+	const status=readProjectStatus(data);
 	const goal='gc-goal' in data && typeof data['gc-goal']==='string'?data['gc-goal']:undefined;
-	return {path,goal,id:validId(id)?id:'',status:typeof status==='string'?status:'invalid'};
+	const text=(v:unknown)=>v==null||v===''?undefined:typeof v==='string'?v:'invalid';
+	const start=text('gc-project-start' in data?data['gc-project-start']:undefined);
+	const due=text('gc-project-due' in data?data['gc-project-due']:undefined);
+	return {path,goal,start,due,id:validId(id)?id:'',status:typeof status==='string'?status:'invalid'};
 }
 export const writable = (p: Project)=>p.status==='active'||p.status==='paused';
 export function projectIndex(projects:Iterable<Project>) {
