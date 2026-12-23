@@ -1,3 +1,4 @@
+import { resolveView } from './settings/views';
 import { bindTaskPalette } from './ui/taskPalette';
 import { ItemView, WorkspaceLeaf } from 'obsidian';
 import { createElement } from 'react';
@@ -48,7 +49,7 @@ export class GCMainView extends ItemView {
 		// Load layout 卡顿（docs/archive/report-startup-layout-block-2026-09-23.md §4）。
 		// 现在先挂骨架（tasksReady=false）立即返回，数据就绪后由 store 驱动接管。
 		useCalendarStore.setState({
-			viewType: this.plugin.settings.defaultView || 'year',
+			viewType: resolveView(this.plugin.settings, this.plugin.settings.defaultView || 'year'),
 			currentDate: getTodayInTimezone(),
 		});
 
@@ -120,7 +121,7 @@ export class GCMainView extends ItemView {
 	public selectDate(date: Date, viewType?: CalendarViewType): void {
 		useCalendarStore.setState({
 			currentDate: new Date(date),
-			viewType: viewType ?? 'day',
+			viewType: resolveView(this.plugin.settings, viewType ?? 'day'),
 		});
 	}
 
@@ -129,7 +130,7 @@ export class GCMainView extends ItemView {
 	}
 
 	public switchView(type: CalendarViewType): void {
-		useCalendarStore.getState().setViewType(type);
+		useCalendarStore.getState().setViewType(resolveView(this.plugin.settings, type));
 	}
 
 	/**

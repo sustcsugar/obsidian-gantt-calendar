@@ -9,7 +9,9 @@ import { CardDisplaySettingsBuilder } from './builders/CardDisplaySettingsBuilde
 import { CalendarViewSettingsBuilder } from './builders/CalendarViewSettingsBuilder';
 import { DayViewSettingsBuilder } from './builders/DayViewSettingsBuilder';
 import { MonthViewSettingsBuilder } from './builders/MonthViewSettingsBuilder';
-import { YearViewSettingsBuilder } from './builders/YearViewSettingsBuilder';
+import { HomeSettingsBuilder } from './builders/HomeSettingsBuilder';
+import { ProjectSettingsBuilder } from './builders/ProjectSettingsBuilder';
+import { renderMemoSettings } from '../memo';
 import { GanttViewSettingsBuilder } from './builders/GanttViewSettingsBuilder';
 import { TaskSettingsBuilder } from './builders/TaskSettingsBuilder';
 import { TaskStatusSettingsBuilder } from './builders/TaskStatusSettingsBuilder';
@@ -58,8 +60,8 @@ class BuilderTabSettingPage extends SettingPage {
 /**
  * Gantt Calendar 插件设置页
  *
- * Obsidian 1.13+ 声明式设置：五个 Tab（通用 | 日历 | 视图 | 任务 | 同步）
- * 建模为五个可导航子页，使设置页可被 Obsidian 全局设置搜索索引。
+ * Obsidian 1.13+ 声明式设置：多个 Tab（通用 | 首页 | 项目 | 随想 | 日历 | 视图 | 任务 | 同步）
+ * 建模为多个可导航子页，使设置页可被 Obsidian 全局设置搜索索引。
  * 每个 Tab 内使用构建器模式组织设置区域。
  */
 export class GanttCalendarSettingTab extends PluginSettingTab {
@@ -74,7 +76,7 @@ export class GanttCalendarSettingTab extends PluginSettingTab {
 
 	/**
 	 * 声明式设置入口：返回非空定义后框架使用声明式渲染，
-	 * 生成五个可导航子页（设置搜索索引的数据来源）。
+	 * 生成多个可导航子页（设置搜索索引的数据来源）。
 	 */
 	override getSettingDefinitions(): SettingDefinitionItem[] {
 		const page = (
@@ -92,6 +94,9 @@ export class GanttCalendarSettingTab extends PluginSettingTab {
 		};
 		return [
 			page('settings.tabs.general', 'settings.tabs.generalDesc', (el, refresh) => this.renderGeneralTab(el, refresh)),
+			page('settings.tabs.home', 'settings.tabs.homeDesc', (el, refresh) => new HomeSettingsBuilder(this.cfg(el, refresh)).render()),
+			page('settings.tabs.projects', 'settings.tabs.projectsDesc', (el, refresh) => new ProjectSettingsBuilder(this.cfg(el, refresh)).render()),
+			page('settings.tabs.memo', 'settings.tabs.memoDesc', el => renderMemoSettings(el, this.plugin)),
 			page('settings.tabs.calendar', 'settings.tabs.calendarDesc', (el, refresh) => this.renderCalendarTab(el, refresh)),
 			page('settings.tabs.views', 'settings.tabs.viewsDesc', (el, refresh) => this.renderViewsTab(el, refresh)),
 			page('settings.tabs.tasks', 'settings.tabs.tasksDesc', (el, refresh) => this.renderTasksTab(el, refresh)),
@@ -115,12 +120,11 @@ export class GanttCalendarSettingTab extends PluginSettingTab {
 		new FestivalColorBuilder(this.cfg(el, refresh)).render();
 	}
 
-	// 子页 2: 视图 (日/周/月/年/甘特图/侧边栏)
+	// 子页 2: 视图 (日/周/月/甘特图/侧边栏)
 	private renderViewsTab(el: HTMLElement, refresh: () => void): void {
 		new CardDisplaySettingsBuilder(this.cfg(el, refresh)).render();
 		new DayViewSettingsBuilder(this.cfg(el, refresh)).render();
 		new MonthViewSettingsBuilder(this.cfg(el, refresh)).render();
-		new YearViewSettingsBuilder(this.cfg(el, refresh)).render();
 		new GanttViewSettingsBuilder(this.cfg(el, refresh)).render();
 	}
 

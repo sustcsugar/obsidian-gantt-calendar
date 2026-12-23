@@ -576,6 +576,7 @@ async function homeCheck() {
 			await page.locator('[data-portrait]').waitFor();
 			assert(await page.locator('.gc-home').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
 			await page.screenshot({path:`${dir}/home-${width}.png`});
+			await page.locator('[data-mode-choice=stats]').click();
 			const focus=page.locator('[data-focus-history]');
 			const board=page.locator('[data-project-board]');
 			for(const block of [focus,board])assert(await block.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -587,6 +588,7 @@ async function homeCheck() {
 			assert.equal(await focus.locator('[data-focus-day]').count(),31);
 			await focus.locator('[data-all-focus]').click();
 			assert.equal(await focus.locator('[data-focus-item]').count(),3);
+			await page.locator('[data-mode-choice=focus]').click();
 			await page.locator('[data-clock-action=start]').click();
 			await page.locator('[data-clock-action=pause]').click();
 			await page.locator('[data-clock-action=resume]').click();

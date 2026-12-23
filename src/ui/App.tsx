@@ -1,3 +1,8 @@
+import { useState } from 'react';
+import { ToolbarTarget } from './components/ToolbarSlot';
+import { usePlugin } from './pluginContext';
+import { resolveView } from '../settings/views';
+import { MemoView } from '../memo';
 import { type JSX } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCalendarStore } from './store/calendarStore';
@@ -20,6 +25,7 @@ import { isPhoneNow } from './utils/platform';
 
 function renderView(viewType: CalendarViewType): JSX.Element {
 	switch (viewType) {
+		case 'memo': return <MemoView />;
 		case 'home':
 			return <HomeView />;
 		case 'year':
@@ -48,16 +54,23 @@ export function App(): JSX.Element {
 		return () => document.body.classList.remove('gc-is-phone');
 	}, []);
 
+	const {settings} = usePlugin();
+	const [target, setTarget] = useState<HTMLDivElement | null>(null);
 	const viewTypeRaw = useCalendarStore((s) => s.viewType);
 	const settingsVersion = useCalendarStore((s) => s.settingsVersion);
 	const tasksReady = useCalendarStore((s) => s.tasksReady);
+
+	const viewType = resolveView(settings, viewTypeRaw);
+	useEffect(() => {
+		if (viewType !== viewTypeRaw) useCalendarStore.getState().setViewType(viewType);
+	}, [viewType, viewTypeRaw]);
 
 	if (isMobileWorkspace()) return <ModalProvider><TooltipProvider>
 		<div data-calendar-host className="gantt-calendar-app" style={{ height: '100%' }}>
 			{tasksReady ? <MobileWorkspace /> : <CalendarSkeleton />}
 		</div>
 	</TooltipProvider></ModalProvider>;
-	const viewType = viewTypeRaw;
+
 
 	const isGantt = viewType === 'gantt';
 	const isWaterfall = viewType === 'day' || viewType === 'week' || viewType === 'task';
@@ -70,7 +83,8 @@ export function App(): JSX.Element {
 					className={`gantt-calendar-app${isGantt ? ' gantt-root' : ''}`}
 					style={{ overflow: isWaterfall ? 'auto' : undefined, height: '100%' }}
 				>
-					<ToolbarBar />
+					<ToolbarBar targetRef={setTarget} />
+					<ToolbarTarget.Provider value={target}>
 					<AnimatePresence mode="wait" initial={false}>
 						{!isGantt ? (
 							<motion.div
@@ -93,6 +107,7 @@ export function App(): JSX.Element {
 							</div>
 						)}
 					</AnimatePresence>
+					</ToolbarTarget.Provider>
 				</div>
 			</TooltipProvider>
 		</ModalProvider>

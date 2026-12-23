@@ -27,7 +27,7 @@ test('register one processor, keep commands current, bind the block to its sourc
 	const app={vault:{getFileByPath:()=>file,getMarkdownFiles:()=>[file],on},metadataCache:{getFileCache:()=>({frontmatter:fm}),on},
 		workspace:{getActiveFile:()=>file,onLayoutReady:(cb:()=>void)=>cb()},loadLocalStorage:()=>null,saveLocalStorage:jest.fn()};
 	const offUpdate=jest.fn();
-	const plugin={app,registerEvent:jest.fn(),register:jest.fn(),addCommand:(cmd:Command)=>cmds.set(cmd.id,cmd),
+	const plugin={app,registerObsidianProtocolHandler:jest.fn(),addRibbonIcon:jest.fn(),registerEvent:jest.fn(),register:jest.fn(),addCommand:(cmd:Command)=>cmds.set(cmd.id,cmd),
 		removeCommand:(id:string)=>cmds.delete(id),settings:{globalTaskFilter:'🎯 ',enabledTaskFormats:['tasks'],startOnMonday:true,ganttStartField:'startDate',ganttEndField:'dueDate'},
 		taskCache:{getAllTasks:()=>tasks,whenReady:async()=>{},onUpdate:jest.fn(),offUpdate},
 		registerMarkdownCodeBlockProcessor:(lang:string,fn:Processor)=>{expect(lang).toBe('gantt-calendar');commands.push(fn);}
@@ -35,11 +35,16 @@ test('register one processor, keep commands current, bind the block to its sourc
 	plugin.pomodoro=new Pomodoro(plugin.app,jest.fn());
 	registerAllCommands(plugin);
 	expect(commands).toHaveLength(1);
-	const additions=['create-project','open-project','manage-projects','edit-project','archive-project','restore-project','unmark-project',
+	const additions=['quick-memo','memo-selection','open-memo-view','create-project','open-project','manage-projects','edit-project','archive-project','restore-project','unmark-project',
 		'edit-current-task','create-task-in-current-note','bind-task-project','unbind-task-project','move-task-to-project','open-task-project',
 		'open-task-review','open-completion-history','start-pomodoro','toggle-pomodoro','stop-pomodoro','focus-current-task'];
 	for(const id of additions)expect(cmds.has(id)).toBe(true);
 	expect(cmds.size).toBe(14+additions.length);
+	plugin.settings.disabledViews=['day','home','memo'];
+	for(const id of ['open-day-view','open-year-view','open-home-view','open-task-review','open-completion-history','open-memo-view','quick-memo']){
+		expect(cmds.get(id)!.checkCallback?.(true)).toBe(false);
+	}
+	plugin.settings.disabledViews=[];
 	const current=cmds.get('create-current-project-task')!;
 	expect(current.checkCallback?.(true)).toBe(false);
 	fm={'gc-project-id':'project-a'};

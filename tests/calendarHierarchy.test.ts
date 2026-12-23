@@ -555,7 +555,8 @@ describe('显式清空筛选后逐视图操作', () => {
 
 	test('V04 年视图只计锚定日，忽略折叠、关系和汇总范围，点击进入当日', async () => {
 		await switchTo('year');
-		await tagFilter('发布');
+		expect(document.querySelector('[data-tag-timeline]')?.textContent).toContain('发布');
+		expect(document.querySelector('button[aria-label="' + i18n.t('toolbar.tagFilter.ariaLabel') + '"]')).toBeNull();
 		for (const action of [() => click(checkbox('复核')), toggle, toggle, reparent]) {
 			expect(yearCounts()).toEqual([0, 1, 1, 1, 1]);
 			await switchTo('gantt');
@@ -641,7 +642,8 @@ describe('显式清空筛选后逐视图操作', () => {
 		expect(cards()).toHaveLength(1);
 		expect(await tooltip('复核')).not.toContain(i18n.t('gantt.hiddenParent'));
 		await switchTo('year');
-		await tagFilter('发布');
+		expect(document.querySelector('[data-tag-timeline]')?.textContent).toContain('发布');
+		expect(document.querySelector('button[aria-label="' + i18n.t('toolbar.tagFilter.ariaLabel') + '"]')).toBeNull();
 		await switchTo('gantt');
 		await editWork(initial[work].replace('- [ ]', '- [x]'));
 		expectAligned(5);

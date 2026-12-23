@@ -1,5 +1,9 @@
+import { MemoStrip } from '../components/MemoStrip';
+import { formatDate } from '../../dateUtils/dateUtilsIndex';
+import { DayOverview } from './DayOverview';
+import { taskKey } from '../utils/taskKey';
 import { Button } from '../components/Controls';
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { notifyTask } from '../mobile/feedback';
 import type { Component } from 'obsidian';
 import type { GCTask } from '../../types';
@@ -19,7 +23,7 @@ import { updateTaskProperties } from '../../tasks/taskUpdater';
 import { sortTasks } from '../../tasks/taskSorter';
 import { generateVirtualInstances } from '../../tasks/virtualTaskGenerator';
 import { EmbeddedNoteEditor } from '../../views/EmbeddedNoteEditor';
-import { buildDayTimelineModel, getTaskInterval, taskTouchesRange } from './week/timelineModel';
+import { formatMinutes, minutesToPx, buildDayTimelineModel, getTaskInterval, taskTouchesRange } from './week/timelineModel';
 import { DayTimelineCanvas } from './week/DayTimelineCanvas';
 import { i18n } from '../../i18n/i18n';
 import { Logger } from '../../utils/logger';
@@ -73,23 +77,35 @@ export function DayView(): JSX.Element {
 	}, [currentDate]);
 
 	// ===== 任务数据：视图筛选 + 虚拟周期实例（锚定回退链解析）→ 单日连续画布模型 =====
-	const model = useMemo(() => {
-		const scoped = applyTagFilter(applyStatusFilter(tasks, filter.status), filter.tag);
-		const virtualInstances = generateVirtualInstances(
-			scoped,
-			normalized,
-			normalized,
-			undefined,
-			plugin.settings.recurringTaskDisplayLimit ?? 5
-		);
-		// 先裁到当日窗口，再排序：全天任务全库排序是可视成本的唯一来源
+	const { model, availability } = useMemo(() => {
+		const instances = generateVirtualInstances(tasks, normalized, normalized, undefined,
+			plugin.settings.recurringTaskDisplayLimit ?? 5);
 		const dayEnd = new Date(normalized);
 		dayEnd.setDate(dayEnd.getDate() + 1);
-		const candidates = [...scoped, ...virtualInstances]
-			.filter((t) => !t.cancelled && taskTouchesRange(t, normalized, dayEnd, startField, endField));
-		const combined = sortTasks(candidates, filter.sort);
-		return buildDayTimelineModel(combined, normalized, startField, endField);
+		const candidates = [...tasks, ...instances].filter(task =>
+			!task.cancelled && taskTouchesRange(task, normalized, dayEnd, startField, endField));
+		const visible = applyTagFilter(applyStatusFilter(candidates, filter.status), filter.tag);
+		const model = buildDayTimelineModel(sortTasks(visible, filter.sort), normalized, startField, endField);
+		// Hidden meetings still occupy time when proposing a new slot.
+		const availability = visible.length === candidates.length ? model :
+			buildDayTimelineModel(candidates, normalized, startField, endField);
+		return { model, availability };
 	}, [tasks, filter, normalized, startField, endField, plugin.settings.recurringTaskDisplayLimit]);
+
+	const [agenda, setAgenda] = useState(false);
+	const [hideJournal, setHideJournal] = useState(false);
+	const [jump, setJump] = useState<{ minute: number; date: number }>();
+	const timeline = useRef<HTMLDivElement>(null);
+	const firstMinute = model.blocks[0]?.seg.startMin ?? 480;
+	const jumpTo = (minute: number) => {
+		setJump({ minute, date: +normalized });
+		setAgenda(false);
+	};
+	useLayoutEffect(() => {
+		if (!timeline.current) return;
+		const minute = jump?.date === +normalized ? jump.minute : firstMinute;
+		timeline.current.scrollTop = Math.max(0, minutesToPx(minute) - 48);
+	}, [normalized, firstMinute, jump, agenda]);
 
 	// 任务全集（拖放源查找）
 	const dragLookupTasks = useMemo(() => tasks.filter((t) => !t.cancelled), [tasks]);
@@ -212,83 +228,72 @@ export function DayView(): JSX.Element {
 		}
 	}, [editorMode]);
 
-	// ===== 任务区渲染：全天区（始终渲染为拖放目标，与侧栏统一） + 共享连续画布 =====
-	const renderTaskList = (): JSX.Element => (
+	const tasksPanel = (
 		<>
+			<header data-plan-controls>
+				<Button aria-pressed={!agenda} onClick={() => setAgenda(false)}>
+					<Icon icon="clock-3"/>{i18n.t('mobile.timeline')}
+				</Button>
+				<Button data-agenda-mode aria-pressed={agenda} onClick={() => setAgenda(true)}>
+					<Icon icon="list-checks"/>{i18n.t('project.list')}
+				</Button>
+				{enableDailyNote && <Button data-toggle-journal aria-pressed={!hideJournal}
+					title={i18n.t('common.dailyNote')} aria-label={i18n.t('common.dailyNote')}
+					onClick={() => setHideJournal(!hideJournal)}><Icon icon="notebook-pen"/></Button>}
+			</header>
 			<div className={DayViewClasses.elements.alldaySection} {...allDayDropProps}>
 				<div className={DayViewClasses.elements.alldayLabel}>
-					{i18n.t('views.weekView.allDay')}
+					{i18n.t('views.weekView.allDay')} · {model.allday.length}
 				</div>
 				<div className={DayViewClasses.elements.alldayTasks}>
 					{model.allday.map(({ task, timeLabel }) => (
-						<div key={`${task.filePath}:${task.lineNumber}`} className={DayViewClasses.elements.alldayItem}>
-							<TaskCard
-								task={task}
-								config={timelineConfig}
-								targetDate={normalized}
-								onRefresh={handleCardRefresh}
-							/>
-							{timeLabel ? (
-								<span className={DayViewClasses.elements.alldayTime}>{timeLabel}</span>
-							) : null}
+						<div key={taskKey(task)} className={DayViewClasses.elements.alldayItem}>
+							<TaskCard task={task} config={timelineConfig} targetDate={normalized} onRefresh={handleCardRefresh}/>
+							{timeLabel && <span className={DayViewClasses.elements.alldayTime}>{timeLabel}</span>}
 						</div>
 					))}
 				</div>
 			</div>
-			{model.blocks.length === 0 && model.allday.length === 0 ? (
-				<div className="gantt-task-empty">{i18n.t('common.noTasks')}</div>
-			) : null}
-			<DayTimelineCanvas
-				day={normalized}
-				model={model}
-				config={timelineConfig}
-				tasks={dragLookupTasks}
-				refresh={handleCardRefresh}
-			/>
+			{agenda ? <div data-day-agenda>
+				{model.blocks.length === 0 && <small>{i18n.t('common.noTasks')}</small>}
+				{model.blocks.map(({ block, seg }) => <div key={taskKey(block.task)}>
+					<Button onClick={() => jumpTo(seg.startMin)} title={i18n.t('mobile.timeline')}>
+						{formatMinutes(seg.startMin)}<small>{formatMinutes(seg.endMin)}</small>
+					</Button>
+					<TaskCard task={block.task} config={timelineConfig} targetDate={normalized} onRefresh={handleCardRefresh}/>
+				</div>)}
+			</div> : <div data-day-scroll ref={timeline}>
+				<DayTimelineCanvas day={normalized} model={model} config={timelineConfig}
+					tasks={dragLookupTasks} refresh={handleCardRefresh}/>
+			</div>}
 		</>
 	);
-
-	// ===== 仅任务模式（不显示 Daily Note） =====
-	if (!enableDailyNote) {
-		return (
-			<div className="gc-view gc-view--day">
-				<div className={withModifiers(DayViewClasses.block, DayViewClasses.modifiers.tasksOnly)}>
-					<h3 className={DayViewClasses.elements.title}>{i18n.t('views.dayView.todayTasks')}</h3>
-					{renderTaskList()}
-				</div>
-			</div>
-		);
-	}
-
-	// ===== 分屏布局（水平 / 垂直） =====
+	const classes = DayViewClasses.elements;
+	const horizontal = layout === 'horizontal';
 	return (
-		<div className="gc-view gc-view--day">
-			<div
-				className={layout === 'horizontal' ? DayViewClasses.modifiers.horizontal : DayViewClasses.modifiers.vertical}
-			>
-				<div ref={tasksSectionRef} className={DayViewClasses.elements.sectionTasks}>
-					<h3 className={DayViewClasses.elements.title}>{i18n.t('views.dayView.todayTasks')}</h3>
-					{renderTaskList()}
-				</div>
-				<div
-					className={layout === 'horizontal' ? DayViewClasses.elements.divider : DayViewClasses.elements.dividerVertical}
-					onPointerDown={layout === 'horizontal' ? handleDividerMouseDown : handleDividerMouseDownVertical}
-				/>
-				<div ref={notesSectionRef} className={DayViewClasses.elements.sectionNotes}>
-					<div className={DayViewClasses.elements.notesHeader}>
-						<h3 ref={notesTitleRef} className={DayViewClasses.elements.title}>{i18n.t('common.dailyNote')}</h3>
-						<Button
-							ref={modeToggleRef}
-							className={EmbeddedEditorClasses.elements.modeToggle}
-							aria-label={i18n.t('views.dayView.switchToPreview')}
-							onClick={handleModeToggle}
-						>
-							<Icon icon={editorMode === 'source' || editorMode === null ? 'pencil' : 'book-open'} />
+		<div className="gc-view gc-view--day" data-day-planner>
+			<DayOverview day={normalized} model={model} availability={availability} jump={jumpTo} refresh={handleCardRefresh}/>
+			<MemoStrip day={formatDate(normalized)}/>
+			{enableDailyNote ? <div
+				data-journal-hidden={hideJournal}
+				className={horizontal ? DayViewClasses.modifiers.horizontal : DayViewClasses.modifiers.vertical}>
+				<div ref={tasksSectionRef} className={classes.sectionTasks}>{tasksPanel}</div>
+				<div className={horizontal ? classes.divider : classes.dividerVertical}
+					onPointerDown={horizontal ? handleDividerMouseDown : handleDividerMouseDownVertical}/>
+				<div ref={notesSectionRef} className={classes.sectionNotes}>
+					<div className={classes.notesHeader}>
+						<Icon icon="notebook-pen"/>
+						<h3 ref={notesTitleRef} className={classes.title}>{i18n.t('common.dailyNote')}</h3>
+						<Button ref={modeToggleRef} className={EmbeddedEditorClasses.elements.modeToggle}
+							aria-label={i18n.t('views.dayView.switchToPreview')} onClick={handleModeToggle}>
+							<Icon icon={editorMode === 'source' || editorMode === null ? 'book-open' : 'pencil'}/>
 						</Button>
 					</div>
-					<div ref={notesContentRef} className={DayViewClasses.elements.notesContent} />
+					<div ref={notesContentRef} className={classes.notesContent}/>
 				</div>
-			</div>
+			</div> : <div className={withModifiers(DayViewClasses.block, DayViewClasses.modifiers.tasksOnly)}>
+				{tasksPanel}
+			</div>}
 		</div>
 	);
 }

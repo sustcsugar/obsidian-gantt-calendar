@@ -13,7 +13,7 @@ export { CalendarViewSettingsBuilder } from './builders/CalendarViewSettingsBuil
 export { FestivalColorBuilder } from './builders/FestivalColorBuilder';
 export { DayViewSettingsBuilder } from './builders/DayViewSettingsBuilder';
 export { MonthViewSettingsBuilder } from './builders/MonthViewSettingsBuilder';
-export { YearViewSettingsBuilder } from './builders/YearViewSettingsBuilder';
+export { HomeSettingsBuilder } from './builders/HomeSettingsBuilder';
 export { TaskStatusSettingsBuilder } from './builders/TaskStatusSettingsBuilder';
 
 // 可选：导出组件（供外部扩展使用）

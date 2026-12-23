@@ -1,3 +1,4 @@
+import { availableViews } from '../../settings/views';
 import { Button } from './Controls';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -27,6 +28,7 @@ const PHONE_VIEWS: Array<{ type: CalendarViewType; icon: string }> = [
 	{ type: 'day', icon: 'sun' },
 	{ type: 'week', icon: 'layout' },
 	{ type: 'month', icon: 'grid' },
+	{ type: 'memo', icon: 'notebook-pen' },
 	{ type: 'home', icon: 'house' },
 	{ type: 'task', icon: 'list-checks' },
 ];
@@ -174,7 +176,7 @@ export function MobileNavDock(): JSX.Element {
 								<div className="gc-nav-dock__sheet-header">{titleText}</div>
 
 								<div className={ContextMenuClasses.section}>
-									{PHONE_VIEWS.map((btn) =>
+									{PHONE_VIEWS.filter(btn => availableViews(plugin.settings).some(view => view === btn.type)).map((btn) =>
 										renderItem(
 											btn.type,
 											viewType === btn.type ? 'check' : btn.icon,

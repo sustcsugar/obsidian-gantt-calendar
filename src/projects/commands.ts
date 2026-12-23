@@ -130,9 +130,12 @@ function registerWorkflowCommands(plugin:GanttCalendarPlugin){
 		}});
 	}
 	for(const [id,key,target] of [['open-task-review','reviewCmd','review'],['open-completion-history','historyCmd','history']] as const){
-		plugin.addCommand({id,name:label(key),callback:async()=>{
-			await plugin.activateView();
-			useCalendarStore.setState({viewType:'home',homeSection:{target}});
+		plugin.addCommand({id,name:label(key),checkCallback:checking=>{
+			if(plugin.settings.disabledViews?.includes('home'))return false;
+			if(!checking)void plugin.activateView().then(()=>{
+				useCalendarStore.setState({viewType:'home',homeSection:{target}});
+			});
+			return true;
 		}});
 	}
 	for(const [id,key] of [['start-pomodoro','startClock'],['toggle-pomodoro','toggleClock'],['stop-pomodoro','stopClock']] as const){

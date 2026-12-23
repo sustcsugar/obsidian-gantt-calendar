@@ -43,7 +43,7 @@
     "days": "{{count}} days",
     "activeDays": "Focus days",
     "allHistory": "All sessions",
-    "monthTags": "Tag activity by month",
+    "monthTags": "Tag activity",
     "noTag": "No completed tasks with tags this year",
     "monthCount": "Month {{month}} · {{count}} tasks",
     "completedIn": "Completed this period",
@@ -220,7 +220,8 @@
     "compare": "vs previous {{delta}}",
     "comparePartial": "vs same span {{delta}}",
     "scopeNote": "How completion dates are counted",
-    "untitled": "Untitled"
+    "untitled": "Untitled",
+    "stats": "Stats"
   },
   "mobile": {
     "palette": "Palette",
@@ -460,9 +461,15 @@
       "sync": "Sync",
       "generalDesc": "Language, default view, time format, task card click action, developer mode",
       "calendarDesc": "Daily Notes, calendar view, lunar & festivals, festival colors",
-      "viewsDesc": "Day/week/month/year views, Gantt chart, task card display",
+      "viewsDesc": "Cards, Day, Month and Gantt",
       "tasksDesc": "Task parsing & global filter, creation defaults, task statuses",
-      "syncDesc": "Feishu task sync and push filters"
+      "syncDesc": "Feishu task sync and push filters",
+      "home": "Home",
+      "homeDesc": "Home sections, annual activity and heatmap",
+      "projects": "Projects",
+      "projectsDesc": "Folder, template and task heading",
+      "memo": "Memo",
+      "memoDesc": "Local capture, editing and review"
     },
     "general": {
       "groupTitle": "General",
@@ -521,7 +528,9 @@
           "24h": "24-hour (14:30)",
           "12h": "12-hour (2:30 PM)"
         }
-      }
+      },
+      "visibility": "Enabled views",
+      "keepOne": "Keep at least one view enabled. Disabling the default selects the first available view."
     },
     "calendar": {
       "groupTitle": "Daily Notes",
@@ -1119,6 +1128,11 @@
         "result": "Tasks deleted: {{count}}",
         "failed": "Clear tasks error: {{error}}"
       }
+    },
+    "homeSections": {
+      "homeHideFocus": "Pomodoro and stats",
+      "homeHideProjects": "Project board",
+      "homeHideAnnual": "Annual activity"
     }
   },
   "modals": {
@@ -1333,7 +1347,12 @@
       "pull": "Pull",
       "conflict": "Conflict",
       "merge": "Merge",
-      "skipReason": { "mixed-date-precision": "Start and due dates use different precision", "push-filter": "Task excluded by push filter", "no-fields": "No fields to update", "unsupported-action": "Unsupported action" }
+      "skipReason": {
+        "mixed-date-precision": "Start and due dates use different precision",
+        "push-filter": "Task excluded by push filter",
+        "no-fields": "No fields to update",
+        "unsupported-action": "Unsupported action"
+      }
     }
   },
   "toolbar": {
@@ -1497,6 +1516,10 @@
       "gantt": {
         "label": "Gantt",
         "ariaLabel": "Gantt View"
+      },
+      "memo": {
+        "label": "Memo",
+        "ariaLabel": "Open Memo"
       }
     }
   },
@@ -1611,7 +1634,8 @@
       "syncComplete": "Sync complete: {{summary}}",
       "syncError": "Sync error: {{error}}",
       "feishuSyncComplete": "Feishu sync complete: {{summary}}"
-    }
+    },
+    "openMemoView": "Open Memo"
   },
   "views": {
     "listMode": {

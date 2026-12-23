@@ -122,7 +122,7 @@ export default class GanttCalendarPlugin extends Plugin {
 		this.syncManagerBridge.initialize(this.settings.syncConfiguration);
 
 		// 全局 React Modal 宿主（设置面板等非 React 环境也需打开 React 模态框）
-		initModalHost();
+		initModalHost(this);
 
 		// 启动时自动打开侧边栏
 		this.app.workspace.onLayoutReady(() => {

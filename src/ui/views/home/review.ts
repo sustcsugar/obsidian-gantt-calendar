@@ -85,7 +85,7 @@ function annualCounts(tasks: GCTask[], year: number, dateOf: (task: GCTask) => D
 	const months = Array<number>(12).fill(0);
 	const firstDay = Date.UTC(year, 0, 1) / 86400000;
 	const activity = Array<number>(Date.UTC(year + 1, 0, 1) / 86400000 - firstDay).fill(0);
-	const tagCounts = new Map<string, number>();
+	const tagCounts = new Map<string, {tag:string; count:number; months:number[]}>();
 	let total = 0, active = 0, streak = 0, run = 0;
 	for (const t of tasks) {
 		const date = dateOf(t);
@@ -93,7 +93,12 @@ function annualCounts(tasks: GCTask[], year: number, dateOf: (task: GCTask) => D
 		total++;
 		months[date.getMonth()]++;
 		byMonth[date.getMonth()].push(t);
-		for (const tag of new Set(t.tags)) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+		for (const tag of new Set(t.tags)) {
+			const row = tagCounts.get(tag) ?? {tag, count:0, months:Array<number>(12).fill(0)};
+			row.count++;
+			row.months[date.getMonth()]++;
+			tagCounts.set(tag, row);
+		}
 		// Calendar ordinals are independent of daylight-saving transitions and input order.
 		activity[Date.UTC(year, date.getMonth(), date.getDate()) / 86400000 - firstDay]++;
 	}
@@ -102,9 +107,10 @@ function annualCounts(tasks: GCTask[], year: number, dateOf: (task: GCTask) => D
 		if (count) active++;
 		streak = Math.max(streak, run);
 	}
-	const tags = [...tagCounts].sort((a, b) => b[1] - a[1]);
+	const tagMonths = [...tagCounts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+	const tags = tagMonths.map(({tag,count}) => [tag,count] as const);
 	const count = Math.max(...activity);
 	const peak = new Date(year, 0, activity.indexOf(count) + 1);
 	const best = count ? { count, date: formatDate(peak), day: peak } : null;
-	return { total, months, byMonth, tags, active, streak, activity, best };
+	return { total, months, byMonth, tags, tagMonths, active, streak, activity, best };
 }

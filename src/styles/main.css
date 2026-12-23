@@ -21,3 +21,8 @@
 @import "components/edit-task-modal.css";
 @import "components/mobile.css";
 @import "views/embed.css";
+
+@import "day-projects.css";
+@import "memo.css";
+
+@import "memo-activity.css";

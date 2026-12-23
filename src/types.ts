@@ -13,7 +13,7 @@ export interface MetadataField {
 	value: string;
 }
 
-export type CalendarViewType = 'home' | 'year' | 'month' | 'week' | 'day' | 'task' | 'gantt';
+export type CalendarViewType = 'memo' | 'home' | 'year' | 'month' | 'week' | 'day' | 'task' | 'gantt';
 
 // 甘特图时间颗粒度类型（仅支持周视图）
 export type GanttTimeGranularity = 'week';

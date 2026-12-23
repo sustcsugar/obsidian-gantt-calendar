@@ -1,3 +1,5 @@
+import { quickMemo } from '../../memo/Composer';
+import { availableViews, resolveView } from '../../settings/views';
 import { Button } from './Controls';
 import { statusIcon } from '../mobile/choiceIcons';
 import { useMemo, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
@@ -26,6 +28,7 @@ const VIEW_BUTTONS: Array<{ type: CalendarViewType; icon: string }> = [
 	{ type: 'month', icon: 'grid' },
 	{ type: 'task', icon: 'list-checks' },
 	{ type: 'gantt', icon: 'chart-gantt' },
+	{ type: 'memo', icon: 'notebook-pen' },
 ];
 
 // 月缩写走 i18n（模块级常量会在语言切换后固化旧语言）
@@ -35,9 +38,10 @@ const MONTH_ABBR = () => i18n.t('common.monthsAbbr') as unknown as string[];
  * React 工具栏
  * 左侧视图切换 | 中间标题 | 右侧：筛选 / 排序 / 导航 / 创建任务 / 设置 / 同步 / 刷新
  */
-export function ToolbarBar(): JSX.Element {
+export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>}): JSX.Element {
 	const plugin = usePlugin();
-	const viewType = useCalendarStore((s) => s.viewType === 'year' ? 'home' : s.viewType);
+	const active = useCalendarStore(s => resolveView(plugin.settings, s.viewType));
+	const viewType = active === 'year' ? 'home' : active;
 	const currentDate = useCalendarStore((s) => s.currentDate);
 	const scope = viewType as ViewScope;
 	const filter = useCalendarStore((s) => s.viewFilters[scope]);
@@ -58,6 +62,7 @@ export function ToolbarBar(): JSX.Element {
 	// ===== 标题 =====
 	const titleText = useMemo(() => {
 		switch (viewType) {
+			case 'memo':
 			case 'home': return '';
 			case 'month': return MONTH_ABBR()[currentDate.getMonth()];
 			case 'week': {
@@ -208,9 +213,9 @@ export function ToolbarBar(): JSX.Element {
 	const overflowMenuSections = (): DropdownMenuSection[] => {
 		const sections: DropdownMenuSection[] = [];
 		// 状态筛选（多选，平铺为勾选项）
-		if (viewType !== 'home') sections.push(...statusMenuSections());
+		if (viewType !== 'home' && viewType !== 'memo') sections.push(...statusMenuSections());
 		// 排序
-		if (viewType !== 'home') sections.push(...sortMenuSections());
+		if (viewType !== 'home' && viewType !== 'memo') sections.push(...sortMenuSections());
 		// 任务视图专属：时间字段 + 日期范围 + 层级/平铺
 		if (viewType === 'task') {
 			sections.push(...fieldMenuSections(), ...dateRangeMenuSections());
@@ -242,7 +247,7 @@ export function ToolbarBar(): JSX.Element {
 		<div className={ToolbarClasses.block}>
 			<div className={ToolbarClasses.elements.left}>
 				<div className={`${ToolbarClasses.components.viewSelectorGroup.group}${showButtonText ? '' : ` ${ToolbarClasses.components.viewSelectorGroup.iconOnly}`}`}>
-					{VIEW_BUTTONS.map((btn) => (
+					{VIEW_BUTTONS.filter(btn => availableViews(plugin.settings).some(view => view === btn.type)).map((btn) => (
 						<Button
 							key={btn.type}
 							data-view={btn.type}
@@ -267,6 +272,7 @@ export function ToolbarBar(): JSX.Element {
 			</div>
 
 			<div className={ToolbarClasses.elements.right}>
+				<div ref={targetRef} data-view-tools />
 				{viewType === 'task' && (
 					<>
 						{!isPhone && (
@@ -486,8 +492,8 @@ export function ToolbarBar(): JSX.Element {
 					<div className={ToolbarClasses.components.navButtons.group}>
 						<ToolbarBtn
 							icon="plus"
-							label={i18n.t('toolbar.createTask.ariaLabel')}
-							onClick={openCreateTask}
+							label={viewType==='memo'?i18n.t('toolbar.leftButtons.memo.label'):i18n.t('toolbar.createTask.ariaLabel')}
+							onClick={viewType==='memo'?()=>quickMemo(plugin):openCreateTask}
 							extra={`${CreateTaskButtonClasses.block} ${CreateTaskButtonClasses.modifiers.toolbar}`}
 						/>
 					</div>

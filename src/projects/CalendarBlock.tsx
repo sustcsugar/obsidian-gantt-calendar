@@ -16,7 +16,6 @@ import { mountReact } from '../ui/reactBridge';
 import { createCalendarStore } from '../ui/store/calendarStore';
 import { taskKey } from '../ui/utils/taskKey';
 import { GanttView } from '../ui/views/GanttView';
-import { FocusHistory } from '../ui/views/home/Insights';
 import { FocusCard } from '../ui/views/home/FocusCard';
 import { HomeView } from '../ui/views/home/HomeView';
 import { home } from '../ui/views/home/shared';
@@ -125,8 +124,7 @@ export function CalendarBlock({plugin,sourcePath,config}:Props){
 		{view==='gantt'&&<Chart tasks={tasks}/>}
 		{(view==='pomodoro'||view==='home')&&project&&<small>{label('clock')}</small>}
 		{(view==='review'||view==='home')&&<HomeView embeddedTasks={tasks} embeddedProject={project?.id} reviewOnly={view==='review'}/>}
-		{view==='pomodoro'&&<div className={home()}><FocusCard scope={project?.id} projects={index} tasks={tasks} today={formatDate(getTodayInTimezone())} clock={plugin.pomodoro}/>
-			<FocusHistory scope={project?.id??''} projects={index} today={getTodayInTimezone()} clock={plugin.pomodoro}/></div>}
+		{view==='pomodoro'&&<div className={home()}><FocusCard scope={project?.id} projects={index} tasks={tasks} today={getTodayInTimezone()} clock={plugin.pomodoro}/></div>}
 	</section>;
 }
 

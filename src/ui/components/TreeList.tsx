@@ -1,3 +1,4 @@
+import { ToolbarSlot } from './ToolbarSlot';
 import { Button } from './Controls';
 import { MobileChoice } from '../mobile/MobileChoice';
 import { ProjectScope, useProjectIndex } from '../../projects/Scope';
@@ -516,6 +517,7 @@ export function TreeList({
 	}
 	return (
 		<>
+			<ToolbarSlot inline={view !== 'task'}>
 			{view!=='sidebar'&&<ProjectScope plugin={plugin} index={projects} scope={scope} change={setScope}
 				grouped={grouped} toggle={()=>setGrouped(v=>!v)}/>}
 			{showControls && enabled && (
@@ -537,6 +539,7 @@ export function TreeList({
 					{view !== 'mobile' && <small>{count}</small>}
 				</div>
 			)}
+			</ToolbarSlot>
 			{rows.length === 0 && empty}
 			<WindowList
 				items={rows}

@@ -1,3 +1,6 @@
+import { MemoStrip } from '../../components/MemoStrip';
+import { ToolbarSlot } from '../../components/ToolbarSlot';
+import { availableViews } from '../../../settings/views';
 import { Button, TextInput } from '../../components/Controls';
 import { ProjectScope, useProjectIndex } from '../../../projects/Scope';
 import { membership } from '../../../projects/model';
@@ -15,7 +18,7 @@ import { taskKey } from '../../utils/taskKey';
 import { buildReview, periodStart, step, summarize, type Period } from './review';
 import { home, label, type HomeKey, type Selection } from './shared';
 import { Annual } from './Annual';
-import { ProjectBoard, FocusHistory } from './Insights';
+import { ProjectBoard } from './Insights';
 import { FocusCard } from './FocusCard';
 
 type Index = ReturnType<typeof buildReview>;
@@ -106,6 +109,8 @@ export function HomeView({ mobile=false, annualFirst=false, embeddedTasks, embed
 	const pool=useCalendarStore(s=>embeddedTasks??s.tasks);
 	const tasks=useMemo(()=>scope?pool.filter(t=>membership(t,projects)===scope):pool,[scope,projects,pool]);
 	const section=useCalendarStore(s=>s.homeSection);
+	const enabledViews = availableViews(settings);
+	const calendarView = enabledViews.find(view => view === 'day' || view === 'week' || view === 'month');
 	const switchView=useCalendarStore(s=>s.setViewType);
 	const [today,setToday]=useState(getTodayInTimezone);
 	useEffect(()=>{
@@ -151,21 +156,25 @@ export function HomeView({ mobile=false, annualFirst=false, embeddedTasks, embed
 		setAnchor(!n || +target>=+periodStart(today,period,settings.startOnMonday)?undefined:target);
 		setSelection('period');
 	};
-	const annual=(
+	const history=(
+		<div tabIndex={-1} ref={records} className={home('history')}>
+			<History key={JSON.stringify(selection)} index={index} periodTasks={review.tasks} selection={selection} choose={setSelection}/>
+		</div>
+	);
+	const annual=settings.homeHideAnnual ? history : (
 		<Annual index={index} tasks={tasks} today={today} annualFirst={annualFirst} embedded={!!embeddedTasks}
 			select={setSelection} pick={pick} selection={selection}>
-			<div tabIndex={-1} ref={records} className={home('history')}>
-				<History key={JSON.stringify(selection)} index={index} periodTasks={review.tasks} selection={selection} choose={setSelection}/>
-			</div>
+			{history}
 		</Annual>
 	);
 	return <div className={home()} data-mobile={mobile}>
 		{mobile && <nav>
 			<h2><Icon icon="house"/>{i18n.t('toolbar.leftButtons.home.label')}</h2>
-			<Button data-view="day" onClick={()=>switchView('day')}><Icon icon="calendar"/>{label('calendar')}</Button>
-			<Button data-view="task" onClick={()=>switchView('task')}><Icon icon="list-checks"/>{label('tasks')}</Button>
+			{calendarView && <Button data-view="day" onClick={()=>switchView(calendarView)}><Icon icon="calendar"/>{label('calendar')}</Button>}
+			{enabledViews.includes('task') && <Button data-view="task" onClick={()=>switchView('task')}><Icon icon="list-checks"/>{label('tasks')}</Button>}
+			{enabledViews.includes('memo') && <Button data-view="memo" aria-label={i18n.t('toolbar.leftButtons.memo.label')} onClick={()=>switchView('memo')}><Icon icon="notebook-pen"/></Button>}
 		</nav>}
-		{!embeddedTasks&&<ProjectScope plugin={plugin} index={projects} scope={scope} change={v=>{setScope(v);setSelection('period');}}/>}
+		{!embeddedTasks&&<ToolbarSlot inline={mobile}><ProjectScope plugin={plugin} index={projects} scope={scope} change={v=>{setScope(v);setSelection('period');}}/></ToolbarSlot>}
 		<div className={home('grid')}>
 			{annualFirst && annual}
 			<section data-review ref={reviewRef} tabIndex={-1} className={home('card')}>
@@ -187,12 +196,11 @@ export function HomeView({ mobile=false, annualFirst=false, embeddedTasks, embed
 					pick={date=>pick({date})}/>
 				<details className={home('rules')}><summary>{label('scopeNote')}</summary><small>{label('rule')}</small></details>
 			</section>
-			{pomodoro && !reviewOnly && <FocusCard key={embeddedProject??scope} scope={embeddedProject??scope} projects={projects} clock={pomodoro} today={formatDate(today)} tasks={tasks}/>}
-			{pomodoro&&!reviewOnly&&plugin.projects&&!embeddedTasks&&<ProjectBoard tasks={pool} projects={projects} scope={scope}
-				filter={v=>{setScope(v);setSelection('period');}} today={today} start={formatDate(start)} end={formatDate(review.end)}
-				prior={formatDate(review.prior)} until={formatDate(review.until)} last={formatDate(end)} clock={pomodoro}/>}
-			{pomodoro&&!reviewOnly&&<FocusHistory key={'focus-'+(embeddedProject??scope)} projects={projects} today={today} clock={pomodoro} scope={embeddedProject??scope}/>}
+			{pomodoro && !reviewOnly && !settings.homeHideFocus && <FocusCard key={embeddedProject??scope} scope={embeddedProject??scope} projects={projects} clock={pomodoro} today={today} tasks={tasks}/>}
+			{!settings.homeHideProjects && !reviewOnly && plugin.projects && !embeddedTasks &&
+				<ProjectBoard tasks={pool} projects={projects} scope={scope} today={today}/>}
 			{!annualFirst && annual}
+			{!embeddedTasks && <MemoStrip day={formatDate(today)} home/>}
 		</div>
 	</div>;
 }

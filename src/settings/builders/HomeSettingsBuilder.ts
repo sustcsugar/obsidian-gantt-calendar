@@ -6,20 +6,32 @@ import type { BuilderConfig } from '../types';
 import { i18n } from '../../i18n/i18n';
 
 /**
- * 年视图设置构建器
+ * 首页年度画像设置构建器
  */
-export class YearViewSettingsBuilder extends BaseBuilder {
+export class HomeSettingsBuilder extends BaseBuilder {
 	constructor(config: BuilderConfig) {
 		super(config);
 	}
 
 	render(): void {
+		this.createSettingGroup(i18n.t('settings.tabs.home'), group => {
+			for (const key of ['homeHideFocus','homeHideProjects','homeHideAnnual'] as const) {
+				group.addSetting(setting => {
+					setting.setName(i18n.t(`settings.homeSections.${key}`));
+					addSettingSwitch(this.containerEl, setting, !this.plugin.settings[key], visible => {
+						this.plugin.settings[key] = !visible;
+						void this.saveAndRefreshAll();
+					});
+				});
+			}
+		});
+		if (this.plugin.settings.homeHideAnnual) return;
 		this.createSettingGroup(i18n.t('settings.yearView.groupTitle'), (group) => {
 			const addSetting = (cb: (setting: Setting) => void) => {
 				group.addSetting(cb);
 			};
 
-			// 年视图每日任务数量显示
+			// 首页年度画像每日任务数量显示
 			addSetting(setting => {
 				addSettingSwitch(this.containerEl, setting.setName(i18n.t('settings.yearView.showTaskCount.name'))
 					.setDesc(i18n.t('settings.yearView.showTaskCount.description')),
@@ -29,7 +41,7 @@ export class YearViewSettingsBuilder extends BaseBuilder {
 						});
 			});
 
-			// 年视图农历字号
+			// 首页年度画像农历字号
 			addSetting(setting => {
 				addSettingRange(this.containerEl, setting.setName(i18n.t('settings.yearView.lunarFontSize.name'))
 					.setDesc(i18n.t('settings.yearView.lunarFontSize.description')),
@@ -39,7 +51,7 @@ export class YearViewSettingsBuilder extends BaseBuilder {
 						});
 			});
 
-			// 年视图任务热力图开关
+			// 首页年度画像任务热力图开关
 			addSetting(setting => {
 				addSettingSwitch(this.containerEl, setting.setName(i18n.t('settings.yearView.heatmapEnabled.name'))
 					.setDesc(i18n.t('settings.yearView.heatmapEnabled.description')),

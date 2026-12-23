@@ -749,3 +749,38 @@
 		min-width: 34px;
 	}
 }
+
+/* Share the active pane's actions with its own toolbar, including pop-out windows. */
+.gc-toolbar {flex-wrap:wrap}
+.gc-toolbar__right {margin-inline-start:auto;flex-wrap:wrap;min-width:0}
+.gc-toolbar__right [data-view-tools] {display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:100%}
+.gc-toolbar__right [data-view-tools]:empty {display:none}
+.gc-toolbar [data-view-tools] [data-project-scope] {padding:0;max-width:min(100%,224px)}
+.gc-toolbar [data-view-tools] .gc-tree-controls {padding:0;margin:0;gap:4px}
+.gc-toolbar__left {min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.gc-sidebar__tab-bar {flex-wrap:wrap}
+.gc-sidebar__tab-bar button.gc-sidebar__tab-btn {height:auto;box-shadow:none;border:none}
+[data-mobile-memo] {display:flex;flex-direction:column;min-height:0;height:100%;overflow:auto}
+[data-mobile-memo] nav {display:flex;gap:6px;padding:6px}
+[data-mobile-memo] nav button[data-gc-control] {width:auto;min-height:44px;box-shadow:none;border:0;border-radius:10px;padding:0 14px;color:var(--text-normal);background:var(--background-secondary)}
+
+[data-memo-strip] { min-width: 0; flex: none; padding: 8px 16px; grid-column: 1 / -1; }
+[data-memo-strip] > header { display: flex; gap: 8px; align-items: center; font-weight: var(--font-medium); }
+[data-memo-strip] > header button { margin-inline-start: auto; }
+[data-memo-strip] > div:last-child { max-height: 12vh; overflow: auto; }
+[data-memo-strip] > div:last-child button { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.gc-modal-host button[data-floating-memo] {
+	position: fixed;
+	inset: auto 22px calc(82px + env(safe-area-inset-bottom)) auto;
+	width: 42px;
+	height: 42px;
+	padding: 0;
+	z-index: var(--layer-popover);
+	pointer-events: auto;
+	touch-action: none;
+	border-radius: 50%;
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+	box-shadow: var(--shadow-s);
+}

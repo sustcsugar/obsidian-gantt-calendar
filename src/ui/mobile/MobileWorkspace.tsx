@@ -1,3 +1,5 @@
+import { MemoView } from '../../memo';
+import { availableViews, resolveView } from '../../settings/views';
 import { Button, TextInput } from '../components/Controls';
 import { HomeView } from '../views/home/HomeView';
 import { DayPicker } from '../components/DateTimePicker';
@@ -37,7 +39,12 @@ const STATUS_ICONS: Record<LibraryStatus, string> = {
 export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const plugin = usePlugin(), store = useCalendarStore;
 	const tasks = store((s) => s.tasks), ready = store((s) => s.tasksReady);
-	const current = store((s) => s.currentDate), kind = store((s) => s.viewType);
+	const current = store((s) => s.currentDate), kind = store(s => resolveView(plugin.settings, s.viewType));
+	store(s => s.settingsVersion);
+	const enabled = availableViews(plugin.settings);
+	const calendar = enabled.find(view => view === 'day' || view === 'week' || view === 'month');
+	const [memoSidebar, setMemoSidebar] = useState(false);
+	const memoName = i18n.t('toolbar.leftButtons.memo.label');
 	const [today, setToday] = useState(getTodayInTimezone);
 	const [sideDate, setSideDate] = useState(today);
 	const [expanded, setExpanded] = useState(false);
@@ -54,7 +61,8 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const positions = useRef(new Map<string, number>());
 	const date = sidebar ? sideDate : current;
 	const anchor = useRef({ key: dateId(date), value: date.getDate() });
-	const library = !sidebar && kind === 'task';
+	const phoneView = kind === 'gantt' ? calendar ?? enabled.find(view=>view!=='gantt') : kind;
+	const library = !sidebar && phoneView === 'task';
 	const compact = !sidebar && isPhoneNow();
 	const libraryStatus = useRef<LibraryStatus>('all');
 	const completion = useMobileCompletionController(tasks, () => {
@@ -163,7 +171,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 		closeTemporaryLayers();
 		if (sidebar) {
 			await (plugin as GanttCalendarPlugin).activateView();
-			store.setState({ currentDate: new Date(date), viewType: 'day' });
+			store.setState({ currentDate: new Date(date), viewType: calendar ?? resolveView(plugin.settings) });
 			plugin.app.workspace.rightSplit.collapse();
 		} else {
 			const { activateSidebarView } = await import('../../managers/ViewManager');
@@ -172,7 +180,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	};
 	const switchSpace = (task: boolean) => {
 		closeTemporaryLayers();
-		store.getState().setViewType(task ? 'task' : 'day');
+		store.getState().setViewType(task ? 'task' : calendar ?? 'task');
 	};
 	const unit = expanded && !sidebar ? 'month' : 'day';
 	const preferred = anchor.current.key === dateId(date) ? anchor.current.value : date.getDate();
@@ -305,7 +313,21 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const searchFiltered = !!librarySearch.trim();
 	const batch = libraryController.batch;
 	const batchAll = batch ? Math.max(4, batch.maxDepth + 2) : 4;
-	if (!sidebar && (kind === 'home' || kind === 'year')) return <HomeView key={kind} mobile annualFirst={kind === 'year'} />;
+
+	if (!sidebar && !phoneView) return <Button onClick={settings}>{i18n.t('toolbar.settingsButton.ariaLabel')}</Button>;
+	if (enabled.includes('memo') && (sidebar ? memoSidebar : phoneView === 'memo')) {
+		return <section data-mobile-memo>
+			<nav>
+				{sidebar ? <Button onClick={() => setMemoSidebar(false)}><Icon icon="arrow-left"/>{label('agenda')}</Button> :
+					[calendar, 'task' as const, 'home' as const].map(view => view && enabled.includes(view) &&
+						<Button key={view} data-view={view} onClick={() => store.getState().setViewType(view)}>
+							{i18n.t(`toolbar.leftButtons.${view}.label`)}
+						</Button>)}
+			</nav>
+			<MemoView sidebar={sidebar}/>
+		</section>;
+	}
+	if (!sidebar && (phoneView === 'home' || phoneView === 'year')) return <HomeView key={kind} mobile annualFirst={kind === 'year'} />;
 	return (
 		<MobileCompletionContext.Provider value={completion}>
 			<div ref={root} className={mobile('root')} data-sidebar={sidebar} data-compact-rows={compact ? 'true' : 'false'}>
@@ -376,6 +398,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 								<Button
 									type="button"
 									role="switch"
+									disabled={!calendar || !enabled.includes('task')}
 									aria-checked={library}
 									aria-label={i18n.t('mobile.taskMode')}
 									data-title-action="mode"
@@ -582,7 +605,12 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 			)}
 			{popover === 'more' && (
 				<div className={mobile('popover')} data-popover="more">
-					{!sidebar && <Button type="button" data-view="home" onClick={() => {
+					{enabled.includes('memo') && <Button data-view="memo" onClick={() => {
+						closeTemporaryLayers();
+						if (sidebar) setMemoSidebar(true);
+						else store.getState().setViewType('memo');
+					}}><Icon icon="notebook-pen"/>{memoName}</Button>}
+					{!sidebar && enabled.includes('home') && <Button type="button" data-view="home"  onClick={() => {
 						closeTemporaryLayers();
 						store.getState().setViewType('home');
 					}}>

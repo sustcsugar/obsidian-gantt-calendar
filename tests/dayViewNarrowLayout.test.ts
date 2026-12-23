@@ -98,6 +98,22 @@ describe('DayView narrow layout', () => {
 		expect(container.getElementsByClassName(DayViewClasses.modifiers.horizontal).length).toBe(0);
 	});
 
+	test('day overview switches to agenda, jumps to the timeline and toggles the journal', async () => {
+		installMatchMedia(false);
+		await act(async () => {
+			root.render(createElement(PluginContext.Provider, { value: plugin }, createElement(DayView)));
+		});
+		const click = (selector: string) => act(() => container.querySelector<HTMLButtonElement>(selector)!.click());
+		expect(container.querySelectorAll('[data-plan-hour]')).toHaveLength(24);
+		click('[data-agenda-mode]');
+		expect(container.querySelector('[data-day-agenda]')).toBeTruthy();
+		click('[data-plan-hour="14"]');
+		expect(container.querySelector('[data-day-agenda]')).toBeNull();
+		expect(container.querySelector('[data-day-scroll]')!.scrollTop).toBeGreaterThan(0);
+		click('[data-toggle-journal]');
+		expect(container.querySelector('[data-journal-hidden=true]')).toBeTruthy();
+	});
+
 	test('wide desktop windows preserve the configured horizontal layout', async () => {
 		installMatchMedia(false);
 

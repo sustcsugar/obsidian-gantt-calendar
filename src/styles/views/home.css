@@ -48,7 +48,15 @@
 	padding:18px;border:1px solid var(--home-border);border-radius:16px;
 	background:var(--background-primary);box-shadow:0 2px 8px var(--background-modifier-hover);
 }
+.gc-home__grid:not(:has(> [data-timer])) > [data-review],
+.gc-home__grid > .gc-home__history,
+.gc-home [data-project-board] {grid-column:1/-1}
 .gc-home__card[data-review] {align-self:stretch}
+.gc-home__grid:has([data-focus-history]) > [data-review] {align-self:start}
+.gc-home [data-focus-history] {display:flex; flex-direction:column; gap:12px; min-width:0}
+.gc-home [data-timer] > .gc-home__segments button {padding-inline:3px;white-space:normal}
+.gc-home [data-plan-detail] {min-width:0;scroll-margin-block:60px 12px}
+.gc-home [data-plan-detail]:first-child {grid-column:1/-1}
 .gc-home__card p {color:var(--text-muted);font-size:13px;text-align:center;margin:14px auto}
 .gc-home__segments {display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--home-track)}
 .gc-home__segments button {flex:1;font-size:13px;font-weight:500;color:var(--text-muted)}
@@ -152,7 +160,7 @@
 .gc-home[data-mobile=true] input:is([type=search],input:not([type])) {font-size:16px}
 
 /* Portfolio, daily focus and yearly tag history */
-.gc-home [data-clock-length],.gc-home [data-focus-summary],.gc-home [data-project-progress],.gc-home [data-project-row] footer {
+.gc-home [data-clock-length],.gc-home [data-focus-summary],.gc-home [data-project-row] footer {
 	display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--font-ui-small,13px);
 }
 .gc-home [data-clock-length] {justify-content:center;color:var(--text-muted)}
@@ -164,18 +172,59 @@
 .gc-home [data-portfolio] strong {display:block;font-size:23px;font-weight:560}
 .gc-home [data-project-board]>header button {flex:none;font-size:13px}
 .gc-home [data-project-board]>header button span svg,.gc-home [data-project-row] footer svg {width:15px;height:15px}
-.gc-home [data-project-row] {
-	min-width:0;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere;
-	border-top:1px solid var(--home-border);padding-top:10px;font-size:var(--font-ui-small,13px);
+.gc-home [data-project-grid] {
+	display:grid;
+	grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));
+	gap:12px;
 }
-.gc-home button[data-project-filter] {font-size:15px;font-weight:600;padding:0;text-align:start;white-space:normal;overflow-wrap:anywhere}
-.gc-home [data-risk=late] {color:var(--text-error)}
-.gc-home [data-risk=soon] {color:var(--text-accent)}
-.gc-home [data-project-progress] progress {flex:1;min-width:0;min-height:7px;height:7px;accent-color:var(--home-accent)}
-.gc-home [data-project-row] footer {justify-content:flex-end;gap:2px}
-.gc-home [data-project-row] footer button {min-width:var(--home-hit)}
-.gc-home [data-project-row] footer button:first-child[data-project-add] {margin-inline-end:auto}
-.gc-home button:is([data-project-add],[data-project-finish],[data-reset-project],[data-all-focus]) {
+.gc-home [data-project-row] {
+	display:flex;
+	flex-direction:column;
+	justify-content:space-between;
+	min-width:0;
+	gap:8px;
+	padding:10px 14px;
+	border:1px solid var(--home-border);
+	border-radius:12px;
+	background:var(--background-primary);
+}
+.gc-home [data-project-row]:is(:hover,:focus-within) {
+	border-color:color-mix(in srgb,var(--home-accent) 44%,var(--home-border));
+}
+.gc-home [data-project-row] header {flex-wrap:nowrap;min-height:var(--home-hit)}
+.gc-home [data-project-row] strong {
+	white-space:nowrap;
+	text-overflow:ellipsis;
+	overflow:hidden;
+	font-size:15px;
+	font-weight:600;
+}
+.gc-home [data-project-row] button {
+	flex:none;
+	width:var(--home-hit);
+	padding:0;
+	color:var(--text-muted);
+}
+.gc-home [data-project-row] progress {
+	appearance:none;
+	display:block;
+	width:100%;
+	height:6px;
+	margin:0;
+	border:none;
+	border-radius:6px;
+	background:var(--home-track);
+	overflow:hidden;
+	accent-color:var(--home-accent);
+}
+.gc-home [data-project-row] progress::-webkit-progress-bar {background:transparent}
+.gc-home [data-project-row] progress::-webkit-progress-value {
+	background:var(--home-accent);
+	border-radius:6px;
+}
+.gc-home [data-project-row] footer {gap:2px}
+.gc-home [data-project-row] footer small {margin-inline-end:auto}
+.gc-home button:is([data-project-add],[data-all-focus]) {
 	color:var(--text-accent);background:var(--home-tint);font-weight:550;font-size:13px;
 }
 .gc-home [data-focus-summary] strong {font-size:22px;color:var(--text-accent)}

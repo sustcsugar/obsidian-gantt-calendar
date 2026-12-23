@@ -1,3 +1,5 @@
+import { FloatingMemo } from '../../memo/Floating';
+import type { IPluginContext } from '../../types';
 import { FeedbackHost } from '../mobile/MobileFeedbackHost';
 import { createElement, type JSX, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -26,7 +28,7 @@ function ModalHostBridge(): JSX.Element | null {
 /**
  * 挂载全局 Modal 宿主（插件 onload 时调用一次）
  */
-export function initModalHost(): void {
+export function initModalHost(plugin?: IPluginContext): void {
 	if (hostRoot) return;
 	hostEl = activeDocument.body.createDiv({ cls: 'gc-modal-host' });
 	hostRoot = createRoot(hostEl);
@@ -38,7 +40,7 @@ export function initModalHost(): void {
 				TooltipProvider,
 				null,
 				createElement(ModalHostBridge),
-				createElement(FeedbackHost)
+				createElement(FeedbackHost), plugin ? createElement(FloatingMemo,{plugin}) : null
 			)
 		)
 	);

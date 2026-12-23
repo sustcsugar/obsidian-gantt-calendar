@@ -43,7 +43,7 @@
     "days": "{{count}} 天",
     "activeDays": "专注天数",
     "allHistory": "全部记录",
-    "monthTags": "标签脉络 · 每月完成",
+    "monthTags": "标签脉络",
     "noTag": "本年度暂无带标签的完成任务",
     "monthCount": "{{month}} 月 · {{count}} 项",
     "completedIn": "本期完成",
@@ -220,7 +220,8 @@
     "compare": "较上期 {{delta}}",
     "comparePartial": "较上期同期 {{delta}}",
     "scopeNote": "按任务完成日期统计 · 查看口径",
-    "untitled": "无标题"
+    "untitled": "无标题",
+    "stats": "统计"
   },
   "mobile": {
     "palette": "调色板",
@@ -460,9 +461,15 @@
       "sync": "同步",
       "generalDesc": "语言、默认视图、时间格式、任务卡片点击行为与开发者模式",
       "calendarDesc": "Daily Notes、日历视图、农历节日显示与节日颜色",
-      "viewsDesc": "日/周/月/年视图、甘特图与任务卡片显示",
+      "viewsDesc": "卡片、日、月和甘特图",
       "tasksDesc": "任务解析与全局过滤、创建默认值、任务状态",
-      "syncDesc": "飞书任务同步与推送过滤"
+      "syncDesc": "飞书任务同步与推送过滤",
+      "home": "首页",
+      "homeDesc": "首页模块、年度画像与热力图",
+      "projects": "项目",
+      "projectsDesc": "项目目录、模板与任务标题",
+      "memo": "随想",
+      "memoDesc": "本地记录、编辑及回顾"
     },
     "general": {
       "groupTitle": "通用",
@@ -521,7 +528,9 @@
           "24h": "24 小时制 (14:30)",
           "12h": "12 小时制 (2:30 PM)"
         }
-      }
+      },
+      "visibility": "启用视图",
+      "keepOne": "至少保留一个视图。关闭默认视图后自动选择首个可用视图。"
     },
     "calendar": {
       "groupTitle": "Daily Notes",
@@ -1119,6 +1128,11 @@
         "result": "已删除 {{count}} 个任务",
         "failed": "清除任务出错: {{error}}"
       }
+    },
+    "homeSections": {
+      "homeHideFocus": "番茄时钟与统计",
+      "homeHideProjects": "项目看板",
+      "homeHideAnnual": "年度任务画像"
     }
   },
   "modals": {
@@ -1333,7 +1347,12 @@
       "pull": "拉取",
       "conflict": "冲突",
       "merge": "合并",
-      "skipReason": { "mixed-date-precision": "开始和截止日期精度不同", "push-filter": "任务不符合推送过滤条件", "no-fields": "没有需要更新的字段", "unsupported-action": "不支持的操作" }
+      "skipReason": {
+        "mixed-date-precision": "开始和截止日期精度不同",
+        "push-filter": "任务不符合推送过滤条件",
+        "no-fields": "没有需要更新的字段",
+        "unsupported-action": "不支持的操作"
+      }
     }
   },
   "toolbar": {
@@ -1497,6 +1516,10 @@
       "gantt": {
         "label": "甘特图",
         "ariaLabel": "甘特图视图"
+      },
+      "memo": {
+        "label": "随想",
+        "ariaLabel": "打开随想"
       }
     }
   },
@@ -1611,7 +1634,8 @@
       "syncComplete": "同步完成: {{summary}}",
       "syncError": "同步出错: {{error}}",
       "feishuSyncComplete": "飞书同步完成: {{summary}}"
-    }
+    },
+    "openMemoView": "打开随想"
   },
   "views": {
     "listMode": {

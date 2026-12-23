@@ -7,6 +7,8 @@ import type { Pomodoro, Mode } from '../../../tasks/pomodoro';
 import { isVirtualTask } from '../../../tasks/virtualTaskGenerator';
 import { taskKey } from '../../utils/taskKey';
 import { Icon } from '../../components/Icon';
+import { formatDate } from '../../../dateUtils/dateUtilsIndex';
+import { FocusHistory } from './Insights';
 import { home, label } from './shared';
 
 function Countdown({ clock }: { clock: Pomodoro }) {
@@ -29,9 +31,10 @@ function Countdown({ clock }: { clock: Pomodoro }) {
 	</div>;
 }
 
-export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:string; projects?:ProjectIndex; clock: Pomodoro; today: string; tasks: GCTask[] }) {
+export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:string; projects:ProjectIndex; clock: Pomodoro; today: Date; tasks: GCTask[] }) {
 	const { active, mode, sessions:all } = useSyncExternalStore(clock.subscribe, clock.snapshot);
 	const sessions=scope?all.filter(s=>(s.projectId??'none')===scope):all;
+	const [stats,showStats]=useState(false);
 	const [selected,select]=useState<GCTask>();
 	const [topic, setTopic] = useState('');
 	const [suggest, setSuggest] = useState(false);
@@ -45,7 +48,8 @@ export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:s
 		}
 		return result;
 	}, [suggest, active, mode, tasks, topic]);
-	const rounds = sessions.filter(s => s.day === today);
+	const day = formatDate(today);
+	const rounds = sessions.filter(s => s.day === day);
 	const action = !active ? 'start' : active.until === null ? 'resume' : 'pause';
 	return <section data-timer className={home('card')}>
 		<header><h3><Icon icon="timer"/>{label('timer')}</h3>
@@ -54,8 +58,13 @@ export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:s
 		<div className={home('segments')}>
 			{(['focus','break','longBreak'] as Mode[]).map(value =>
 				<Button key={value} data-mode-choice={value} disabled={!!active && mode !== value}
-					aria-pressed={mode === value} onClick={() => clock.select(value)}>{label(value)}</Button>)}
+					aria-pressed={!stats && mode === value} onClick={() => {
+						showStats(false);
+						clock.select(value);
+					}}>{label(value)}</Button>)}
+			<Button data-mode-choice="stats" aria-pressed={stats} onClick={() => showStats(true)}>{label('stats')}</Button>
 		</div>
+		{stats ? <FocusHistory clock={clock} projects={projects} today={today} scope={scope}/> : <>
 		<Countdown clock={clock}/>
 		{!active&&<label data-clock-length>{projectText('duration')}
 			<TextInput type="number" min="1" max="180" step="1" key={mode} defaultValue={clock.minutes(mode)}
@@ -78,19 +87,14 @@ export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:s
 		<div className={home('actions')}>
 			<Button className={home('primary')} data-clock-action={action} onClick={() => {
 				if (action === 'start') {
-					const id=selected&&projects?membership(selected,projects):scope;
-					clock.start(mode === 'focus' ? topic : '',projects?.byId.get(id)?.id);
+					const id=selected?membership(selected,projects):scope;
+					clock.start(mode === 'focus' ? topic : '',projects.byId.get(id)?.id);
 				}
 				else if (action === 'resume') clock.resume();
 				else clock.pause();
 			}}><Icon icon={action === 'pause' ? 'pause' : 'play'}/>{label(action)}</Button>
 			{active && <Button aria-label={label('resetHint')} onClick={() => clock.reset()}><Icon icon="rotate-ccw"/>{label('reset')}</Button>}
 		</div>
-		{sessions.length > 0 && <details>
-			<summary>{label('recent')}</summary>
-			{sessions.slice(-5).reverse().map(s => <div className={home('session')} key={s.end}>
-				<span>{s.label || label('focus')}</span><small>{s.day} · {label('minutes', { value:s.minutes })}</small>
-			</div>)}
-		</details>}
+		</>}
 	</section>;
 }

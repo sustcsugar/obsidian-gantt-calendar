@@ -1,3 +1,7 @@
+import { MemoView } from '../../memo';
+import { usePlugin } from '../pluginContext';
+import { availableViews } from '../../settings/views';
+import { Button } from '../components/Controls';
 import { useState, type JSX } from 'react';
 import { SidebarClasses, withModifiers } from '../../utils/bem';
 import { i18n } from '../../i18n/i18n';
@@ -9,7 +13,7 @@ import { useCalendarStore } from '../store/calendarStore';
 import { isMobileWorkspace } from '../utils/platform';
 import { MobileWorkspace } from '../mobile/MobileWorkspace';
 
-type SidebarTab = 'taskList' | 'dailyTimeline';
+type SidebarTab = 'memo' | 'taskList' | 'dailyTimeline';
 
 /**
  * 侧边栏 React 外壳：Tab 切换 + 内容区
@@ -20,7 +24,11 @@ export function SidebarApp(): JSX.Element {
 }
 
 function DesktopSidebar(): JSX.Element {
-	const [tab, setTab] = useState<SidebarTab>('dailyTimeline');
+	const {settings} = usePlugin();
+	useCalendarStore(s=>s.settingsVersion);
+	const memoEnabled = availableViews(settings).includes('memo');
+	const [selection, setTab] = useState<SidebarTab>('dailyTimeline');
+	const tab = selection === 'memo' && !memoEnabled ? 'dailyTimeline' : selection;
 	// 懒挂载 + 首次进入后保活：未打开过的面板不参与渲染与派生计算，
 	// 已打开过的保留内部状态（滚动位置/筛选项）。
 	// 常驻挂载时隐藏面板每次任务刷新仍会全量 filter+sort+建模型（实测 ~2.6ms/次）。
@@ -56,8 +64,14 @@ function DesktopSidebar(): JSX.Element {
 					<Icon icon="clock" />
 					<span> {i18n.t('sidebar.tabTitles.dailyTimeline')}</span>
 				</div>
+				{memoEnabled && <Button className={withModifiers(SidebarClasses.elements.tabBtn,
+					tab === 'memo' ? SidebarClasses.elements.tabBtnActive : undefined)}
+					aria-pressed={tab==='memo'} onClick={()=>switchTab('memo')}>
+					<Icon icon="notebook-pen"/>{i18n.t('toolbar.leftButtons.memo.label')}
+				</Button>}
 			</div>
 			<div className={SidebarClasses.elements.content}>
+				{mountedTabs.has('memo') && memoEnabled && <div hidden={tab!=='memo'}><MemoView sidebar /></div>}
 				{tasksReady ? (
 					<>
 						{mountedTabs.has('taskList') && (

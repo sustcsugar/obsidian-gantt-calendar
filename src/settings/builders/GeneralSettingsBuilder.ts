@@ -1,5 +1,7 @@
+import { refreshMemoRibbon } from '../../memo/settings';
+import { useCalendarStore } from '../../ui/store/calendarStore';
 import { addSettingChoice, addSettingSwitch } from '../settingChoice';
-import { label as projectLabel } from '../../projects/model';
+import { mainViews, availableViews, resolveView, toggleView } from '../views';
 import { Setting } from 'obsidian';
 import { BaseBuilder } from './BaseBuilder';
 import type { BuilderConfig } from '../types';
@@ -17,6 +19,22 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 	}
 
 	render(): void {
+		this.createSettingGroup(i18n.t('settings.general.visibility'), group => {
+			const settings = this.plugin.settings;
+			const enabled = availableViews(settings);
+			for (const view of mainViews) {
+				group.addSetting(setting => {
+					setting.setName(i18n.t(`toolbar.leftButtons.${view}.label`));
+					if (view === 'home') setting.setDesc(i18n.t('settings.general.keepOne'));
+					addSettingSwitch(this.containerEl, setting, enabled.includes(view), value => {
+						toggleView(settings, view, value);
+						refreshMemoRibbon(this.plugin);
+						if (view === 'memo') useCalendarStore.getState().bumpSettings();
+						void this.saveAndRefreshAll();
+					});
+				});
+			}
+		});
 		// ===== 通用 =====
 		this.createSettingGroup(i18n.t('settings.general.groupTitle'), (group) => {
 			const addSetting = (cb: (setting: Setting) => void) => {
@@ -27,31 +45,14 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 			addSetting(setting => {
 				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.general.defaultView.name'))
 					.setDesc(i18n.t('settings.general.defaultView.description')), drop => drop
-						.addOptions({
-							'home': i18n.t('toolbar.leftButtons.home.label'),
-							'day': i18n.t('settings.general.defaultView.options.day'),
-							'week': i18n.t('settings.general.defaultView.options.week'),
-							'month': i18n.t('settings.general.defaultView.options.month'),
-							'year': i18n.t('settings.general.defaultView.options.year'),
-							'task': i18n.t('settings.general.defaultView.options.task'),
-							'gantt': i18n.t('settings.general.defaultView.options.gantt')
-						})
-						.setValue(this.plugin.settings.defaultView)
+						.addOptions(Object.fromEntries(availableViews(this.plugin.settings).map(view =>
+							[view, i18n.t(`toolbar.leftButtons.${view}.label`)])))
+						.setValue(this.plugin.settings.defaultView === 'year' ? 'home' : resolveView(this.plugin.settings))
 						.onChange((value) => {
 							this.plugin.settings.defaultView = value as typeof this.plugin.settings.defaultView;
 							void this.saveAndRefreshViews();
 						}));
 			});
-
-			for (const [key, text] of [['projectFolder','folder'],['projectTemplate','template'],['projectHeading','heading']] as const) {
-				addSetting(setting=>setting.setName(projectLabel('project')+' · '+projectLabel(text)).addText(input=>input
-					.setValue(this.plugin.settings[key]??'')
-					.setPlaceholder(key==='projectHeading'?projectLabel('tasks'):'')
-					.onChange(value=>{
-						this.plugin.settings[key]=value.trim();
-						void this.plugin.saveSettings();
-					})));
-			}
 
 			// 点击任务卡片行为
 			addSetting(setting => {
