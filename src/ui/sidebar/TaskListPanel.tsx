@@ -1,3 +1,5 @@
+import { Button, TextInput } from '../components/Controls';
+import { statusIcon, priorityIcons } from '../mobile/choiceIcons';
 import { useEffect, useMemo, useState, type JSX } from 'react';
 import type { GCTask, StatusFilterState } from '../../types';
 import { DEFAULT_STATUS_FILTER_STATE } from '../../types';
@@ -207,7 +209,7 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 			{
 				items: DEFAULT_TASK_STATUSES.map((status) => ({
 					key: `status-${status.key}`,
-					title: status.name,
+					title: status.name, icon:statusIcon(status.key),
 					checked: statusFilter.selectedStatuses.includes(status.key),
 					keepOpen: true,
 					onClick: () => {
@@ -231,7 +233,7 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 				items: getPriorities().map((p) => ({
 					key: `priority-${p.key}`,
 					title: p.label,
-					icon: p.key === 'all' ? undefined : 'flame',
+					icon: p.key === 'all' ? 'layers' : priorityIcons[p.key],
 					checked: priorityFilter === p.key,
 					onClick: () => setPriorityFilter(p.key),
 				})),
@@ -288,7 +290,7 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 	return (
 		<>
 			<div className={SidebarClasses.elements.searchInput}>
-				<input
+				<TextInput
 					type="text"
 					placeholder={i18n.t('sidebar.taskList.searchPlaceholder')}
 					value={searchQuery}
@@ -304,25 +306,25 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 					panelStyle={{ width: '160px' }}
 				>
 					{({ onClick }) => (
-						<button
+						<Button
 							className={`clickable-icon${hasStatusFilter ? ' has-active-filter' : ''}`}
 							title={i18n.t('sidebar.taskList.filterBar.statusFilter')}
 							onClick={onClick}
 						>
 							<Icon icon="filter" />
-						</button>
+						</Button>
 					)}
 				</DropdownMenu>
 
 				<DropdownMenu sections={prioritySections} align="left" className="gc-u-pointer">
 					{({ onClick }) => (
-						<button
+						<Button
 							className={`clickable-icon${priorityFilter !== 'all' ? ' has-active-filter' : ''}`}
 							title={i18n.t('sidebar.taskList.filterBar.priorityFilter')}
 							onClick={onClick}
 						>
 							<Icon icon="flame" />
-						</button>
+						</Button>
 					)}
 				</DropdownMenu>
 
@@ -346,13 +348,13 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 					panelStyle={{ width: '220px', maxHeight: '320px', overflowY: 'auto' }}
 				>
 					{({ onClick }) => (
-						<button
+						<Button
 							className={`clickable-icon${hasTagFilter ? ' has-active-filter' : ''}`}
 							title={i18n.t('sidebar.taskList.filterBar.tagFilter')}
 							onClick={onClick}
 						>
 							<Icon icon="tags" />
-						</button>
+						</Button>
 					)}
 				</DropdownMenu>
 
@@ -363,30 +365,30 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 					panelStyle={{ width: '180px' }}
 				>
 					{({ onClick }) => (
-						<button
+						<Button
 							className="clickable-icon"
 							title={i18n.t('sidebar.taskList.filterBar.sort')}
 							onClick={onClick}
 						>
 							<Icon icon="arrow-up-down" />
-						</button>
+						</Button>
 					)}
 				</DropdownMenu>
 
 				<DropdownMenu sections={dateSections} align="left" className="gc-u-pointer">
 					{({ onClick }) => (
-						<button
+						<Button
 							className={`clickable-icon${hasDateFilter ? ' has-active-filter' : ''}`}
 							title={i18n.t('sidebar.taskList.filterBar.dateFilter')}
 							onClick={onClick}
 						>
 							<Icon icon="calendar" />
-						</button>
+						</Button>
 					)}
 				</DropdownMenu>
 
 				{listMode.enabled && (
-					<button
+					<Button
 						className="clickable-icon"
 						title={listMode.label}
 						aria-label={listMode.label}
@@ -394,7 +396,7 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 						onClick={listMode.toggle}
 					>
 						<Icon icon={listMode.icon} />
-					</button>
+					</Button>
 				)}
 			</div>
 

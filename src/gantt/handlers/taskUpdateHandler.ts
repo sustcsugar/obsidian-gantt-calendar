@@ -3,7 +3,8 @@
  * 处理甘特图中的任务更新事件，同步回 Markdown 文件
  */
 
-import { App, Notice } from 'obsidian';
+import { App } from 'obsidian';
+import { notifyTask } from '../../ui/mobile/feedback';
 import type { GCTask, IPluginContext } from '../../types';
 import { getTaskDateField, resolveAnchorDateField } from '../../types';
 import type { GanttChartTask, DateFieldType } from '../types';
@@ -64,11 +65,11 @@ export class TaskUpdateHandler {
 				return { updates: { ...days, datePrecision } };
 			});
 		} catch (error) {
-			new Notice(i18n.t('gantt.updateFailed', { error: failureMessage(error) }));
+			notifyTask(i18n.t('gantt.updateFailed', { error: failureMessage(error) }));
 			throw error;
 		}
 		if (await refreshAfterSave(this.plugin.taskCache, task.filePath, { before: task, after: saved })) {
-			new Notice(i18n.t('gantt.timeUpdated', { start: formatDate(start, 'yyyy-MM-dd'), end: formatDate(end, 'yyyy-MM-dd') }));
+			notifyTask(i18n.t('gantt.timeUpdated', { start: formatDate(start, 'yyyy-MM-dd'), end: formatDate(end, 'yyyy-MM-dd') }));
 		}
 	}
 
@@ -84,11 +85,11 @@ export class TaskUpdateHandler {
 				saved = await updateTaskCompletion(this.app, task, completed, formats);
 			}
 		} catch (error) {
-			new Notice(i18n.t('gantt.updateProgressFailed', { error: failureMessage(error) }));
+			notifyTask(i18n.t('gantt.updateProgressFailed', { error: failureMessage(error) }));
 			throw error;
 		}
 		if (await refreshAfterSave(this.plugin.taskCache, task.filePath, { before: task, after: saved })) {
-			new Notice(completed ? i18n.t('gantt.markedComplete') : i18n.t('gantt.markedIncomplete'));
+			notifyTask(completed ? i18n.t('gantt.markedComplete') : i18n.t('gantt.markedIncomplete'));
 		}
 	}
 

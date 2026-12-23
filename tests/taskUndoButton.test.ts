@@ -5,7 +5,7 @@ import { TaskUndoService } from '../src/tasks/taskUndo';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Platform } from 'obsidian';
-import { MobileFeedbackHost } from '../src/ui/mobile/MobileFeedbackHost';
+import { FeedbackHost } from '../src/ui/mobile/MobileFeedbackHost';
 import { initializeI18n } from '../src/i18n/i18n';
 
 afterEach(() => {
@@ -38,10 +38,10 @@ describe('TaskUndoService default undo button', () => {
 	});
 });
 
-it('keeps one live, expiring mobile undo action for the latest operation',async()=>{
+it.each([false,true])('keeps one live undo action for the latest operation (mobile %s)',async mobile=>{
  await initializeI18n('en');
  const old=Platform.isMobile;
- Object.assign(Platform,{isMobile:true});
+ Object.assign(Platform,{isMobile:mobile});
  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true,activeDocument:document});
  jest.useFakeTimers();
  const service=new TaskUndoService();
@@ -49,7 +49,7 @@ it('keeps one live, expiring mobile undo action for the latest operation',async(
  const root=createRoot(document.createElement('div'));
  const operation=(message:string)=>service.registerDeletedLine({app:{} as never,filePath:'example.md',lineIndex:0,line:'- [ ] Test',onRefresh:jest.fn()},message);
  try{
-  act(()=>root.render(createElement(MobileFeedbackHost)));
+  act(()=>root.render(createElement(FeedbackHost)));
   act(()=>operation('First'));
   act(()=>{jest.advanceTimersByTime(6000);operation('Second');});
   act(()=>jest.advanceTimersByTime(2000));
@@ -77,7 +77,7 @@ it('updates one cancellable sync progress row independently from undo',async()=>
  const root=createRoot(document.createElement('div'));
  const controller=new AbortController();
  try{
-  act(()=>root.render(createElement(MobileFeedbackHost)));
+  act(()=>root.render(createElement(FeedbackHost)));
   let progress!:ReturnType<typeof showSyncProgress>;
   act(()=>{progress=showSyncProgress(controller);progress.update('Sync 2/3');});
   const row=document.querySelector<HTMLElement>('[data-feedback-slot=sync]')!;
@@ -88,5 +88,18 @@ it('updates one cancellable sync progress row independently from undo',async()=>
   expect(document.querySelector('[data-feedback-slot=sync] button')).toBeNull();
   act(()=>progress.hide());
   expect(document.querySelector('[data-feedback-slot=sync]')).toBeNull();
+ }finally{act(()=>root.unmount());Object.assign(Platform,{isMobile:old});}
+});
+
+it('retains distinct desktop notices, deduplicates repeated messages and caps the stack',async()=>{
+ const {notifyTask}=await import('../src/ui/mobile/feedback');
+ const old=Platform.isMobile;
+ Object.assign(Platform,{isMobile:false});
+ Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true,activeDocument:document});
+ const root=createRoot(document.createElement('div'));
+ try{
+  act(()=>root.render(createElement(FeedbackHost)));
+  act(()=>{for(const msg of ['one','two','three','three','four'])notifyTask(msg);});
+  expect(Array.from(document.querySelectorAll('[data-feedback-slot=message]'),el=>el.textContent)).toEqual(['two','three','four']);
  }finally{act(()=>root.unmount());Object.assign(Platform,{isMobile:old});}
 });

@@ -1,6 +1,7 @@
+import { bindSettingControls } from '../bindSettingControls';
 import { addSettingChoice, addSettingSwitch, addSettingRange, addSettingDay } from '../settingChoice';
 import { notifyTask } from '../../ui/mobile/feedback';
-import { Setting, SettingGroup, Platform, requestUrl } from 'obsidian';
+import { Setting, SettingGroup, Platform, requestUrl, setIcon } from 'obsidian';
 import { showConfirmDialog } from '../../ui/modals/ConfirmDialog';
 import { BaseBuilder } from './BaseBuilder';
 import type { BuilderConfig, SyncConfiguration } from '../types';
@@ -167,7 +168,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 									this.plugin.app,
 									i18n.t('settings.sync.syncNow.confirmTitle'),
 									syncConfirmation(this.getSyncConfiguration().syncDirection, false),
-									{ confirmText: i18n.t('settings.sync.syncNow.confirmText'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
+									{ ownerDocument: this.containerEl.ownerDocument, confirmText: i18n.t('settings.sync.syncNow.confirmText'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
 								);
 								if (!confirmed) return;
 								await this.runManualSync();
@@ -183,7 +184,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 									this.plugin.app,
 									i18n.t('settings.sync.testSync.confirmTitle'),
 									syncConfirmation(this.getSyncConfiguration().syncDirection, true),
-									{ confirmText: i18n.t('settings.sync.testSync.confirmText'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
+									{ ownerDocument: this.containerEl.ownerDocument, confirmText: i18n.t('settings.sync.testSync.confirmText'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
 								);
 								if (!confirmed) return;
 								await this.runTestSync();
@@ -199,7 +200,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		const banner = this.containerEl.createDiv(bem(BLOCKS.SETTINGS_SYNC_WARNING));
 
 		const iconWrap = banner.createDiv(bem(BLOCKS.SETTINGS_SYNC_WARNING, 'icon'));
-		iconWrap.setText('⚠️');
+		setIcon(iconWrap, 'alert-triangle');
 
 		const body = banner.createDiv(bem(BLOCKS.SETTINGS_SYNC_WARNING, 'body'));
 
@@ -305,7 +306,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 									this.plugin.app,
 									i18n.t('settings.sync.taskListCards.switchConfirmTitle'),
 									i18n.t('settings.sync.taskListCards.switchConfirmMessage', { name: tl.name }),
-									{ confirmText: i18n.t('settings.sync.taskListCards.switchConfirmButton'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
+									{ ownerDocument: this.containerEl.ownerDocument, confirmText: i18n.t('settings.sync.taskListCards.switchConfirmButton'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
 								);
 							if (!confirmed) return;
 						}
@@ -334,13 +335,14 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			clearBtn.textContent = i18n.t('settings.sync.taskListCards.clearTasks');
 			clearBtn.title = i18n.t('settings.sync.taskListCards.clearTasksTitle');
 			clearBtn.className = 'mod-warning';
+			bindSettingControls(btnRow);
 			clearBtn.onclick = () => {
 				this.runAsync(async () => {
 					const confirmed = await showConfirmDialog(
 						this.plugin.app,
 						i18n.t('settings.sync.taskListCards.clearConfirmTitle'),
 						i18n.t('settings.sync.taskListCards.clearConfirmMessage', { name: tl.name }),
-						{ confirmText: i18n.t('settings.sync.taskListCards.clearConfirmButton'), cancelText: i18n.t('settings.sync.syncNow.cancelText'), isDestructive: true }
+						{ ownerDocument: this.containerEl.ownerDocument, confirmText: i18n.t('settings.sync.taskListCards.clearConfirmButton'), cancelText: i18n.t('settings.sync.syncNow.cancelText'), isDestructive: true }
 					);
 					if (!confirmed) return;
 					await this.clearFeishuTasklistTasks(tl.guid, tl.name);
@@ -1203,7 +1205,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				this.plugin.app,
 				i18n.t('settings.sync.taskListCards.testWrite'),
 				i18n.t('settings.sync.testWrite.confirmMessage', { name: tasklistName }),
-				{ confirmText: i18n.t('settings.sync.testWrite.confirmButton'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
+				{ ownerDocument: this.containerEl.ownerDocument, confirmText: i18n.t('settings.sync.testWrite.confirmButton'), cancelText: i18n.t('settings.sync.syncNow.cancelText') }
 			);
 		if (!confirmed) return;
 

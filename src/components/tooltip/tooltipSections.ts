@@ -1,3 +1,4 @@
+import { priorityIcons } from '../../ui/mobile/choiceIcons';
 /**
  * 任务悬浮卡片内容构建（框架无关纯函数）
  *
@@ -20,6 +21,7 @@ import { computeNodeStats } from '../../tasks/hierarchy/aggregate';
 export interface TooltipPropRow {
 	label: string;
 	value: string;
+	icon?:string;
 	valueClass?: string;
 	isOverdue?: boolean;
 }
@@ -42,14 +44,6 @@ export interface TooltipHierarchyContext {
 	maxChildren?: number;
 }
 
-/** 优先级 emoji 映射（两端共用） */
-const PRIORITY_ICONS: Record<string, string> = {
-	highest: '🔺',
-	high: '⏫',
-	medium: '🔼',
-	low: '🔽',
-	lowest: '⏬',
-};
 
 const DEFAULT_MAX_CHILDREN = 6;
 
@@ -163,7 +157,8 @@ export function buildTooltipSections(task: GCTask, hierarchy?: TooltipHierarchyC
 			key: 'priority',
 			rows: [{
 				label: i18n.t('taskCard.priority'),
-				value: `${PRIORITY_ICONS[task.priority] || ''} ${i18n.t(`common.priority.${task.priority}`)}`,
+				icon:priorityIcons[task.priority],
+				value:i18n.t(`common.priority.${task.priority}`),
 				valueClass: `priority-${task.priority}`,
 			}],
 		});

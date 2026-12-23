@@ -1,5 +1,6 @@
+import { Button } from '../components/Controls';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { Notice } from 'obsidian';
+import { notifyTask } from '../mobile/feedback';
 import type { Component } from 'obsidian';
 import type { GCTask } from '../../types';
 import { resolveAnchorDateField } from '../../types';
@@ -116,7 +117,7 @@ export function DayView(): JSX.Element {
 				await plugin.taskCache.refreshFile(task.filePath);
 			} catch (error) {
 				Logger.error('DayView', 'Set all-day failed:', error);
-				new Notice(i18n.t('views.dayView.updateTaskFailed'));
+				notifyTask(i18n.t('views.dayView.updateTaskFailed'));
 			}
 		})();
 	}, [dragLookupTasks, normalized, app, plugin, startField, endField]);
@@ -276,14 +277,14 @@ export function DayView(): JSX.Element {
 				<div ref={notesSectionRef} className={DayViewClasses.elements.sectionNotes}>
 					<div className={DayViewClasses.elements.notesHeader}>
 						<h3 ref={notesTitleRef} className={DayViewClasses.elements.title}>{i18n.t('common.dailyNote')}</h3>
-						<button
+						<Button
 							ref={modeToggleRef}
 							className={EmbeddedEditorClasses.elements.modeToggle}
 							aria-label={i18n.t('views.dayView.switchToPreview')}
 							onClick={handleModeToggle}
 						>
 							<Icon icon={editorMode === 'source' || editorMode === null ? 'pencil' : 'book-open'} />
-						</button>
+						</Button>
 					</div>
 					<div ref={notesContentRef} className={DayViewClasses.elements.notesContent} />
 				</div>
@@ -291,4 +292,3 @@ export function DayView(): JSX.Element {
 		</div>
 	);
 }
-

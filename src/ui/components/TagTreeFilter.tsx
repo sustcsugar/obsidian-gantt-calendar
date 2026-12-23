@@ -1,3 +1,4 @@
+import { Button } from './Controls';
 /**
  * 标签树形筛选器（Linear 风格）
  *
@@ -71,7 +72,7 @@ function SegmentedToggle<T extends string>({
 			padding: '2px',
 		}}>
 			{options.map(op => (
-				<button
+				<Button
 					key={op}
 					style={{
 						flex: 1, padding: '3px 0', border: 'none', borderRadius: 'var(--gc-radius-full, 999px)',
@@ -84,7 +85,7 @@ function SegmentedToggle<T extends string>({
 					onClick={() => onChange(op)}
 				>
 					{op}
-				</button>
+				</Button>
 			))}
 		</div>
 	);

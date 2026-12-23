@@ -1,8 +1,9 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useMenuDismiss } from './useMenuDismiss';
+import { MenuSections } from './MenuSections';
+import { Fragment, useCallback, useLayoutEffect, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ContextMenuClasses } from '../../utils/bem';
-import { Icon } from './Icon';
 import { MOTION, panelVariants, easeOutTransition } from '../motion';
 import { isPhoneNow } from '../utils/platform';
 
@@ -101,21 +102,7 @@ export function ContextMenuTrigger({
 
 	const close = useCallback(() => setState(null), []);
 
-	useEffect(() => {
-		if (!state) return;
-		const handleClickOutside = (e: MouseEvent) => {
-			if (menuRef.current && !menuRef.current.contains(e.target as Node)) close();
-		};
-		const handleKeydown = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') close();
-		};
-		document.addEventListener('mousedown', handleClickOutside);
-		document.addEventListener('keydown', handleKeydown);
-		return () => {
-			document.removeEventListener('mousedown', handleClickOutside);
-			document.removeEventListener('keydown', handleKeydown);
-		};
-	}, [state, close]);
+	useMenuDismiss(!!state, menuRef, close);
 
 	// Keep the menu inside the viewport: flip above / left of the cursor when
 	// opening near the bottom / right edge would push the panel off-screen.
@@ -139,25 +126,7 @@ export function ContextMenuTrigger({
 	}, [state]);
 
 	// 菜单项渲染（浮动菜单与手机底部面板共用）
-	const renderSections = () => sections.map((section, si) => (
-		<div key={si} className={ContextMenuClasses.section}>
-			{section.items.map((item) => (
-				<button
-					key={item.key}
-					className={`${ContextMenuClasses.item}${item.disabled ? ` ${ContextMenuClasses.itemDisabled}` : ''}`}
-					disabled={item.disabled}
-					onClick={() => {
-						if (item.disabled) return;
-						close();
-						item.onClick?.();
-					}}
-				>
-					{item.icon ? <Icon icon={item.icon} className={ContextMenuClasses.itemIcon} /> : null}
-					<span className={ContextMenuClasses.itemLabel}>{item.title}</span>
-				</button>
-			))}
-		</div>
-	));
+	const renderSections = () => <MenuSections context sections={sections} close={close}/>;
 
 	const openAsSheet = state !== null && isPhoneNow();
 
@@ -189,7 +158,7 @@ export function ContextMenuTrigger({
 								/>
 								<motion.div
 									key="context-sheet"
-									ref={menuRef}
+									ref={menuRef} role="menu"
 									className={`${ContextMenuClasses.container} ${ContextMenuClasses.sheet}`}
 									initial={{ y: '100%' }}
 									animate={{ y: 0 }}
@@ -203,7 +172,7 @@ export function ContextMenuTrigger({
 						) : (
 							<motion.div
 								key="context-menu"
-								ref={menuRef}
+								ref={menuRef} role="menu"
 								className={ContextMenuClasses.container}
 								style={{ position: 'fixed', left: state.x, top: state.y }}
 								variants={panelVariants}

@@ -1,3 +1,4 @@
+import { Button, TextInput } from '../ui/components/Controls';
 import { useState } from 'react';
 import { migrationCandidates, applyMigration } from './migration';
 import { pendingMove, clearMove, recoverMove } from './journal';
@@ -22,12 +23,12 @@ export function Recovery({plugin}:{plugin:IPluginContext}){
 		finally{setBusy(false);}
 	}
 	return <>
-		<button disabled={busy} onClick={()=>void recover()}>{label('recoverTitle')}</button>
-		{error&&<><small role="alert">{error}</small><button disabled={busy} data-danger onClick={()=>{
+		<Button disabled={busy} onClick={()=>void recover()}>{label('recoverTitle')}</Button>
+		{error&&<><small role="alert">{error}</small><Button disabled={busy} data-danger onClick={()=>{
 			void showConfirmDialog(plugin.app,label('unblock'),label('forget',{from:receipt.remove.path,to:receipt.add.path})).then(ok=>{
 				if(ok&&JSON.stringify(pendingMove(plugin.app))===JSON.stringify(receipt)){clearMove(plugin.app);setError('');}
 			});
-		}}>{label('unblock')}</button></>}
+		}}>{label('unblock')}</Button></>}
 	</>;
 }
 export function Migration({plugin,p,busy,setBusy}:{plugin:IPluginContext;p:Project;busy:boolean;setBusy:(v:boolean)=>void}){
@@ -48,15 +49,15 @@ export function Migration({plugin,p,busy,setBusy}:{plugin:IPluginContext;p:Proje
 	}
 	return <details data-migrate>
 		<summary>{label('migrate')}</summary>
-		<input aria-label={label('tagHint')} placeholder={label('tagHint')} value={tag}
+		<TextInput aria-label={label('tagHint')} placeholder={label('tagHint')} value={tag}
 			onChange={e=>{setTag(e.target.value);setPreview([]);setError('');}}/>
-		<button disabled={!tag.trim()} onClick={()=>{
+		<Button disabled={!tag.trim()} onClick={()=>{
 			const items=migrationCandidates(plugin.taskCache.getAllTasks('project.migrate'),plugin.projects!.snapshot(),tag.trim());
 			setPreview(items);setError(items.length?'':label('migrationEmpty'));
-		}}>{label('preview')}</button>
+		}}>{label('preview')}</Button>
 		{preview.length>0&&<>
 			<ul>{preview.map(t=><li key={t.filePath+':'+t.lineNumber}>{t.description}<small> · {t.filePath} · {t.lineNumber}</small></li>)}</ul>
-			<button onClick={()=>void migrate()}>{label('migrate')} · {preview.length}</button>
+			<Button onClick={()=>void migrate()}>{label('migrate')} · {preview.length}</Button>
 		</>}
 		{error&&<small role="alert">{error}</small>}
 	</details>;

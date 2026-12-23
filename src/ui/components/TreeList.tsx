@@ -1,3 +1,5 @@
+import { Button } from './Controls';
+import { MobileChoice } from '../mobile/MobileChoice';
 import { ProjectScope, useProjectIndex } from '../../projects/Scope';
 import { membership, projectName } from '../../projects/model';
 import { TreeClasses, BLOCKS, bem } from '../../utils/bem';
@@ -294,7 +296,7 @@ export function TreeList({
 			: copy('展开或折叠', 'Toggle') + ' ' + t.description;
 		const searchHit = search && !row.context ? visibleSearchHit(t, search) : undefined;
 		const arrow = row.branch && (
-			<button
+			<Button
 				ref={(element) => {
 					if (element) arrowRefs.current.set(row.key, element);
 					else arrowRefs.current.delete(row.key);
@@ -368,10 +370,9 @@ export function TreeList({
 				}}
 			>
 				<Icon icon="chevron-right" />
-			</button>
+			</Button>
 		);
 		const contextInfo = [
-			row.warning ? '⚠' : '',
 			row.stats ? `${row.stats.leafDone}/${row.stats.leafTotal}` : '',
 			row.hidden > 0 ? `+${row.hidden}` : '',
 		].filter(Boolean).join(' · ');
@@ -411,23 +412,24 @@ export function TreeList({
 						{row.context ? (
 							compactTree ? (
 								<div className={bem(BLOCKS.MOBILE, 'row') + ' ' + TreeClasses.compactContext}>
-									<button
+									<Button
 										className={TreeClasses.context + ' ' + bem(BLOCKS.MOBILE, 'text')}
 										onClick={() => void openFileInExistingLeaf(plugin.app, t.filePath, t.lineNumber)}
 									>
 										<span>{t.description}</span>
+										{row.warning && <Icon icon="alert-triangle" aria-label={i18n.t('views.listMode.relationWarning')}/>}
 										{contextInfo && <small>{contextInfo}</small>}
-									</button>
+									</Button>
 									{arrow}
 								</div>
 							) : (
 								<div className={TreeClasses.contextRow}>
-									<button
+									<Button
 										className={TreeClasses.context}
 										onClick={() => void openFileInExistingLeaf(plugin.app, t.filePath, t.lineNumber)}
 									>
 										{t.description}
-									</button>
+									</Button>
 									{row.stats && (
 										<span
 											className={TreeClasses.status}
@@ -447,18 +449,18 @@ export function TreeList({
 											className={TreeClasses.warning}
 											title={i18n.t('views.listMode.relationWarning')}
 										>
-											⚠
+											<Icon icon="alert-triangle" aria-label={i18n.t('views.listMode.relationWarning')}/>
 										</span>
 									)}
 									{row.hidden > 0 && (
-										<button
+										<Button
 											type="button"
 											className={TreeClasses.reveal}
 											aria-label={i18n.t('views.listMode.showHidden', { count: row.hidden })}
 											onClick={() => toggle(row)}
 										>
 											+{row.hidden}
-										</button>
+										</Button>
 									)}
 								</div>
 							)
@@ -486,13 +488,13 @@ export function TreeList({
 							<small>
 								{path(row)} · {t.filePath}
 							</small>
-							<button onClick={() => toggle(row, true, false)}>
+							<Button onClick={() => toggle(row, true, false)}>
 								{copy('展开分支', 'Expand branch')}
-							</button>
-							<button onClick={() => toggle(row, true, true)}>
+							</Button>
+							<Button onClick={() => toggle(row, true, true)}>
 								{copy('折叠分支', 'Collapse branch')}
-							</button>
-							<button
+							</Button>
+							<Button
 								aria-label={copy('关闭菜单', 'Close menu')}
 								onClick={(e) => {
 									e.stopPropagation();
@@ -503,8 +505,8 @@ export function TreeList({
 									arrowRefs.current.get(row.key)?.focus();
 								}}
 							>
-								×
-							</button>
+								<Icon icon="x"/>
+							</Button>
 						</div>
 					)}
 				</div>
@@ -519,28 +521,18 @@ export function TreeList({
 			{showControls && enabled && (
 				<div className={TreeClasses.controls}>
 					{showModeToggle && (
-						<button aria-pressed={tree} title={modeLabel} onClick={toggleMode}>
+						<Button aria-pressed={tree} title={modeLabel} onClick={toggleMode}>
 							{modeLabel}
-						</button>
+						</Button>
 					)}
 					{!flat && (
-						<select
-							aria-label={copy('批量折叠', 'Expand levels')}
-							value=""
-							onChange={(e) => depth(Number(e.target.value))}
-						>
-							<option disabled value="">
-								{copy('展开层级', 'Levels')}
-							</option>
-							<option value={maxDepth + 2}>{copy('全部展开', 'Expand all')}</option>
-							<option value="1">{copy('全部折叠', 'Collapse all')}</option>
-							{Array.from({ length: maxDepth }, (_, i) => (
-								<option value={i + 1} key={i}>
-									{copy('展开至第 ', 'To level ')}
-									{i + 1}
-								</option>
-							))}
-						</select>
+						<MobileChoice compact={view!=='mobile'} kind="levels" label={copy('展开层级','Levels')}
+							options={[
+								{value:'all',icon:'unfold-vertical',label:copy('全部展开','Expand all')},
+								{value:'collapse',icon:'fold-vertical',label:copy('全部折叠','Collapse all')},
+								...Array.from({length:maxDepth},(_,i)=>({value:String(i+1),icon:'list-tree',label:copy('展开至第 ','To level ')+(i+1)})),
+							]}
+							onSelect={v=>depth(v==='all'?maxDepth+2:v==='collapse'?1:Number(v))}/>
 					)}
 					{view !== 'mobile' && <small>{count}</small>}
 				</div>

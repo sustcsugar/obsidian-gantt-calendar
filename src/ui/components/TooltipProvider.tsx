@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import {
 	createContext,
 	useCallback,
@@ -195,7 +196,7 @@ function TooltipContent({ state, onClose }: { state: TooltipState; onClose: () =
 												row.isOverdue ? TooltipClasses.modifiers.propertyValueOverdue : '',
 											].filter(Boolean).join(' ')}
 										>
-											{row.value}
+											{row.icon && <Icon icon={row.icon}/>} {row.value}
 										</div>
 									</div>
 								))

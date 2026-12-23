@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import type { GCTask } from '../../types';
 import { usePlugin } from '../pluginContext';
@@ -125,9 +126,9 @@ export function MobileAgenda({tasks,date,today,expanded,onFold,navigate,anchor,p
   return <div className={mobile('grid')} inert={preview} style={{transform:transform(x),top:-row*42*(1-ratio)}}>
    {days.map((v,j)=>{
     const id=dateId(v);
-    return <button key={id} aria-label={id} tabIndex={expanded||Math.floor(j/7)===row?0:-1}
+    return <Button key={id} aria-label={id} tabIndex={expanded||Math.floor(j/7)===row?0:-1}
      aria-pressed={id===dateId(value)} data-current={id===dateId(today)} data-muted={expanded&&v.getMonth()!==value.getMonth()}
-     data-mark={dots.get(id)} onClick={()=>navigate(v)}><span>{v.getDate()}</span></button>;
+     data-mark={dots.get(id)} onClick={()=>navigate(v)}><span>{v.getDate()}</span></Button>;
    })}
   </div>;
  }
@@ -138,7 +139,7 @@ export function MobileAgenda({tasks,date,today,expanded,onFold,navigate,anchor,p
     {month(date,calendar?shift:0)}
     {calendar&&shift!==0&&month(adjacent,neighbor,true)}
    </div>
-   <button className={mobile('handle')} aria-label={label('fold')} aria-expanded={expanded} onClick={()=>onFold(!expanded)}/>
+   <Button className={mobile('handle')} aria-label={label('fold')} aria-expanded={expanded} onClick={()=>onFold(!expanded)}/>
   </div>
   <div ref={track} className={mobile('track')} data-ignore-swipe="true" data-settling={settling} {...handlers(false)}>
    <div className={mobile('page')} ref={list} style={{transform:transform(calendar?0:shift)}}>

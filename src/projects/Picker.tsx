@@ -1,3 +1,4 @@
+import { Button, TextInput } from '../ui/components/Controls';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { TFile } from 'obsidian';
 import { Migration, Recovery } from './Maintenance';
@@ -64,7 +65,7 @@ export function Picker({plugin,mode,current,pick,clear,close}:Props){
 		return <div key={key}>{value&&<small>{name}</small>}
 			<DayPicker label={name} value={value&&isDay(value)?new Date(value+'T00:00:00'):null}
 				onPick={date=>setDates(old=>({...old,[key]:formatDate(date)}))}/>
-			{value&&<button aria-label={label('clearDay')+' · '+name} onClick={()=>setDates(old=>({...old,[key]:undefined}))}><Icon icon="x"/></button>}
+			{value&&<Button aria-label={label('clearDay')+' · '+name} onClick={()=>setDates(old=>({...old,[key]:undefined}))}><Icon icon="x"/></Button>}
 		</div>;
 	})}</div>;
 	const [busy,setBusy]=useState(false);
@@ -118,47 +119,47 @@ export function Picker({plugin,mode,current,pick,clear,close}:Props){
 	try{path=projectPath(folder,title);}catch{/* Show a validation hint until the path is valid. */}
 	return <Modal open mobileSheet={isMobileWorkspace()} width={500} title={label(screen)} onClose={back}
 		headerActions={(creating||edit)?<>
-			<button onClick={back} disabled={busy}>{i18n.t('common.cancel')}</button>
-			<button className="mod-cta" disabled={busy||(creating?!path:!statuses.some(v=>v===status))} onClick={()=>void save()}>{i18n.t('common.save')}</button>
+			<Button intent="cancel" onClick={back} disabled={busy}>{i18n.t('common.cancel')}</Button>
+			<Button className="mod-cta" disabled={busy||(creating?!path:!statuses.some(v=>v===status))} onClick={()=>void save()}>{i18n.t('common.save')}</Button>
 		</>:undefined}>
 		<div className={picker} data-project-panel={screen} aria-busy={busy}>
 			{creating?<fieldset disabled={busy}>
-				<label>{label('name')}<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
-				<label>{label('folder')}<input value={folder} onChange={e=>setFolder(e.target.value)}/></label>
-				<label>{label('template')}<input value={template} onChange={e=>setTemplate(e.target.value)}/></label>
+				<label>{label('name')}<TextInput value={title} onChange={e=>setTitle(e.target.value)}/></label>
+				<label>{label('folder')}<TextInput value={folder} onChange={e=>setFolder(e.target.value)}/></label>
+				<label>{label('template')}<TextInput value={template} onChange={e=>setTemplate(e.target.value)}/></label>
 				{dateInputs}
 				<small>{path||label('badPath')}</small>
-				{existing(path)&&!index.byPath.has(path)&&<button onClick={()=>void convert(path)}>{label('convert')}</button>}
+				{existing(path)&&!index.byPath.has(path)&&<Button onClick={()=>void convert(path)}>{label('convert')}</Button>}
 			</fieldset>:edit&&editing?<fieldset disabled={busy}>
 				<strong>{editing.path}</strong><small>{editing.id}</small>
-				<label>{label('goal')}<input value={goal} onChange={e=>setGoal(e.target.value)}/></label>
+				<label>{label('goal')}<TextInput value={goal} onChange={e=>setGoal(e.target.value)}/></label>
 				{dateInputs}
 				<span>{label('state')}</span>
-				<div data-project-states>{statuses.map(value=><button key={value} aria-pressed={value===status}
-					onClick={()=>setStatus(value)}>{stateName(value)}</button>)}</div>
-				<button onClick={()=>finish(editing)}><Icon icon="file-text"/>{label('openProject')}</button>
+				<div data-project-states>{statuses.map(value=><Button key={value} aria-pressed={value===status}
+					onClick={()=>setStatus(value)}>{stateName(value)}</Button>)}</div>
+				<Button onClick={()=>finish(editing)}><Icon icon="file-text"/>{label('openProject')}</Button>
 				{writable(editing)&&<Migration plugin={plugin} p={editing} busy={busy} setBusy={setBusy}/>}
-				<button data-danger onClick={()=>void save(true)}>{label('unmark')}</button>
+				<Button data-danger onClick={()=>void save(true)}>{label('unmark')}</Button>
 			</fieldset>:<>
 				{screen==='manage'&&<Recovery plugin={plugin}/>}
-				<input type="search" aria-label={label('search')} placeholder={label('search')} value={q}
+				<TextInput type="search" aria-label={label('search')} placeholder={label('search')} value={q}
 					onChange={e=>search(e.target.value)} onKeyDown={e=>{
 						if(!e.nativeEvent.isComposing&&e.key==='Enter'&&choices.length===1&&screen!=='manage')finish(choices[0]);
 					}}/>
-				{screen!=='openProject'&&<button data-project-new onClick={()=>{setTitle(q.trim());setDates({});show('newProject');}}>
-					<Icon icon="plus"/>{label('newProject')}</button>}
+				{screen!=='openProject'&&<Button data-project-new onClick={()=>{setTitle(q.trim());setDates({});show('newProject');}}>
+					<Icon icon="plus"/>{label('newProject')}</Button>}
 				{clear&&<>
-					<button onClick={()=>{pick?.('none');close();}}><Icon icon="circle-off"/>{label('none')}</button>
-					<button onClick={()=>{pick?.(undefined);close();}}><Icon icon="file-symlink"/>{label('inherit')}</button>
+					<Button onClick={()=>{pick?.('none');close();}}><Icon icon="circle-off"/>{label('none')}</Button>
+					<Button onClick={()=>{pick?.(undefined);close();}}><Icon icon="file-symlink"/>{label('inherit')}</Button>
 				</>}
-				{choices.map(p=><button key={p.path} disabled={busy||!p.id} data-project-id={p.id} onClick={()=>{
+				{choices.map(p=><Button key={p.path} disabled={busy||!p.id} data-project-id={p.id} onClick={()=>{
 					if(index.duplicates.has(p.id))return void convert(p.path,p);
 					if(screen!=='manage')return finish(p);
 					setEditing(p);setDates({start:p.start,due:p.due});setGoal(p.goal??'');setStatus(p.status);show('editProject');
 				}}>
 					<Icon icon={p.id===current?.id?'check':'folder'}/><span>{p.path}</span>
 					<small>{index.byId.has(p.id)?stateName(p.status):label(p.id?'repair':'conflict')}</small>
-				</button>)}
+				</Button>)}
 				{!choices.length&&<small>{label('noProjects')}</small>}
 			</>}
 			{error&&<small role="alert">{error}</small>}
@@ -178,11 +179,11 @@ export function LocationPicker({plugin,pick,close}:{plugin:IPluginContext;pick:(
 	const choose=(f?:TFile|'daily')=>{pick(f);close();};
 	return <Modal open title={label('saveIn')} mobileSheet={isMobileWorkspace()} onClose={close}>
 		<div className={picker} data-project-panel="location">
-			<button onClick={()=>choose()}><Icon icon="wand-sparkles"/>{label('automatic')}</button>
-			<button onClick={()=>choose('daily')}><Icon icon="calendar"/>{label('pinDaily')}</button>
-			<input type="search" value={q} placeholder={label('noteSearch')} aria-label={label('noteSearch')} onChange={e=>{search(e.target.value);more(60);}}/>
-			{matches.slice(0,limit).map(file=><button key={file.path} onClick={()=>choose(file)}><Icon icon="file-text"/>{file.path}</button>)}
-			{matches.length>limit&&<button onClick={()=>more(limit+60)}>{i18n.t('mobile.more')}</button>}
+			<Button onClick={()=>choose()}><Icon icon="wand-sparkles"/>{label('automatic')}</Button>
+			<Button onClick={()=>choose('daily')}><Icon icon="calendar"/>{label('pinDaily')}</Button>
+			<TextInput type="search" value={q} placeholder={label('noteSearch')} aria-label={label('noteSearch')} onChange={e=>{search(e.target.value);more(60);}}/>
+			{matches.slice(0,limit).map(file=><Button key={file.path} onClick={()=>choose(file)}><Icon icon="file-text"/>{file.path}</Button>)}
+			{matches.length>limit&&<Button onClick={()=>more(limit+60)}>{i18n.t('mobile.more')}</Button>}
 		</div>
 	</Modal>;
 }

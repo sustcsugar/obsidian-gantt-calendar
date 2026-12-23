@@ -2203,7 +2203,7 @@ test('phone repeat settings use internal frequency, anchor and end-date choices'
  }finally{act(()=>root.unmount());host.remove();}
 });
 
-test('settings use the same phone choices, release the portal and keep the desktop API', async()=>{
+test('settings use the same phone choices, release the portal and share the desktop picker', async()=>{
  const {addSettingChoice,releaseSettingChoices}=await import('../src/settings/settingChoice');
  const container=document.body.createDiv();
  const controlEl=container.createDiv();
@@ -2224,8 +2224,13 @@ test('settings use the same phone choices, release the portal and keep the deskt
   act(()=>releaseSettingChoices(container));
   expect(document.querySelector('[data-choice-menu=setting]')).toBeNull();
   Object.assign(Platform,{isMobile:false,isPhone:false});
-  render();
-  expect(addDropdown).toHaveBeenCalledTimes(1);
+  act(render);
+  expect(addDropdown).not.toHaveBeenCalled();
+  act(()=>controlEl.querySelector<HTMLButtonElement>('[data-choice=setting]')!.click());
+  const desktop=document.querySelector<HTMLElement>('[data-choice-menu=setting][data-mobile=false]');
+  expect(desktop).toBeTruthy();
+  act(()=>desktop!.querySelector<HTMLButtonElement>('[data-value=day]')!.click());
+  expect(changed).toHaveBeenCalledTimes(2);
  }finally{act(()=>releaseSettingChoices(container));container.remove();}
 });
 

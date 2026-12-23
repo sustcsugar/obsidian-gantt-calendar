@@ -1,3 +1,4 @@
+import { Button, TextInput } from '../../components/Controls';
 import { membership, type ProjectIndex } from '../../../projects/model';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { GCTask } from '../../../types';
@@ -52,38 +53,38 @@ export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:s
 		</header>
 		<div className={home('segments')}>
 			{(['focus','break','longBreak'] as Mode[]).map(value =>
-				<button key={value} data-mode-choice={value} disabled={!!active && mode !== value}
-					aria-pressed={mode === value} onClick={() => clock.select(value)}>{label(value)}</button>)}
+				<Button key={value} data-mode-choice={value} disabled={!!active && mode !== value}
+					aria-pressed={mode === value} onClick={() => clock.select(value)}>{label(value)}</Button>)}
 		</div>
 		<Countdown clock={clock}/>
 		{!active&&<label data-clock-length>{projectText('duration')}
-			<input type="number" min="1" max="180" step="1" key={mode} defaultValue={clock.minutes(mode)}
+			<TextInput type="number" min="1" max="180" step="1" key={mode} defaultValue={clock.minutes(mode)}
 				onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}
 				onBlur={e=>{clock.configure(mode,e.target.valueAsNumber);e.target.value=String(clock.minutes(mode));}}/>
 		</label>}
 		{mode === 'focus' && <div className={home('topic')} onBlur={e => {
 			if (!e.currentTarget.contains(e.relatedTarget)) setSuggest(false);
 		}}>
-			<input aria-label={label('label')} placeholder={label('label')} value={active?.label ?? topic}
+			<TextInput aria-label={label('label')} placeholder={label('label')} value={active?.label ?? topic}
 				disabled={!!active} maxLength={200} onChange={e => { select(undefined); setTopic(e.target.value); setSuggest(true); }}
 				onKeyDown={e => { if (e.key === 'Escape') setSuggest(false); }}/>
 			{matches.length > 0 && <div className={home('suggest')}>
-				{matches.map(t => <button key={taskKey(t)} onMouseDown={e => e.preventDefault()}
+				{matches.map(t => <Button key={taskKey(t)} onMouseDown={e => e.preventDefault()}
 					onClick={() => { select(t); setTopic(t.description.slice(0,200)); setSuggest(false); }}>
 					<span>{t.description}</span><small>{t.filePath}</small>
-				</button>)}
+				</Button>)}
 			</div>}
 		</div>}
 		<div className={home('actions')}>
-			<button className={home('primary')} data-clock-action={action} onClick={() => {
+			<Button className={home('primary')} data-clock-action={action} onClick={() => {
 				if (action === 'start') {
 					const id=selected&&projects?membership(selected,projects):scope;
 					clock.start(mode === 'focus' ? topic : '',projects?.byId.get(id)?.id);
 				}
 				else if (action === 'resume') clock.resume();
 				else clock.pause();
-			}}><Icon icon={action === 'pause' ? 'pause' : 'play'}/>{label(action)}</button>
-			{active && <button aria-label={label('resetHint')} onClick={() => clock.reset()}><Icon icon="rotate-ccw"/>{label('reset')}</button>}
+			}}><Icon icon={action === 'pause' ? 'pause' : 'play'}/>{label(action)}</Button>
+			{active && <Button aria-label={label('resetHint')} onClick={() => clock.reset()}><Icon icon="rotate-ccw"/>{label('reset')}</Button>}
 		</div>
 		{sessions.length > 0 && <details>
 			<summary>{label('recent')}</summary>

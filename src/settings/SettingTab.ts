@@ -1,5 +1,7 @@
+import { bindSettingKeys } from '../ui/components/useSettingEscape';
+import { bindSettingControls } from './bindSettingControls';
 import { releaseSettingChoices } from './settingChoice';
-import { App, PluginSettingTab, type IconName, type SettingDefinitionItem, SettingPage } from 'obsidian';
+import { App, Scope, PluginSettingTab, type IconName, type SettingDefinitionItem, SettingPage } from 'obsidian';
 import type GanttCalendarPlugin from '../../main';
 import { GeneralSettingsBuilder } from './builders/GeneralSettingsBuilder';
 import { CalendarSettingsBuilder } from './builders/CalendarSettingsBuilder';
@@ -24,8 +26,10 @@ import { i18n } from '../i18n/i18n';
  * refresh 语义保持整页重渲染。
  */
 class BuilderTabSettingPage extends SettingPage {
+	private releaseKeys?: () => void;
 	constructor(
 		title: string,
+		private readonly hostApp: App,
 		private readonly renderContent: (containerEl: HTMLElement, refresh: () => void) => void,
 	) {
 		super();
@@ -33,14 +37,21 @@ class BuilderTabSettingPage extends SettingPage {
 	}
 
 	override hide(): void {
+		this.releaseKeys?.();
 		releaseSettingChoices(this.containerEl);
 		super.hide();
 	}
 
 	display(): void {
+		this.releaseKeys?.();
+		this.releaseKeys = bindSettingKeys(this.containerEl, {
+			keymap: this.hostApp.keymap, createScope: () => new Scope(),
+		});
 		releaseSettingChoices(this.containerEl);
 		this.containerEl.empty();
 		this.renderContent(this.containerEl, () => this.display());
+		this.containerEl.dataset.gcSettings = '';
+		bindSettingControls(this.containerEl);
 	}
 }
 
@@ -76,7 +87,7 @@ export class GanttCalendarSettingTab extends PluginSettingTab {
 				type: 'page',
 				name,
 				desc: i18n.t(descKey),
-				page: () => new BuilderTabSettingPage(name, render),
+				page: () => new BuilderTabSettingPage(name, this.plugin.app, render),
 			};
 		};
 		return [

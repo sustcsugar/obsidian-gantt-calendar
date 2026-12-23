@@ -1,3 +1,4 @@
+import { Button } from './Controls';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -119,7 +120,7 @@ export function MobileNavDock(): JSX.Element {
 	};
 
 	const renderItem = (key: string, icon: string, label: string, onClick: () => void) => (
-		<button
+		<Button
 			key={key}
 			className={ContextMenuClasses.item}
 			onClick={() => {
@@ -129,7 +130,7 @@ export function MobileNavDock(): JSX.Element {
 		>
 			<Icon icon={icon} className={ContextMenuClasses.itemIcon} />
 			<span className={ContextMenuClasses.itemLabel}>{label}</span>
-		</button>
+		</Button>
 	);
 
 	const handleFabClick = useCallback((e: ReactMouseEvent) => {
@@ -139,7 +140,7 @@ export function MobileNavDock(): JSX.Element {
 
 	return (
 		<>
-			<button
+			<Button
 				ref={fabRef}
 				className="gc-nav-dock__fab"
 				aria-label={i18n.t('toolbar.navDock.ariaLabel')}
@@ -147,7 +148,7 @@ export function MobileNavDock(): JSX.Element {
 				onClick={handleFabClick}
 			>
 				<Icon icon="menu" />
-			</button>
+			</Button>
 
 			{createPortal(
 				<AnimatePresence>

@@ -1,16 +1,16 @@
 import { Notice } from 'obsidian';
 import { i18n } from '../../i18n/i18n';
 import { setCssProps } from '../../utils/bem';
-import { mobileFeedback } from './feedback';
+import { presentFeedback } from './feedback';
 
 export function showSyncProgress(controller: AbortController) {
 	const initial = i18n.t('commands.sync.syncingFeishu');
 	const label = i18n.t('commands.sync.stopSync');
 	const stop = () => {
 		controller.abort();
-		hide = mobileFeedback('sync', { message: i18n.t('commands.sync.stopped'), timeout: 3000 });
+		hide = presentFeedback('sync', { message: i18n.t('commands.sync.stopped'), timeout: 3000 });
 	};
-	const present = (message: string) => mobileFeedback('sync', {
+	const present = (message: string) => presentFeedback('sync', {
 		message, timeout: 0, action: { label, icon: 'square', run: stop },
 	});
 	let hide = present(initial);

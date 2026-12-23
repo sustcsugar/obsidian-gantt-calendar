@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCalendarStore } from '../store/calendarStore';
 import { dateId, library, normalizeSortRules, priorities, resolveMobileSortRules, type LibraryStatus, type MobileSortRule } from './model';
@@ -123,7 +124,7 @@ export function MobileLibrary({
 	return (
 		<>
 			{scheduled && (
-				<button
+				<Button
 					data-scheduled
 					onClick={() => {
 						useCalendarStore.setState({ currentDate: scheduled, viewType: 'day' });
@@ -131,7 +132,7 @@ export function MobileLibrary({
 					}}
 				>
 					{label('show')} · {dateId(scheduled)}
-				</button>
+				</Button>
 			)}
 			<TreeList
 				view="mobile"

@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls';
 import { notifyTask } from '../mobile/feedback';
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 import type { GCTask } from '../../types';
@@ -143,15 +144,15 @@ export function DailyTimelinePanel(): JSX.Element {
 					{`${formatDate(day, 'MM/dd')} ${weekdayNames[day.getDay()]}`}
 				</div>
 				<div className={SidebarClasses.elements.timelineNav}>
-					<button
+					<Button
 						type="button"
 						className="clickable-icon"
 						aria-label={navPrevLabel}
 						onClick={goPrevDay}
 					>
 						<Icon icon="chevron-left" />
-					</button>
-					<button
+					</Button>
+					<Button
 						type="button"
 						className={SidebarClasses.elements.timelineTodayBtn}
 						aria-label={navTodayLabel}
@@ -159,15 +160,15 @@ export function DailyTimelinePanel(): JSX.Element {
 						onClick={goToday}
 					>
 						{i18n.t('sidebar.dailyTimeline.nav.today')}
-					</button>
-					<button
+					</Button>
+					<Button
 						type="button"
 						className="clickable-icon"
 						aria-label={navNextLabel}
 						onClick={goNextDay}
 					>
 						<Icon icon="chevron-right" />
-					</button>
+					</Button>
 				</div>
 			</div>
 

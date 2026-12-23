@@ -1,3 +1,4 @@
+import { Button } from './Controls';
 import { useLayoutEffect, useRef, type JSX } from 'react';
 import { DateTimePickerClasses as css } from '../../utils/bem';
 import { i18n } from '../../i18n/i18n';
@@ -55,9 +56,9 @@ export function TimeWheel({ unit, value, onPick }: Props): JSX.Element {
 		}}>
 		{Array.from({ length: count * 9 }, (_, row) => {
 			const n = row % count * step;
-			return <button key={row} tabIndex={-1}
+			return <Button key={row} tabIndex={-1}
 				className={n === value ? css.elements.timeCell + ' ' + css.modifiers.timeCellSelected : css.elements.timeCell}
-				onClick={() => { scrolling.current = false; onPick(n); }}>{String(n).padStart(2, '0')}</button>;
+				onClick={() => { scrolling.current = false; onPick(n); }}>{String(n).padStart(2, '0')}</Button>;
 		})}
 	</div>;
 }

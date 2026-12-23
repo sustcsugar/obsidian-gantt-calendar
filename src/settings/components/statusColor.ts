@@ -1,22 +1,21 @@
+import { setIcon } from 'obsidian';
 import { i18n } from '../../i18n/i18n';
 import { SettingsStatusModalClasses } from '../../utils/bem';
-import { isMobileWorkspace } from '../../ui/utils/platform';
 import { rgbToHex } from '../utils/color';
 import { MacaronColorPicker } from './MacaronColorPicker';
+
+export function renderThemeLabel(header: HTMLElement, theme: 'light' | 'dark') {
+	setIcon(header.createSpan(), theme === 'light' ? 'sun' : 'moon');
+	header.createSpan({ text: i18n.t(`settings.taskStatus.colors.${theme}Theme`) });
+}
 
 export function createStatusColor(parent: HTMLElement, label: string, current: string) {
 	const cls = SettingsStatusModalClasses.elements;
 	const wrapper = parent.createDiv(cls.swatchWrapper);
-	const mobile = isMobileWorkspace();
-	const input = wrapper.createEl('input', { attr: {type: mobile ? 'hidden' : 'color'}, cls: cls.hiddenInput });
+	const input = wrapper.createEl('input', { attr: {type: 'hidden'}, cls: cls.hiddenInput });
 	input.value = rgbToHex(current);
 	const swatch = wrapper.createDiv(cls.swatch);
 	swatch.style.backgroundColor = current;
-	if (!mobile) {
-		swatch.addEventListener('click', () => input.click());
-		input.addEventListener('input', () => { swatch.style.backgroundColor = input.value; });
-		return {input, swatch};
-	}
 
 	// Keep partial edits separate from the saved value.
 	wrapper.dataset.statusColor = '';

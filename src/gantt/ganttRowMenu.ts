@@ -1,4 +1,6 @@
-import { Menu } from 'obsidian';
+import { createElement } from 'react';
+import { ChoiceMenu, type Choice } from '../ui/mobile/MobileChoice';
+import { openReactModal } from '../ui/modals/modalHost';
 import type { GCTask, IPluginContext } from '../types';
 import type { GanttChartTask } from './types';
 import { hierarchyActions, showSchedule } from '../ui/modals/HierarchyActions';
@@ -18,26 +20,32 @@ export function openGanttRowMenu(
 	const { app, settings } = plugin;
 	const source = task.sourceTask;
 	const formats = settings.enabledTaskFormats;
-	const menu = new Menu();
-	if (locate && !task.noBarReason) menu.addItem(item => item.setTitle(i18n.t('gantt.locate')).setIcon('locate').onClick(locate));
-	menu.addItem(item => item.setTitle(i18n.t('gantt.schedule')).setIcon('calendar-clock').onClick(() => showSchedule(details)));
+	const options: Choice[] = [];
+	const actions: (() => void)[] = [];
+	const add = (label: string, icon: string, run: () => void) => {
+		options.push({ value: String(actions.length), label, icon });
+		actions.push(run);
+	};
+	if (locate && !task.noBarReason) add(i18n.t('gantt.locate'), 'locate', locate);
+	add(i18n.t('gantt.schedule'), 'calendar-clock', () => showSchedule(details));
 	if (source) {
 		const jump = (target: GCTask) => openFileInExistingLeaf(app, target.filePath, target.lineNumber);
-		menu.addSeparator();
-		menu.addItem(item => item.setTitle(i18n.t('taskHierarchy.openSource')).setIcon('file-text').onClick(() => jump(source)));
+		add(i18n.t('taskHierarchy.openSource'), 'file-text', () => void jump(source));
 		if (!task.isVirtual && source.filePath && source.lineNumber > 0) {
 			const edit = (focusParent: boolean) => openEditTaskModal(app, source, formats, () => {}, true, plugin, focusParent);
-			menu.addItem(item => item.setTitle(i18n.t('contextMenu.editTask')).setIcon('pencil').onClick(() => edit(false)));
+			add(i18n.t('contextMenu.editTask'), 'pencil', () => edit(false));
 			if (settings.enableTaskHierarchy) {
 				const parent = task.parentTask;
-				if (parent) menu.addItem(item => item.setTitle(i18n.t('taskHierarchy.openParent')).setIcon('file-up').onClick(() => jump(parent)));
+				if (parent) add(i18n.t('taskHierarchy.openParent'), 'file-up', () => void jump(parent));
 				for (const action of hierarchyActions({ plugin, task: source, onCreated, refresh: () => {} })) {
-					menu.addItem(item => item.setTitle(action.title).setIcon(action.icon).onClick(action.onClick));
+					add(action.title, action.icon, action.onClick);
 				}
 			}
 		}
 	}
-	const rect = anchor.getBoundingClientRect();
-	menu.onHide(() => anchor.focus({ preventScroll: true }));
-	menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
+	const close = openReactModal(createElement(ChoiceMenu, {
+		kind: 'gantt', compact: true, trigger: anchor, label: i18n.t('gantt.schedule'), options,
+		onSelect: value => actions[Number(value)](),
+		onClose: () => close(),
+	}));
 }

@@ -1,10 +1,12 @@
+import { isMobileWorkspace } from '../utils/platform';
+import { Button } from '../components/Controls';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { bem, BLOCKS } from '../../utils/bem';
 import { Icon } from '../components/Icon';
 import { connectFeedback, type Feedback, type FeedbackSlot } from './feedback';
 
-type Entry = Feedback & { hide: () => void };
+type Entry = Feedback & { slot: FeedbackSlot; hide: () => void };
 function FeedbackRow({ item, slot }: { item: Entry; slot: FeedbackSlot }) {
 	useEffect(() => {
 		if (!item.timeout) return;
@@ -14,22 +16,27 @@ function FeedbackRow({ item, slot }: { item: Entry; slot: FeedbackSlot }) {
 	const { action } = item;
 	return <div data-feedback-slot={slot}>
 		<span role="status" aria-live="polite" aria-atomic="true">{item.message}</span>
-		{action && <button type="button" onClick={() => { item.hide(); action.run(); }}>
+		{action && <Button intent={slot === 'undo' ? 'undo' : 'normal'} type="button" onClick={() => { item.hide(); action.run(); }}>
 			<Icon icon={action.icon}/>{action.label}
-		</button>}
+		</Button>}
 	</div>;
 }
 
-export function MobileFeedbackHost() {
-	const [slots, setSlots] = useState<Partial<Record<FeedbackSlot, Entry>>>({});
+export function FeedbackHost() {
+	const [entries, setEntries] = useState<Entry[]>([]);
 	useLayoutEffect(() => connectFeedback((slot, feedback) => {
-		const hide = () => setSlots(old => old[slot] === entry ? { ...old, [slot]: undefined } : old);
-		const entry = { ...feedback, hide };
-		setSlots(old => ({ ...old, [slot]: entry }));
+		const hide = () => setEntries(old => old.filter(item => item !== entry));
+		const entry = { ...feedback, slot, hide };
+		const capacity = slot === 'message' && !isMobileWorkspace() ? 3 : 1;
+		setEntries(old => {
+			const others = old.filter(item => item.slot !== slot);
+			const recent = old.filter(item => item.slot === slot && item.message !== feedback.message);
+			return [...others, ...[...recent, entry].slice(-capacity)];
+		});
 		return hide;
 	}), []);
-	if (!slots.undo && !slots.message && !slots.sync) return null;
+	if (!entries.length) return null;
 	return createPortal(<div className={bem(BLOCKS.MOBILE,'feedback')} data-mobile-feedback>
-		{(['undo','sync','message'] as const).map(slot => slots[slot] && <FeedbackRow key={slot} item={slots[slot]} slot={slot}/>)}
+		{entries.map(item => <FeedbackRow key={item.slot + item.message} item={item} slot={item.slot}/>)}
 	</div>, activeDocument.body);
 }

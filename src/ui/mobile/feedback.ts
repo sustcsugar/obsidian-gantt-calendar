@@ -1,4 +1,4 @@
-import { Notice, Platform } from 'obsidian';
+import { Notice } from 'obsidian';
 
 export type FeedbackSlot = 'undo' | 'message' | 'sync';
 export interface Feedback {
@@ -16,12 +16,12 @@ export function connectFeedback(host: Presenter) {
 }
 
 // The plugin owns one host across the sidebar, commands and all workspace leaves.
-export function mobileFeedback(slot: FeedbackSlot, item: Feedback) {
-	return (Platform?.isMobile || Platform?.isPhone) && presenter ? presenter(slot, item) : undefined;
+export function presentFeedback(slot: FeedbackSlot, item: Feedback) {
+	return presenter?.(slot, item);
 }
 
 export function notifyTask(message: string, timeout?: number) {
-	if (mobileFeedback('message', { message, timeout: timeout ?? 4000 })) return;
+	if (presentFeedback('message', { message, timeout: timeout ?? 4000 })) return;
 	if (timeout === undefined) new Notice(message);
 	else new Notice(message, timeout);
 }

@@ -1,3 +1,4 @@
+import { initModalHost } from '../../src/ui/modals/modalHost';
 import { initializeI18n } from '../../src/i18n/i18n';
 import { makeGanttTasks, mountGantt } from '../harness/ganttHarness';
 import { TaskDataAdapter } from '../../src/gantt/adapters/taskDataAdapter';
@@ -49,6 +50,7 @@ window.fixture = ({ short, scroll, dark }) => {
 	Object.assign(family[1], { startDate: new Date(2026, 8, 2), dueDate: new Date(2026, 8, 7) });
 	tasks.splice(1, 2, ...adapt(family, buildTaskHierarchy(family)));
 	mountGantt(tasks, { config });
+	initModalHost();
 	return {
 		tooltip: '.' + TooltipClasses.elements.description,
 		properties: '.' + TooltipClasses.elements.properties,

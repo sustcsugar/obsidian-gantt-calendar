@@ -1,9 +1,7 @@
-import { createStatusColor } from '../components/statusColor';
-import { isMobileWorkspace } from '../../ui/utils/platform';
+import { createStatusColor, renderThemeLabel } from '../components/statusColor';
 import type { App } from 'obsidian';
 import { StatusForm } from './StatusForm';
 import type GanttCalendarPlugin from '../../../main';
-import { MacaronColorPicker } from '../components/MacaronColorPicker';
 import { SettingsStatusModalClasses } from '../../utils/bem';
 import { TaskStatus, validateStatusSymbol } from '../../tasks/taskStatus';
 import { i18n } from '../../i18n/i18n';
@@ -23,7 +21,7 @@ export class EditCustomStatusModal extends StatusForm {
 
 	private lightBgColorInput: HTMLInputElement;
 	private lightTextColorInput: HTMLInputElement;
-	private lightBgSwatch?: HTMLElement;
+
 	private lightTextSwatch?: HTMLElement;
 
 	private darkBgColorInput: HTMLInputElement;
@@ -93,34 +91,10 @@ export class EditCustomStatusModal extends StatusForm {
 		// 暗色主题
 		this.renderThemeSection(contentEl, 'dark');
 
-		// 马卡龙配色（仅用于亮色背景）
-		if (!isMobileWorkspace()) {
-			const macaronField = contentEl.createDiv(cls.field);
-			macaronField.createEl('label', { text: i18n.t('modals.editStatus.colors.macaronLabel'), cls: cls.label });
-			const macaronContainer = macaronField.createDiv();
-			new MacaronColorPicker({
-				container: macaronContainer,
-				currentColor: this.lightBgColorInput.value,
-				onColorChange: (color) => {
-					this.lightBgColorInput.value = color;
-					if (this.lightBgSwatch) {
-						this.lightBgSwatch.style.backgroundColor = color;
-					}
-				},
-			}).render();
-		}
-
-		// 按钮容器
-		const footer = contentEl.createDiv(cls.footer);
-		const cancelBtn = footer.createEl('button', { text: i18n.t('common.cancel'), cls: cls.btn });
-		cancelBtn.addEventListener('click', () => this.close());
-
-		const saveBtn = footer.createEl('button', {
-			text: i18n.t('common.save'),
-			cls: `${cls.btn} ${SettingsStatusModalClasses.modifiers.btnPrimary}`,
-		});
-		saveBtn.addEventListener('click', () => this.saveCustomStatus());
 	}
+
+	protected confirmText = i18n.t('common.save');
+	protected submit() { this.saveCustomStatus(); }
 
 	private renderThemeSection(
 		parent: HTMLElement,
@@ -130,7 +104,7 @@ export class EditCustomStatusModal extends StatusForm {
 		const section = parent.createDiv(cls.themeSection);
 
 		const header = section.createDiv(cls.themeHeader);
-		header.setText(theme === 'light' ? i18n.t('modals.editStatus.colors.lightTheme') : i18n.t('modals.editStatus.colors.darkTheme'));
+		renderThemeLabel(header, theme);
 
 		const colorRow = section.createDiv(cls.colorRow);
 
@@ -141,7 +115,7 @@ export class EditCustomStatusModal extends StatusForm {
 
 		if (theme === 'light') {
 			this.lightBgColorInput = bgInput.input;
-			this.lightBgSwatch = bgInput.swatch;
+
 			this.lightTextColorInput = textInput.input;
 			this.lightTextSwatch = textInput.swatch;
 		} else {

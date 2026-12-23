@@ -1,4 +1,4 @@
-import { MobileFeedbackHost } from '../mobile/MobileFeedbackHost';
+import { FeedbackHost } from '../mobile/MobileFeedbackHost';
 import { createElement, type JSX, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ModalProvider, useModal, type ModalProviderContextValue } from '../components/ModalProvider';
@@ -38,7 +38,7 @@ export function initModalHost(): void {
 				TooltipProvider,
 				null,
 				createElement(ModalHostBridge),
-				createElement(MobileFeedbackHost)
+				createElement(FeedbackHost)
 			)
 		)
 	);

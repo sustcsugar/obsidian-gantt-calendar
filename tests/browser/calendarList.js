@@ -51,9 +51,9 @@ window.measureCalendar=async n=>{
     const t=performance.now();
     if(op==='single') host.querySelector('.gc-tree-arrow').click();
     if(op==='batch'){
-     const select=host.querySelector('.gc-tree-controls select');
-     select.selectedIndex=i%2?1:2;
-     select.dispatchEvent(new Event('change',{bubbles:true}));
+     host.querySelector('[data-choice=levels]').click();
+     await Promise.resolve();
+     document.querySelector('[data-choice-menu=levels] [data-value='+(i%2?'all':'collapse')+']').click();
     }
     if(op==='order')store.setSort('task',{field:'dueDate',order:i%2?'asc':'desc'});
     await frame();

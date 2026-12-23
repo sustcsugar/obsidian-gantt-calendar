@@ -21,3 +21,9 @@ export const mobileDateFields: Record<DateFieldType, { icon: string; label: () =
 	completionDate: { icon: 'check-circle', label: () => i18n.t('common.dateLabels.done') },
 	cancelledDate: { icon: 'ban', label: () => i18n.t('common.dateLabels.cancelled') },
 };
+
+export function getPriorityOptions() {
+	return (['highest','high','medium','normal','low','lowest'] as const).map(value=>({
+		value, label:i18n.t(`common.priority.${value}`), icon:priorityIcons[value],
+	}));
+}

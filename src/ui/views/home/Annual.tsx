@@ -1,3 +1,4 @@
+import { Button } from '../../components/Controls';
 import { TagTimeline } from './Insights';
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { generateMonthCalendar } from '../../../calendar/calendarGenerator';
@@ -27,9 +28,9 @@ function PlanFilter({ tasks, filter }: { tasks:GCTask[]; filter:TagFilterState }
 			onToggle={tag=>update('year',{operator,selectedTags:selectedTags.includes(tag)
 				? selectedTags.filter(t=>t!==tag) : [...selectedTags,tag]})}
 			onOperatorChange={op=>update('year',{selectedTags,operator:op})}/>}>
-		{props=><button {...props} title={title} aria-label={title}>
+		{props=><Button {...props} title={title} aria-label={title}>
 			<Icon icon="tag"/>{selectedTags.length || null}
-		</button>}
+		</Button>}
 	</DropdownMenu>;
 }
 
@@ -42,13 +43,13 @@ function PlannedList({ tasks }: { tasks:GCTask[] }) {
 	return <section className={home('card')} data-plan-list>
 		<header><h3>{label('monthPlans')}</h3><small>{label('count',{count:rows.length})}</small></header>
 		{rows.length ? <WindowList items={rows} itemKey={row=>taskKey(row.task)} className={home('records')}
-			renderItem={({task:t,date})=><button data-record title={label('source')+' · '+t.filePath}
+			renderItem={({task:t,date})=><Button data-record title={label('source')+' · '+t.filePath}
 				onClick={()=>void openFileInExistingLeaf(app,t.filePath,t.lineNumber)}>
 				<Icon icon={isVirtualTask(t)?'repeat':t.completed?'check-circle':'circle'}/>
 				<span><strong>{t.description||label('untitled')}</strong>
 					<small>{isVirtualTask(t) && label('preview')+' · '}{t.filePath} · {t.lineNumber}</small></span>
 				<small>{formatDate(date)}</small>
-			</button>}/> : <p>{label('noPlan')}</p>}
+			</Button>}/> : <p>{label('noPlan')}</p>}
 	</section>;
 }
 
@@ -130,13 +131,13 @@ export function Annual({index,tasks,today,annualFirst,embedded,selection,select,
 			<header>
 				<h3><Icon icon="calendar-range"/>{label('portrait')}</h3>
 				<div className={home('pager')}>
-					<button aria-label={label('previousYear')} onClick={()=>change(year-1,planned)}><Icon icon="chevron-left"/></button>
-					<button data-year-reset title={label('thisYear')} onClick={()=>change(undefined,planned)}>{year}</button>
-					<button data-year-next aria-label={label('nextYear')} onClick={()=>change(year+1,planned)}><Icon icon="chevron-right"/></button>
+					<Button aria-label={label('previousYear')} onClick={()=>change(year-1,planned)}><Icon icon="chevron-left"/></Button>
+					<Button data-year-reset title={label('thisYear')} onClick={()=>change(undefined,planned)}>{year}</Button>
+					<Button data-year-next aria-label={label('nextYear')} onClick={()=>change(year+1,planned)}><Icon icon="chevron-right"/></Button>
 				</div>
 				{!embedded && <div className={home('segments')}>
-					{(['completed','planned'] as const).map(mode=><button key={mode} data-mode={mode}
-						aria-pressed={planned===(mode==='planned')} onClick={()=>change(chosen,mode==='planned')}>{label(mode)}</button>)}
+					{(['completed','planned'] as const).map(mode=><Button key={mode} data-mode={mode}
+						aria-pressed={planned===(mode==='planned')} onClick={()=>change(chosen,mode==='planned')}>{label(mode)}</Button>)}
 					{planned && <PlanFilter tasks={tasks} filter={filter}/>}
 				</div>}
 			</header>
@@ -144,13 +145,13 @@ export function Annual({index,tasks,today,annualFirst,embedded,selection,select,
 				<span><strong>{data.total}</strong>{label(planned?'plans':'yearTotals')}</span>
 				<span><strong>{data.active}</strong>{label(planned?'plannedDays':'active')}</span>
 				<span><strong>{data.streak}</strong>{label('streak')}</span>
-				{best && <button className={home('best')} onClick={()=>{
+				{best && <Button className={home('best')} onClick={()=>{
 					setMonth(best.day.getMonth());
 					openDay(best.day);
-				}}><Icon icon="sparkles"/>{label('best',{date:best.date,count:best.count})}<Icon icon="chevron-right"/></button>}
+				}}><Icon icon="sparkles"/>{label('best',{date:best.date,count:best.count})}<Icon icon="chevron-right"/></Button>}
 			</div>
 			<div className={home('months')}>
-				{grid.map(({key,lead,counts},m)=><button key={key} data-month={key} aria-expanded={month===m}
+				{grid.map(({key,lead,counts},m)=><Button key={key} data-month={key} aria-expanded={month===m}
 					aria-label={describe(key,data.months[m])} onClick={()=>{
 						reveal.current=month!==m;
 						setMonth(month===m?undefined:m);
@@ -164,7 +165,7 @@ export function Annual({index,tasks,today,annualFirst,embedded,selection,select,
 								title={describe(date,count)} style={i===0?{gridColumnStart:lead+1}:undefined}/>;
 						})}
 					</span>}
-				</button>)}
+				</Button>)}
 			</div>
 			<footer>
 				<small>{data.total===0 ? label(planned?'noPlan':'none') : label(planned?'planRule':'completionRule')}</small>
@@ -173,20 +174,20 @@ export function Annual({index,tasks,today,annualFirst,embedded,selection,select,
 			</footer>
 			{!planned&&<TagTimeline tasks={tasks} year={year} pick={(tag,m)=>{setMonth(undefined);pick({date:year+'-'+String(m).padStart(2,'0'),tag});}}/>}
 			{!planned && !!data.tags.length && <div className={home('tags')} aria-label={label('tags')}>
-				{data.tags.slice(0,6).map(([tag,count])=><button key={tag} className={home('chip')}
-					onClick={()=>{setMonth(undefined);pick({date:String(year),tag});}}>#{tag} · {count}</button>)}
+				{data.tags.slice(0,6).map(([tag,count])=><Button key={tag} className={home('chip')}
+					onClick={()=>{setMonth(undefined);pick({date:String(year),tag});}}>#{tag} · {count}</Button>)}
 			</div>}
 		</section>
 		<div className={home('detail')} data-planned={planned}>
 			{calendar && month!==undefined && <section className={home('card')} ref={detail} tabIndex={-1} aria-label={grid[month].key}>
 				<header><h3>{grid[month].key}</h3><small>{label(planned?'openDay':'showRecords')}</small>
-					<button aria-label={label('collapseMonth')} onClick={()=>setMonth(undefined)}><Icon icon="x"/></button>
+					<Button aria-label={label('collapseMonth')} onClick={()=>setMonth(undefined)}><Icon icon="x"/></Button>
 				</header>
 				<div className={home('dates')}>
 					{weekdays.map((name,i)=><small key={i}>{name}</small>)}
 					{calendar.days.filter(day=>day.isCurrentMonth).map(day=>{
 						const key=formatDate(day.date),count=grid[month].counts[day.day-1];
-						return <button key={key} data-date={key} data-count={count} data-level={heat?level(count):0}
+						return <Button key={key} data-date={key} data-count={count} data-level={heat?level(count):0}
 							style={day.day===1?{gridColumnStart:grid[month].lead+1}:undefined}
 							aria-current={todayKey===key?'date':undefined}
 							aria-pressed={planned?undefined:typeof selection==='object' && selection.date===key}
@@ -194,7 +195,7 @@ export function Annual({index,tasks,today,annualFirst,embedded,selection,select,
 							<span>{day.day}</span>
 							{settings.showLunar && <small data-festival={settings.showFestivals?day.festivalType:undefined}>{day.lunarText}</small>}
 							{settings.yearShowTaskCount!==false && count>0 && <b>{count}</b>}
-						</button>;
+						</Button>;
 					})}
 				</div>
 			</section>}

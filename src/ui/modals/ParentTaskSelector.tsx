@@ -1,3 +1,4 @@
+import { Button, TextInput } from '../components/Controls';
 import { isMobileWorkspace } from '../utils/platform';
 import { getTaskKey } from '../../tasks/hierarchy/taskHierarchy';
 import { useRef, useEffect, useMemo, useState, type JSX } from 'react';
@@ -51,7 +52,7 @@ export function ParentTaskSelector({ candidates, selectedTaskKey, onSelect, focu
 
 	return (
 		<div className={C.block}>
-			<input
+			<TextInput
 				ref={input}
 				type="text"
 				aria-label={searchLabel ?? i18n.t('taskForm.parentTask')}
@@ -74,7 +75,7 @@ export function ParentTaskSelector({ candidates, selectedTaskKey, onSelect, focu
 						].filter(Boolean).join(' ');
 
 						return (
-							<button
+							<Button
 								key={taskKey}
 								type="button"
 								role="option"
@@ -90,7 +91,7 @@ export function ParentTaskSelector({ candidates, selectedTaskKey, onSelect, focu
 							>
 								<span className={C.elements.itemTitle}>{task.description}</span>
 								<span className={C.elements.itemMeta}>{`${task.filePath}:${task.lineNumber}`}</span>
-							</button>
+							</Button>
 						);
 					})}
 				</div>

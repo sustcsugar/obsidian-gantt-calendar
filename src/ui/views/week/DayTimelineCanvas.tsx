@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { Notice } from 'obsidian';
+import { notifyTask } from '../../mobile/feedback';
 import type { GCTask } from '../../../types';
 import { resolveAnchorDateField } from '../../../types';
 import type { DateFieldType } from '../../../settings/types';
@@ -124,7 +124,7 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTim
 			return true;
 		} catch (error) {
 			Logger.error('DayTimelineCanvas', 'Task update failed:', error);
-			new Notice(i18n.t(errorKey));
+			notifyTask(i18n.t(errorKey));
 			return false;
 		}
 	}, [app, plugin, enabledFormats, refresh]);

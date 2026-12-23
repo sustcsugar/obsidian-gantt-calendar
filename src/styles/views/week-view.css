@@ -503,7 +503,10 @@
 }
 
 /* 全天行折叠/收起行（极端重叠时收进 "+N"） */
-.gc-week-view__allday-more {
+button.gc-week-view__allday-more {
+	width: calc(100% - 4px);
+	box-shadow: none;
+	justify-content: flex-start;
 	position: absolute;
 	left: 2px;
 	right: 2px;

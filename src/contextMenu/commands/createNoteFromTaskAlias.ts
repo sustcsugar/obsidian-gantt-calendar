@@ -1,4 +1,4 @@
-import { App, Modal, Setting } from 'obsidian';
+import type { App } from 'obsidian';
 import type { GCTask } from '../../types';
 import { i18n } from '../../i18n/i18n';
 import {
@@ -9,7 +9,7 @@ import {
 	sanitizeFileName,
 	type CreateNoteOptions,
 } from './createNoteFromTask';
-import { setCssProps } from '../../utils/bem';
+import { promptForText } from '../../ui/modals/TextPrompt';
 
 /**
  * 创建任务别名笔记
@@ -29,7 +29,7 @@ export async function createNoteFromTaskAlias(
 	}
 
 	// 2) 弹窗输入别名
-	const alias = await promptForAlias(app, task);
+	const alias = await promptForText(i18n.t('contextMenu.commands.enterNoteName'), i18n.t('contextMenu.commands.noteNameHint'));
 	if (!alias) return;
 
 	// 清理原任务描述（用于显示文本）
@@ -46,58 +46,4 @@ export async function createNoteFromTaskAlias(
 	};
 
 	await createNoteFromTaskCore(app, task, defaultPath, fileName, options, enabledFormats);
-}
-
-// ==================== 弹窗组件 ====================
-
-function promptForAlias(app: App, task: GCTask): Promise<string | null> {
-	return new Promise((resolve) => {
-		const modal = new AliasInputModal(app, resolve, task);
-		modal.open();
-	});
-}
-
-class AliasInputModal extends Modal {
-	private onSubmit: (alias: string | null) => void;
-	private task: GCTask;
-
-	constructor(app: App, onSubmit: (alias: string | null) => void, task: GCTask) {
-		super(app);
-		this.onSubmit = onSubmit;
-		this.task = task;
-	}
-
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.empty();
-		contentEl.createEl('h2', { text: i18n.t('contextMenu.commands.enterNoteName') });
-
-		const input = contentEl.createEl('input', { type: 'text', value: '' });
-		input.placeholder = '请输入笔记名称(任务描述为笔记别名)';
-		setCssProps(input, { width: '100%' });
-		input.focus();
-
-		new Setting(contentEl)
-			.addButton(btn => btn.setButtonText(i18n.t('common.ok')).setCta().onClick(() => {
-				const val = input.value.trim();
-				this.close();
-				this.onSubmit(val || null);
-			}))
-			.addButton(btn => btn.setButtonText(i18n.t('common.cancel')).onClick(() => {
-				this.close();
-				this.onSubmit(null);
-			}));
-
-		input.addEventListener('keydown', (e) => {
-			if (e.key === 'Enter') {
-				const val = input.value.trim();
-				this.close();
-				this.onSubmit(val || null);
-			}
-		});
-	}
-
-	onClose() {
-		this.contentEl.empty();
-	}
 }

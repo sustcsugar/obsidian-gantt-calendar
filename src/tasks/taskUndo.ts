@@ -1,4 +1,4 @@
-import { mobileFeedback } from '../ui/mobile/feedback';
+import { presentFeedback } from '../ui/mobile/feedback';
 import { App, Notice, TFile } from 'obsidian';
 import { taskBodyLines } from './taskParser/step1';
 import { parseSingleTaskLine } from './taskParser/main';
@@ -254,19 +254,20 @@ export class TaskUndoService {
 	}
 
 	private result(message: string, timeout: number) {
-		if (!mobileFeedback('message', { message, timeout })) this.noticeFactory(message, timeout);
+		if (!presentFeedback('message', { message, timeout })) this.noticeFactory(message, timeout);
 	}
 
 	private showUndoNotice(message: string): void {
 		const snapshot = this.snapshot;
-		this.dismissUndo = mobileFeedback('undo', {
+		const label = snapshot?.type === 'relationship' ? i18n.t('taskHierarchy.undoLink') : i18n.t('contextMenu.commands.undoAction');
+		this.dismissUndo = presentFeedback('undo', {
 			message, timeout: 8000,
-			action: { label: i18n.t('contextMenu.commands.undoAction'), icon: 'undo-2', run: () => void this.undo(snapshot) },
+			action: { label, icon: 'undo-2', run: () => void this.undo(snapshot) },
 		});
 		if (this.dismissUndo) return;
 		const notice = this.noticeFactory(message, 8000);
 		const button = this.buttonFactory();
-		button.textContent = snapshot?.type === 'relationship' ? i18n.t('taskHierarchy.undoLink') : i18n.t('contextMenu.commands.undoAction');
+		button.textContent = label;
 		button.onclick = () => {
 			notice.hide?.();
 			void this.undo(snapshot);

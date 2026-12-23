@@ -7,7 +7,7 @@ import { FeishuProvider } from '../data-layer/sources/api/providers/FeishuProvid
 import { createFeishuSyncService } from '../data-layer/feishu-sync/syncService';
 import { DEFAULT_PUSH_FILTER } from '../utils/taskFilter';
 import { showSyncProgress } from '../ui/mobile/syncProgress';
-import { mobileFeedback, notifyTask } from '../ui/mobile/feedback';
+import { presentFeedback, notifyTask } from '../ui/mobile/feedback';
 
 import { showSyncResultModal, syncSkipReasonLabel } from '../ui/modals/SyncResultDialog';
 import { i18n } from '../i18n/i18n';
@@ -146,7 +146,7 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 					if (detail.error) msg += ` (${detail.error})`;
 					return msg;
 				});
-				if (!mobileFeedback('message', {message: [message, ...details].join('\n'), timeout: 8000})) {
+				if (!presentFeedback('message', {message: [message, ...details].join('\n'), timeout: 8000})) {
 					notifyTask(message, 8000);
 					for (const detail of details) notifyTask(detail, 6000);
 				}

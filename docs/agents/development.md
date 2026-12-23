@@ -11,7 +11,7 @@
 | 症状或变更 | 起点与边界 |
 |---|---|
 | 移动端日程和任务 | [平台判断](../../src/ui/utils/platform.ts)、[移动入口](../../src/ui/mobile/MobileWorkspace.tsx)、[手势](../../src/ui/mobile/MobileAgenda.tsx)、[日期与筛选](../../src/ui/mobile/model.ts) 和 [样式](../../src/styles/components/mobile.css)。桌面窄窗保留桌面入口，移动侧栏日期独立。 |
-| 手机提示、菜单与日期 | [提示宿主](../../src/ui/mobile/MobileFeedbackHost.tsx)由全局弹窗宿主挂载。移动单选复用 [MobileChoice](../../src/ui/mobile/MobileChoice.tsx)，图标查 [choiceIcons](../../src/ui/mobile/choiceIcons.ts)。[DayPicker](../../src/ui/components/DateTimePicker.tsx) 选日即返回，任务区间保留确认步骤。嵌套弹层挂到当前打开的 dialog。[属性面板](../../src/ui/modals/AttributeDialog.tsx) 用 showModal 进入浏览器顶层，独立使用主面板的 `--gc-sheet-inset` 避让键盘。手机任务面板通过 [Modal](../../src/ui/components/Modal.tsx) 的 headerActions 提供右上角操作。[菜单定位](../../src/ui/mobile/useChoicePosition.ts) 记录横向点击位置，按可视区域上下余量选边。 |
+| 跨端提示、菜单与日期 | [提示宿主](../../src/ui/mobile/MobileFeedbackHost.tsx)由全局弹窗宿主挂载。桌面和手机单选复用 [MobileChoice](../../src/ui/mobile/MobileChoice.tsx)，图标查 [choiceIcons](../../src/ui/mobile/choiceIcons.ts)。[DayPicker](../../src/ui/components/DateTimePicker.tsx) 选日即返回，任务区间保留确认步骤。嵌套弹层挂到当前打开的 dialog。[属性面板](../../src/ui/modals/AttributeDialog.tsx) 用 showModal 进入浏览器顶层，独立使用主面板的 `--gc-sheet-inset` 避让键盘。手机任务面板通过 [Modal](../../src/ui/components/Modal.tsx) 的 headerActions 提供右上角操作。[菜单定位](../../src/ui/mobile/useChoicePosition.ts) 记录横向点击位置，按可视区域上下余量选边。 |
 | 主视图、侧栏或加载骨架 | [插件入口](../../main.ts)、[主视图](../../src/GCMainView.ts)、[侧栏](../../src/GCSidebarView.ts) 挂载 React，[App](../../src/ui/App.tsx) 管视图和提供器，[侧栏面板](../../src/ui/sidebar/SidebarApp.tsx) 按需挂载 |
 | 宿主设置与同步 | [设置入口](../../src/settings/SettingTab.ts) 保留宿主分组与索引。移动端的选项、开关、档位及日期经[设置适配](../../src/settings/settingChoice.ts)挂载，重绘和隐藏前释放。同步配置、飞书状态文件与插件数据只留在用户环境，验收库仅生成测试设置。|
 | 首页任务统计与专注 | [首页](../../src/ui/views/home/HomeView.tsx) 和[复盘计算](../../src/ui/views/home/review.ts)从当前任务索引读取，按完成日期聚合。[年度热力图](../../src/ui/views/home/Annual.tsx)复用同一索引，排期取截止、计划、开始中的首个有效日期，并纳入周期预览。原 year 命令和默认值保留，打开首页的年度排期。[时钟](../../src/tasks/pomodoro.ts)由插件实例持有，记录按库保存在设备本地。测试入口为 tests/home.test.ts、tests/homeView.test.ts 和 tests/browser/home.jsx。 |
@@ -33,6 +33,8 @@
 [中断凭据](../../src/projects/journal.ts)记录移动前后的文件摘要，在启动或项目管理中核对两端并恢复本地映射。存在未处理凭据时飞书同步暂停。[标签绑定](../../src/projects/migration.ts)使用受保护的属性更新。[首页统计](../../src/projects/insights.ts)和[项目与专注面板](../../src/ui/views/home/Insights.tsx)分别计算叶子进度、按完成日的同期趋势与按结束日的专注历史。修改统计后运行 tests/projectInsights.test.ts，修改恢复协议后运行 tests/projectWorkflow.test.ts 和 tests/feishuSync.test.ts。
 
 ## 静态规则与人工审查
+
+参阅[桌面与共享组件清单](ui-components.md)。改 UI 时可用 `node scripts/ui-inventory.mjs HEAD` 生成可检索的前后对照，检查新增的宿主调用、手写控件和语义图标。
 
 [ESLint 配置](../../eslint.config.mjs)以 [eslint-plugin-obsidianmd](https://github.com/obsidianmd/eslint-plugin) 官方 `recommended` 为基线，采用 flat config 的 `defineConfig` 与 `globalIgnores`，再叠加[本地规则](../../scripts/project-rules.mjs)。官方推荐集已包含 ESLint core、typescript-eslint、obsidianmd 以及 import/security/depend/json 规则，无需重复叠加基础推荐集。`npm run lint` 必须从项目根执行 `eslint .`，让规则同时检查插件源码、`package.json`、`manifest.json` 与 `LICENSE`；不要缩窄为只检查 `src`。构建产物、文档、示例库、嵌套 worktree 以及不在 `tsconfig.json` 中的 Node 工具和配置由 `globalIgnores` 排除；测试源码继续参与检查并补齐 Jest 全局。规则覆盖要带 `files`，避免 `@typescript-eslint/*` 规则落到 JSON 或 LICENSE。
 

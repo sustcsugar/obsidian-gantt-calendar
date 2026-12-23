@@ -1,3 +1,4 @@
+import { Button } from '../ui/components/Controls';
 import { MarkdownRenderChild } from 'obsidian';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type GanttCalendarPlugin from '../../main';
@@ -42,16 +43,16 @@ function Month({tasks,date,select}:{tasks:GCTask[];date:Date;select:(d:Date)=>vo
 	const weekdays=['sun','mon','tue','wed','thu','fri','sat'];
 	return <>
 		<div className={block('tools')}>
-			<button aria-label={i18n.t('home.previous')} onClick={()=>select(new Date(y,m-1,1))}><Icon icon="chevron-left"/></button>
-			<button onClick={()=>select(getTodayInTimezone())}>{formatDate(date,'yyyy-MM')}</button>
-			<button aria-label={i18n.t('home.next')} onClick={()=>select(new Date(y,m+1,1))}><Icon icon="chevron-right"/></button>
+			<Button aria-label={i18n.t('home.previous')} onClick={()=>select(new Date(y,m-1,1))}><Icon icon="chevron-left"/></Button>
+			<Button onClick={()=>select(getTodayInTimezone())}>{formatDate(date,'yyyy-MM')}</Button>
+			<Button aria-label={i18n.t('home.next')} onClick={()=>select(new Date(y,m+1,1))}><Icon icon="chevron-right"/></Button>
 		</div>
 		<div className={block('month')}>
 			{calendar.days.slice(0,7).map(d=><small key={d.weekday}>{i18n.t(`common.weekdays.${weekdays[d.weekday]}`)}</small>)}
-			{calendar.days.map((d,i)=><button key={+d.date} data-outside={!d.isCurrentMonth} aria-pressed={day===i}
+			{calendar.days.map((d,i)=><Button key={+d.date} data-outside={!d.isCurrentMonth} aria-pressed={day===i}
 				aria-label={formatDate(d.date)+' · '+cells[i].length} onClick={()=>select(d.date)}>
 				{d.day}<small>{cells[i].length||''}</small>
-			</button>)}
+			</Button>)}
 		</div>
 		<List tasks={cells[day]??[]}/>
 	</>;
@@ -112,13 +113,13 @@ export function CalendarBlock({plugin,sourcePath,config}:Props){
 	return <section className={block()} data-embed-view={view}>
 		<header>
 			<strong title={project?.path}><Icon icon={project?'folder':'calendar'}/>{project?.path.split('/').pop()?.slice(0,-3)??label('scope')}</strong>
-			{view!=='pomodoro'&&(!project||writable(project))&&<button data-add onClick={()=>create(plugin,id,view==='calendar'?date:undefined)}>
+			{view!=='pomodoro'&&(!project||writable(project))&&<Button data-add onClick={()=>create(plugin,id,view==='calendar'?date:undefined)}>
 				<Icon icon="plus"/>{label('create')}
-			</button>}
+			</Button>}
 		</header>
 		{(config.view==='project'||view==='overview')&&<Overview all={all} tasks={tasks}/>}
 		{config.view==='project'&&<div className={block('tools')}>{tabs.map(item=>
-			<button key={item} data-embed-tab={item} aria-pressed={item===view} onClick={()=>setTab(item)}>{label(item)}</button>)}</div>}
+			<Button key={item} data-embed-tab={item} aria-pressed={item===view} onClick={()=>setTab(item)}>{label(item)}</Button>)}</div>}
 		{view==='list'&&<List tasks={tasks}/>}
 		{view==='calendar'&&<Month tasks={tasks} date={date} select={select}/>}
 		{view==='gantt'&&<Chart tasks={tasks}/>}

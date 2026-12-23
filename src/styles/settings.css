@@ -341,11 +341,14 @@
 
 .gc-settings-status-card__grid {
 	display: grid;
-	grid-template-columns: repeat(3, 1fr);
+	width: 100%;
+	min-width: 0;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
 	gap: 16px;
 }
 
 .gc-settings-status-card__card {
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
@@ -461,6 +464,7 @@
 
 .gc-settings-status-card__color-row {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 16px;
 }
 
@@ -587,6 +591,7 @@
 
 .gc-settings-status-modal__color-row {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 24px;
 }
 
@@ -627,39 +632,6 @@
 .gc-settings-status-modal__swatch:hover {
 	transform: scale(1.15);
 }
-
-.gc-settings-status-modal__footer {
-	display: flex;
-	justify-content: flex-end;
-	gap: 12px;
-	margin-top: 24px;
-}
-
-.gc-settings-status-modal__btn {
-	padding: 8px 20px;
-	border-radius: 9999px;
-	border: 1px solid var(--background-modifier-border);
-	background: transparent;
-	color: var(--text-normal);
-	cursor: pointer;
-	font-size: 14px;
-	transition: background 120ms ease;
-}
-
-.gc-settings-status-modal__btn:hover {
-	background: var(--background-modifier-hover);
-}
-
-.gc-settings-status-modal__btn--primary {
-	border: none;
-	background: var(--interactive-accent);
-	color: var(--text-on-accent);
-}
-
-.gc-settings-status-modal__btn--primary:hover {
-	opacity: 0.9;
-}
-
 
 /* 手机端：Tab 栏横向滚动，按钮不再均分挤压 */
 @media (max-width: 520px) {
@@ -714,4 +686,22 @@ button[data-gc-setting-switch][aria-checked=true]::after {inset-inline-start:23p
 .is-mobile .gc-settings-status-card__btn-group {margin-inline-start:auto}
 .is-mobile .gc-settings-status-card__header button {width:44px;height:44px;border-radius:10px;box-shadow:none}
 .is-mobile .gc-settings-status-modal__input {min-height:44px;font-size:16px}
-.is-mobile .gc-settings-status-modal__footer button {min-height:44px;border-radius:10px}
+
+body:not(.is-mobile) [data-status-color] { display: flex; gap: 8px; align-items: center; }
+body:not(.is-mobile) [data-status-color] input[type=text] { width: 9em; font-variant-numeric: tabular-nums; }
+body:not(.is-mobile) [data-status-color] + details summary { line-height: 32px; color: var(--text-accent); cursor: pointer; }
+body:not(.is-mobile) button[data-gc-setting-switch] { min-height: 32px; width: 38px; }
+body:not(.is-mobile) button[data-gc-setting-switch]::before { width: 38px; height: 22px; }
+body:not(.is-mobile) button[data-gc-setting-switch]::after { width: 16px; height: 16px; }
+body:not(.is-mobile) button[data-gc-setting-switch][aria-checked=true]::after { inset-inline-start: 19px; }
+
+.gc-settings-status-modal__theme-header, .gc-settings-status-card__theme-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.gc-settings-status-modal__theme-header svg, .gc-settings-status-card__theme-label svg {
+	width: 15px;
+	height: 15px;
+	vertical-align: middle;
+}

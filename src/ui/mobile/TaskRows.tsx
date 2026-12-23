@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls';
 import { membership } from '../../projects/model';
 import { ProjectBadge, useProjectIndex } from '../../projects/Scope';
 import { projectActions } from '../../projects/actions';
@@ -226,20 +227,20 @@ export function MobileRow({
     backgroundColor:'var(--task-bg-color, var(--background-primary))',
     color:'var(--task-text-color, var(--text-normal))'
    }:undefined}>
-   <button aria-label={label('toggle')} aria-pressed={done} disabled={unavailable||virtual} onClick={()=>void toggle()}>
+   <Button aria-label={label('toggle')} aria-pressed={done} disabled={unavailable||virtual} onClick={()=>void toggle()}>
     <Icon icon={done?'check-square':'square'}/>
-   </button>
-   <button className={mobile('text')} onClick={()=>virtual?source():edit()}>
+   </Button>
+   <Button className={mobile('text')} onClick={()=>virtual?source():edit()}>
     <span>{compact?highlighted(t.description,query):t.description}</span>{info}
-   </button>
+   </Button>
    {compact&&hidden>0&&onRevealHidden&&(
-    <button
+    <Button
      type="button"
      className={mobile('reveal')}
      aria-label={i18n.t('views.listMode.showHidden',{count:hidden})}
      onPointerDown={e=>e.stopPropagation()}
      onClick={e=>{e.stopPropagation();onRevealHidden();}}
-    >+{hidden}</button>
+    >+{hidden}</Button>
    )}
    {hasStatus&&<span className={mobile('status')}>
     {progress&&<span className={mobile('stats')} title={i18n.t('views.listMode.progress',{done:progress.leafDone,total:progress.leafTotal})}>
@@ -247,12 +248,12 @@ export function MobileRow({
     </span>}
     {relationWarning&&<span className={mobile('warning')} role="img" aria-label={i18n.t('views.listMode.relationWarning')} title={i18n.t('views.listMode.relationWarning')}><Icon icon="alert-triangle"/></span>}
     {searchHit&&<span className={mobile('hit')}><mark>{searchHit}</mark></span>}
-    {revealCount>0&&onRevealHidden&&<button type="button" className={mobile('reveal')} aria-label={i18n.t('views.listMode.showHidden',{count:revealCount})}
-      onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();onRevealHidden();}}>+{revealCount}</button>}
+    {revealCount>0&&onRevealHidden&&<Button type="button" className={mobile('reveal')} aria-label={i18n.t('views.listMode.showHidden',{count:revealCount})}
+      onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();onRevealHidden();}}>+{revealCount}</Button>}
    </span>}
-   {!virtual&&!date&&unscheduled(t)&&<button aria-label={label('dates')} onClick={()=>edit('dueDate')}><Icon icon="calendar-plus"/></button>}
-   {!virtual&&t.priority&&t.priority!=='normal'&&<button data-flag aria-label={priorityName(t.priority)} onClick={()=>edit('priority')}><Icon icon="flag"/></button>}
-   {!virtual&&!!t.tags?.length&&<button aria-label={t.tags.join(', ')} onClick={()=>edit('tags')}><Icon icon="tag"/></button>}
+   {!virtual&&!date&&unscheduled(t)&&<Button aria-label={label('dates')} onClick={()=>edit('dueDate')}><Icon icon="calendar-plus"/></Button>}
+   {!virtual&&t.priority&&t.priority!=='normal'&&<Button data-flag aria-label={priorityName(t.priority)} onClick={()=>edit('priority')}><Icon icon="flag"/></Button>}
+   {!virtual&&!!t.tags?.length&&<Button aria-label={t.tags.join(', ')} onClick={()=>edit('tags')}><Icon icon="tag"/></Button>}
    {trailing}
   </div>
  </ContextMenuTrigger>;
@@ -267,15 +268,15 @@ export function AgendaList({tasks,date,today,compact=false}:{tasks:GCTask[];date
   <div key={rowKey(t)} className={mobile('row-shell')}><MobileRow task={t} date={selected} compact={compact}/></div>
  )}</div>;
  return <>
-  {!!late.length&&<><button type="button" data-agenda-group="late" className={mobile('late')} aria-expanded={!hideLate} onClick={()=>setHideLate(!hideLate)}>
-   <Icon icon={hideLate?'chevron-right':'chevron-down'}/>{label('late')} · {late.length}</button>{!hideLate&&rows(late)}</>}
-  <button type="button" data-agenda-group="open" className={mobile('progress')} aria-expanded={expanded}
+  {!!late.length&&<><Button type="button" data-agenda-group="late" className={mobile('late')} aria-expanded={!hideLate} onClick={()=>setHideLate(!hideLate)}>
+   <Icon icon={hideLate?'chevron-right':'chevron-down'}/>{label('late')} · {late.length}</Button>{!hideLate&&rows(late)}</>}
+  <Button type="button" data-agenda-group="open" className={mobile('progress')} aria-expanded={expanded}
    onClick={()=>setCollapsedDay(expanded?day:null)}>
    <Icon icon={expanded?'chevron-down':'chevron-right'}/>
    <strong>{day===dateId(today)?label('today'):formatDate(date,'MM-dd')}</strong>
    <small>{done.length} / {open.length+done.length}</small>
-  </button>
+  </Button>
   {expanded&&(open.length?rows(open,date):!done.length&&<p>{label('empty')}</p>)}
-  {!!done.length&&<><button type="button" data-agenda-group="done" aria-expanded={showDone} onClick={()=>setShowDone(!showDone)}><Icon icon={showDone?'chevron-down':'chevron-right'}/>{label('done')} · {done.length}</button>{showDone&&rows(done,date)}</>}
+  {!!done.length&&<><Button type="button" data-agenda-group="done" aria-expanded={showDone} onClick={()=>setShowDone(!showDone)}><Icon icon={showDone?'chevron-down':'chevron-right'}/>{label('done')} · {done.length}</Button>{showDone&&rows(done,date)}</>}
  </>;
 }

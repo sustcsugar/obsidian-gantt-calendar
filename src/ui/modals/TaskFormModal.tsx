@@ -1,6 +1,7 @@
+import { Button, TextArea } from '../components/Controls';
 import { choiceAlignment } from '../mobile/useChoicePosition';
 import { MobileChoice } from '../mobile/MobileChoice';
-import { mobileDateFields, statusIcon } from '../mobile/choiceIcons';
+import { mobileDateFields, statusIcon, getPriorityOptions } from '../mobile/choiceIcons';
 import { notifyTask } from '../mobile/feedback';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type MouseEvent } from 'react';
 import { isMobileWorkspace } from '../utils/platform';
@@ -90,31 +91,10 @@ export interface TaskFormModalProps {
 	onClose: () => void;
 }
 
-// 模块级常量会在 import 时固化 i18n 文案，语言切换后不生效——
-// 改为组件内按当前语言求值
-function getPriorityOptions(): PriorityOption[] {
-	return [
-		{ value: 'highest', label: i18n.t('common.priority.highest'), icon: '🔺' },
-		{ value: 'high', label: i18n.t('common.priority.high'), icon: '⏫' },
-		{ value: 'medium', label: i18n.t('common.priority.medium'), icon: '🔼' },
-		{ value: 'normal', label: i18n.t('common.priority.normal'), icon: '◽' },
-		{ value: 'low', label: i18n.t('common.priority.low'), icon: '🔽' },
-		{ value: 'lowest', label: i18n.t('common.priority.lowest'), icon: '⏬' },
-	];
-}
-
-function getDateFields(mobile: boolean): DateFieldDef[] {
-	const field = (key: keyof typeof mobileDateFields, desktopLabel: string) => ({
-		key, label: mobile ? mobileDateFields[key].label() : desktopLabel,
-	});
-	return [
-		field('createdDate', i18n.t('modals.createTask.dateFields.created')),
-		field('startDate', i18n.t('modals.createTask.dateFields.start')),
-		field('scheduledDate', i18n.t('modals.createTask.dateFields.scheduled')),
-		field('dueDate', i18n.t('modals.createTask.dateFields.due')),
-		field('completionDate', i18n.t('modals.createTask.dateFields.completion')),
-		field('cancelledDate', i18n.t('modals.createTask.dateFields.cancelled')),
-	];
+function getDateFields(): DateFieldDef[] {
+	return (Object.keys(mobileDateFields) as DateFieldDef['key'][]).map(key => ({
+		key, label: mobileDateFields[key].label(),
+	}));
 }
 
 interface DateFieldDef {
@@ -213,7 +193,7 @@ export function TaskFormModal({
 	const cache = context?.taskCache ?? getPluginTaskCache(app);
 	const hierarchyEnabled = context?.settings?.enableTaskHierarchy !== false && (!task || isHierarchyEligible(task));
 	const priorityOptions = useMemo(getPriorityOptions, []);
-	const dateFields = useMemo(() => getDateFields(mobile), [mobile]);
+	const dateFields = useMemo(getDateFields, []);
 
 	// ========== 表单状态 ==========
 	const [priority, setPriority] = useState<PriorityOption['value']>(
@@ -677,7 +657,7 @@ export function TaskFormModal({
 	const dateId = useId();
 	const dateControl = (field: DateFieldDef) => (
 		<div key={field.key} className={ui.dateItem}>
-			<label className={ui.dateLabel} htmlFor={dateId + field.key}>{mobile && <Icon icon={mobileDateFields[field.key].icon}/>}{field.label}</label>
+			<label className={ui.dateLabel} htmlFor={dateId + field.key}><Icon icon={mobileDateFields[field.key].icon}/>{field.label}</label>
 			<div className={ui.dateInputContainer}>
 				<DateTimePicker fieldLabel={field.label} inputId={dateId + field.key} value={dates[field.key]} placeholder={i18n.t('modals.editTask.datePlaceholder')}
 					openRef={field.key === 'dueDate' ? openDates : undefined}
@@ -744,7 +724,7 @@ export function TaskFormModal({
 		setPanel(next);
 	};
 	const attribute = (name: keyof typeof labels, value: string, icon: string) => (
-		<button
+		<Button
 			ref={name === 'priority' ? priorityTrigger : undefined}
 			type="button" data-action={name} className={ui.attribute} onClick={e => openAttribute(name, e)}
 			aria-haspopup={name === 'priority' ? 'menu' : undefined}
@@ -754,7 +734,7 @@ export function TaskFormModal({
 			{expanded && <span>{labels[name]}</span>}
 			<strong>{value || (expanded ? '—' : labels[name])}</strong>
 			{expanded && <Icon icon="chevron-right" />}
-		</button>
+		</Button>
 	);
 	const applyAttribute = () => {
 		if (panel === 'tags') {
@@ -772,24 +752,24 @@ export function TaskFormModal({
 		options={(statuses.some(s => s.key === status) ? statuses : [{key: status, name: status}, ...statuses])
 			.map(s => ({ value:s.key, label:s.name, icon:statusIcon(s.key) }))}
 		onSelect={changeStatus}/>;
-	const expandButton = <button type="button" data-action="expand" className={ui.secondary} disabled={busy}
+	const expandButton = <Button type="button" data-action="expand" className={ui.secondary} disabled={busy}
 		aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
 		<Icon icon={(mobile ? !expanded : expanded) ? 'chevrons-up' : 'chevrons-down'} />{expanded ? i18n.t('taskForm.collapse') : i18n.t('taskForm.expand')}
-	</button>;
+	</Button>;
 	const showContinue = !isEdit && (!mobile || (expanded && !multiline && !batch.length));
-	const cancelButton = <button data-action="cancel" disabled={busy} onClick={handleClose}>{i18n.t('common.cancel')}</button>;
-	const saveButton = <button data-action="save" disabled={busy || !!conflict || (isEdit && !dirty) || ((!isEdit || allowEditContent) && !parsed.text.trim())}
-		className="mod-cta" onClick={() => void saveTask(continueMode)}>{busy ? '…' : multiline ? i18n.t('taskForm.batch',{count:lines.length}) : batch.length ? i18n.t('taskForm.batch', { count: batch.length + 1 }) : saveText}</button>;
+	const cancelButton = <Button intent="cancel" data-action="cancel" disabled={busy} onClick={handleClose}>{i18n.t('common.cancel')}</Button>;
+	const saveButton = <Button data-action="save" disabled={busy || !!conflict || (isEdit && !dirty) || ((!isEdit || allowEditContent) && !parsed.text.trim())}
+		className="mod-cta" onClick={() => void saveTask(continueMode)}>{busy ? '…' : multiline ? i18n.t('taskForm.batch',{count:lines.length}) : batch.length ? i18n.t('taskForm.batch', { count: batch.length + 1 }) : saveText}</Button>;
 	const discardActions = <>
-		<button data-action="discard" onClick={() => setOpen(false)}>{i18n.t('taskForm.discard')}</button>
-		<button data-action="resume" className="mod-cta" onClick={() => setDiscard(false)}>{i18n.t('taskForm.resume')}</button>
+		<Button data-action="discard" onClick={() => setOpen(false)}>{i18n.t('taskForm.discard')}</Button>
+		<Button data-action="resume" className="mod-cta" onClick={() => setDiscard(false)}>{i18n.t('taskForm.resume')}</Button>
 	</>;
 	return (
 		<Modal open={open} closeOnEsc={!choosing&&!busy} onClose={handleClose} onExited={onClose} width={expanded ? 540 : 480} mobileSheet={mobile}
 			title={mobile && discard ? <span role="alert">{i18n.t('taskForm.unsaved')}</span> : title}
 			headerActions={mobile ? (discard ? discardActions : <>{expandButton}{cancelButton}{saveButton}</>) : undefined}>
 			<div className={EditTaskModalClasses.block} data-expanded={expanded} data-mobile={mobile} aria-busy={busy}>
-				{mobile && <button data-sheet-grip onClick={e=>{if(e.detail===0)setExpanded(!expanded);}} aria-label={i18n.t('mobile.menu')} onPointerDown={e=>{
+				{mobile && <Button data-sheet-grip onClick={e=>{if(e.detail===0)setExpanded(!expanded);}} aria-label={i18n.t('mobile.menu')} onPointerDown={e=>{
 					sheetStart.current=e.clientY;
 					e.currentTarget.setPointerCapture(e.pointerId);
 				}} onPointerCancel={()=>{sheetStart.current=null;}} onPointerUp={e=>{
@@ -800,22 +780,22 @@ export function TaskFormModal({
 				}}/>}
 				<div className={ui.scrollContainer} inert={busy || discard || !!panel}>
 					{mobile && expanded && <div data-editor-meta>
-						{task && <button className={ui.source} disabled={dirty} onClick={()=>{setOpen(false);void openFileInExistingLeaf(app,task.filePath,task.lineNumber);}}><Icon icon="file-text"/><span>{task.filePath}</span> · {task.lineNumber}</button>}
+						{task && <Button className={ui.source} disabled={dirty} onClick={()=>{setOpen(false);void openFileInExistingLeaf(app,task.filePath,task.lineNumber);}}><Icon icon="file-text"/><span>{task.filePath}</span> · {task.lineNumber}</Button>}
 						{statusChoice}
 					</div>}
 					{context?.projects&&<div data-project-fields>
-						<button type="button" className={ui.source} data-project-target disabled={busy}
+						<Button type="button" className={ui.source} data-project-target disabled={busy}
 							title={projectLabel('assign')} onClick={()=>setChoosing('assignment')}>
 							<Icon icon="folder"/><span>{inherited&&!owner&&assignment!=='none'&&(!isEdit||assignmentChanged||!task?.metadataFields?.some(f=>f.key==='gc-project'))?projectLabel('inherit')+' · ':''}{projectName(projects,assignment)}</span><Icon icon="chevron-down"/>
-						</button>
-						{!isEdit?<button type="button" className={ui.source} data-project-target disabled={busy}
+						</Button>
+						{!isEdit?<Button type="button" className={ui.source} data-project-target disabled={busy}
 							title={projectLabel('saveIn')+' · '+target} onClick={()=>setChoosing('location')}>
 							<Icon icon={location==='daily'||(!location&&!owner)?'calendar':'file-text'}/>
 							<span>{!location?projectLabel('automatic')+' · ':''}{target}</span><Icon icon="chevron-down"/>
-						</button>:task&&<button type="button" className={ui.source} data-project-target disabled={busy||dirty}
+						</Button>:task&&<Button type="button" className={ui.source} data-project-target disabled={busy||dirty}
 							title={projectLabel(dirty?'saveFirst':'move')} onClick={()=>beginMove(context,task,()=>{setOpen(false);onSuccess();})}>
 							<Icon icon="folder-input"/><span>{projectLabel('move')}</span>
-						</button>}
+						</Button>}
 					</div>}
 					{context?.projects&&!isEdit&&(owner||location||inherited)&&<small data-project-preview>
 						{target} · {section||projectLabel('end')}
@@ -823,7 +803,7 @@ export function TaskFormModal({
 					{task && !mobile && <small className={ui.source} title={task.filePath}><Icon icon="file-text" />{task.filePath} · {task.lineNumber}</small>}
 					<div className={ui.headline}>
 						{!mobile && statusChoice}
-						{!isEdit || allowEditContent ? <textarea ref={descriptionRef} rows={multiline?5:1}
+						{!isEdit || allowEditContent ? <TextArea ref={descriptionRef} rows={multiline?5:1}
 							onCompositionStart={() => setComposing(true)}
 							onCompositionEnd={() => setComposing(false)}
 							onPaste={e => {
@@ -857,16 +837,16 @@ export function TaskFormModal({
 							}} /> : <strong>{description}</strong>}
 					</div>
 					{token && !multiline && <div className={ui.attributes}>
-						{suggestions.map(name => <button data-action="tag-token" key={name} onClick={() => consumeToken(name)}>#{name}</button>)}
-						{['@','/'].includes(token[1]) && <button onClick={() => { consumeToken(); openDates.current?.(); }}>{i18n.t('modals.dateTimePicker.title')}</button>}
+						{suggestions.map(name => <Button data-action="tag-token" key={name} onClick={() => consumeToken(name)}>#{name}</Button>)}
+						{['@','/'].includes(token[1]) && <Button onClick={() => { consumeToken(); openDates.current?.(); }}>{i18n.t('modals.dateTimePicker.title')}</Button>}
 						{(['priority','repeat','parent','tags'] as const).filter(k => (token[1] === '/' && (k !== 'parent' || hierarchyEnabled))
 							|| (k === 'priority' && token[1] === '!') || (k === 'tags' && token[1] === '#' && !tag)).map(k =>
-							<button key={k} onClick={e => { consumeToken(); openAttribute(k, e); }}>{labels[k]}</button>)}
+							<Button key={k} onClick={e => { consumeToken(); openAttribute(k, e); }}>{labels[k]}</Button>)}
 					</div>}
 					{batch.length > 0 && <details open>
 						<summary>{i18n.t('taskForm.batch', { count: batch.length + 1 })}</summary>
-						{batch.map((line, index) => <div key={index}>{line} <button aria-label={i18n.t('common.clear')} onClick={() => setBatch(batch.filter((_, i) => index !== i))}>{mobile ? <Icon icon="x"/> : "×"}</button></div>)}
-						<button onClick={() => { setDescription([description, ...batch].join(' ')); setBatch([]); }}>{i18n.t('taskForm.join')}</button>
+						{batch.map((line, index) => <div key={index}>{line} <Button aria-label={i18n.t('common.clear')} onClick={() => setBatch(batch.filter((_, i) => index !== i))}><Icon icon="x"/></Button></div>)}
+						<Button onClick={() => { setDescription([description, ...batch].join(' ')); setBatch([]); }}>{i18n.t('taskForm.join')}</Button>
 					</details>}
 					{mobile && continueMode && <small role="status">{i18n.t('taskForm.continue')} · {createdCount}</small>}
 					{completionPreview && <p role="status">{completionPreview}</p>}
@@ -874,21 +854,21 @@ export function TaskFormModal({
 						{dateFields.filter(f => f.key === 'dueDate' || (f.key === 'startDate' || f.key === 'scheduledDate') && (expanded || dates[f.key])).map(dateControl)}
 					</div>
 					<div className={ui.attributes}>
-						{mobile&&!expanded&&<button type="button" className={ui.attribute} data-action="mobile-date" onClick={()=>openDates.current?.()}><Icon icon="calendar"/><strong>{mobileDates||i18n.t('mobile.dates')}</strong></button>}
+						{mobile&&!expanded&&<Button type="button" className={ui.attribute} data-action="mobile-date" onClick={()=>openDates.current?.()}><Icon icon="calendar"/><strong>{mobileDates||i18n.t('mobile.dates')}</strong></Button>}
 						{attribute('priority', selectedPriority?.label ?? priority, 'flag')}
 						{attribute('tags', displayTags.map(t => '#' + t).join(' '), 'tag')}
 						{(!mobile||expanded)&&attribute('repeat', repeat ?? '', 'repeat')}
 						{hierarchyEnabled && (expanded || (!mobile&&currentParent)) && attribute('parent', currentParent?.description ?? task?.parentTid ?? '', 'corner-left-up')}
 					</div>
 					{expanded && <>
-						{mobile&&!isEdit&&!batch.length&&<button disabled={multiline&&lines.length>1} onClick={()=>{setMultiline(!multiline);setContinueMode(false);}}>{i18n.t(multiline?'mobile.single':'mobile.batch')}</button>}
+						{mobile&&!isEdit&&!batch.length&&<Button disabled={multiline&&lines.length>1} onClick={()=>{setMultiline(!multiline);setContinueMode(false);}}>{i18n.t(multiline?'mobile.single':'mobile.batch')}</Button>}
 						{hierarchyEnabled && eligibleChildren.length > 0 && <details>
 							<summary>{i18n.t('taskForm.children')} · {eligibleChildren.filter(t => t.completed).length}/{eligibleChildren.length}</summary>
-							{eligibleChildren.map(t => <div key={getTaskKey(t)}>{mobile ? <Icon icon={t.completed ? 'check-square' : 'square'}/> : t.completed ? '✓' : '○'} {t.description}</div>)}
+							{eligibleChildren.map(t => <div key={getTaskKey(t)}><Icon icon={t.completed ? 'check-square' : 'square'}/> {t.description}</div>)}
 						</details>}
-						<button className={ui.secondary} aria-expanded={more} onClick={() => setMore(!more)}>
+						<Button className={ui.secondary} aria-expanded={more} onClick={() => setMore(!more)}>
 							<Icon icon={more ? 'chevron-down' : 'chevron-right'} />{i18n.t('taskForm.lifecycle')}
-						</button>
+						</Button>
 						{more && dateFields.filter(f => ['createdDate','completionDate','cancelledDate'].includes(f.key)).map(dateControl)}
 					</>}
 				</div>
@@ -897,15 +877,15 @@ export function TaskFormModal({
 				{choosing==='location' && context?.projects && <LocationPicker plugin={context} pick={setLocation} close={()=>setChoosing(undefined)}/>}
 				{panel && <AttributeDialog title={labels[panel]} anchor={anchor.current} onClose={handleClose}
 					actions={<>
-						<button onClick={handleClose}>{i18n.t('common.cancel')}</button>
-						{(panel === 'repeat' || panel === 'tags') && <button className="mod-cta" disabled={invalidRule} onClick={applyAttribute}>{i18n.t('modals.dateTimePicker.ok')}</button>}
+						<Button intent="cancel" onClick={handleClose}>{i18n.t('common.cancel')}</Button>
+						{(panel === 'repeat' || panel === 'tags') && <Button className="mod-cta" disabled={invalidRule} onClick={applyAttribute}>{i18n.t('modals.dateTimePicker.ok')}</Button>}
 					</>}>
 					{panel === 'tags' && <TagSelector allTasks={allTasksForTags} initialTags={displayTags} onChange={setPendingTags} />}
 					{panel === 'repeat' && <RepeatSection value={repeat} prefix={isEdit ? 'editTask' : 'createTask'}
 						base={dates.dueDate ?? dates.scheduledDate ?? dates.startDate}
 						onChange={(rule, invalid) => { setPendingRule(rule); setInvalidRule(invalid); }} />}
 					{panel === 'parent' && <>
-						{currentParent && <button onClick={() => { setParentSelection(null); setPanel(null); }}>{i18n.t('taskForm.clearParent')}</button>}
+						{currentParent && <Button onClick={() => { setParentSelection(null); setPanel(null); }}>{i18n.t('taskForm.clearParent')}</Button>}
 						<ParentTaskSelector focusOnOpen={!mobile} candidates={parentCandidates} selectedTaskKey={selectedParentKey}
 							onSelect={parent => { setParentSelection(parent); setPanel(null); }} />
 					</>}
@@ -923,8 +903,8 @@ export function TaskFormModal({
 				{conflict && <div role="alert">
 					<p>{i18n.t('taskForm.external')} · {dateFields.find(f => f.key === conflict.field)?.label ?? conflict.field}</p>
 					<p>{String(conflict.latest[conflict.field] ?? '—')}</p>
-					<button onClick={() => resolveConflict(true)}>{i18n.t('taskForm.useNote')}</button>
-					<button onClick={() => resolveConflict(false)}>{i18n.t('taskForm.useDraft')}</button>
+					<Button onClick={() => resolveConflict(true)}>{i18n.t('taskForm.useNote')}</Button>
+					<Button onClick={() => resolveConflict(false)}>{i18n.t('taskForm.useDraft')}</Button>
 				</div>}
 				{failure && <div role="alert">{failure}</div>}
 				{!mobile && discard && <div role="alert">{i18n.t('taskForm.unsaved')}</div>}
@@ -932,9 +912,9 @@ export function TaskFormModal({
 					{discard ? discardActions : <>
 						{!mobile && !isEdit && expandButton}
 						{!mobile && cancelButton}
-						{showContinue && <button data-action="continue" title="Ctrl / ⌘ + Enter" aria-pressed={continueMode} disabled={busy || (!mobile&&!description.trim())} onClick={() => mobile?setContinueMode(!continueMode):void saveTask(true)}>
+						{showContinue && <Button data-action="continue" title="Ctrl / ⌘ + Enter" aria-pressed={continueMode} disabled={busy || (!mobile&&!description.trim())} onClick={() => mobile?setContinueMode(!continueMode):void saveTask(true)}>
 							{i18n.t('taskForm.continue')}
-						</button>}
+						</Button>}
 						{!mobile && saveButton}
 					</>}
 				</div>}

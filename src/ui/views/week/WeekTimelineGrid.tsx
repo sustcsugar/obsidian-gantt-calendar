@@ -1,6 +1,7 @@
+import { Button } from '../../components/Controls';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { Dispatch, SetStateAction, DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { Notice } from 'obsidian';
+import { notifyTask } from '../../mobile/feedback';
 import type { GCTask } from '../../../types';
 import { resolveAnchorDateField } from '../../../types';
 import type { DateFieldType } from '../../../settings/types';
@@ -184,7 +185,7 @@ export function WeekTimelineGrid({
 			return true;
 		} catch (error) {
 			Logger.error('WeekTimelineGrid', 'Task update failed:', error);
-			new Notice(i18n.t(errorKey));
+			notifyTask(i18n.t(errorKey));
 			return false;
 		}
 	}, [app, plugin, enabledFormats, tooltip]);
@@ -481,23 +482,16 @@ export function WeekTimelineGrid({
 			})}
 			{/* 折叠/收起行：极端重叠时全天行不超过 3 行横跨条 + 本行 */}
 			{(hiddenAlldayCount > 0 || alldayExpanded) ? (
-				<div
+				<Button
 					className={WeekViewClasses.elements.alldayMore}
 					style={{ top: `${alldayChipRow * ALLDAY_ROW_PX}px` }}
-					role="button"
-					tabIndex={0}
+					aria-expanded={alldayExpanded}
 					onClick={() => setAlldayExpanded((v) => !v)}
-					onKeyDown={(e) => {
-						if (e.key === 'Enter' || e.key === ' ') {
-							e.preventDefault();
-							setAlldayExpanded((v) => !v);
-						}
-					}}
 				>
 					{alldayExpanded
 						? i18n.t('views.weekView.alldayCollapse')
 						: i18n.t('views.weekView.alldayMore', { count: hiddenAlldayCount })}
-				</div>
+				</Button>
 			) : null}
 		</div>
 

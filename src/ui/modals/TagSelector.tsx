@@ -1,3 +1,4 @@
+import { Button, TextInput } from '../components/Controls';
 import { useMemo, useState, type JSX } from 'react';
 import type { GCTask } from '../../types';
 import { i18n } from '../../i18n/i18n';
@@ -80,7 +81,7 @@ export function TagSelector({ allTasks, initialTags, onChange }: TagSelectorProp
 	return (
 		<div className={TagSelectorClasses.block}>
 			{/* 搜索 / 创建合一输入框 */}
-			<input
+			<TextInput
 				type="text"
 				className={TagSelectorClasses.elements.searchInput}
 				aria-label={i18n.t('modals.createTask.tags.searchOrCreate')}
@@ -95,13 +96,13 @@ export function TagSelector({ allTasks, initialTags, onChange }: TagSelectorProp
 				}}
 			/>
 
-			{mobile && query.trim() && <button onClick={handleSearchEnter}>{i18n.t('common.add')} {query}</button>}
+			{mobile && query.trim() && <Button onClick={handleSearchEnter}>{i18n.t('common.add')} {query}</Button>}
 			{mobile && !query && recentTags.some(t=>recommended.some(([name])=>name===t)) &&
 				<div className={TagSelectorClasses.elements.pills}><small>{i18n.t('mobile.recent')}</small>
 					{recentTags.filter(t=>recommended.some(([name])=>name===t)).map(t=>
 						<TagPillChip fullPath={t} key={t} selected={selectedTags.has(t)} onToggle={()=>toggleTag(t)}/>)}
 				</div>}
-			{mobile&&!all&&recommended.length>MAX_RECOMMENDED&&<button onClick={()=>setAll(true)}>{i18n.t('mobile.all')}</button>}
+			{mobile&&!all&&recommended.length>MAX_RECOMMENDED&&<Button onClick={()=>setAll(true)}>{i18n.t('mobile.all')}</Button>}
 			<div className={TagSelectorClasses.elements.recommendedSection}>
 				{visibleTags.length === 0 && extraSelected.length === 0 ? (
 					<small style={{ opacity: 0.5 }}>{i18n.t('modals.createTask.tags.noRecommended')}</small>
@@ -169,7 +170,7 @@ function TagPillChip({ fullPath, selected, count, onToggle }: TagPillChipProps):
 	].join(' ');
 
 	return (
-		<button
+		<Button
 			type="button"
 			className={classes}
 			aria-pressed={selected}
@@ -183,6 +184,6 @@ function TagPillChip({ fullPath, selected, count, onToggle }: TagPillChipProps):
 			<ColorDot fullPath={fullPath} />
 			<span>{`#${fullPath}`}</span>
 			{count !== undefined ? <span className={TagSelectorClasses.elements.pillCount}>{count}</span> : null}
-		</button>
+		</Button>
 	);
 }

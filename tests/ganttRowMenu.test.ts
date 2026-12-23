@@ -11,27 +11,6 @@ import { installObsidianDom } from './harness/obsidianDom';
 import { i18n } from '../src/i18n/i18n';
 
 jest.mock('obsidian-daily-notes-interface', () => ({ getDailyNote: jest.fn() }));
-jest.mock('obsidian', () => ({
-	...jest.requireActual<typeof import('obsidian')>('obsidian'),
-	Menu: class {
-		addItem(configure: (item: unknown) => void) {
-			const button = createEl('button');
-			const item = {
-				setTitle: (title: string) => { button.textContent = title; return item; },
-				setIcon: () => item,
-				setDisabled: (value: boolean) => { button.disabled = value; return item; },
-				onClick: (action: () => void) => { button.onclick = action; return item; },
-			};
-			configure(item);
-			document.body.appendChild(button);
-			return this;
-		}
-		addSeparator() { return this; }
-		showAtPosition() { return this; }
-		onHide() { return this; }
-	},
-}));
-
 const button = (key: string) => Array.from(document.querySelectorAll('button')).find(el => el.textContent === i18n.t(key))!;
 
 it('G09 · 真实菜单与表单预选父任务，取消零写入，连点只创建一条，撤销关联保留新任务', async () => {
@@ -59,8 +38,9 @@ it('G09 · 真实菜单与表单预选父任务，取消零写入，连点只创
 	const created: GCTask[] = [];
 	const open = async () => {
 		await act(async () => { initModalHost(); });
-		openGanttRowMenu(plugin, { sourceTask: parent, name: '发布', id: 'P', progress: 0, start: '', end: '' },
-			createEl('button'), ['发布'], task => created.push(task));
+		await act(async()=>openGanttRowMenu(plugin, { sourceTask: parent, name: '发布', id: 'P', progress: 0, start: '', end: '' },
+			createEl('button'), ['发布'], task => created.push(task)));
+		expect(document.querySelector('[data-choice-menu=gantt] [role=menuitem]')).toBeTruthy();
 		await act(async () => button('taskHierarchy.addChild').click());
 		// Quick capture shows the preselected parent in the trigger before the selector opens.
 		const selected = document.querySelector<HTMLButtonElement>('button[data-action="parent"]');
@@ -95,8 +75,8 @@ it('G09 · 真实菜单与表单预选父任务，取消零写入，连点只创
 	text += '\n- [ ] 审核 %%[tid:: A]%%\n- [a] 交付 %%[parent:: A]%%';
 	await act(async () => { initModalHost(); });
 	const source = tasks()[3];
-	openGanttRowMenu(plugin, { sourceTask: source, name: '交付', id: 'D', progress: 0, start: '', end: '' },
-		createEl('button'), ['交付'], () => {});
+	await act(async () => openGanttRowMenu(plugin, { sourceTask: source, name: '交付', id: 'D', progress: 0, start: '', end: '' },
+		createEl('button'), ['交付'], () => {}));
 	await act(async () => button('taskHierarchy.changeParent').click());
 	const option = Array.from(document.querySelectorAll<HTMLButtonElement>('[role=option]')).find(el => el.textContent?.includes('发布'))!;
 	await act(async () => option.click());

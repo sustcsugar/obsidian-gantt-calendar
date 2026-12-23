@@ -1,12 +1,13 @@
 import { isMobileWorkspace } from '../utils/platform';
 import { useState, type JSX } from 'react';
 import type { App } from 'obsidian';
-import { i18n } from '../../i18n/i18n';
+import { DialogActions } from '../components/DialogActions';
 import { bem, BLOCKS } from '../../utils/bem';
 import { Modal } from '../components/Modal';
 import { openReactModal } from './modalHost';
 
 export interface ConfirmDialogOptions {
+	ownerDocument?: Document;
 	confirmText?: string;
 	cancelText?: string;
 	isDestructive?: boolean;
@@ -31,26 +32,9 @@ export function ConfirmDialog({ title, message, options, onResult }: ConfirmDial
 	};
 
 	return (
-		<Modal mobileSheet={isMobileWorkspace()} open={open} onClose={() => settle(false)} title={title}>
+		<Modal ownerDocument={options?.ownerDocument} mobileSheet={isMobileWorkspace()} open={open} onClose={() => settle(false)} title={title}>
 			<p className={bem(BLOCKS.CONFIRM_MODAL, 'message')}>{message}</p>
-			<div className={bem(BLOCKS.CONFIRM_MODAL, 'actions')}>
-				<button
-					className={[bem(BLOCKS.CONFIRM_MODAL, 'button'), bem(BLOCKS.CONFIRM_MODAL, 'button', 'ghost')].join(' ')}
-					onClick={() => settle(false)}
-				>
-					{options?.cancelText ?? i18n.t('modals.confirm.cancel')}
-				</button>
-				<button
-					className={[
-						bem(BLOCKS.CONFIRM_MODAL, 'button'),
-						bem(BLOCKS.CONFIRM_MODAL, 'button', 'filled'),
-						...(options?.isDestructive ? [bem(BLOCKS.CONFIRM_MODAL, 'button', 'destructive')] : []),
-					].join(' ')}
-					onClick={() => settle(true)}
-				>
-					{options?.confirmText ?? i18n.t('modals.confirm.confirm')}
-				</button>
-			</div>
+			<DialogActions {...options} onCancel={() => settle(false)} onConfirm={() => settle(true)}/>
 		</Modal>
 	);
 }

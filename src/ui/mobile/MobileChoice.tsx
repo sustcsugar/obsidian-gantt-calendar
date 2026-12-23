@@ -1,3 +1,6 @@
+import { useSettingEscape } from '../components/useSettingEscape';
+import { navigateMenu } from '../components/useMenuDismiss';
+import { Button } from '../components/Controls';
 import { choiceAlignment, useChoicePosition } from './useChoicePosition';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -35,6 +38,7 @@ export function ChoiceMenu({ kind, compact, label, value, options, onSelect, onC
 	const ref = useRef<HTMLDivElement>(null);
 	const position = useChoicePosition(ref, trigger, compact ? 'left' : alignment, shortcutBounds);
 	const doc = trigger.ownerDocument;
+	useSettingEscape(kind === 'setting' ? doc : undefined, onClose);
 	useMobileDismiss(true, ref, {
 		captureKeys: true,
 		inside: target => !!ref.current?.contains(target) || trigger.contains(target),
@@ -46,13 +50,7 @@ export function ChoiceMenu({ kind, compact, label, value, options, onSelect, onC
 				onClose();
 				return;
 			}
-			const buttons = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('button:enabled') ?? []);
-			if (!buttons.length || !['ArrowUp','ArrowDown','Home','End'].includes(e.key)) return;
-			e.preventDefault();
-			e.stopPropagation();
-			const index = buttons.findIndex(b => b === doc.activeElement);
-			const n = buttons.length;
-			buttons[e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (index + (e.key === 'ArrowUp' ? -1 : 1) + n) % n].focus();
+			navigateMenu(e, ref.current);
 		},
 	});
 	return createPortal(
@@ -62,7 +60,7 @@ export function ChoiceMenu({ kind, compact, label, value, options, onSelect, onC
 			style={{ position:'fixed', opacity: position ? 1 : 0, ...position }}>
 			{options.map(option => {
 				const checked = option.value === value;
-				return <button key={option.value} type="button" role={value === undefined ? 'menuitem' : 'menuitemradio'}
+				return <Button key={option.value} type="button" role={value === undefined ? 'menuitem' : 'menuitemradio'}
 					aria-checked={value === undefined ? undefined : checked} disabled={option.disabled}
 					data-value={option.value} data-sort-field-option={kind === 'sort' ? option.value : undefined}
 					data-used={option.disabled || undefined}
@@ -72,7 +70,7 @@ export function ChoiceMenu({ kind, compact, label, value, options, onSelect, onC
 					<span className={menu.itemLabel}>{option.label}</span>
 					{option.hint && <small>{option.hint}</small>}
 					{checked && <Icon icon="check" className={menu.itemCheck}/>}
-				</button>;
+				</Button>;
 			})}
 		</div>, trigger.closest('dialog[open]') ?? doc.body,
 	);
@@ -82,7 +80,7 @@ export function MobileChoice(props: ChoiceProps) {
 	const [anchor, setAnchor] = useState<{ trigger: HTMLButtonElement; alignment: number } | null>(null);
 	const selected = props.options.find(o => o.value === props.value);
 	return <>
-		<button type="button" className={bem(BLOCKS.MOBILE,'choice')} data-choice={props.kind}
+		<Button type="button" className={bem(BLOCKS.MOBILE,'choice')} data-choice={props.kind} data-compact={props.compact||undefined}
 			data-tree-batch={props.kind === 'levels' || undefined}
 			aria-haspopup="menu" aria-expanded={!!anchor}
 			title={props.compact ? selected?.label : undefined}
@@ -96,7 +94,7 @@ export function MobileChoice(props: ChoiceProps) {
 			<ChoiceIcon option={selected}/>
 			<span>{selected?.label ?? props.label}</span>
 			<Icon icon="chevron-down"/>
-		</button>
+		</Button>
 		{anchor && <ChoiceMenu {...props} {...anchor} onClose={() => setAnchor(null)}/>}
 	</>;
 }

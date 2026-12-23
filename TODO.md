@@ -44,6 +44,7 @@
 - [TSK-208 统一 Markdown 嵌入视图与项目任务写入](docs/tasks/TSK-208-project-blocks.md) · P1 · partial · needs-regression
 - [TSK-209 将年度排期与完成热力图整合至 Home](docs/tasks/TSK-209-home-year.md) · P1 · partial · needs-regression
 - [TSK-210 首页展示项目进度、计划日期和投入统计](docs/tasks/TSK-210-home-projects.md) · P1 · partial · needs-regression
+- [TSK-212 统一桌面及跨端 UI 组件并建立组件清单](docs/tasks/TSK-212-desktop-ui.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-198 在任务缓存日志中标明调用方](docs/tasks/TSK-198-cache-caller-log.md) · P2 · in-progress · unverified
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression

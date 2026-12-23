@@ -455,3 +455,94 @@ button.gc-context-menu__item--disabled {
 		animation: none;
 	}
 }
+
+/* Shared control contracts. Leave grid cells, bars and touch targets to their owning layout. */
+[data-gc-control]:focus-visible,
+button[data-gc-setting-switch]:focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: -2px;
+}
+[data-gc-control]:disabled { cursor: default; }
+[data-gc-dialog] :is([data-gc-control=text], [data-gc-control=search], [data-gc-control=textarea], input[type=text], textarea) {
+    box-sizing: border-box;
+    max-width: 100%;
+    border-radius: var(--radius-s);
+    color: var(--text-normal);
+}
+[data-gc-prompt] input { width: 100%; }
+.gc-confirm-modal__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+}
+.gc-confirm-modal__actions button,
+.gc-edit-task-modal__buttons button:is([data-intent=cancel], [data-intent=primary]) {
+    min-height: 32px;
+    padding: 0 14px;
+    border-radius: var(--radius-s);
+    box-shadow: none;
+    font-size: var(--font-ui-small);
+}
+[data-gc-dialog] button[data-intent=cancel] { background: transparent; color: var(--text-muted); box-shadow: none; }
+[data-gc-dialog] button[data-intent=cancel]:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+[data-gc-dialog] button[data-intent=primary] { background: var(--interactive-accent); color: var(--text-on-accent); }
+[data-gc-dialog] button[data-intent=primary]:enabled:hover { background: var(--interactive-accent-hover); }
+[data-gc-dialog] button[data-intent=danger] { background: var(--background-modifier-error); color: var(--text-on-accent); }
+[data-gc-dialog] button[data-intent=danger]:enabled:hover { background: var(--background-modifier-error-hover); }
+.gc-modal__close-btn [data-gc-icon], .gc-task-card__priority-badge [data-gc-icon] { display: inline-flex; }
+.gc-task-card__priority-badge svg, .gc-task-tooltip__property-value [data-gc-icon] svg {
+    width: 14px;
+    height: 14px;
+    vertical-align: text-bottom;
+}
+.gc-modal__close-btn svg { width: 16px; height: 16px; }
+.gc-dropdown-menu[data-choice-menu][data-mobile=false] {
+    width: 208px;
+    padding: 4px;
+    border-radius: 10px;
+}
+button.gc-mobile__choice[data-compact=true],
+body:not(.is-mobile) [data-repeat-until] button[data-day-trigger] {
+    min-height: 32px;
+    border-radius: var(--radius-s);
+    font-size: var(--font-ui-small);
+}
+.gc-dropdown-menu[data-choice-menu][data-mobile=false] button.gc-dropdown-menu__item,
+body:not(.is-mobile) :is(.gc-dropdown-menu, .gc-context-menu) button[role^=menuitem] {
+    min-height: 34px;
+    height: auto;
+    padding: 6px 10px;
+    gap: 8px;
+    border-radius: 6px;
+    font-size: var(--font-ui-small);
+}
+.gc-dropdown-menu[data-choice-menu][data-mobile=false] svg,
+button[data-choice][data-compact=true] [data-choice-icon] svg { width: 16px; height: 16px; }
+body:not(.is-mobile) .gc-mobile__feedback {
+    inset-inline-start: auto;
+    inset-inline-end: 16px;
+    top: calc(var(--header-height, 40px) + 8px);
+    max-width: min(390px, calc(100vw - 32px));
+    justify-items: end;
+    gap: 8px;
+}
+body:not(.is-mobile) .gc-mobile__feedback > div { border-radius: 10px; gap: 16px; }
+body:not(.is-mobile) .gc-mobile__feedback [role=status] { font-size: var(--font-ui-small); }
+body:not(.is-mobile) .gc-mobile__feedback button { height: 36px; padding-inline: 8px; font-size: var(--font-ui-smaller); }
+body:not(.is-mobile) .gc-mobile__feedback button::before { inset: 5px 0; border-radius: var(--radius-s); }
+body:not(.is-mobile) .gc-mobile__feedback button:hover::before {
+    background: color-mix(in srgb, var(--interactive-accent) 22%, transparent);
+}
+
+.gc-edit-task-modal__date-label { display: inline-flex; align-items: center; gap: 5px; }
+.gc-edit-task-modal__date-label [data-gc-icon], .gc-task-card__time-badge [data-gc-icon] { display: inline-flex; vertical-align: middle; }
+.gc-edit-task-modal__date-label svg, .gc-task-card__time-badge svg { width: 14px; height: 14px; }
+[data-gc-icon=x] { display: inline-flex; align-items: center; justify-content: center; }
+[data-gc-icon=x] svg { width: 16px; height: 16px; }
+[data-gc-settings] :is(input, textarea, button[data-gc-control]):not([data-gc-setting-switch]) { border-radius: var(--radius-s); }
+.gc-settings-status-card__dot { gap: 5px; }
+.gc-settings-status-card__dot svg { width: 15px; height: 15px; vertical-align: middle; }
+[data-gc-icon=alert-triangle] svg { width: 15px; height: 15px; vertical-align: text-bottom; }

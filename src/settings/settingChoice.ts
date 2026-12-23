@@ -9,6 +9,7 @@ import { isMobileWorkspace } from '../ui/utils/platform';
 interface ChoiceBuilder {
 	addOption(value: string, label: string): this;
 	addOptions(options: Record<string, string>): this;
+	addChoices(choices: readonly Choice[]): this;
 	setValue(value: string): this;
 	onChange(change: (value: string) => void): this;
 }
@@ -28,7 +29,7 @@ function SettingChoice({ label, initial, options, change }: {
 }) {
 	const [value, setValue] = useState(initial);
 	return createElement(MobileChoice, {
-		kind: 'setting', label, value, options,
+		kind: 'setting', compact: !isMobileWorkspace(), label, value, options,
 		onSelect(next) {
 			if (value === next) return;
 			setValue(next);
@@ -37,17 +38,13 @@ function SettingChoice({ label, initial, options, change }: {
 	});
 }
 
-// Preserve the SettingGroup callbacks without creating a native select on mobile.
 export function addSettingChoice(page: HTMLElement, setting: Setting, configure: (choice: ChoiceBuilder) => void) {
-	if (!isMobileWorkspace()) {
-		setting.addDropdown(configure);
-		return;
-	}
 	const options: Choice[] = [];
 	let value: string | undefined;
 	let change: (value: string) => void = () => {};
 	configure({
 		addOption(value, label) { options.push({ value, label }); return this; },
+		addChoices(items) { options.push(...items); return this; },
 		addOptions(items) {
 			for (const [key, label] of Object.entries(items)) this.addOption(key, label);
 			return this;
@@ -78,10 +75,6 @@ function SettingSwitch({label, initial, change}: {label: string; initial: boolea
 }
 
 export function addSettingSwitch(page: HTMLElement, setting: Setting, initial: boolean, change: (value: boolean) => void) {
-	if (!isMobileWorkspace()) {
-		setting.addToggle(toggle => toggle.setValue(initial).onChange(change));
-		return;
-	}
 	controlRoot(page, setting).render(createElement(SettingSwitch, {
 		label: setting.nameEl.textContent ?? '', initial, change,
 	}));
@@ -89,10 +82,6 @@ export function addSettingSwitch(page: HTMLElement, setting: Setting, initial: b
 
 export function addSettingRange(page: HTMLElement, setting: Setting, min: number, max: number, step: number,
 	initial: number, change: (value: number) => void) {
-	if (!isMobileWorkspace()) {
-		setting.addSlider(slider => slider.setLimits(min, max, step).setValue(initial).onChange(change));
-		return;
-	}
 	addSettingChoice(page, setting, choice => {
 		for (let n = min; n <= max; n += step) choice.addOption(String(n), String(n));
 		choice.setValue(String(initial)).onChange(value => change(Number(value)));
@@ -100,15 +89,6 @@ export function addSettingRange(page: HTMLElement, setting: Setting, min: number
 }
 
 export function addSettingDay(page: HTMLElement, setting: Setting, initial: string, change: (day: string) => void) {
-	if (!isMobileWorkspace()) {
-		let input: HTMLInputElement;
-		setting.addText(text => {
-			input = text.inputEl;
-			input.type = 'date';
-			text.setValue(initial).onChange(change);
-		});
-		return (day: string) => { input.value = day; };
-	}
 	const root = controlRoot(page, setting);
 	const render = (day: string) => root.render(createElement(DayPicker, {
 		label: setting.nameEl.textContent ?? '', value: day ? new Date(day + 'T00:00:00') : null,

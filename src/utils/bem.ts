@@ -1096,12 +1096,6 @@ export const SettingsStatusModalClasses = {
 		swatchWrapper: bem(BLOCKS.SETTINGS_STATUS_MODAL, 'swatch-wrapper'),
 		hiddenInput: bem(BLOCKS.SETTINGS_STATUS_MODAL, 'hidden-input'),
 		swatch: bem(BLOCKS.SETTINGS_STATUS_MODAL, 'swatch'),
-		footer: bem(BLOCKS.SETTINGS_STATUS_MODAL, 'footer'),
-		btn: bem(BLOCKS.SETTINGS_STATUS_MODAL, 'btn'),
-	},
-
-	modifiers: {
-		btnPrimary: bem(BLOCKS.SETTINGS_STATUS_MODAL, 'btn', 'primary'),
 	},
 };
 

@@ -22,24 +22,6 @@ jest.mock('obsidian', () => ({
 		constructor(message: string) { this.noticeEl.textContent = message; }
 		hide() { this.noticeEl.remove(); }
 	},
-	Menu: class {
-		el = createDiv();
-		constructor() { this.el.setAttribute('role', 'menu'); }
-		addItem(build: (item: unknown) => void) {
-			const node = this.el.createEl('button');
-			const item = {
-				setTitle(text: string) { node.textContent = text; return item; },
-				setDisabled(disabled: boolean) { node.disabled = disabled; return item; },
-				setIcon() { return item; },
-				onClick(handler: () => void) { node.onclick = () => { thisMenu.remove(); handler(); }; },
-			};
-			const thisMenu = this.el;
-			build(item);
-		}
-		addSeparator() {}
-		onHide() {}
-		showAtPosition() { document.body.append(this.el); }
-	},
 }));
 
 jest.mock('motion/react', () => ({
@@ -393,7 +375,8 @@ describe('显式清空筛选后逐视图操作', () => {
 
 	async function changeDate(field: string, value: string) {
 		const label = Array.from(document.querySelectorAll('label')).find(node =>
-			node.textContent === i18n.t('modals.createTask.dateFields.' + field))!;
+			node.textContent === i18n.t('common.dateLabels.' + field))!;
+		expect(label.querySelector('[data-gc-icon]')).toBeTruthy();
 		const input = label.parentElement!.querySelector('input')!;
 		await act(async () => {
 			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
@@ -958,7 +941,10 @@ describe('显式清空筛选后逐视图操作', () => {
 		await menu(writing);
 		expect(button(i18n.t('taskHierarchy.addChild'))).toBeUndefined();
 		expect(button(i18n.t('gantt.locate'))).toBeDefined();
-		document.querySelector('[role="menu"]')!.remove();
+		await act(async () => {
+			document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		});
+		expect(document.querySelector('[data-choice-menu=gantt]')).toBeNull();
 		expect(bar(writing)!.querySelector('rect')!.getAttribute('height')).toBe('24');
 		await act(async () => {
 			plugin.settings.enableTaskHierarchy = true;

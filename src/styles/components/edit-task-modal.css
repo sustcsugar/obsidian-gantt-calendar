@@ -207,25 +207,7 @@
 	font-size: var(--font-ui-small);
 }
 
-.gc-dropdown-menu[data-choice-menu=status][data-mobile=false] {
-	width: 196px;
-	padding: 4px;
-	border-radius: 10px;
-}
 
-.gc-dropdown-menu[data-choice-menu=status][data-mobile=false] button.gc-dropdown-menu__item {
-	min-height: 34px;
-	padding: 6px 10px;
-	gap: 8px;
-	border-radius: 6px;
-	font-size: var(--font-ui-small);
-}
-
-.gc-dropdown-menu[data-choice-menu=status][data-mobile=false] svg,
-.gc-edit-task-modal__headline [data-choice=status] [data-choice-icon] svg {
-	width: 16px;
-	height: 16px;
-}
 
 .gc-edit-task-modal__headline .gc-edit-task-modal__desc-textarea {
 	min-height: 38px;

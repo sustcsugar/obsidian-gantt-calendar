@@ -1,5 +1,7 @@
+import { useSettingEscape } from './useSettingEscape';
+import { Button } from './Controls';
 import { i18n } from '../../i18n/i18n';
-import { useEffect, useRef, type JSX, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type JSX, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ModalClasses } from '../../utils/bem';
@@ -7,6 +9,7 @@ import { Icon } from './Icon';
 import { MOTION, modalVariants, overlayVariants, easeOutTransition } from '../motion';
 
 export interface ModalProps {
+	ownerDocument?: Document;
 	open: boolean;
 	onClose: () => void;
 	title?: ReactNode;
@@ -30,6 +33,7 @@ export interface ModalProps {
  * 受控组件：open 由父组件状态控制，onClose 负责关闭
  */
 export function Modal({
+	ownerDocument,
 	open,
 	onClose,
 	title,
@@ -44,6 +48,9 @@ export function Modal({
 }: ModalProps): JSX.Element | null {
 	const panelRef = useRef<HTMLDivElement | null>(null);
 	const overlayRef = useRef<HTMLDivElement | null>(null);
+	const titleId = useId();
+	const doc = ownerDocument ?? document;
+	useSettingEscape(open && closeOnEsc ? ownerDocument : undefined, onClose);
 	const escape = useRef({onClose,closeOnEsc});
 	escape.current={onClose,closeOnEsc};
 
@@ -51,19 +58,43 @@ export function Modal({
 		if (!open) return;
 		// 焦点管理：打开时记录来源并聚焦面板（键盘用户可直接 Tab 操作），
 		// 关闭后把焦点归还触发元素
-		const previouslyFocused = document.activeElement as HTMLElement | null;
-		panelRef.current?.focus();
+		const previouslyFocused = doc.activeElement as HTMLElement | null;
+		const panel = panelRef.current;
+		(panel?.querySelector<HTMLElement>('[data-gc-initial-focus]') ?? panel)?.focus();
 		const handleKeydown = (e: KeyboardEvent) => {
-			if (e.key !== 'Escape' || !escape.current.closeOnEsc || e.defaultPrevented) return;
-			const panels=document.querySelectorAll('[data-gc-dialog]');
-			if(panels[panels.length-1]===panelRef.current)escape.current.onClose();
+			if (!panel || e.defaultPrevented || e.isComposing) return;
+			if (Array.from(doc.querySelectorAll('[data-gc-dialog]')).at(-1) !== panel) return;
+			if (doc.querySelector('dialog[open], [data-choice-menu], [data-gc-date-popup]')) return;
+			if (e.key === 'Tab') {
+				const selector = 'button:enabled,input:enabled:not([type=hidden]),textarea:enabled,select:enabled,a[href],[tabindex]';
+				const nodes = Array.from(panel.querySelectorAll<HTMLElement>(selector)).filter(node =>
+					node.tabIndex >= 0 && !node.closest('[inert],[hidden],[aria-hidden=true]') &&
+					(!panel.getClientRects().length || node.getClientRects().length));
+				if (!nodes.length) {
+					e.preventDefault();
+					panel.focus();
+				} else if (!panel.contains(doc.activeElement) || doc.activeElement === panel ||
+					doc.activeElement === (e.shiftKey ? nodes[0] : nodes.at(-1))) {
+					e.preventDefault();
+					(e.shiftKey ? nodes[nodes.length - 1] : nodes[0]).focus();
+				}
+				return;
+			}
+			if (e.key !== 'Escape' || !escape.current.closeOnEsc) return;
+			e.preventDefault();
+			e.stopPropagation();
+			escape.current.onClose();
 		};
-		document.addEventListener('keydown', handleKeydown);
+		const capture = !!ownerDocument;
+		doc.addEventListener('keydown', handleKeydown, capture);
+		const dismissWindow = () => escape.current.onClose();
+		if (ownerDocument) doc.defaultView?.addEventListener('pagehide', dismissWindow);
 		return () => {
-			document.removeEventListener('keydown', handleKeydown);
+			doc.removeEventListener('keydown', handleKeydown, capture);
+			if (ownerDocument) doc.defaultView?.removeEventListener('pagehide', dismissWindow);
 			previouslyFocused?.focus?.();
 		};
-	}, [open]);
+	}, [open, doc, ownerDocument]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -141,18 +172,18 @@ export function Modal({
 					data-mobile-sheet={mobileSheet || undefined}
 					className={classes}
 					variants={overlayVariants}
-					initial="initial"
+					initial={ownerDocument ? false : 'initial'}
 					animate="animate"
-					exit="exit"
+					exit={ownerDocument ? undefined : 'exit'}
 					transition={easeOutTransition(MOTION.dur.normal)}
 					onMouseDown={(e) => {
-						if (mobileSheet && e.currentTarget.ownerDocument.querySelector('[data-choice-menu]')) return;
+						if (e.currentTarget.ownerDocument.querySelector('[data-choice-menu], [data-gc-date-popup]')) return;
 						if (closeOnClickOutside && e.target === e.currentTarget) onClose();
 					}}
 				>
 					<motion.div
 						ref={panelRef}
-						data-gc-dialog
+						data-gc-dialog role="dialog" aria-modal="true" aria-labelledby={title!==undefined?titleId:undefined}
 						tabIndex={-1}
 						className={ModalClasses.panel}
 						style={width ? { width: `${width}px`, maxWidth: '90vw' } : undefined}
@@ -161,10 +192,10 @@ export function Modal({
 					>
 						{title !== undefined ? (
 							<div className={ModalClasses.header} data-actions={headerActions ? true : undefined}>
-								<h2 className={ModalClasses.title}>{title}</h2>
-								{headerActions ?? <button className={ModalClasses.closeBtn} aria-label={i18n.t('common.close')} onClick={onClose}>
+								<h2 id={titleId} className={ModalClasses.title}>{title}</h2>
+								{headerActions ?? <Button intent="icon" className={ModalClasses.closeBtn} aria-label={i18n.t('common.close')} onClick={onClose}>
 									<Icon icon="x" />
-								</button>}
+								</Button>}
 							</div>
 						) : null}
 						<div className={ModalClasses.content}>{children}</div>
@@ -172,6 +203,6 @@ export function Modal({
 				</motion.div>
 			) : null}
 		</AnimatePresence>,
-		document.body
+		doc.body
 	);
 }

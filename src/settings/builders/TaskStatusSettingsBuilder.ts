@@ -51,7 +51,7 @@ export class TaskStatusSettingsBuilder extends BaseBuilder {
 						.onClick(() => {
 							new AddCustomStatusModal(this.plugin.app, this.plugin, () => {
 								void this.onRefreshSettings?.();
-							}).open();
+							}).open(setting.settingEl.ownerDocument);
 						}));
 			});
 
@@ -72,7 +72,7 @@ export class TaskStatusSettingsBuilder extends BaseBuilder {
 							onEdit: () => {
 								new EditCustomStatusModal(this.plugin.app, this.plugin, status, () => {
 									this.onRefreshSettings?.();
-								}).open();
+								}).open(setting.settingEl.ownerDocument);
 							},
 							onDelete: async () => {
 								this.plugin.settings.taskStatuses = this.plugin.settings.taskStatuses.filter((s: TaskStatus) => s.key !== status.key);

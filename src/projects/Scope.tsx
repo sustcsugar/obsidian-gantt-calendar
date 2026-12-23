@@ -1,3 +1,4 @@
+import { Button } from '../ui/components/Controls';
 import { useSyncExternalStore } from 'react';
 import type { GCTask, IPluginContext } from '../types';
 import { Icon } from '../ui/components/Icon';
@@ -32,8 +33,8 @@ export function ProjectScope({plugin,index,scope,change,grouped,toggle}:{
 	if(scope&&!options.some(o=>o.value===scope))options.push({value:scope,label:label('badLink'),icon:'alert-triangle'});
 	return <div data-project-scope>
 		<MobileChoice kind="project" label={label('assign')} value={scope} options={options} onSelect={change}/>
-		{toggle&&<button data-group-project aria-pressed={grouped} onClick={toggle} title={label('group')} aria-label={label('group')}><Icon icon="group"/></button>}
-		<button title={label('manage')} aria-label={label('manage')} onClick={()=>openPicker(plugin,'manage')}><Icon icon="folder-cog"/></button>
-		{toggle&&<button title={label('newProject')} aria-label={label('newProject')} onClick={()=>openPicker(plugin,'newProject')}><Icon icon="folder-plus"/></button>}
+		{toggle&&<Button data-group-project aria-pressed={grouped} onClick={toggle} title={label('group')} aria-label={label('group')}><Icon icon="group"/></Button>}
+		<Button title={label('manage')} aria-label={label('manage')} onClick={()=>openPicker(plugin,'manage')}><Icon icon="folder-cog"/></Button>
+		{toggle&&<Button title={label('newProject')} aria-label={label('newProject')} onClick={()=>openPicker(plugin,'newProject')}><Icon icon="folder-plus"/></Button>}
 	</div>;
 }

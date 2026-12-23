@@ -226,9 +226,10 @@ async function visual(opts) {
 		assert(await page.locator(selectors.properties).isVisible());
 		await page.screenshot({ path: `${dir}/${name}-hover.png` });
 		await page.locator('[data-task-row="s-t300"] [aria-haspopup="menu"]').click();
-		const commands = await page.locator('menu button').allTextContents();
+		await page.locator('[data-choice-menu=gantt]').waitFor({timeout:3000});
+		const commands = await page.locator('[data-choice-menu=gantt] button').allTextContents();
 		assert(commands.length >= 4 && commands.every((t) => t && !/Task 300|2026|plan.md/.test(t)));
-		assert.equal(await page.locator('menu button:disabled').count(), 0);
+		assert.equal(await page.locator('[data-choice-menu=gantt] button:disabled').count(), 0);
 		await page.screenshot({ path: `${dir}/${name}-menu.png` });
 	} catch (error) {
 		await page.screenshot({ path: `${dir}/${name}-failed.png` });

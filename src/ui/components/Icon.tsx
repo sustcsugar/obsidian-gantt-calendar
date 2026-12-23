@@ -23,5 +23,5 @@ export function Icon({ icon, className, style, 'aria-label': ariaLabel, title }:
 		}
 	}, [icon]);
 
-	return <span ref={ref} className={className} style={style} aria-label={ariaLabel} title={title} />;
+	return <span ref={ref} data-gc-icon={icon} role={ariaLabel ? 'img' : undefined} aria-hidden={ariaLabel ? undefined : true} className={className} style={style} aria-label={ariaLabel} title={title} />;
 }

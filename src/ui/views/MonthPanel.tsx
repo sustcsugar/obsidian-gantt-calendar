@@ -1,3 +1,5 @@
+import { Button } from '../components/Controls';
+import { Icon } from '../components/Icon';
 import { useRef, useState } from 'react';
 import { MonthPanelClasses } from '../../utils/bem';
 import { useMonthPanelHost } from '../utils/useMonthPanelHost';
@@ -80,9 +82,9 @@ export function MonthPanel({ anchor, day, date, config, refresh, close }: Props)
 						done: all.filter((t) => t.completed).length,
 					})}
 				</div>
-				<button aria-label={i18n.t('views.monthView.dismiss')} onClick={close}>
-					×
-				</button>
+				<Button aria-label={i18n.t('views.monthView.dismiss')} onClick={close}>
+					<Icon icon="x"/>
+				</Button>
 			</div>
 			<WindowList
 				className={MonthPanelClasses.scroll}
@@ -91,14 +93,14 @@ export function MonthPanel({ anchor, day, date, config, refresh, close }: Props)
 				renderItem={renderItem}
 			/>
 			<div className={MonthPanelClasses.bar}>
-				<button
+				<Button
 					onClick={() =>
 						openCreateTaskModal({ app: plugin.app, plugin, targetDate: date, onSuccess: refresh })
 					}
 				>
 					＋ {i18n.t('views.monthView.create')}
-				</button>
-				<button onClick={open}>{i18n.t('views.monthView.open')} ↗</button>
+				</Button>
+				<Button onClick={open}>{i18n.t('views.monthView.open')} ↗</Button>
 			</div>
 		</div>,
 		doc.body,

@@ -319,6 +319,7 @@
     "show": "查看日程"
   },
   "common": {
+    "noOptions": "无选项",
     "cancel": "取消",
     "save": "保存",
     "add": "添加",
@@ -1512,8 +1513,8 @@
       "low": "低",
       "lowest": "最低"
     },
-    "statusImportant": "🔴 重要",
-    "statusQuestion": "🟠 有疑问",
+    "statusImportant": "重要",
+    "statusQuestion": "有疑问",
     "postpone": {
       "days1": "延期 1 天",
       "days3": "延期 3 天",
@@ -1533,6 +1534,7 @@
       "noteCreated": "已创建笔记: {{fileName}}",
       "noteCreateFailed": "创建笔记失败",
       "enterNoteName": "输入笔记名称",
+      "noteNameHint": "笔记名称（任务描述将用作别名）",
       "deleted": "任务已删除",
       "deleteFailed": "删除任务失败",
       "dueDateSet": "截止日期已设置为 {{date}}",

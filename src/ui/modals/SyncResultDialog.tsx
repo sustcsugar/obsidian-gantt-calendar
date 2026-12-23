@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls';
 import { Icon } from '../components/Icon';
 import { isMobileWorkspace } from '../utils/platform';
 import { useState, type JSX } from 'react';
@@ -106,9 +107,9 @@ export function SyncResultDialog({ title, result, onClose }: SyncResultDialogPro
 				{result.errors.map((error, index) => <div key={index}>{error}</div>)}
 			</div>}
 			<div className={C.elements.footer}>
-				<button className={C.elements.footerButton} onClick={handleClose}>
+				<Button intent="primary" className={C.elements.footerButton} onClick={handleClose}>
 					{i18n.t('common.ok')}
-				</button>
+				</Button>
 			</div>
 		</Modal>
 	);

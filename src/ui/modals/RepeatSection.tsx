@@ -1,3 +1,4 @@
+import { Button, TextInput } from '../components/Controls';
 import { DayPicker } from '../components/DateTimePicker';
 import { MobileChoice } from '../mobile/MobileChoice';
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
@@ -185,7 +186,7 @@ export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionPr
 				className="gc-u-flex-between gc-u-pointer gc-u-p-sm"
 				style={{ marginBottom: expanded ? '12px' : '0' }}
 			>
-				<button type="button" data-repeat-toggle aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+				<Button type="button" data-repeat-toggle aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
 					className="gc-u-flex-center gc-u-gap-sm">
 					<span className="gc-u-transition" style={{ transform: expanded ? 'rotate(90deg)' : undefined }}>
 						<Icon icon="chevron-right" />
@@ -194,27 +195,27 @@ export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionPr
 						{i18n.t('modals.editTask.recurrenceLabel')}
 					</span>
 					<span className="gc-u-text-sm gc-u-text-muted">{summary}</span>
-				</button>
-				<button
+				</Button>
+				<Button
 					className={[EditTaskModalClasses.elements.repeatClearBtn, 'gc-u-p-xs', 'gc-u-text-sm', 'gc-u-text-muted'].join(' ')}
 					style={{ display: ui.freq ? undefined : 'none' }}
 					onClick={clearAll}
 				>
 					{i18n.t('common.clear')}
-				</button>
+				</Button>
 			</div>
 
 			{expanded ? (
 				<div className={EditTaskModalClasses.elements.repeatGrid}>
 					{mobile && <div data-presets>
-						{freqOptions.slice(0,5).map(option=><button key={option.value} aria-pressed={ui.freq===option.value}
-							onClick={()=>selectFreq(option.value as RepeatUiState['freq'])}>{option.label}</button>)}
-						<button onClick={()=>setUi({...ui,freq:'weekly',interval:1,days:[1,2,3,4,5]})}>{dayNames[1]} – {dayNames[5]}</button>
+						{freqOptions.slice(0,5).map(option=><Button key={option.value} aria-pressed={ui.freq===option.value}
+							onClick={()=>selectFreq(option.value as RepeatUiState['freq'])}>{option.label}</Button>)}
+						<Button onClick={()=>setUi({...ui,freq:'weekly',interval:1,days:[1,2,3,4,5]})}>{dayNames[1]} – {dayNames[5]}</Button>
 					</div>}
 					<div className={`${EditTaskModalClasses.elements.repeatRow} gc-u-flex-center gc-u-flex-wrap`} style={{ gap: '8px', marginBottom: '12px' }}>
 						<span>{i18n.t('common.recurrence.every')}</span>
-						{mobile&&<button disabled={ui.interval<=1} onClick={()=>setUi({...ui,interval:ui.interval-1})}><Icon icon="minus" aria-label="−"/></button>}
-						<input
+						{mobile&&<Button disabled={ui.interval<=1} onClick={()=>setUi({...ui,interval:ui.interval-1})}><Icon icon="minus" aria-label="−"/></Button>}
+						<TextInput
 							type="number"
 							min="1"
 							className={EditTaskModalClasses.elements.repeatIntervalInput}
@@ -222,24 +223,13 @@ export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionPr
 							value={String(ui.interval)}
 							onChange={(e) => setUi({ ...ui, interval: parseInt(e.target.value) || 1 })}
 						/>
-						{mobile&&<button onClick={()=>setUi({...ui,interval:ui.interval+1})}><Icon icon="plus" aria-label="+"/></button>}
-						{mobile ? <MobileChoice kind="frequency" label={i18n.t('common.recurrence.every')}
-							value={ui.freq} options={freqOptions} onSelect={v => selectFreq(v as RepeatUiState['freq'])}/> : <select
-							className={EditTaskModalClasses.elements.repeatFreqSelect}
-							style={{ padding: '4px 8px' }}
-							value={ui.freq}
-							onChange={(e) => selectFreq(e.target.value as RepeatUiState['freq'])}
-						>
-							{freqOptions.map((opt) => (
-								<option key={opt.value} value={opt.value}>
-									{opt.label}
-								</option>
-							))}
-						</select>}
+						{mobile&&<Button onClick={()=>setUi({...ui,interval:ui.interval+1})}><Icon icon="plus" aria-label="+"/></Button>}
+						<MobileChoice compact={!mobile} kind="frequency" label={i18n.t('common.recurrence.every')}
+							value={ui.freq} options={freqOptions} onSelect={v => selectFreq(v as RepeatUiState['freq'])}/>
 
 						{/* 自定义规则输入 */}
 						{ui.freq === 'custom' ? (
-							<input
+							<TextInput
 								type="text"
 								className={EditTaskModalClasses.elements.repeatManualInput}
 								style={{ flex: '1', minWidth: '200px', padding: '4px 8px' }}
@@ -256,7 +246,7 @@ export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionPr
 								{dayNames.map((dayName, idx) => {
 									const active = ui.days.includes(idx);
 									return (
-										<button
+										<Button
 											key={idx}
 											aria-pressed={active}
 											type="button"
@@ -276,7 +266,7 @@ export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionPr
 											}}
 										>
 											{dayName}
-										</button>
+										</Button>
 									);
 								})}
 							</span>
@@ -286,7 +276,7 @@ export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionPr
 						{ui.freq === 'monthly' ? (
 							<span className={`${EditTaskModalClasses.elements.repeatMonthContainer} gc-u-items-center gc-u-gap-xs`} style={{ display: 'flex' }}>
 								{!mobile && <span>{'  '}</span>}
-								<input
+								<TextInput
 									type="number"
 									min="1"
 									max="31"
@@ -306,36 +296,11 @@ export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionPr
 						style={{ marginBottom: '12px', fontSize: 'var(--font-ui-small)', color: 'var(--text-muted)' }}
 					>
 						<span>{i18n.t('modals.createTask.repeat.modeLabel')}</span>
-						{mobile ? <MobileChoice kind="anchor" label={i18n.t('modals.createTask.repeat.modeLabel')}
+						<MobileChoice compact={!mobile} kind="anchor" label={i18n.t('modals.createTask.repeat.modeLabel')}
 							value={ui.whenDone ? 'done' : 'fixed'} options={[
 								{value:'fixed',label:i18n.t('modals.createTask.repeat.fixedDate'),icon:'calendar'},
 								{value:'done',label:i18n.t('modals.createTask.repeat.whenDone'),icon:'check-circle'},
-							]} onSelect={v => setUi({...ui,whenDone:v==='done'})}/> : <><input
-							type="radio"
-							className={EditTaskModalClasses.elements.repeatWhenDoneToggle}
-							name="repeat-type"
-							id="repeat-fixed"
-							checked={!ui.whenDone}
-							onChange={() => setUi({ ...ui, whenDone: false })}
-						/>
-						<label htmlFor="repeat-fixed" style={{ fontSize: 'var(--font-ui-small)' }}>
-							{i18n.t('modals.createTask.repeat.fixedDate')}
-						</label>
-						<input
-							type="radio"
-							className={EditTaskModalClasses.elements.repeatWhenDoneToggle}
-							name="repeat-type"
-							id="repeat-when-done"
-							checked={ui.whenDone}
-							onChange={() => setUi({ ...ui, whenDone: true })}
-						/>
-						<label
-							htmlFor="repeat-when-done"
-							style={{ fontSize: 'var(--font-ui-small)' }}
-							title={i18n.t('modals.createTask.repeat.whenDoneTooltip')}
-						>
-							{i18n.t('modals.createTask.repeat.whenDone')}
-						</label></>}
+							]} onSelect={v => setUi({...ui,whenDone:v==='done'})}/>
 					</div>
 
 					{/* 预览摘要 */}
@@ -380,20 +345,16 @@ export function RepeatSection({ value, onChange, prefix, base }: RepeatSectionPr
 					</div>}
 
 					{ui.freq && <div className={EditTaskModalClasses.elements.limit}>
-						{mobile ? <MobileChoice kind="end" label={i18n.t('taskForm.end')} value={end} onSelect={setEnd} options={[
+						<MobileChoice compact={!mobile} kind="end" label={i18n.t('taskForm.end')} value={end} onSelect={setEnd} options={[
 							{value:'never',label:i18n.t('taskForm.never'),icon:'infinity'},
 							{value:'until',label:i18n.t('taskForm.until'),icon:'calendar'},
 							{value:'count',label:i18n.t('taskForm.count'),icon:'hash'},
-						]}/> : <select aria-label={i18n.t('taskForm.end')} value={end} onChange={e => setEnd(e.target.value)}>
-							<option value="never">{i18n.t('taskForm.never')}</option>
-							<option value="until">{i18n.t('taskForm.until')}</option>
-							<option value="count">{i18n.t('taskForm.count')}</option>
-						</select>}
-						{end === 'until' && (mobile ? <div data-repeat-until>
+						]}/>
+						{end === 'until' && <div data-repeat-until>
 							<DayPicker label={i18n.t('taskForm.until')} value={until ? new Date(until+'T00:00:00') : null}
 								onPick={date=>setUntil(formatDate(date,'yyyy-MM-dd'))}/>
-						</div> : <input type="date" value={until} onChange={e => setUntil(e.target.value)} />)}
-						{end === 'count' && <label>{current} / <input type="number" min={current} value={total} onChange={e => setTotal(e.target.value)} /></label>}
+						</div>}
+						{end === 'count' && <label>{current} / <TextInput type="number" min={current} value={total} onChange={e => setTotal(e.target.value)} /></label>}
 						{mobile && !invalid ? <details><summary>{i18n.t('mobile.preview')}</summary>{preview.join(' · ') || i18n.t('taskForm.noNext')}</details>
 							: <small role="status">{invalid ? i18n.t('taskForm.invalidRule') : preview.join(' · ') || i18n.t('taskForm.noNext')}</small>}
 					</div>}

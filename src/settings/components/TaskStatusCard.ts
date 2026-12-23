@@ -1,12 +1,9 @@
 import { setIcon } from 'obsidian';
 import { statusIcon } from '../../ui/mobile/choiceIcons';
-import { createStatusColor } from './statusColor';
-import { isMobileWorkspace } from '../../ui/utils/platform';
+import { createStatusColor, renderThemeLabel } from './statusColor';
 import type GanttCalendarPlugin from '../../../main';
 import { TaskStatus, ThemeColors, getCurrentThemeMode, getLegacyColor } from '../../tasks/taskStatus';
 import { SettingsStatusCardClasses } from '../../utils/bem';
-import { rgbToHex } from '../utils/color';
-import { MacaronColorPicker } from './MacaronColorPicker';
 import { i18n } from '../../i18n/i18n';
 
 export interface TaskStatusCardConfig {
@@ -39,11 +36,9 @@ export class TaskStatusCard {
 		// Live preview pill: shows [symbol] name with actual status colors
 		const symbol = status.symbol === ' ' ? ' ' : status.symbol;
 		this.previewEl = header.createDiv(cls.dot);
-		if (isMobileWorkspace()) {
-			setIcon(this.previewEl.createSpan(), statusIcon(status.key));
-			this.previewEl.createSpan({ text: status.name });
-			header.createEl('code', {text: `[${symbol}]`, cls: cls.key});
-		} else this.previewEl.setText(`[${symbol}]  ${status.name}`);
+		setIcon(this.previewEl.createSpan(), statusIcon(status.key));
+		this.previewEl.createSpan({ text: status.name });
+		header.createEl('code', {text: `[${symbol}]`, cls: cls.key});
 		this.updatePreview();
 
 		if (isCustom) {
@@ -51,16 +46,14 @@ export class TaskStatusCard {
 
 			if (onEdit) {
 				const editBtn = btnGroup.createEl('button', cls.editBtn);
-				if (isMobileWorkspace()) setIcon(editBtn, 'pencil');
-				else editBtn.setText('✎');
+				setIcon(editBtn, 'pencil');
 				editBtn.setAttribute('aria-label', i18n.t('common.edit') + ' ' + status.name);
 				editBtn.addEventListener('click', onEdit);
 			}
 
 			if (onDelete) {
 				const deleteBtn = btnGroup.createEl('button', cls.deleteBtn);
-				if (isMobileWorkspace()) setIcon(deleteBtn, 'trash-2');
-				else deleteBtn.setText('×');
+				setIcon(deleteBtn, 'trash-2');
 				deleteBtn.setAttribute('aria-label', i18n.t('common.delete') + ' ' + status.name);
 				deleteBtn.addEventListener('click', () => { void onDelete(); });
 			}
@@ -83,10 +76,7 @@ export class TaskStatusCard {
 		const cls = SettingsStatusCardClasses.elements;
 		const section = parent.createDiv(cls.themeSection);
 
-		section.createSpan({
-			text: themeMode === 'light' ? i18n.t('settings.taskStatus.colors.lightTheme') : i18n.t('settings.taskStatus.colors.darkTheme'),
-			cls: cls.themeLabel,
-		});
+		renderThemeLabel(section.createSpan({ cls: cls.themeLabel }), themeMode);
 
 		const colors = this.getThemeColors(status, themeMode);
 		const defaultBg = themeMode === 'dark' ? '#2d333b' : '#FFFFFF';
@@ -113,39 +103,9 @@ export class TaskStatusCard {
 		const labelRow = field.createDiv(cls.colorLabel);
 		labelRow.createSpan({ text: label, cls: cls.colorLabelText });
 
-		if (isMobileWorkspace()) {
-			const {input, swatch} = createStatusColor(field, label, currentColor);
-			input.addEventListener('input', () => { void this.updateColor(plugin, status, themeMode, colorType, input.value, swatch); });
-			return;
-		}
-		const swatchWrapper = labelRow.createDiv(cls.swatchWrapper);
-		const hiddenInput = swatchWrapper.createEl('input', {
-			type: 'color',
-			cls: cls.hiddenInput,
-		});
-		hiddenInput.value = currentColor;
+		const {input, swatch} = createStatusColor(field, label, currentColor);
+		input.addEventListener('input', () => { void this.updateColor(plugin, status, themeMode, colorType, input.value, swatch); });
 
-		const swatch = swatchWrapper.createDiv(cls.swatch);
-		swatch.style.backgroundColor = currentColor;
-
-		hiddenInput.addEventListener('input', () => {
-			void (async () => {
-				await this.updateColor(plugin, status, themeMode, colorType, hiddenInput.value, swatch);
-			})();
-		});
-
-		const macaronContainer = field.createDiv();
-		const macaronPicker = new MacaronColorPicker({
-			container: macaronContainer,
-			currentColor,
-			limit: 8,
-			rows: 2,
-			onColorChange: async (color) => {
-				await this.updateColor(plugin, status, themeMode, colorType, color, swatch);
-				hiddenInput.value = rgbToHex(color) || color;
-			},
-		});
-		macaronPicker.render();
 	}
 
 	private async updateColor(

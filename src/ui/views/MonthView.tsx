@@ -1,9 +1,10 @@
+import { Button } from '../components/Controls';
 import { Fragment, useMemo, useCallback, useEffect, useRef, useState, useLayoutEffect, type JSX } from 'react';
 import { AnimatePresence, motion, type Variants } from 'motion/react';
 import { MonthPanel } from './MonthPanel';
 import { taskKey } from '../utils/taskKey';
 import type { DragEvent as ReactDragEvent } from 'react';
-import { Notice } from 'obsidian';
+import { notifyTask } from '../mobile/feedback';
 import { generateMonthCalendar } from '../../calendar/calendarGenerator';
 import type { GCTask } from '../../types';
 import { resolveAnchorDateField, getTaskDateField } from '../../types';
@@ -221,7 +222,7 @@ export function MonthView(): JSX.Element {
 			closePanel();
 		} catch (error) {
 			Logger.error('MonthView', 'Error updating task date:', error);
-			new Notice(i18n.t('views.dayView.updateDateFailed'));
+			notifyTask(i18n.t('views.dayView.updateDateFailed'));
 		}
 	}, [app, startField, endField, enabledFormats, dragLookupTasks, plugin, closePanel]);
 
@@ -353,13 +354,13 @@ export function MonthView(): JSX.Element {
 									<div className={MonthViewClasses.elements.dayHeader}>
 										<div className={MonthViewClasses.elements.dayNumber}>{day.day.toString()}</div>
 										{lunarEl}
-										{layout.hidden > 0 && <button type="button" className={MonthViewClasses.elements.taskMore}
+										{layout.hidden > 0 && <Button type="button" className={MonthViewClasses.elements.taskMore}
 											title={label} aria-label={label} aria-expanded={panel?.date.getTime() === day.date.getTime()}
 											onClick={e => {
 												e.stopPropagation();
 												const anchor = e.currentTarget;
 												setPanel(panel?.anchor === anchor ? null : {anchor, date: day.date, week: weekIndex, col: dayIndex});
-											}}>+{layout.hidden}</button>}
+											}}>+{layout.hidden}</Button>}
 									</div>
 									<div className={MonthViewClasses.elements.tasks}>
 										{layout.cards.map(({task, lane}) => (

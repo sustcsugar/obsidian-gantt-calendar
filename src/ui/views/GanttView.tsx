@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { isChineseLanguage } from '../../i18n/i18n';
 import type { GCTask } from '../../types';
@@ -197,10 +198,10 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 		<div role="status" className={GanttClasses.elements.emptyHint}>
 			{!TaskDataAdapter.applyFilters([revealTarget], filter.status, filter.tag.selectedTags, filter.tag.operator, hierarchy).length
 				? i18n.t('gantt.createdFiltered') : i18n.t('gantt.createdUnscheduled')}
-			<button type="button" onClick={() => {
+			<Button type="button" onClick={() => {
 				void openFileInExistingLeaf(app, revealTarget.filePath, revealTarget.lineNumber);
 				setRevealTarget(null);
-			}}>{i18n.t('common.open')}</button>
+			}}>{i18n.t('common.open')}</Button>
 		</div>
 	);
 

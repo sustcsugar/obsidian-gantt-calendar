@@ -1,3 +1,4 @@
+import { Button } from '../components/Controls';
 import { useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent, type PointerEvent } from 'react';
 import { choiceAlignment } from './useChoicePosition';
 import { ChoiceMenu } from './MobileChoice';
@@ -164,14 +165,14 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 		<div className={mobile('popover') + ' ' + mobile('sort-panel')} data-popover="sort" data-sort-panel>
 			<div className={mobile('sort-head')}>
 				<strong>{label('sort')}</strong>
-				<button type="button" className={mobile('sort-clear')} data-sort-clear disabled={!rules.length} onClick={clear}>
+				<Button type="button" className={mobile('sort-clear')} data-sort-clear disabled={!rules.length} onClick={clear}>
 					{i18n.t('mobile.sortClear')}
-				</button>
+				</Button>
 			</div>
 			<div className={mobile('sort-rules')} data-sort-rules>
 				{rules.length === 0 ? (
 					<div className={mobile('sort-empty')}>
-						<button
+						<Button
 							ref={addRef}
 							type="button"
 							className={mobile('sort-empty-add')}
@@ -180,7 +181,7 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 							onClick={add}
 						>
 							<Icon icon="plus" />
-						</button>
+						</Button>
 						<p className={mobile('sort-hint')}>{i18n.t('mobile.sortEmptyHint')}</p>
 					</div>
 				) : (
@@ -190,7 +191,7 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 								ref={(el) => { rowRefs.current[index] = el; }}
 								data-dragging={drag?.from === index || undefined}
 								style={drag ? { order: preview.indexOf(rule) - rules.length } : undefined}>
-								<button
+								<Button
 									type="button"
 									className={mobile('sort-drag')}
 									data-sort-drag
@@ -205,8 +206,8 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 									aria-label={i18n.t('mobile.sortDrag', { rule: ruleLabel(rule) })}
 								>
 									<Icon icon="grip-vertical" />
-								</button>
-								<button
+								</Button>
+								<Button
 									ref={(el) => {
 										triggers.current[index] = el;
 									}}
@@ -225,8 +226,8 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 								>
 									<span>{fieldLabel(rule.field)}</span>
 									<Icon icon="chevron-down" />
-								</button>
-								<button
+								</Button>
+								<Button
 									type="button"
 									className={mobile('sort-direction')}
 									data-sort-direction={index}
@@ -234,8 +235,8 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 									onClick={() => toggleDirection(index)}
 								>
 									<Icon icon={rules[index].order === 'asc' ? 'arrow-up' : 'arrow-down'} />
-								</button>
-								<button
+								</Button>
+								<Button
 									type="button"
 									className={mobile('sort-delete')}
 									data-sort-delete={index}
@@ -243,13 +244,13 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 									onClick={() => remove(index)}
 								>
 									<Icon icon="x" />
-								</button>
+								</Button>
 							</div>
 						))}
-						<button ref={addRef} type="button" className={mobile('sort-add')} data-sort-add disabled={!canAdd} onClick={add}>
+						<Button ref={addRef} type="button" className={mobile('sort-add')} data-sort-add disabled={!canAdd} onClick={add}>
 							<Icon icon="plus" />
 							{i18n.t('mobile.sortAdd')}
-						</button>
+						</Button>
 						{rules.length >= MAX_MOBILE_SORT_RULES && (
 							<p className={mobile('sort-hint')} data-sort-max>
 								{i18n.t('mobile.sortMax')}

@@ -1,3 +1,5 @@
+import { DialogActions } from '../components/DialogActions';
+import { Button } from '../components/Controls';
 import { isMobileWorkspace } from '../utils/platform';
 import { useRef, useState } from 'react';
 import type { GCTask, IPluginContext } from '../../types';
@@ -61,7 +63,8 @@ function ParentPicker({ options, close }: { options: ActionOptions; close: () =>
 			<p>{task.description}</p>
 			<ParentTaskSelector candidates={candidates} selectedTaskKey={parent && getTaskKey(parent)} focusOnOpen
 				onSelect={choice => { if (!busy) select(choice); }} />
-			<button disabled={busy || !parent} onClick={() => void save()}>{i18n.t('common.save')}</button>
+			<DialogActions busy={busy} disabled={!parent} confirmText={i18n.t('common.save')}
+				onCancel={close} onConfirm={() => void save()}/>
 		</Modal>
 	);
 }
@@ -89,7 +92,7 @@ export function showSchedule(lines: string[]) {
 	const close = openReactModal(
 		<Modal mobileSheet={isMobileWorkspace()} open title={i18n.t('gantt.schedule')} onClose={() => close()} width={420}>
 			<section data-schedule-details>{lines.map((line, index) => <p key={index}>{line}</p>)}</section>
-			<button onClick={() => close()}>{i18n.t('common.close')}</button>
+			<Button onClick={() => close()}>{i18n.t('common.close')}</Button>
 		</Modal>
 	);
 }

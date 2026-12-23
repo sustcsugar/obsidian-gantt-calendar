@@ -319,6 +319,7 @@
     "show": "View agenda"
   },
   "common": {
+    "noOptions": "No options",
     "cancel": "Cancel",
     "save": "Save",
     "add": "Add",
@@ -1512,8 +1513,8 @@
       "low": "Low",
       "lowest": "Lowest"
     },
-    "statusImportant": "🔴 Important",
-    "statusQuestion": "🟠 Question",
+    "statusImportant": "Important",
+    "statusQuestion": "Question",
     "postpone": {
       "days1": "Postpone 1 Day",
       "days3": "Postpone 3 Days",
@@ -1533,6 +1534,7 @@
       "noteCreated": "Note created: {{fileName}}",
       "noteCreateFailed": "Failed to create note",
       "enterNoteName": "Enter Note Name",
+      "noteNameHint": "Note name (the task description becomes its alias)",
       "deleted": "Task deleted",
       "deleteFailed": "Failed to delete task",
       "dueDateSet": "Due date set to {{date}}",

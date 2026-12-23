@@ -1,3 +1,4 @@
+import { Button, TextInput } from '../../components/Controls';
 import { ProjectScope, useProjectIndex } from '../../../projects/Scope';
 import { membership } from '../../../projects/model';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -34,9 +35,9 @@ function Pager({ title, change, nextDisabled }: {
 	title:string; change:(n:number)=>void; nextDisabled:boolean;
 }) {
 	return <div className={home('pager')}>
-		<button aria-label={label('previous')} onClick={()=>change(-1)}><Icon icon="chevron-left"/></button>
-		<button onClick={()=>change(0)} title={label('current')}>{title}</button>
-		<button aria-label={label('next')} disabled={nextDisabled} onClick={()=>change(1)}><Icon icon="chevron-right"/></button>
+		<Button aria-label={label('previous')} onClick={()=>change(-1)}><Icon icon="chevron-left"/></Button>
+		<Button onClick={()=>change(0)} title={label('current')}>{title}</Button>
+		<Button aria-label={label('next')} disabled={nextDisabled} onClick={()=>change(1)}><Icon icon="chevron-right"/></Button>
 	</div>;
 }
 
@@ -47,12 +48,12 @@ function Bars({ values, labels, keys, pick }: {
 	return <div className={home('bars')} data-size={values.length} data-stagger={values.length>7 && max>=10}>
 		{values.map((count,i) => {
 			const date=keys[i], title=label('dayCount',{date,count});
-			return <button key={date} data-day={date}
+			return <Button key={date} data-day={date}
 				aria-label={title} title={title} disabled={!count} onClick={()=>pick(date)}>
 				<b>{count || ''}</b>
 				<span><i style={{ height: (count ? Math.max(5,100*count/max) : 0)+'%' }}/></span>
 				<small>{labels[i]}</small>
-			</button>;
+			</Button>;
 		})}
 	</div>;
 }
@@ -75,23 +76,23 @@ function History({index, periodTasks, selection, choose}: {
 	return <section className={home('card')} data-history>
 		<header><h3><Icon icon="history"/>{label('history')}</h3><small>{label('count',{count:rows.length})}</small></header>
 		<div className={home('segments')}>
-			{(['period','all','unknown'] as const).map(scope=><button key={scope} data-scope={scope} aria-pressed={scope===selection}
-				onClick={()=>choose(scope)}>{label(scope)}{scope==='unknown' ? ' · '+index.unknown.length : ''}</button>)}
+			{(['period','all','unknown'] as const).map(scope=><Button key={scope} data-scope={scope} aria-pressed={scope===selection}
+				onClick={()=>choose(scope)}>{label(scope)}{scope==='unknown' ? ' · '+index.unknown.length : ''}</Button>)}
 		</div>
-		{typeof selection==='object' && <button className={home('chip')} onClick={()=>choose('period')}>
+		{typeof selection==='object' && <Button className={home('chip')} onClick={()=>choose('period')}>
 			{selection.date}{selection.tag && ' · #'+selection.tag}<Icon icon="x" aria-label={label('clear')}/>
-		</button>}
-		<input type="search" placeholder={label('search')} aria-label={label('search')} value={query} onChange={e=>setQuery(e.target.value)}/>
+		</Button>}
+		<TextInput type="search" placeholder={label('search')} aria-label={label('search')} value={query} onChange={e=>setQuery(e.target.value)}/>
 		{selection==='unknown' && <small>{label('undatedNote')}</small>}
 		{rows.length ? <WindowList items={rows} itemKey={taskKey} className={home('records')}
-			renderItem={t=><button data-record title={label('source')+' · '+t.filePath}
+			renderItem={t=><Button data-record title={label('source')+' · '+t.filePath}
 				onClick={()=>void openFileInExistingLeaf(app,t.filePath,t.lineNumber)}>
 				<Icon icon="check-circle"/>
 				<span><strong>{t.description||label('untitled')}</strong><small>{t.filePath} · {t.lineNumber}</small></span>
 				<small>{t.completionDate && Number.isFinite(t.completionDate.getTime())
 					? formatDate(t.completionDate,t.datePrecision?.completionDate==='time'?'yyyy-MM-dd HH:mm':'yyyy-MM-dd')
 					: label('unknown')}</small>
-			</button>}/> : <p>{label('empty')}</p>}
+			</Button>}/> : <p>{label('empty')}</p>}
 	</section>;
 }
 
@@ -161,8 +162,8 @@ export function HomeView({ mobile=false, annualFirst=false, embeddedTasks, embed
 	return <div className={home()} data-mobile={mobile}>
 		{mobile && <nav>
 			<h2><Icon icon="house"/>{i18n.t('toolbar.leftButtons.home.label')}</h2>
-			<button data-view="day" onClick={()=>switchView('day')}><Icon icon="calendar"/>{label('calendar')}</button>
-			<button data-view="task" onClick={()=>switchView('task')}><Icon icon="list-checks"/>{label('tasks')}</button>
+			<Button data-view="day" onClick={()=>switchView('day')}><Icon icon="calendar"/>{label('calendar')}</Button>
+			<Button data-view="task" onClick={()=>switchView('task')}><Icon icon="list-checks"/>{label('tasks')}</Button>
 		</nav>}
 		{!embeddedTasks&&<ProjectScope plugin={plugin} index={projects} scope={scope} change={v=>{setScope(v);setSelection('period');}}/>}
 		<div className={home('grid')}>
@@ -170,7 +171,7 @@ export function HomeView({ mobile=false, annualFirst=false, embeddedTasks, embed
 			<section data-review ref={reviewRef} tabIndex={-1} className={home('card')}>
 				<header><h3><Icon icon="chart-no-axes-column"/>{label('review')}</h3>
 					<div className={home('segments')}>{(['week','month'] as const).map(p=>
-						<button key={p} aria-pressed={p===period} onClick={()=>{setPeriod(p);setSelection('period');}}>{label(p)}</button>)}
+						<Button key={p} aria-pressed={p===period} onClick={()=>{setPeriod(p);setSelection('period');}}>{label(p)}</Button>)}
 					</div>
 				</header>
 				<Pager title={title} change={move} nextDisabled={review.end>today}/>

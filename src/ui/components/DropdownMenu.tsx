@@ -1,6 +1,9 @@
+import { useMenuDismiss } from './useMenuDismiss';
+import { MenuSections } from './MenuSections';
+import { useChoicePosition } from '../mobile/useChoicePosition';
+import { i18n } from '../../i18n/i18n';
 import {
 	useCallback,
-	useEffect,
 	useRef,
 	useState,
 	type CSSProperties,
@@ -11,7 +14,6 @@ import {
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { DropdownMenuClasses } from '../../utils/bem';
-import { Icon } from './Icon';
 import { MOTION, panelVariants, easeOutTransition } from '../motion';
 
 export { DropdownMenuClasses } from '../../utils/bem';
@@ -65,66 +67,40 @@ export function DropdownMenu({
 	panelStyle,
 }: DropdownMenuProps): JSX.Element {
 	const [open, setOpen] = useState(false);
-	const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
+	const [trigger, setTrigger] = useState<HTMLElement | null>(null);
 	const menuRef = useRef<HTMLDivElement | null>(null);
 
 	const openMenu = useCallback((e: ReactMouseEvent) => {
 		e.stopPropagation();
 		e.preventDefault();
-		const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-		setAnchorRect(rect);
+		setTrigger(e.currentTarget as HTMLElement);
 		onOpen?.();
 		setOpen(true);
 	}, [onOpen]);
 
 	const closeMenu = useCallback(() => {
 		setOpen(false);
-		setAnchorRect(null);
+		setTrigger(null);
 		onClose?.();
 	}, [onClose]);
 
-	useEffect(() => {
-		if (!open) return;
-		const handleClickOutside = (e: MouseEvent) => {
-			if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-				closeMenu();
-			}
-		};
-		const handleKeydown = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') closeMenu();
-		};
-		// 延迟注册，避免触发自身的冒泡事件
-		const t = window.setTimeout(() => {
-			document.addEventListener('click', handleClickOutside);
-			document.addEventListener('keydown', handleKeydown);
-		}, 0);
-		return () => {
-			window.clearTimeout(t);
-			document.removeEventListener('click', handleClickOutside);
-			document.removeEventListener('keydown', handleKeydown);
-		};
-	}, [open, closeMenu]);
+	useMenuDismiss(open, menuRef, closeMenu, trigger, !!content);
 
 	const allItems = sections.flatMap((s) => s.items);
 
-	const style: CSSProperties | undefined = anchorRect
-		? {
-				position: 'fixed',
-				top: Math.min(anchorRect.bottom + 4, window.innerHeight - 10),
-				left: align === 'right' ? Math.max(anchorRect.right - 200, 8) : anchorRect.left,
-				...panelStyle,
-			}
-		: undefined;
+	const position = useChoicePosition(menuRef, trigger, align);
+	const style: CSSProperties = { position: 'fixed', boxSizing: 'border-box', minWidth: 'min(180px, 100vw - 16px)', ...panelStyle, ...position };
 
 	return (
 		<div className={className}>
-			{children({ onClick: openMenu, 'aria-expanded': open })}
+			{children({ onClick: open ? closeMenu : openMenu, 'aria-expanded': open })}
 			{createPortal(
 				<AnimatePresence>
-					{open && anchorRect ? (
+					{open && trigger ? (
 						<motion.div
 							key="dropdown-menu"
 							ref={menuRef}
+							role={content ? undefined : 'menu'}
 							className={DropdownMenuClasses.container}
 							style={style}
 							variants={panelVariants}
@@ -139,37 +115,16 @@ export function DropdownMenu({
 							) : (
 								<>
 									{allItems.length === 0 ? (
-										<div className={DropdownMenuClasses.empty}>{'无选项'}</div>
+										<div className={DropdownMenuClasses.empty}>{i18n.t('common.noOptions')}</div>
 									) : (
-										sections.map((section, si) => (
-											<div key={si} className={DropdownMenuClasses.section}>
-												{section.items.map((item) => (
-													<button
-														key={item.key}
-														className={`${DropdownMenuClasses.item}${item.checked ? ` ${DropdownMenuClasses.itemChecked}` : ''}${item.disabled ? ` ${DropdownMenuClasses.itemDisabled}` : ''}`}
-														disabled={item.disabled}
-														onClick={() => {
-															if (item.disabled) return;
-															item.onClick?.();
-															if (!item.keepOpen) closeMenu();
-														}}
-													>
-														{item.icon ? <Icon icon={item.icon} className={DropdownMenuClasses.itemIcon} /> : null}
-														<span className={DropdownMenuClasses.itemLabel}>{item.title}</span>
-														{item.checked ? (
-															<Icon icon="check" className={DropdownMenuClasses.itemCheck} />
-														) : null}
-													</button>
-												))}
-											</div>
-										))
+										<MenuSections sections={sections} close={closeMenu}/>
 									)}
 								</>
 							)}
 						</motion.div>
 					) : null}
 				</AnimatePresence>,
-				document.body
+				trigger?.ownerDocument.body ?? document.body
 			)}
 		</div>
 	);

@@ -1,3 +1,4 @@
+import { Button, TextInput } from '../components/Controls';
 import { HomeView } from '../views/home/HomeView';
 import { DayPicker } from '../components/DateTimePicker';
 import { MobileChoice } from './MobileChoice';
@@ -314,26 +315,26 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 						<strong>{label('timeline')}</strong>
 					) : (
 						<>
-							<button aria-label={label('prev')} onClick={() => step(-1)}>
+							<Button aria-label={label('prev')} onClick={() => step(-1)}>
 								<Icon icon="chevron-left" />
-							</button>
+							</Button>
 							<DayPicker className={mobile('title')} navigation value={date} label={label('dates')} onPick={navigate}/>
-							<button aria-label={label('next')} onClick={() => step(1)}>
+							<Button aria-label={label('next')} onClick={() => step(1)}>
 								<Icon icon="chevron-right" />
-							</button>
+							</Button>
 							{dateId(date) !== dateId(today) && (
-								<button data-today onClick={() => navigate(today)}>
+								<Button data-today onClick={() => navigate(today)}>
 									{label('today')}
-								</button>
+								</Button>
 							)}
 						</>
 					)}
-					<button data-sidebar-expand aria-label={label('main')} onClick={() => void reveal()}>
+					<Button data-sidebar-expand aria-label={label('main')} onClick={() => void reveal()}>
 						<Icon icon="expand" />
-					</button>
-					<button aria-label={label('menu')} data-title-action="more" aria-expanded={popover === 'more'} onClick={() => togglePopover('more')}>
+					</Button>
+					<Button aria-label={label('menu')} data-title-action="more" aria-expanded={popover === 'more'} onClick={() => togglePopover('more')}>
 						<Icon icon="ellipsis" />
-					</button>
+					</Button>
 				</div>
 			) : (
 				<div
@@ -346,7 +347,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 					{library && searchOpen ? (
 						<div className={mobile('search-bar')} data-search-surface>
 							<Icon icon="search" />
-							<input
+							<TextInput
 								ref={searchInput}
 								className={mobile('search-input')}
 								type="search"
@@ -356,7 +357,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 								onChange={(e) => setLibrarySearch(e.target.value)}
 							/>
 							{librarySearch && (
-								<button
+								<Button
 									type="button"
 									data-search-clear
 									aria-label={label('clearSearch')}
@@ -366,13 +367,13 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 									}}
 								>
 									<Icon icon="x" />
-								</button>
+								</Button>
 							)}
 						</div>
 					) : (
 						<>
 							<div className={mobile('top-left')}>
-								<button
+								<Button
 									type="button"
 									role="switch"
 									aria-checked={library}
@@ -387,18 +388,18 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 									<span className={mobile('mode-icon')} data-mode-icon="list" aria-hidden="true">
 										<Icon icon="list" />
 									</span>
-								</button>
-								<button
+								</Button>
+								<Button
 									type="button"
 									aria-label={label('new')}
 									data-title-action="create"
 									onClick={create}
 								>
 									<Icon icon="plus" />
-								</button>
+								</Button>
 								{library ? (
 									<>
-										<button
+										<Button
 											type="button"
 											aria-label={label('filter')}
 											aria-pressed={libraryController.filterActive}
@@ -407,8 +408,8 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 											onClick={() => togglePopover('filter')}
 										>
 											<Icon icon="filter" />
-										</button>
-										<button
+										</Button>
+										<Button
 											type="button"
 											aria-label={label('sort')}
 											aria-pressed={libraryController.sortRules.length > 0}
@@ -417,8 +418,8 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 										onClick={() => togglePopover('sort')}
 										>
 											<Icon icon="arrow-up-down" />
-										</button>
-										<button
+										</Button>
+										<Button
 											type="button"
 											aria-label={libraryController.tree ? label('treeMode') : label('flatMode')}
 											aria-pressed={libraryController.tree}
@@ -430,30 +431,30 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 										}}
 										>
 											<Icon icon={libraryController.tree ? 'list-tree' : 'list'} />
-										</button>
+										</Button>
 									</>
 								) : (
 									<>
-										<button
+										<Button
 											type="button"
 											aria-label={label('prev')}
 											data-title-action="prev"
 											onClick={() => step(-1)}
 										>
 											<Icon icon="chevron-left" />
-										</button>
+										</Button>
 										<DayPicker className={mobile('title')} navigation value={date} label={label('dates')} onPick={navigate}/>
-										<button
+										<Button
 											type="button"
 											aria-label={label('next')}
 											data-title-action="next"
 											onClick={() => step(1)}
 										>
 											<Icon icon="chevron-right" />
-										</button>
+										</Button>
 									</>
 								)}
-								<button
+								<Button
 									type="button"
 									aria-label={label('menu')}
 									aria-expanded={popover === 'more'}
@@ -461,11 +462,11 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 									onClick={() => togglePopover('more')}
 								>
 									<Icon icon="ellipsis" />
-								</button>
+								</Button>
 							</div>
 							<div className={mobile('top-right')}>
 								{library ? (
-									<button
+									<Button
 										type="button"
 										aria-label={
 											searchFiltered ? `${label('search')} · ${label('searchFiltered')}` : label('search')
@@ -475,20 +476,20 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 										onClick={openSearch}
 									>
 										<Icon icon="search" />
-									</button>
+									</Button>
 								) : (
-									<button type="button" data-today data-title-action="today" onClick={() => navigate(today)}>
+									<Button type="button" data-today data-title-action="today" onClick={() => navigate(today)}>
 										{label('today')}
-									</button>
+									</Button>
 								)}
-								<button
+								<Button
 									type="button"
 									aria-label={label('side')}
 									data-title-action="side"
 									onClick={() => void reveal()}
 								>
 									<Icon icon="panel-right" />
-								</button>
+								</Button>
 							</div>
 						</>
 					)}
@@ -505,7 +506,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 					<strong>{i18n.t('mobile.resultCount', { count: libraryController.count })}</strong>
 					<div className={mobile('filter-selects')} role="group" aria-label={label('filter')}>
 						{filterMenus.map((menu) => (
-							<button
+							<Button
 								key={menu.key}
 								type="button"
 								className={mobile('filter-trigger')}
@@ -522,7 +523,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 							>
 								<span>{menu.name}</span>
 								<Icon icon="chevron-down" className={mobile('filter-chevron')} />
-							</button>
+							</Button>
 						))}
 					</div>
 					{activeFilterMenu && (
@@ -533,7 +534,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 							data-filter-menu={activeFilterMenu.key}
 						>
 							{activeFilterMenu.options.map((option) => (
-								<button
+								<Button
 									key={option.value}
 									type="button"
 									role="menuitemradio"
@@ -555,11 +556,11 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 									{option.icon && <Icon icon={option.icon} className={mobile('filter-option-icon')} />}
 									<span className={mobile('filter-option-label')}>{option.label}</span>
 									{option.value === activeFilterMenu.value && <Icon icon="check" className={mobile('filter-check')} />}
-								</button>
+								</Button>
 							))}
 						</div>
 					)}
-					<button
+					<Button
 						type="button"
 						data-filter-reset
 						onClick={() => {
@@ -569,7 +570,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 						}}
 					>
 						{label('reset')}
-					</button>
+					</Button>
 				</div>
 			)}
 			{library && popover === 'sort' && (
@@ -581,15 +582,15 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 			)}
 			{popover === 'more' && (
 				<div className={mobile('popover')} data-popover="more">
-					{!sidebar && <button type="button" data-view="home" onClick={() => {
+					{!sidebar && <Button type="button" data-view="home" onClick={() => {
 						closeTemporaryLayers();
 						store.getState().setViewType('home');
 					}}>
 						<Icon icon="house"/>{i18n.t('toolbar.leftButtons.home.label')}
-					</button>}
-					{sidebar && <button type="button" onClick={() => {setTimeline(!timeline);setPopover('');}}>
+					</Button>}
+					{sidebar && <Button type="button" onClick={() => {setTimeline(!timeline);setPopover('');}}>
 						<Icon icon={timeline ? 'list' : 'clock'}/>{label(timeline ? 'agenda' : 'timeline')}
-					</button>}
+					</Button>}
 					{library && libraryController.treeEnabled && !libraryController.flat && batch && (
 						<MobileChoice kind="levels" label={label('levels')} options={[
 							{value:'1',label:label('collapseAll'),icon:'chevrons-up'},
@@ -599,10 +600,10 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 							{value:String(batchAll),label:label('expandAll'),icon:'chevrons-down'},
 						]} onSelect={level => { batch.depth(Number(level)); setPopover(''); }}/>
 					)}
-					<button type="button" onClick={() => void refresh()}>
+					<Button type="button" onClick={() => void refresh()}>
 						<Icon icon="refresh-cw"/>{label('refresh')}
-					</button>
-					<button
+					</Button>
+					<Button
 						type="button"
 						onClick={() => {
 							setPopover('');
@@ -610,10 +611,10 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 						}}
 					>
 						<Icon icon="cloud"/>{i18n.t('toolbar.syncButton.defaultTitle')}
-					</button>
-					<button type="button" onClick={settings}>
+					</Button>
+					<Button type="button" onClick={settings}>
 						<Icon icon="settings"/>{label('settings')}
-					</button>
+					</Button>
 				</div>
 			)}
 			{!ready ? (
@@ -627,9 +628,9 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 							<AgendaList tasks={completion.tasks} date={date} today={today} compact={compact} />
 						</div>
 					)}
-					<button className={mobile('fab')} aria-label={label('new')} onClick={create}>
+					<Button className={mobile('fab')} aria-label={label('new')} onClick={create}>
 						<Icon icon="plus" />
-					</button>
+					</Button>
 				</>
 			) : (
 				<>

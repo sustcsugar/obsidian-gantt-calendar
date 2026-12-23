@@ -1,3 +1,5 @@
+import { Button } from './Controls';
+import { statusIcon } from '../mobile/choiceIcons';
 import { useMemo, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
 import type { CalendarViewType, SortField } from '../../types';
 import { ToolbarClasses, CreateTaskButtonClasses } from '../../utils/bem';
@@ -116,7 +118,7 @@ export function ToolbarBar(): JSX.Element {
 		const selected = filter?.status.selectedStatuses || [];
 		const items: MenuItemDef[] = statuses.map((st) => ({
 			key: st.key,
-			title: st.name,
+			title: st.name, icon:statusIcon(st.key),
 			checked: selected.includes(st.key),
 			keepOpen: true,
 			onClick: () => {
@@ -241,7 +243,7 @@ export function ToolbarBar(): JSX.Element {
 			<div className={ToolbarClasses.elements.left}>
 				<div className={`${ToolbarClasses.components.viewSelectorGroup.group}${showButtonText ? '' : ` ${ToolbarClasses.components.viewSelectorGroup.iconOnly}`}`}>
 					{VIEW_BUTTONS.map((btn) => (
-						<button
+						<Button
 							key={btn.type}
 							data-view={btn.type}
 							aria-pressed={viewType === btn.type}
@@ -255,7 +257,7 @@ export function ToolbarBar(): JSX.Element {
 									{i18n.t(`toolbar.leftButtons.${btn.type}.label`)}
 								</span>
 							) : null}
-						</button>
+						</Button>
 					))}
 				</div>
 			</div>
@@ -550,7 +552,7 @@ interface ToolbarBtnProps {
 
 function ToolbarBtn({ icon, text, label, ariaExpanded, ariaPressed, title, onClick, extra }: ToolbarBtnProps): JSX.Element {
 	return (
-		<button
+		<Button
 			className={`${ToolbarClasses.components.navButtons.btn}${extra ? ` ${extra}` : ''}`}
 			aria-label={label}
 			aria-expanded={ariaExpanded}
@@ -559,6 +561,6 @@ function ToolbarBtn({ icon, text, label, ariaExpanded, ariaPressed, title, onCli
 			onClick={(e) => onClick(e, e.currentTarget)}
 		>
 			{icon ? <Icon icon={icon} /> : text}
-		</button>
+		</Button>
 	);
 }

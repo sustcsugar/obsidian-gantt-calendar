@@ -1,3 +1,4 @@
+import { mobileDateFields } from '../../ui/mobile/choiceIcons';
 import { addSettingChoice } from '../settingChoice';
 import { Setting } from 'obsidian';
 import { BaseBuilder } from './BaseBuilder';
@@ -13,6 +14,9 @@ export class GanttViewSettingsBuilder extends BaseBuilder {
 	}
 
 	render(): void {
+		const dates = (Object.keys(mobileDateFields) as DateFieldType[]).map(value => ({
+			value, label: i18n.t(`settings.ganttView.dateFieldOptions.${value}`), icon: mobileDateFields[value].icon,
+		}));
 		this.createSettingGroup(i18n.t('settings.ganttView.groupTitle'), (group) => {
 			const addSetting = (cb: (setting: Setting) => void) => {
 				group.addSetting(cb);
@@ -22,14 +26,7 @@ export class GanttViewSettingsBuilder extends BaseBuilder {
 			addSetting(setting => {
 				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.ganttView.startField.name'))
 					.setDesc(i18n.t('settings.ganttView.startField.description')), drop => drop
-						.addOptions({
-						'createdDate': i18n.t('settings.ganttView.dateFieldOptions.createdDate'),
-						'startDate': i18n.t('settings.ganttView.dateFieldOptions.startDate'),
-						'scheduledDate': i18n.t('settings.ganttView.dateFieldOptions.scheduledDate'),
-						'dueDate': i18n.t('settings.ganttView.dateFieldOptions.dueDate'),
-						'completionDate': i18n.t('settings.ganttView.dateFieldOptions.completionDate'),
-						'cancelledDate': i18n.t('settings.ganttView.dateFieldOptions.cancelledDate'),
-						})
+						.addChoices(dates)
 						.setValue(this.plugin.settings.ganttStartField)
 						.onChange((value) => {
 							void (async () => {
@@ -43,14 +40,7 @@ export class GanttViewSettingsBuilder extends BaseBuilder {
 			addSetting(setting => {
 				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.ganttView.endField.name'))
 					.setDesc(i18n.t('settings.ganttView.endField.description')), drop => drop
-						.addOptions({
-						'createdDate': i18n.t('settings.ganttView.dateFieldOptions.createdDate'),
-						'startDate': i18n.t('settings.ganttView.dateFieldOptions.startDate'),
-						'scheduledDate': i18n.t('settings.ganttView.dateFieldOptions.scheduledDate'),
-						'dueDate': i18n.t('settings.ganttView.dateFieldOptions.dueDate'),
-						'completionDate': i18n.t('settings.ganttView.dateFieldOptions.completionDate'),
-						'cancelledDate': i18n.t('settings.ganttView.dateFieldOptions.cancelledDate'),
-						})
+						.addChoices(dates)
 						.setValue(this.plugin.settings.ganttEndField)
 						.onChange((value) => {
 							void (async () => {

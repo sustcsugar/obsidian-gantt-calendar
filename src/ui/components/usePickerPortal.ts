@@ -1,3 +1,4 @@
+import { useSettingEscape } from './useSettingEscape';
 import { isMobileWorkspace } from '../utils/platform';
 import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 import { DateTimePickerClasses, setCssProps } from '../../utils/bem';
@@ -21,6 +22,7 @@ export function usePickerPortal(rootRef: RefObject<HTMLElement | null>) {
 
 export function usePickerDismiss(open: boolean, containerEl: HTMLElement, rootRef: RefObject<HTMLElement | null>,
 	popoverRef: RefObject<HTMLElement | null>, dismiss: () => void, setOpen: (open: boolean) => void) {
+	useSettingEscape(open && rootRef.current?.closest('[data-gc-settings]') ? containerEl.ownerDocument : undefined, dismiss);
 	// 弹层外点击 / Esc 关闭（未确定的草稿直接丢弃）
 	useEffect(() => {
 		if (!open) return;

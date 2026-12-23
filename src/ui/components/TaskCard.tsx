@@ -1,3 +1,5 @@
+import { Button, TextInput } from './Controls';
+import { getPriorityOptions, priorityIcons, statusIcon, mobileDateFields } from '../mobile/choiceIcons';
 import { ProjectBadge, useProjectIndex } from '../../projects/Scope';
 import { projectActions } from '../../projects/actions';
 import { memo, useMemo, type CSSProperties, type JSX } from 'react';
@@ -53,13 +55,6 @@ export interface ReactTaskCardProps {
 	onRevealHidden?: () => void;
 }
 
-const PRIORITY_ICONS: Record<string, string> = {
-	highest: '🔺',
-	high: '⏫',
-	medium: '🔼',
-	low: '🔽',
-	lowest: '⏬',
-};
 
 const PRIORITY_CLASSES: Record<string, string> = {
 	highest: 'priority-highest',
@@ -134,14 +129,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 		const refresh = onRefresh || (() => {});
 		const isCancelled = task.cancelled === true;
 
-		const priorities: Array<{ value: 'highest' | 'high' | 'medium' | 'low' | 'lowest' | 'normal'; label: string; icon: string }> = [
-			{ value: 'highest', label: i18n.t('common.priority.highest'), icon: '🔺' },
-			{ value: 'high', label: i18n.t('common.priority.high'), icon: '⏫' },
-			{ value: 'medium', label: i18n.t('common.priority.medium'), icon: '🔼' },
-			{ value: 'normal', label: i18n.t('common.priority.normal'), icon: '◽' },
-			{ value: 'low', label: i18n.t('common.priority.low'), icon: '🔽' },
-			{ value: 'lowest', label: i18n.t('common.priority.lowest'), icon: '⏬' },
-		];
+		const priorities = getPriorityOptions();
 		const postponeOptions = [
 			{ days: 1, label: i18n.t('contextMenu.postpone.days1') },
 			{ days: 3, label: i18n.t('contextMenu.postpone.days3') },
@@ -191,7 +179,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 			{
 				items: priorities.map((p) => ({
 					key: `priority-${p.value}`,
-					title: `${p.icon} ${p.label}`,
+					title: p.label, icon:p.icon,
 					onClick: () => {
 						void setTaskPriority(app, task, p.value, enabledFormats, refresh);
 					},
@@ -200,14 +188,14 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 			{
 				items: [
 					{
-						key: 'statusImportant',
+						key: 'statusImportant', icon:statusIcon('important'),
 						title: i18n.t('contextMenu.statusImportant'),
 						onClick: () => {
 							void setTaskStatus(app, task, 'important', enabledFormats, refresh);
 						},
 					},
 					{
-						key: 'statusQuestion',
+						key: 'statusQuestion', icon:statusIcon('question'),
 						title: i18n.t('contextMenu.statusQuestion'),
 						onClick: () => {
 							void setTaskStatus(app, task, 'question', enabledFormats, refresh);
@@ -357,7 +345,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 					if (!b.show || !b.date) return null;
 					return (
 						<span key={b.key} className={`${TaskCardClasses.elements.timeBadge} ${b.cls}${b.overdue ? ` ${TimeBadgeClasses.overdue}` : ''}`}>
-							{b.label}:{formatDateForDisplay(b.date, dp[b.key])}
+							<Icon icon={mobileDateFields[b.key].icon}/> {b.label}:{formatDateForDisplay(b.date, dp[b.key])}
 						</span>
 					);
 				})}
@@ -373,10 +361,10 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 		</div>
 	) : null;
 
-	const priority = config.showPriority && task.priority && PRIORITY_ICONS[task.priority] ? (
+	const priority = config.showPriority && task.priority && task.priority !== 'normal' && priorityIcons[task.priority] ? (
 		<div className={TaskCardClasses.elements.priority}>
 			<span className={`${TaskCardClasses.elements.priorityBadge} ${PRIORITY_CLASSES[task.priority]}`}>
-				{PRIORITY_ICONS[task.priority]}
+				<Icon icon={priorityIcons[task.priority]} aria-label={i18n.t(`common.priority.${task.priority}`)}/>
 			</span>
 		</div>
 	) : null;
@@ -387,7 +375,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 
 	const warning = config.showWarning && task.warning ? (
 		<span className={TaskCardClasses.elements.warning} title={task.warning}>
-			⚠️
+			<Icon icon="alert-triangle" aria-label={task.warning}/>
 		</span>
 	) : null;
 
@@ -397,7 +385,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 			className={TaskCardClasses.elements.relationWarning}
 			title={i18n.t('views.listMode.relationWarning')}
 		>
-			⚠
+			<Icon icon="alert-triangle" aria-label={i18n.t('views.listMode.relationWarning')}/>
 		</span>
 	) : null;
 	const searchHitBadge = searchHit ? (
@@ -406,7 +394,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 		</span>
 	) : null;
 	const revealHidden = hiddenCount && hiddenCount > 0 && onRevealHidden ? (
-		<button
+		<Button
 			type="button"
 			className={TaskCardClasses.elements.reveal}
 			aria-label={i18n.t('views.listMode.showHidden', { count: hiddenCount })}
@@ -417,7 +405,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 			}}
 		>
 			+{hiddenCount}
-		</button>
+		</Button>
 	) : null;
 	const hasCardStatus = !!(progress || relationWarningBadge || searchHitBadge || revealHidden);
 
@@ -448,7 +436,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 			onContextMenu={() => tooltip.cancel()}
 		>
 			{config.showCheckbox ? (
-				<input
+				<TextInput
 					type="checkbox"
 					className={TaskCardClasses.elements.checkbox}
 					checked={task.completed}
@@ -497,7 +485,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 			{fileLocation}
 			{warning}
 			{hasQuickActions && (disableLongPressMenu || config.viewModifier === 'task' || config.viewModifier === 'sidebar') ? (
-				<button type="button" aria-label={i18n.t('gantt.actions', { name: task.description })}
+				<Button type="button" aria-label={i18n.t('gantt.actions', { name: task.description })}
 					className={TaskCardClasses.elements.relationships} aria-haspopup="menu"
 					onPointerDown={e => e.stopPropagation()}
 					onClick={e => {
@@ -508,7 +496,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 						}));
 					}}>
 					<Icon icon="list-tree" />
-				</button>
+				</Button>
 			) : null}
 		</div>
 	);
