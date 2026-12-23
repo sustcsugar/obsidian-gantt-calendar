@@ -23,6 +23,7 @@ import { label as projectLabel, membership, projectName, type Project } from '..
 import { approveAssignment, beginMove } from '../../projects/actions';
 import { useProjectIndex } from '../../projects/Scope';
 import { approveRoute, dailyPath, saveRoutedTask, type Location, type Assignment } from '../../projects/routing';
+import { ProjectChoices } from './ProjectChoices';
 import { Picker, LocationPicker } from '../../projects/Picker';
 import { showConfirmDialog } from './ConfirmDialog';
 import { createTaskInDailyNote } from '../../utils/dailyNoteHelper';
@@ -189,6 +190,7 @@ export function TaskFormModal({
 		return true;
 	};
 	const assignment=task&&!assignmentChanged?membership(task,projects):project==='none'?'none':owner?.id??inherited?.id??'none';
+	const destinationName = inherited ? inherited.path.slice(inherited.path.lastIndexOf('/') + 1, -3) : target;
 	const section=mode==='edit'?'':daily?context?.settings.newTaskHeading:inherited?(context?.settings.projectHeading||projectLabel('tasks')):undefined;
 	const cache = context?.taskCache ?? getPluginTaskCache(app);
 	const hierarchyEnabled = context?.settings?.enableTaskHierarchy !== false && (!task || isHierarchyEligible(task));
@@ -783,22 +785,22 @@ export function TaskFormModal({
 						{task && <Button className={ui.source} disabled={dirty} onClick={()=>{setOpen(false);void openFileInExistingLeaf(app,task.filePath,task.lineNumber);}}><Icon icon="file-text"/><span>{task.filePath}</span> · {task.lineNumber}</Button>}
 						{statusChoice}
 					</div>}
+					{context?.projects && <ProjectChoices index={projects} value={assignment} disabled={busy}
+						inherited={!!inherited && project === undefined && (!isEdit || assignmentChanged || !task?.metadataFields?.some(f => f.key === 'gc-project'))}
+						pick={next => { setProject(next); setAssignmentChanged(true); }}
+						search={() => setChoosing('assignment')}/>}
 					{context?.projects&&<div data-project-fields>
-						<Button type="button" className={ui.source} data-project-target disabled={busy}
-							title={projectLabel('assign')} onClick={()=>setChoosing('assignment')}>
-							<Icon icon="folder"/><span>{inherited&&!owner&&assignment!=='none'&&(!isEdit||assignmentChanged||!task?.metadataFields?.some(f=>f.key==='gc-project'))?projectLabel('inherit')+' · ':''}{projectName(projects,assignment)}</span><Icon icon="chevron-down"/>
-						</Button>
 						{!isEdit?<Button type="button" className={ui.source} data-project-target disabled={busy}
 							title={projectLabel('saveIn')+' · '+target} onClick={()=>setChoosing('location')}>
 							<Icon icon={location==='daily'||(!location&&!owner)?'calendar':'file-text'}/>
-							<span>{!location?projectLabel('automatic')+' · ':''}{target}</span><Icon icon="chevron-down"/>
+							<span>{!location?projectLabel('automatic')+' · ':''}{destinationName}</span><Icon icon="chevron-down"/>
 						</Button>:task&&<Button type="button" className={ui.source} data-project-target disabled={busy||dirty}
-							title={projectLabel(dirty?'saveFirst':'move')} onClick={()=>beginMove(context,task,()=>{setOpen(false);onSuccess();})}>
+							title={projectLabel(dirty?'saveFirst':'move')} onClick={()=>void beginMove(context,task,()=>{setOpen(false);onSuccess();})}>
 							<Icon icon="folder-input"/><span>{projectLabel('move')}</span>
 						</Button>}
 					</div>}
-					{context?.projects&&!isEdit&&(owner||location||inherited)&&<small data-project-preview>
-						{target} · {section||projectLabel('end')}
+					{context?.projects&&!isEdit&&(owner||location||inherited)&&<small data-project-preview title={target}>
+						{destinationName} · {section||projectLabel('end')}
 					</small>}
 					{task && !mobile && <small className={ui.source} title={task.filePath}><Icon icon="file-text" />{task.filePath} · {task.lineNumber}</small>}
 					<div className={ui.headline}>
