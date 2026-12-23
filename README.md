@@ -1,6 +1,6 @@
 # Obsidian Gantt Calendar
 
-**English** · [简体中文](README_zh.md)　|　[Install](#install) · [Screenshots](#screenshots) · [Sample vault](#sample-vault) · [Task syntax](#task-syntax) · [Feishu sync](#feishu-sync)
+**English** · [简体中文](README_zh.md)　|　[Install](#install) · [Home](#home) · [Code blocks](#code-block-reference) · [Projects](#creating-projects-and-saving-tasks) · [Screenshots](#screenshots) · [Sample vault](#sample-vault) · [Task syntax](#task-syntax) · [Feishu sync](#feishu-sync)
 
 [![Obsidian 1.13+](https://img.shields.io/badge/Obsidian-1.13%2B-7C3AED?logo=obsidian&logoColor=white&style=flat-square)](https://obsidian.md)
 [![Latest version](https://img.shields.io/badge/dynamic/json?label=version&query=%24.version&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsustcsugar%2Fobsidian-gantt-calendar%2Fmaster%2Fmanifest.json&color=blue&style=flat-square)](https://github.com/sustcsugar/obsidian-gantt-calendar/releases)
@@ -13,7 +13,7 @@ Keep tasks in their original notes. Bring scattered work into calendar, Gantt an
 
 ![Full desktop Gantt view with nested tasks, progress summaries and date bars.](docs/images/desktop/gantt.png)
 
-**Seven desktop views** · Task List & Daily Timeline sidebars · Mobile agenda & task library · Tasks + Dataview · Cross-note hierarchy · Recurrence · Optional Feishu sync
+**Six desktop views** · **Eight embedded views** · Task List & Daily Timeline sidebars · Mobile agenda & task library · Tasks + Dataview · Cross-note hierarchy · Recurrence · Optional Feishu sync
 
 ## What it does
 
@@ -23,7 +23,9 @@ Keep tasks in their original notes. Bring scattered work into calendar, Gantt an
 | **Direct manipulation** | Drag, resize, complete or edit tasks in place. Quick create/edit adds batch paste, recurrence preview, stale-edit protection and snapshot undo. |
 | **Two task syntaxes** | Use Tasks emoji, Dataview inline fields or both, with priorities, tags, custom statuses and recurring tasks. |
 | **Cross-note hierarchy** | Parent and child tasks can live in different notes; Gantt shows parent rollups and progress without changing the stored dates. |
-| **Desktop + mobile** | Floating Task List and Daily Timeline sidebars on desktop; agenda, a searchable task library with status, priority and tag filters, and the full editor on phones. The editor shares status, priority and date icons across devices. Use arrow keys to navigate desktop menus and Esc to dismiss them. Undo and sync progress appear separately from task messages. Gantt is desktop-only. |
+| **Desktop + mobile** | Floating Task List and Daily Timeline sidebars on desktop; agenda, a searchable task library with status, priority and tag filters, and the full editor on phones. Open the standalone Gantt view from the desktop toolbar. |
+| **Project notes** | Manage projects in Markdown, track progress and risk in Home, link tasks from daily notes or embed a dashboard with a [code block](#code-block-reference). |
+| **Menus and undo** | Desktop and mobile share status, priority and date icons. Navigate desktop menus with the arrow keys, Home and End. Esc dismisses the top layer. Task messages, undo and sync progress appear separately. Undo is available for the latest reversible action for 8 seconds. |
 | **Tailored workspace** | Daily Notes, timezone and time format, lunar calendar and festivals, annual heatmap in Home, Gantt date fields, task-card display and status settings. |
 
 ## Home
@@ -41,13 +43,17 @@ Choose **Home** on the desktop toolbar or **More → Home** in the mobile calend
 
 Run **Use current note as a project** in a Markdown note and confirm to add a unique `gc-project-id` property. You can also set a text property such as `gc-project-id: gc-170` yourself. Keep the ID when renaming the note to retain the same project command. Give copies a fresh ID.
 
-Run **Insert calendar block** or paste this block into a project note to see progress, tasks, a calendar, Gantt and review.
+### Code block reference
+
+While editing a Markdown note, run **Insert calendar block**. The command inserts `view: calendar` in an ordinary note and `view: project` in a project note. You can also paste any example below and view it in Reading view or Live Preview. Use `gantt-calendar` for every block and write YAML inside the fence without `---` delimiters.
+
+**Project dashboard** · Paste this into a project note to include tasks from that project, even those explicitly linked from daily notes.
 
 ```gantt-calendar
 view: project
 ```
 
-Reference a project by ID in another note. This example lists its open tasks by due date.
+**Cross-note list** · Replace `gc-170` with the target note’s `gc-project-id` to see its open tasks by due date from any note.
 
 ```gantt-calendar
 view: list
@@ -56,14 +62,41 @@ status: open
 sort: due
 ```
 
-- All views use `gantt-calendar`. Set `view` to `project` (default), `overview`, `list`, `calendar`, `gantt`, `review`, `home` or `pomodoro`. Omitting `project` inherits the project of the note containing the block. In ordinary notes the `project` view requires an ID and other views default to the vault. The timer and focus history are shared within this vault on this device.
-- Set `status` to `all`, `open`, `done` or `cancelled`. Set `sort` to `due`, `scheduled`, `start`, `completion` or `description`. Dates sort in ascending order with missing dates last.
-- Tasks inherit their project note. Add `%%[gc-project:: gc-170]%%` to a task in another note to link it or use `%%[gc-project:: none]%%` to opt out. Tasks still follow the global filter. Removing the block leaves the original tasks intact.
+**Completion log** · In an ordinary note, list completed tasks across the vault from earliest to latest completion. In a project note, the same block automatically limits the list to that project.
+
+```gantt-calendar
+view: list
+status: done
+sort: completion
+```
+
+| `view` | Content and actions |
+| --- | --- |
+| `project` (default) | Progress and overdue count above a task list. Switch between list, calendar, Gantt and review. Requires a uniquely identified project. |
+| `overview` | Completed and total counts, a progress bar and overdue count. Excludes cancelled tasks and counts only leaves when hierarchy is enabled. |
+| `list` | Inspect, check off or edit individual tasks. Combine with `status` and `sort`. |
+| `calendar` | Monthly grid with daily counts. Select a day to list its tasks and prefill the due date for a new task. |
+| `gantt` | Gantt chart of the current scope with independent view state. |
+| `review` | Weekly and monthly reviews, completion history, annual completion heatmap and tag statistics. |
+| `home` | Review plus the Pomodoro timer and focus history. Open the full Home view for the project board, project statistics and annual planning mode. |
+| `pomodoro` | Timer and focus history only. All blocks in this vault on this device share one timer. Project blocks filter history by project. |
+
+**Scope and ordering**
+
+- Only `view`, `project`, `status` and `sort` are accepted. An empty block or omitted `view` defaults to `project`. Day, Week and Year have no separate block types.
+- Set `project` to a unique project ID. If omitted, the block inherits the containing note’s project. In an ordinary note, `view: project` needs an explicit ID and the other seven views default to all indexed tasks in the vault. A missing or duplicated target ID displays a warning. Quote numeric IDs.
+- `status` filters tasks. `all` (default) keeps everything, `open` excludes completed and cancelled tasks, `done` keeps completed tasks excluding cancellations, and `cancelled` keeps only cancellations. Filtering happens before aggregation. Omit this field for a full progress report or review.
+- `sort` orders tasks by `due` date, `scheduled` date, `start` date, `completion` date or `description` in ascending order. Omit it to preserve input order. Missing dates sort last. Checked tasks without a completion date still appear in a `done` list and sort last by `completion`, regardless of their due dates. Charts retain their own timelines.
+- Blocks exclude recurrence previews. Removing a block keeps the tasks intact. Editing a task in a block updates the source note.
+
+### Project membership and status
+
+- Tasks inherit their project note. Add `%%[gc-project:: gc-170]%%` to a task elsewhere to link it, or `%%[gc-project:: none]%%` to opt out. Use `none` only on a task line. The block’s `project` field requires an ID. The global task filter still applies.
 - `gc-project-status` defaults to `active`. Older notes can still use `gc-status`. The new key takes precedence and saving project settings replaces the old key. Adding to a `paused` project requires confirmation. Completed and archived projects remain viewable. Duplicate IDs disable direct commands. If the project changes and saving stops, reselect the destination at the top of the form.
 
 ### Creating projects and saving tasks
 
-Choose **New project** on Home, in the task list or in the command palette. The default creates a Markdown note with a project panel in `Projects`. General settings let you change the folder, vault-relative template path and task heading (enter only the text of the level-two heading). Custom templates support `{{title}}` and `{{date}}`. Include the block above if you want a panel. Leave the project ID out of the template. For an existing file, change the name or confirm conversion of the ordinary note.
+Choose **New project** on Home, in the task list or in the command palette. The default creates a Markdown note with a project panel in `Projects`. General settings let you change the folder, vault-relative template path and task heading (enter only the text of the level-two heading). Custom templates support `{{title}}` and `{{date}}`. Include a `view: project` block for a dashboard. Leave the project ID out of the template. For an existing file, change the name or confirm conversion of the ordinary note.
 
 | Action | Where the Markdown goes |
 | --- | --- |
@@ -192,7 +225,7 @@ Feishu sync is opt-in; OAuth authorization is desktop-only. It supports import, 
 
 ## Development
 
-Use Node.js 24+, npm and Chrome. Run `npm ci`, `npm run build` and `npm run verify`; use `npm run dev` while iterating. Focused checks include `npm run test:visual`, `npm run bench:gantt`, `npm run bench:browser`, `npm run check:docs` and `npm run check:tasks`; create an isolated test vault with `npm run vault -- create`. See the [development guide](docs/agents/development.md) and [validation checklist](docs/agents/validation.md). Please write commit messages in English.
+Use Node.js 24+, npm and Chrome. Run `npm ci`, `npm run build` and `npm run verify`; use `npm run dev` while iterating. Focused checks include `npm run test:visual`, `npm run bench:gantt`, `npm run bench:browser`, `npm run check:docs` and `npm run check:tasks`; create an isolated test vault with `npm run vault -- create`. See the [development guide](docs/agents/development.md), [UI component inventory](docs/agents/ui-components.md) and [validation checklist](docs/agents/validation.md). Please write commit messages in English.
 
 ## Roadmap
 

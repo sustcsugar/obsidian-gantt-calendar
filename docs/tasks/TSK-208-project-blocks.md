@@ -49,3 +49,9 @@ Verification: needs-regression
 - YAML 使用 gc-project-status。新建项目和将笔记设为项目时显式写入状态，缺省为 active。旧 gc-status 仅用于兼容读取，两个字段并存时优先使用新字段。保存项目属性时迁移，索引读取不改笔记。旧模板仅处理顶部属性，保留正文示例。
 - 自动化 · tests/projectWorkflow.test.ts 与 tests/projectBlocks.test.ts 覆盖新建、模板、旧属性读取与迁移、归档写入保护。项目相关四组测试共 28 项通过。
 - 全量验证 · npm run verify 12 步、82 套 1058 项测试及九组性能证据核对均通过。桌面 · Obsidian 1.16.2 隔离库确认新建项目显式写入 active、旧 paused 保存后迁移并保留正文及其他属性、双字段以新 archived 为准且无直达命令。触屏 · Chrome 手机宽度模拟通过，本次未额外进行真机测试。
+
+### 2026-12-23 · 双语代码块速查
+
+- 区分插入命令与空块默认值，补齐 8 种视图、项目继承、排序和嵌入首页范围。同步更正桌面视图数，补充共享菜单和撤销说明。
+- 自动化 · 从两份 README 各提取 3 个示例和 8 个视图名交给 parseBlock，结果一致。合成任务核对项目范围、完成日期和截止日期顺序相反、完成日期缺失排末尾。projectBlocks、projectIntegration、projectWorkflow、desktopUi 四套测试 33 项通过。
+- 桌面与触屏 · 本次仅补充文档，未新增真机测试。既有宿主和触控验证范围见上文与 [TSK-212](TSK-212-desktop-ui.md)。

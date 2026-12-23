@@ -1,6 +1,6 @@
 # Obsidian Gantt Calendar
 
-[English](README.md) · **简体中文**　|　[安装](#安装) · [界面截图](#界面截图) · [示例库](#示例库) · [任务语法](#任务语法) · [飞书同步](#飞书同步)
+[English](README.md) · **简体中文**　|　[安装](#安装) · [首页](#首页) · [代码块](#代码块速查) · [项目](#创建项目与保存任务) · [界面截图](#界面截图) · [示例库](#示例库) · [任务语法](#任务语法) · [飞书同步](#飞书同步)
 
 [![Obsidian 1.13+](https://img.shields.io/badge/Obsidian-1.13%2B-7C3AED?logo=obsidian&logoColor=white&style=flat-square)](https://obsidian.md)
 [![最新版本](https://img.shields.io/badge/dynamic/json?label=version&query=%24.version&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsustcsugar%2Fobsidian-gantt-calendar%2Fmaster%2Fmanifest.json&color=blue&style=flat-square)](https://github.com/sustcsugar/obsidian-gantt-calendar/releases)
@@ -13,7 +13,7 @@
 
 ![全屏甘特图：跨笔记分层任务、进度汇总和日期条。](docs/images/desktop/gantt.png)
 
-**七个桌面视图** · 任务列表与每日时间线侧栏 · 手机日程与任务库 · Tasks + Dataview · 跨笔记层级 · 周期任务 · 可选飞书同步
+**六个桌面视图** · **八种笔记嵌入视图** · 任务列表与每日时间线侧栏 · 手机日程与任务库 · Tasks + Dataview · 跨笔记层级 · 周期任务 · 可选飞书同步
 
 ## 核心能力
 
@@ -23,7 +23,9 @@
 | **直接操作** | 就地拖动、缩放、勾选或编辑任务；快速创建与编辑面板还提供批量粘贴、周期预览、外部修改保护和真实快照撤销。 |
 | **两种任务语法** | Tasks emoji 与 Dataview 行内字段可以单独或混合使用，支持优先级、标签、自定义状态和周期任务。 |
 | **跨笔记层级** | 父子任务可以位于不同笔记；甘特图汇总父任务日期与进度，但不改写原计划日期。 |
-| **桌面与手机** | 桌面端可停靠任务列表与每日时间线侧栏；手机端有日程、带状态/优先级/标签筛选的可搜索任务库和完整编辑器。桌面和手机的编辑器共用状态、优先级和日期图标。桌面菜单支持方向键选择和 Esc 关闭。撤销与同步进度各自显示，和任务消息互不覆盖。甘特图仅桌面端提供。 |
+| **桌面与手机** | 桌面端可停靠任务列表与每日时间线侧栏；手机端有日程、带状态/优先级/标签筛选的可搜索任务库和完整编辑器。独立甘特视图在桌面工具栏中打开。 |
+| **项目笔记** | 用 Markdown 笔记管理项目，在首页查看进度与风险，在日记中绑定任务，或用[代码块](#代码块速查)嵌入项目面板。 |
+| **菜单与撤销** | 桌面和手机共用状态、优先级和日期图标。桌面菜单可用方向键、Home 和 End 导航，按 Esc 收起最上层。任务消息、撤销和同步进度分开显示。最近一次可撤销操作的按钮保留 8 秒。 |
 | **按工作方式设置** | 日记、时区与时间格式、农历节气节日、首页年度热力图、甘特日期字段、任务卡片内容与自定义状态。 |
 
 ## 首页
@@ -41,13 +43,17 @@
 
 在 Markdown 笔记中运行 **将当前笔记设为项目**，确认后插件会添加唯一的 `gc-project-id` 属性。也可以手动填写文本属性，例如 `gc-project-id: gc-170`。保留这个 ID 就能在重命名笔记后继续使用同一条项目命令。复制项目时请给副本更换 ID。
 
-运行 **插入日历代码块** 或粘贴下面的内容，在项目笔记中查看进度、任务列表、日历、甘特图和复盘。
+### 代码块速查
+
+编辑 Markdown 笔记时，运行 **插入日历代码块**。插件会在普通笔记中插入 `view: calendar`，在项目笔记中插入 `view: project`。也可以直接粘贴下方示例，在阅读视图或实时预览中查看。所有示例都用 `gantt-calendar`，块内按 YAML 写配置，无需加 `---`。
+
+**项目主页** · 在项目笔记中粘贴下面的代码块，即可汇总本项目的任务，包括存放在日记中、显式绑定到此项目的任务。
 
 ```gantt-calendar
 view: project
 ```
 
-在其他笔记中可以用 ID 指定项目。例如，按截止日期显示某个项目的未完成任务。
+**跨笔记清单** · 把 `gc-170` 换成目标笔记顶部的 `gc-project-id`，在任意笔记中按截止日期查看该项目的未完成任务。
 
 ```gantt-calendar
 view: list
@@ -56,14 +62,41 @@ status: open
 sort: due
 ```
 
-- 只用一种 `gantt-calendar` 代码块。`view` 可选 `project`（默认）、`overview`、`list`、`calendar`、`gantt`、`review`、`home` 和 `pomodoro`。省略 `project` 时继承代码块所在笔记的项目。普通笔记里的 `project` 视图需要指定 ID，其他视图默认使用全库。番茄钟和专注记录在本设备的当前库中共享。
-- `status` 可选 `all`、`open`、`done`、`cancelled`。`sort` 支持 `due`、`scheduled`、`start`、`completion` 和 `description`，日期升序，缺日期的排在最后。
-- 项目内的任务默认继承所属笔记。可在其他笔记的任务行加入 `%%[gc-project:: gc-170]%%` 关联项目，或使用 `%%[gc-project:: none]%%` 解除继承。仍需符合全局任务筛选条件。删除代码块会保留任务原文。
+**完成记录** · 在普通笔记中列出全库已完成任务，按完成日期从早到晚排列。在项目笔记中使用相同的代码块，范围自动缩小到该项目。
+
+```gantt-calendar
+view: list
+status: done
+sort: completion
+```
+
+| `view` | 显示内容和操作 |
+| --- | --- |
+| `project`（默认） | 显示进度和逾期数。初始打开列表，可切换到月历、甘特图或复盘。需要能解析到唯一项目。 |
+| `overview` | 只看完成数、总数、进度条和逾期数。排除取消项，开启层级时只计叶子任务。 |
+| `list` | 逐条查看、勾选和编辑任务，适合搭配 `status` 和 `sort`。 |
+| `calendar` | 按月显示每日任务数，点日期查看当天列表。新建时预填所选日期为截止日。 |
+| `gantt` | 以甘特图查看当前范围的任务，使用独立的视图状态。 |
+| `review` | 周/月复盘、完成记录、年度完成热力图和标签统计。 |
+| `home` | 在复盘基础上加入番茄时钟和专注历史。项目面板、项目统计和年度排期切换请到完整首页查看。 |
+| `pomodoro` | 只显示番茄时钟和专注历史。同一设备、同一库共用计时器，指定项目后按项目筛选历史。 |
+
+**范围与排序**
+
+- 只接受 `view`、`project`、`status`、`sort` 四个字段。空块或省略 `view` 时默认为 `project`。日、周、年没有独立的代码块类型。
+- `project` 填唯一的项目 ID。省略时优先继承所在笔记的项目。普通笔记中，`view: project` 必须提供 ID，其余七种视图默认使用全库已索引任务。指定的 ID 不存在或重复时会提示检查项目。纯数字 ID 要加引号。
+- `status` 筛选任务状态。`all`（默认）保留全部，`open` 排除已完成和已取消，`done` 只保留已完成且未取消的任务，`cancelled` 只保留已取消任务。筛选先于统计，查看项目整体进度或复盘时建议省略此项。
+- `sort` 可按 `due` 截止日期、`scheduled` 计划日期、`start` 开始日期、`completion` 完成日期或 `description` 任务描述升序排列。未指定时保留输入顺序。日期缺失的排在最后。已勾选但没有完成日期的任务仍可出现在 `done` 列表中，按完成日期排序时不会借用截止日期。图表仍按各自的时间轴展示。
+- 代码块排除周期预览。删除代码块会保留原任务，在块内编辑任务会写回源笔记。
+
+### 项目归属与状态
+
+- 项目内的任务默认继承所属笔记。可在其他笔记的任务行加入 `%%[gc-project:: gc-170]%%` 关联项目，或使用 `%%[gc-project:: none]%%` 解除继承。`none` 仅可用于任务行，不能填入代码块的 `project`。任务仍需符合全局筛选条件。
 - `gc-project-status` 默认为 `active`。兼容旧字段 `gc-status`，两者同时存在时优先使用新字段。保存项目设置时会将旧字段迁移为新字段。`paused` 需确认后添加，已结项或归档的项目可查看。重复 ID 不提供直达命令。项目变更后若保存被阻止，请在表单顶部重新选择目标。
 
 ### 创建项目与保存任务
 
-在首页、任务列表或命令面板点 **新建项目**。默认在 `Projects` 下创建带项目面板的 Markdown 笔记。在常规设置中可修改文件夹、模板笔记的库内路径和二级任务标题（只填标题文字）。自定义模板支持 `{{title}}` 和 `{{date}}`。需要面板时在模板中加入上面的代码块，模板中不要写固定项目 ID。遇到同名笔记可改名，或确认将已有普通笔记设为项目。
+在首页、任务列表或命令面板点 **新建项目**。默认在 `Projects` 下创建带项目面板的 Markdown 笔记。在常规设置中可修改文件夹、模板笔记的库内路径和二级任务标题（只填标题文字）。自定义模板支持 `{{title}}` 和 `{{date}}`。需要面板时在模板中加入 `view: project` 的代码块，模板中不要写固定项目 ID。遇到同名笔记可改名，或确认将已有普通笔记设为项目。
 
 | 操作 | 任务原文写到哪里 |
 | --- | --- |
@@ -192,7 +225,7 @@ gc-project-due: 2026-12-31
 
 ## 开发
 
-使用 Node.js 24+、npm 与 Chrome。运行 `npm ci`、`npm run build` 和 `npm run verify`；迭代时使用 `npm run dev`。专项检查包括 `npm run test:visual`、`npm run bench:gantt`、`npm run bench:browser`、`npm run check:docs` 与 `npm run check:tasks`；可用 `npm run vault -- create` 创建隔离验收库。详见[开发导航](docs/agents/development.md)与[验收清单](docs/agents/validation.md)。提交信息请使用英文。
+使用 Node.js 24+、npm 与 Chrome。运行 `npm ci`、`npm run build` 和 `npm run verify`；迭代时使用 `npm run dev`。专项检查包括 `npm run test:visual`、`npm run bench:gantt`、`npm run bench:browser`、`npm run check:docs` 与 `npm run check:tasks`；可用 `npm run vault -- create` 创建隔离验收库。详见[开发导航](docs/agents/development.md)、[界面组件清单](docs/agents/ui-components.md)与[验收清单](docs/agents/validation.md)。提交信息请使用英文。
 
 ## 开发路线图
 
