@@ -27,6 +27,7 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 				addSettingChoice(this.containerEl, setting.setName(i18n.t('settings.general.defaultView.name'))
 					.setDesc(i18n.t('settings.general.defaultView.description')), drop => drop
 						.addOptions({
+							'home': i18n.t('toolbar.leftButtons.home.label'),
 							'day': i18n.t('settings.general.defaultView.options.day'),
 							'week': i18n.t('settings.general.defaultView.options.week'),
 							'month': i18n.t('settings.general.defaultView.options.month'),
@@ -36,7 +37,7 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 						})
 						.setValue(this.plugin.settings.defaultView)
 						.onChange((value) => {
-							this.plugin.settings.defaultView = value as 'day' | 'week' | 'month' | 'year' | 'task' | 'gantt';
+							this.plugin.settings.defaultView = value as typeof this.plugin.settings.defaultView;
 							void this.saveAndRefreshViews();
 						}));
 			});

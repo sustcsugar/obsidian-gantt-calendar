@@ -13,7 +13,7 @@ export interface MetadataField {
 	value: string;
 }
 
-export type CalendarViewType = 'year' | 'month' | 'week' | 'day' | 'task' | 'gantt';
+export type CalendarViewType = 'home' | 'year' | 'month' | 'week' | 'day' | 'task' | 'gantt';
 
 // 甘特图时间颗粒度类型（仅支持周视图）
 export type GanttTimeGranularity = 'week';
@@ -306,6 +306,7 @@ export function setTaskMergeableField(task: GCTask, field: MergeableTaskField, v
  * 供视图渲染器和组件使用，替代 `plugin: any`
  */
 export interface IPluginContext {
+	pomodoro?: import('./tasks/pomodoro').Pomodoro;
 	settings: GanttCalendarSettings;
 	saveSettings(): Promise<void>;
 	taskCache: {

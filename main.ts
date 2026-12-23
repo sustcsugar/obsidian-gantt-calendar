@@ -1,3 +1,4 @@
+import { Pomodoro } from './src/tasks/pomodoro';
 import { notifyTask } from './src/ui/mobile/feedback';
 import { refreshTaskPalette } from './src/ui/taskPalette';
 import { Plugin, Platform, setIcon } from 'obsidian';
@@ -28,6 +29,7 @@ const VIEW_FILTERS_SAVE_DEBOUNCE_MS = 800;
 export default class GanttCalendarPlugin extends Plugin {
 	settings: GanttCalendarSettings;
 	taskCache: TaskStore;
+	pomodoro: Pomodoro;
 	/** taskCache 初始化延迟句柄，onunload 时取消 */
 	private initTimeout: number | null = null;
 	/** store 订阅退订句柄，onunload 时取消 */
@@ -89,6 +91,9 @@ export default class GanttCalendarPlugin extends Plugin {
 
 		Logger.init(this);
 		setTimezoneOffset(this.settings.timezoneOffset);
+		this.pomodoro = new Pomodoro(this.app, event => {
+			notifyTask(i18n.t(event === 'storageError' ? 'home.storageError' : event === 'focus' ? 'home.focusDone' : 'home.breakDone'));
+		});
 
 		this.taskCache = new TaskStore(this.app);
 		this.scheduleTaskCacheInit();
@@ -123,6 +128,7 @@ export default class GanttCalendarPlugin extends Plugin {
 	}
 
 	onunload() {
+		this.pomodoro?.dispose();
 		// 取消尚未触发的初始化，防止卸载后对已销毁对象调用 initialize
 		if (this.initTimeout !== null) {
 			window.clearTimeout(this.initTimeout);

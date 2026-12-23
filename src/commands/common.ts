@@ -7,6 +7,7 @@ import { i18n } from '../i18n/i18n';
 
 /** 主视图打开命令的视图类型与 i18n 键映射（注册顺序即命令面板顺序） */
 const MAIN_VIEW_COMMANDS: Array<{ view: CalendarViewType; nameKey: string }> = [
+	{ view: 'home', nameKey: 'commands.openHomeView' },
 	{ view: 'day', nameKey: 'commands.openDayView' },
 	{ view: 'week', nameKey: 'commands.openWeekView' },
 	{ view: 'month', nameKey: 'commands.openMonthView' },

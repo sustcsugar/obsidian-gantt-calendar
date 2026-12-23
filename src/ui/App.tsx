@@ -6,6 +6,7 @@ import { MobileWorkspace } from './mobile/MobileWorkspace';
 import { isMobileWorkspace } from './utils/platform';
 import { TooltipProvider } from './components/TooltipProvider';
 import { ModalProvider } from './components/ModalProvider';
+import { HomeView } from './views/home/HomeView';
 import { YearView } from './views/YearView';
 import { MonthView } from './views/MonthView';
 import { WeekView } from './views/WeekView';
@@ -20,6 +21,8 @@ import { isPhoneNow } from './utils/platform';
 
 function renderView(viewType: CalendarViewType): JSX.Element {
 	switch (viewType) {
+		case 'home':
+			return <HomeView />;
 		case 'year':
 			return <YearView />;
 		case 'month':

@@ -36,6 +36,7 @@ export const BLOCKS = {
 	TREE_MOBILE: 'tree-mobile',
 	TREE_SIDEBAR: 'tree-sidebar',
 
+	HOME: 'home',
 	MOBILE: 'mobile',
 	MONTH_PANEL: 'month-panel',
 	/** 视图容器 */

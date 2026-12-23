@@ -18,6 +18,7 @@ import type { DateFieldType, GanttCalendarSettings } from '../../settings/types'
 import { useIsNarrow } from '../utils/platform';
 
 const VIEW_BUTTONS: Array<{ type: CalendarViewType; icon: string }> = [
+	{ type: 'home', icon: 'house' },
 	{ type: 'day', icon: 'sun' },
 	{ type: 'week', icon: 'layout' },
 	{ type: 'month', icon: 'grid' },
@@ -31,7 +32,7 @@ const MONTH_ABBR = () => i18n.t('common.monthsAbbr') as unknown as string[];
 
 /**
  * React 工具栏
- * 左侧 6 视图切换 | 中间标题 | 右侧：筛选 / 排序 / 导航 / 创建任务 / 设置 / 同步 / 刷新
+ * 左侧视图切换 | 中间标题 | 右侧：筛选 / 排序 / 导航 / 创建任务 / 设置 / 同步 / 刷新
  */
 export function ToolbarBar(): JSX.Element {
 	const plugin = usePlugin();
@@ -56,6 +57,7 @@ export function ToolbarBar(): JSX.Element {
 	// ===== 标题 =====
 	const titleText = useMemo(() => {
 		switch (viewType) {
+			case 'home': return '';
 			case 'year': return String(currentDate.getFullYear());
 			case 'month': return MONTH_ABBR()[currentDate.getMonth()];
 			case 'week': {
@@ -207,9 +209,9 @@ export function ToolbarBar(): JSX.Element {
 	const overflowMenuSections = (): DropdownMenuSection[] => {
 		const sections: DropdownMenuSection[] = [];
 		// 状态筛选（多选，平铺为勾选项）
-		sections.push(...statusMenuSections());
+		if (viewType !== 'home') sections.push(...statusMenuSections());
 		// 排序
-		sections.push(...sortMenuSections());
+		if (viewType !== 'home') sections.push(...sortMenuSections());
 		// 任务视图专属：时间字段 + 日期范围 + 层级/平铺
 		if (viewType === 'task') {
 			sections.push(...fieldMenuSections(), ...dateRangeMenuSections());
@@ -244,6 +246,8 @@ export function ToolbarBar(): JSX.Element {
 					{VIEW_BUTTONS.map((btn) => (
 						<button
 							key={btn.type}
+							data-view={btn.type}
+							aria-pressed={viewType === btn.type}
 							className={`${ToolbarClasses.components.viewSelectorGroup.btn}${viewType === btn.type ? ` ${ToolbarClasses.components.viewSelectorGroup.btnActive}` : ''}`}
 							aria-label={i18n.t(`toolbar.leftButtons.${btn.type}.ariaLabel`)}
 							onClick={() => setViewType(btn.type)}

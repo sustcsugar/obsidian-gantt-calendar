@@ -4,6 +4,7 @@
 @import "components/toolbar.css";
 @import "components/task-card.css";
 @import "components/date-time-picker.css";
+@import "views/home.css";
 @import "views/year-view.css";
 @import "views/month-view.css";
 @import "components/tooltip.css";

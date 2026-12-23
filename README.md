@@ -13,18 +13,27 @@ Keep tasks in their original notes. Bring scattered work into calendar, Gantt an
 
 ![Full desktop Gantt view with nested tasks, progress summaries and date bars.](docs/images/desktop/gantt.png)
 
-**Six desktop views** · Task List & Daily Timeline sidebars · Mobile agenda & task library · Tasks + Dataview · Cross-note hierarchy · Recurrence · Optional Feishu sync
+**Seven desktop views** · Task List & Daily Timeline sidebars · Mobile agenda & task library · Tasks + Dataview · Cross-note hierarchy · Recurrence · Optional Feishu sync
 
 ## What it does
 
 | Capability | What you get |
 | --- | --- |
-| **One schedule, six views** | Day, Week, Month, Year, Tasks and Gantt read the same task index and write to the same Markdown source. |
+| **Seven views** | Home summarizes task outcomes. Day, Week, Month, Year, Tasks and Gantt share one task index and write edits back to the original Markdown. |
 | **Direct manipulation** | Drag, resize, complete or edit tasks in place. Quick create/edit adds batch paste, recurrence preview, stale-edit protection and snapshot undo. |
 | **Two task syntaxes** | Use Tasks emoji, Dataview inline fields or both, with priorities, tags, custom statuses and recurring tasks. |
 | **Cross-note hierarchy** | Parent and child tasks can live in different notes; Gantt shows parent rollups and progress without changing the stored dates. |
 | **Desktop + mobile** | Floating Task List and Daily Timeline sidebars on desktop; agenda, a searchable task library with status, priority and tag filters, and the full editor on phones. Gantt is desktop-only. |
 | **Tailored workspace** | Daily Notes, timezone and time format, lunar calendar and festivals, year heatmap, Gantt date fields, task-card display and status settings. |
+
+## Home
+
+Choose **Home** on the desktop toolbar or **More → Home** in the mobile calendar or task library. You can also run **Open home** or select Home as the default view in General settings.
+
+- **Task review** shows weekly or monthly completions, tasks created, on-time rate and focus minutes. An ongoing week or month is compared with the same span of the previous period. The on-time rate counts only comparable deadlines. For a timed deadline, a same-day completion needs a recorded time to qualify.
+- **Completion history** shows the selected period, all completions or undated items. Select a daily bar, month, best day or top tag to see the details. Search by title, tag or path and open the original note from a result.
+- **Year in review** shows completions, active days, longest streak, monthly totals, a daily heatmap and top tags. Task statistics reflect the current task index. Editing, reopening or deleting a task changes the results. Checked tasks with no completion date appear only in All and Undated history. Cancelled items and recurrence previews are excluded from completion counts.
+- **Pomodoro** uses 25-minute focus sessions followed by a 5-minute break, with a 15-minute break after every fourth session of the day. Start each interval manually, pause, resume or reset. Type a topic or search unfinished tasks to use a title. The timer continues across views and restores from timestamps on reopening. Only full focus sessions count toward the day they finish. Topics, timer state and sessions stay in local storage for this vault on this device. The timer leaves notes untouched and does not sync between devices. Alerts can be delayed while the system is suspended.
 
 ## Screenshots
 

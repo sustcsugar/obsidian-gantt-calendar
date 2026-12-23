@@ -1,5 +1,5 @@
 import type GanttCalendarPlugin from '../../main';
-import type { SortField, SortOrder, TagFilterOperator } from '../types';
+import type { CalendarViewType, SortField, SortOrder, TagFilterOperator } from '../types';
 import type { TaskStatus } from '../tasks/taskStatus';
 import type { FeishuTaskList } from '../data-layer/sources/api/providers/feishu/FeishuTypes';
 import type { ViewFilterState, ViewScope } from '../ui/store/calendarStore';
@@ -38,7 +38,7 @@ export interface GanttCalendarSettings {
 	taskStatuses: TaskStatus[]; // 任务状态配置（包含颜色）
 	taskSortField: SortField; // 任务排序字段
 	taskSortOrder: SortOrder; // 任务排序顺序
-	defaultView: 'day' | 'week' | 'month' | 'year' | 'task' | 'gantt'; // 默认视图
+	defaultView: CalendarViewType; // 默认视图
 	newTaskHeading?: string; // 新任务插入的标题（留空则添加到文件末尾）
 	dailyNoteTemplatePath: string;
 	defaultTaskPriority: 'highest' | 'high' | 'medium' | 'low' | 'lowest' | 'normal'; // 默认任务优先级

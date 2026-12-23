@@ -553,6 +553,56 @@ async function mobileChoicesCheck(page, width) {
 	console.log('mobile feedback and choices passed', width);
 }
 
+async function homeCheck() {
+	const { outputFiles } = await build({
+		entryPoints:['tests/browser/home.jsx'], alias:{obsidian:resolve('tests/browser/host.js')},
+		bundle:true,write:false,platform:'browser',define:{'process.env.NODE_ENV':'"production"'},
+	});
+	for(const width of [1280, 820, 390, 320]) {
+		const mobile = width < 500;
+		const page = await browser.newPage({viewport:{width,height:960},hasTouch:mobile,timezoneId:'Asia/Shanghai'});
+		page.setDefaultTimeout(4000);
+		page.on('pageerror', e=>console.error(e.message));
+		try {
+			await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'));
+			await page.setContent(`<!doctype html><html lang="${width===320?'en':'zh'}"><body ${mobile?'data-mobile':''} class="${width===820||width===320?'theme-dark':'theme-light'}"><main class="gantt-calendar-app" style="height:100dvh"></main></body></html>`);
+			for(const path of ['styles.css','tests/browser/host.css']) await page.addStyleTag({path});
+			await page.addScriptTag({content:outputFiles[0].text});
+			if(mobile){
+				await page.locator('[data-title-action=more]').tap();
+				await page.locator('[data-view=home]').tap();
+			}
+			await page.locator('[data-portrait]').waitFor();
+			assert(await page.locator('.gc-home').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+			await page.screenshot({path:`${dir}/home-${width}.png`});
+			await page.locator('[data-clock-action=start]').click();
+			await page.locator('[data-clock-action=pause]').click();
+			await page.locator('[data-clock-action=resume]').click();
+			await page.locator('[data-day="2026-12-23"]').click();
+			await page.locator('[data-record]').first().waitFor();
+			assert.equal(await page.locator('[data-record]').count(),3);
+			await page.locator('[data-month="2026-12"]').click();
+			await page.locator('[data-history] input').fill('CUDA');
+			const matches=await page.locator('[data-record]').allTextContents();
+			assert(matches.length>0 && matches.every(s=>s.includes('CUDA')));
+			await page.locator('.gc-home__best').click();
+			assert.equal(await page.locator('[data-record]').count(),5);
+			assert.equal(await page.locator('.gc-home__activity i').count(),365);
+			await page.locator('[data-scope="unknown"]').click();
+			await page.locator('[data-record]').filter({hasText:'Missing'}).waitFor();
+			await page.locator('[data-review] [aria-pressed=false]').click();
+			assert.equal(await page.locator('[data-day]').count(),31);
+			if(mobile) {
+				await page.locator('[data-view=task]').tap();
+				await page.locator('[data-title-action=more]').tap();
+				await page.locator('[data-view=home]').tap();
+				await page.locator('[data-clock-action=pause]').waitFor();
+			}
+			console.log('Home passed', width);
+		} finally { await page.close(); }
+	}
+}
+
 async function mobileWorkspaceCheck() {
 	const { outputFiles } = await build({
 		entryPoints: ['tests/browser/mobileSort.jsx'],
@@ -666,6 +716,7 @@ async function mobileWorkspaceCheck() {
 try {
 	if (process.argv.includes('--perf')) await performanceCheck();
 	else {
+		await homeCheck();
 		await mobileWorkspaceCheck();
 		for (const opts of [
 			{ width: 1848, scale: 1 },

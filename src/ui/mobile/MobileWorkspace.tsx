@@ -1,3 +1,4 @@
+import { HomeView } from '../views/home/HomeView';
 import { DayPicker } from '../components/DateTimePicker';
 import { MobileChoice } from './MobileChoice';
 import { priorityIcons as PRIORITY_ICONS, statusIcon } from './choiceIcons';
@@ -303,6 +304,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	const searchFiltered = !!librarySearch.trim();
 	const batch = libraryController.batch;
 	const batchAll = batch ? Math.max(4, batch.maxDepth + 2) : 4;
+	if (!sidebar && kind === 'home') return <HomeView mobile />;
 	return (
 		<MobileCompletionContext.Provider value={completion}>
 			<div ref={root} className={mobile('root')} data-sidebar={sidebar} data-compact-rows={compact ? 'true' : 'false'}>
@@ -579,6 +581,12 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 			)}
 			{popover === 'more' && (
 				<div className={mobile('popover')} data-popover="more">
+					{!sidebar && <button type="button" data-view="home" onClick={() => {
+						closeTemporaryLayers();
+						store.getState().setViewType('home');
+					}}>
+						<Icon icon="house"/>{i18n.t('toolbar.leftButtons.home.label')}
+					</button>}
 					{sidebar && <button type="button" onClick={() => {setTimeline(!timeline);setPopover('');}}>
 						<Icon icon={timeline ? 'list' : 'clock'}/>{label(timeline ? 'agenda' : 'timeline')}
 					</button>}

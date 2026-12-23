@@ -203,3 +203,5 @@ TSK-202-mobile-sort-drag-a11y.md
 TSK-203-mobile-sort-acceptance.md
 TSK-204-bilingual-release-rules.md
 TSK-205-mobile-ui-consistency.md
+TSK-206-home-review.md
+TSK-207-home-pomodoro.md

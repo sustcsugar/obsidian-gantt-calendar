@@ -38,6 +38,8 @@
 - [TSK-197 手机任务完成确认与退场动画](docs/tasks/TSK-197-mobile-completion-motion.md) · P1 · partial · needs-regression
 - [TSK-203 验收手机任务库多规则排序并回归桌面排序](docs/tasks/TSK-203-mobile-sort-acceptance.md) · P1 · partial · needs-regression
 - [TSK-205 统一移动端任务提示、选择菜单和日期控件](docs/tasks/TSK-205-mobile-ui-consistency.md) · P1 · partial · needs-regression
+- [TSK-206 Home 视图集成任务复盘、完成记录和年度任务画像](docs/tasks/TSK-206-home-review.md) · P1 · partial · needs-regression
+- [TSK-207 在 Home 使用番茄时钟并汇总专注记录](docs/tasks/TSK-207-home-pomodoro.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-198 在任务缓存日志中标明调用方](docs/tasks/TSK-198-cache-caller-log.md) · P2 · in-progress · unverified
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
