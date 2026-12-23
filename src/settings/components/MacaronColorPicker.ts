@@ -28,34 +28,34 @@ export class MacaronColorPicker {
 			? sourceColors.slice(0, this.config.limit)
 			: sourceColors;
 
+		const currentColor = rgbToHex(this.config.currentColor).toLowerCase();
 		const rows = this.config.rows || 1;
 		const columns = this.config.columns || Math.ceil(colors.length / rows);
 
-		setCssProps(grid, { gridTemplateColumns: `repeat(${columns}, 1fr)` });
+		setCssProps(grid, { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` });
 
 		colors.forEach(color => {
+			const selected = color.toLowerCase() === currentColor;
 			const swatch = grid.createEl('button', { cls: cls.macaronSwatch, attr: {
-				type: 'button', 'aria-label': color, 'aria-pressed': String(color === this.config.currentColor),
+				type: 'button', 'aria-label': color, 'aria-pressed': String(selected),
 			}});
 			setCssProps(swatch, { backgroundColor: color });
-			if (color === this.config.currentColor) {
+			if (selected) {
 				setCssProps(swatch, { outline: '2px solid var(--interactive-accent)', outlineOffset: '1px' });
 			}
 			swatch.addEventListener('click', () => {
-				void (async () => {
-					await this.config.onColorChange(color);
-					this.updateDisplay(color);
-				})();
+				this.updateDisplay(color);
+				void this.config.onColorChange(color);
 			});
 		});
 	}
 
-	private updateDisplay(selectedColor: string): void {
+	updateDisplay(selectedColor: string): void {
 		const swatches = this.config.container.querySelectorAll(`.${SettingsStatusCardClasses.elements.macaronSwatch}`);
 		swatches.forEach(swatchEl => {
 			const swatch = swatchEl as HTMLElement;
 			const bgColor = swatch.style.backgroundColor;
-			const isSelected = bgColor === selectedColor || rgbToHex(bgColor) === selectedColor;
+			const isSelected = rgbToHex(bgColor).toLowerCase() === selectedColor.toLowerCase();
 
 			swatch.setAttribute('aria-pressed', String(isSelected));
 			if (isSelected) {

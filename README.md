@@ -26,6 +26,7 @@ Keep tasks in their original notes. Bring scattered work into calendar, Gantt an
 | **Desktop + mobile** | Floating Task List and Daily Timeline sidebars on desktop; agenda, a searchable task library with status, priority and tag filters, and the full editor on phones. Open the standalone Gantt view from the desktop toolbar. |
 | **Project notes** | Manage projects in Markdown, track progress and risk in Home, link tasks from daily notes or embed a dashboard with a [code block](#code-block-reference). |
 | **Menus and undo** | Desktop and mobile share status, priority and date icons. Navigate desktop menus with the arrow keys, Home and End. Esc dismisses the top layer. Task messages, undo and sync progress appear separately. Undo is available for the latest reversible action for 8 seconds. |
+| **Status colors** | In **Settings → Gantt Calendar → Tasks → Task Status** on desktop, choose a preset or click the round swatch to pick a custom color. Set the background and text separately for light and dark themes. |
 | **Tailored workspace** | Daily Notes, timezone and time format, lunar calendar and festivals, annual heatmap in Home, Gantt date fields, task-card display and status settings. |
 
 ## Home

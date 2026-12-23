@@ -6,6 +6,10 @@ import { initializeI18n } from '../src/i18n/i18n';
 import { Modal } from '../src/ui/components/Modal';
 import { PriorityMenu } from '../src/ui/modals/PriorityMenu';
 import { createStatusColor } from '../src/settings/components/statusColor';
+import { TaskStatusCard } from '../src/settings/components/TaskStatusCard';
+import { DEFAULT_TASK_STATUSES, MACARON_COLORS } from '../src/tasks/taskStatus';
+import { SettingsStatusCardClasses } from '../src/utils/bem';
+import { Platform } from 'obsidian';
 
 beforeEach(async()=>{
  installObsidianDom();
@@ -35,7 +39,53 @@ test('desktop priority uses the shared accessible choice menu',async()=>{
   expect(document.querySelector('[data-choice-menu=priority] [data-value=high] [data-choice-icon=chevron-up]')).toBeTruthy();
  }finally{act(()=>root.unmount());host.remove();}
 });
-test('desktop status color uses the same palette and hex validation as mobile',()=>{
+test('desktop status cards show the checkbox and four inline eight-color palettes',async()=>{
+ const host=document.body.createDiv(),cls=SettingsStatusCardClasses.elements;
+ const base=DEFAULT_TASK_STATUSES[0];
+ const status={...base,lightColors:{...base.lightColors},darkColors:{...base.darkColors},name:'Waiting',symbol:'?',isDefault:false};
+ const plugin={settings:{taskStatuses:[status]}} as never;
+ const save=jest.fn(),edit=jest.fn(),remove=jest.fn();
+ try{
+  new TaskStatusCard({container:host,plugin,status,onColorChange:save,onEdit:edit,onDelete:remove}).render();
+  expect(host.querySelector('.'+cls.dot)?.textContent).toBe('[?]  Waiting');
+  expect(host.querySelector('details, code, input[type=text]')).toBeNull();
+  const palettes=host.querySelectorAll('.'+cls.macaron);
+  expect(palettes).toHaveLength(4);
+  for(const palette of palettes)expect(palette.querySelectorAll('button')).toHaveLength(8);
+  const inputs=host.querySelectorAll<HTMLInputElement>('input[type=color]');
+  expect(inputs).toHaveLength(4);
+  palettes[0].querySelector('button')!.click();
+  await Promise.resolve();
+  expect(status.lightColors?.backgroundColor).toBe(MACARON_COLORS[0]);
+  expect(inputs[0].value).toBe(MACARON_COLORS[0].toLowerCase());
+  expect(palettes[0].querySelector('button')!.getAttribute('aria-pressed')).toBe('true');
+  inputs[3].value='#abcdef';
+  inputs[3].dispatchEvent(new Event('input'));
+  expect(status.darkColors?.textColor).toBe('#abcdef');
+  expect(save).toHaveBeenCalledTimes(2);
+  inputs[0].value='#334455';
+  inputs[0].dispatchEvent(new Event('input'));
+  expect(palettes[0].querySelector('[aria-pressed=true]')).toBeNull();
+  host.querySelector<HTMLButtonElement>('.'+cls.editBtn)!.click();
+  host.querySelector<HTMLButtonElement>('.'+cls.deleteBtn)!.click();
+  expect(edit).toHaveBeenCalledTimes(1);
+  expect(remove).toHaveBeenCalledTimes(1);
+ }finally{host.remove();}
+});
+
+test('mobile status cards retain the separate symbol and expandable touch palettes',()=>{
+ const host=document.body.createDiv(),mobile=jest.replaceProperty(Platform,'isMobile',true);
+ try{
+  const status={...DEFAULT_TASK_STATUSES[0],name:'Waiting',symbol:'?'};
+  new TaskStatusCard({container:host,plugin:{} as never,status}).render();
+  expect(host.querySelector('code')?.textContent).toBe('[?]');
+  expect(host.querySelectorAll('details')).toHaveLength(4);
+  expect(host.querySelectorAll('[data-status-color] input[type=text]')).toHaveLength(4);
+  expect(host.querySelector('input[type=color]')).toBeNull();
+ }finally{mobile.restore();host.remove();}
+});
+
+test('desktop status dialog uses the same palette and hex validation as mobile',()=>{
  const host=document.body.createDiv();
  try{
   const {input}=createStatusColor(host,'Foreground','#112233');

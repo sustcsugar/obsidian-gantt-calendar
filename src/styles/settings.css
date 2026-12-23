@@ -343,7 +343,8 @@
 	display: grid;
 	width: 100%;
 	min-width: 0;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+	/* Keep three compact columns when the settings pane has room. */
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, max(200px, (100% - 32px) / 3)), 1fr));
 	gap: 16px;
 }
 
@@ -353,6 +354,7 @@
 	flex-direction: column;
 	gap: 12px;
 	padding: 20px;
+	padding-inline: clamp(10px, 50% - 92px, 20px);
 	background: var(--background-secondary);
 	border-radius: 18px;
 	border: 1px solid var(--background-modifier-border);
@@ -367,6 +369,7 @@
 }
 
 .gc-settings-status-card__dot {
+	overflow-wrap: anywhere;
 	display: inline-flex;
 	align-items: center;
 	padding: 4px 12px;
@@ -464,11 +467,11 @@
 
 .gc-settings-status-card__color-row {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 16px;
+	gap: clamp(8px, 100% - 176px, 16px);
 }
 
 .gc-settings-status-card__color-field {
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
@@ -477,16 +480,20 @@
 
 .gc-settings-status-card__color-label {
 	display: flex;
+	flex: 1;
 	align-items: center;
-	gap: 6px;
+	gap: 4px;
 }
 
 .gc-settings-status-card__color-label-text {
+	overflow-wrap: anywhere;
 	font-size: 11px;
 	color: var(--text-muted);
 }
 
 .gc-settings-status-card__swatch-wrapper {
+	--status-swatch-size: 18px;
+	flex-shrink: 0;
 	position: relative;
 	display: inline-flex;
 	align-items: center;
@@ -495,16 +502,21 @@
 
 .gc-settings-status-card__hidden-input {
 	position: absolute;
-	width: 22px;
-	height: 22px;
+	width: var(--status-swatch-size);
+	height: var(--status-swatch-size);
 	opacity: 0;
 	cursor: pointer;
 	z-index: 1;
 }
 
+.gc-settings-status-card__hidden-input:focus-visible + .gc-settings-status-card__swatch {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
 .gc-settings-status-card__swatch {
-	width: 22px;
-	height: 22px;
+	width: var(--status-swatch-size);
+	height: var(--status-swatch-size);
 	border-radius: 9999px;
 	border: 1px solid var(--background-modifier-border);
 	cursor: pointer;
@@ -524,6 +536,11 @@
 	border-radius: 6px;
 	cursor: pointer;
 	transition: outline 120ms ease;
+}
+
+.gc-settings-status-card__color-field > .gc-settings-status-card__macaron-grid button {
+	min-width: 0;
+	max-width: 100%;
 }
 
 /* ── Add Custom Status Modal ── */
