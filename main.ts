@@ -36,9 +36,12 @@ export default class GanttCalendarPlugin extends Plugin {
 	private stopJournal?: () => void;
 	updateFocusJournal(){
 		this.stopJournal?.();
-		this.stopJournal = this.settings.focusJournal
-			? watchJournal(this.app,this.pomodoro,()=>notifyTask(i18n.t('home.journalError')))
-			: undefined;
+		this.stopJournal = undefined;
+		if (this.settings.focusJournal === false) return;
+		const failed = () => notifyTask(i18n.t('home.journalError'));
+		try {
+			this.stopJournal = watchJournal(this.app, this.pomodoro, failed, this.settings.focusJournalPath);
+		} catch { failed(); }
 	}
 	projects: ProjectRegistry;
 	/** taskCache 初始化延迟句柄，onunload 时取消 */
@@ -106,7 +109,6 @@ export default class GanttCalendarPlugin extends Plugin {
 			notifyTask(i18n.t(event === 'storageError' ? 'home.storageError' : event === 'focus' ? 'home.focusDone' : 'home.breakDone'));
 		});
 
-		if(this.settings.focusJournal)this.updateFocusJournal();
 		this.taskCache = new TaskStore(this.app);
 		this.scheduleTaskCacheInit();
 
@@ -135,6 +137,7 @@ export default class GanttCalendarPlugin extends Plugin {
 
 		// 启动时自动打开侧边栏
 		this.app.workspace.onLayoutReady(() => {
+			this.updateFocusJournal();
 			void checkRecovery(this).catch((e:Error)=>notifyTask(e.message));
 			void activateSidebarView(this.app);
 		});

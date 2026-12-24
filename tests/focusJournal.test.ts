@@ -34,3 +34,23 @@ test('journal watcher persists existing sessions, reads remote changes and detac
  expect(body).toBe('# Other');
  off();expect(callbacks.size).toBe(0);
 });
+
+import {resolveJournalPath} from '../src/tasks/focusJournal';
+import {DEFAULT_SETTINGS} from '../src/settings/constants';
+test('default journal is active and custom paths stay inside the vault',()=>{
+ expect(DEFAULT_SETTINGS.focusJournal).toBe(true);
+ expect(resolveJournalPath()).toBe('Gantt Focus.md');
+ expect(resolveJournalPath(' 记录/番茄 ')).toBe('记录/番茄.md');
+ for(const path of ['../a.md','.obsidian/log.md','/log','notes/','x.canvas'])expect(()=>resolveJournalPath(path)).toThrow();
+});
+test('journal creates missing folders and initializes a chosen note',async()=>{
+ const clock=new Pomodoro({loadLocalStorage:()=>({mode:'focus',sessions:[a]}),saveLocalStorage:jest.fn()},jest.fn());
+ const createFolder=jest.fn(),create=jest.fn(),failed=jest.fn();
+ const vault={getFileByPath:()=>null,getAbstractFileByPath:()=>null,createFolder,create,on:jest.fn(),offref:jest.fn()};
+ const stop=watchJournal({vault} as unknown as App,clock,failed,'Focus/Log.md');
+ await new Promise(resolve=>setTimeout(resolve,0));
+ expect(createFolder).toHaveBeenCalledWith('Focus');
+ expect(create).toHaveBeenCalledWith('Focus/Log.md',writeJournal('',[a]));
+ expect(failed).not.toHaveBeenCalled();
+ stop();
+});

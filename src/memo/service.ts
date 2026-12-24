@@ -1,4 +1,4 @@
-import { journalPath } from '../tasks/focusJournal';
+import { reservedJournal } from '../tasks/focusJournal';
 import { validComposition,validMemoDay } from './legacy';
 import type {ReviewState} from './review';
 import { TFile, type TAbstractFile } from 'obsidian';
@@ -259,7 +259,7 @@ export class MemoStore {
   const vault=this.plugin.app.vault;
   verifyPath(path,'md');
   const file=vault.getAbstractFileByPath(path);
-  if(!rows.length||rows.some(row=>row.path===path)||path===journalPath||(file&&(!allowAppend||!(file instanceof TFile))))
+  if(!rows.length||rows.some(row=>row.path===path)||reservedJournal(path,this.plugin.settings)||(file&&(!allowAppend||!(file instanceof TFile))))
    throw Error(tr('请选择其他 Markdown 笔记','Choose a different Markdown note'));
   const previous=file?await vault.read(file):'';
   const content=rows.map(row=>{
@@ -392,7 +392,7 @@ export class MemoStore {
  async capture(body:string,day:string,time:string,source:Source,task:boolean,expected:string){
   const p=this.plugin,v=p.app.vault,s=settings(p);
   const path=destination(p,source,day,time);
-  if(path===journalPath&&p.settings.focusJournal)throw Error(tr('目标是专注历史文件','Reserved focus journal'));
+  if(reservedJournal(path,p.settings))throw Error(tr('目标是专注历史文件','Reserved focus journal'));
   if(s.legacyTrash||s.legacyQuery){
    const d=paths(p);
    for(const name of [s.legacyTrash,s.legacyQuery]){

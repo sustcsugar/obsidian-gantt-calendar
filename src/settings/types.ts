@@ -40,6 +40,7 @@ export interface GanttCalendarSettings {
 	taskSortOrder: SortOrder; // 任务排序顺序
 	disabledViews?: string[];
 	focusJournal?: boolean;
+	focusJournalPath?: string;
 	homeHideFocus?: boolean;
 	homeHideAnnual?: boolean;
 	homeHideProjects?: boolean;

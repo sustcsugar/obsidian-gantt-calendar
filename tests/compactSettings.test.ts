@@ -17,10 +17,11 @@ jest.mock('obsidian',()=>({
   addSetting(build:(setting:unknown)=>void){
    const settingEl=this.listEl.createDiv('setting-item'),nameEl=settingEl.createDiv(),controlEl=settingEl.createDiv();
    build({settingEl,nameEl,controlEl,setName(n:string){nameEl.textContent=n;return this;},setDesc(){return this;},
+    addButton(cb:(button:unknown)=>void){cb({setButtonText(){return this;},onClick(){return this;}});},
     addText(cb:(input:unknown)=>void){
      const inputEl=controlEl.createEl('input');
      cb({inputEl,setValue(v:string){inputEl.value=v;return this;},setPlaceholder(){return this;},
-      onChange(fn:(v:string)=>void){inputEl.oninput=()=>fn(inputEl.value);return this;}});
+      onChange(fn:(v:string)=>void){inputEl.oninput=()=>fn(inputEl.value);return this;}});return this;
     }});
    return this;
   }
