@@ -3,13 +3,15 @@ type: spec
 status: draft
 created: 2026-12-23
 reviewed: 2026-12-23
-tasks: [TSK-213]
+tasks: [TSK-213, TSK-216]
 supersededBy: null
 gaps:
   - item: 在隔离库实测 Thino 3.0.10 的保存目标、进阶存储、归档、评论与复习数据格式
     task: TSK-213
   - item: 确认外部服务的实现范围、公开接口与授权条件
     task: TSK-213
+  - item: 核对 Actora 名称唯一性、改名发布时间及稳定 ID 升级
+    task: TSK-216
   - item: 完成分阶段实现、自动化、桌面和真实触屏验收
     task: TSK-213
 ---
@@ -34,6 +36,7 @@ gaps:
 | 迁移预览 | 只读获取旧配置和记录结构，显示候选值、冲突及目标，供确认 |
 | 回顾 | 查看某天记录或按筛选随机回访、安排间隔复习。速记统计和任务完成统计具有各自口径 |
 
+交付分为三期。A 期完成直接替换用户的主要日记速记工作流与无损迁移，B 期补齐 3.0.10 的本地进阶能力，C 期接入经确认的外部工作流。各期均有单独验收门槛。所有功能范围是规格草案，品牌显示名已确定为 Actora，发布安排、外部服务与未确认的历史格式在对应实施前解决。
 
 ## 二、证据基线与源码取舍
 
@@ -486,6 +489,7 @@ flowchart LR
 | 层级 | 当前证据 | 若品牌改名的约定 |
 |---|---|---|
 | 插件对外 ID | [manifest.json](../../manifest.json) `gantt-calendar`，[社区目录](https://community.obsidian.md/plugins/gantt-calendar) 已有同 ID 条目 | 保持 `gantt-calendar` |
+| 显示名称 | `Gantt Calendar` | 用户已确认 `Actora`，发布时更新 manifest 顶层与发布产物 |
 | GitHub 仓库 | `sustcsugar/obsidian-gantt-calendar` | 首次品牌发布可继续使用；若另行迁址，先核对目录管理、旧 URL 重定向、BRAT 与 GitHub Actions |
 | 安装目录 | 发布说明及构建使用 `plugins/gantt-calendar`；主库的开发检出目录实际名为 `obsidian-gantt-calendar`，社区启用列表同时出现两个字符串 | 现有开发目录例外需单独核查实际加载状态；正式安装使用 `plugins/gantt-calendar`。只在隔离库模拟目录归一化与回滚 |
 | 工作区视图 | `gantt-calendar-view`、`gantt-calendar-sidebar-view` | 保持注册值与现有状态恢复；标题文本可使用新显示名称 |
@@ -497,6 +501,7 @@ flowchart LR
 
 ### 9.4 推荐发布路径
 
+品牌改名按 Thino 的稳定插件 ID 做法执行。用户已确认显示名称为 Actora，独立登记 [TSK-216](../tasks/TSK-216-actora-rebrand.md)。实施前在社区目录验证唯一性与命名规则。发布时间与速记开发解耦。
 
 1. 在发布工作树中修改 `manifest.name`、描述及所有用户可见品牌文案；必要时更新图标、截图、README 标题和说明。两份 README 及英中文 Release 说明成对更新。`manifest.id`、仓库、命令、视图 ID、嵌入语法、配置版本及文件夹契约保持稳定。
 2. 对隔离验收库安装上一发行版，创建真实形态的任务、项目、设置、命令快捷键及工作区，备份设置和相关持久化文件。安装同 ID 的新 Release，仅重新启动/加载一次，确认显示名已更新及既有功能工作。
@@ -545,6 +550,7 @@ flowchart LR
 | A · 核心本地工作流 | 配置迁移 → 历史只读索引 → 原文保护/任务桥接 → 捕获编辑 → 桌面/手机信息流 → 查询/回收站/日期联动 → Home/统计与快捷入口；A-01 至 A-12 全部具备实测证据后才认定主库工作流可切换 |
 | B · 本地进阶功能 | 先确定进阶数据格式及回顾状态，再逐个扩展来源、布局、组织、评论和引用、分享、FSRS、标签与遮蔽；B-01 至 B-04 和 A 期回归完成 |
 | C · 外部集成 | 查明接口授权与设备能力，确定开放交换格式、CLI/HTTP 与剪藏、同步/微信、AI 的分项范围，验证数据归属、幂等与连接配置后逐项交付 |
+| 品牌发布 | 采用已确认的 Actora，确定是否迁移仓库，在 A 期或独立发布点执行稳定 ID 升级测试 R-01/R-02，相关文档和 Release 双语更新，见 [TSK-216](../tasks/TSK-216-actora-rebrand.md) |
 
 实施工作沿用 [TSK-213](../tasks/TSK-213-memo-capture.md)。涉及任务字段 [TSK-103](../tasks/TSK-103-field-table.md)、[TSK-105](../tasks/TSK-105-field-range.md)，以及 [TSK-211](../tasks/TSK-211-project-recovery.md) 的跨文件事务、[TSK-206](../tasks/TSK-206-home-review.md) 的 Home 复盘、[TSK-208](../tasks/TSK-208-project-blocks.md) 的嵌入视图、[TSK-145](../tasks/TSK-145-mobile-shell.md) 与 [TSK-148](../tasks/TSK-148-mobile-form.md) 的移动结构和 [TSK-212](../tasks/TSK-212-desktop-ui.md) 的共享组件。现有 ADR-001 至 ADR-003 的月历连续排布、配色和层级约定适用于既有任务视图；随想的独立统计及信息流遵守共享日期及 UI 契约。实现前按实际独立验收边界拆分任务，各期进展及验证结论保持在任务详情。
 
@@ -552,4 +558,6 @@ flowchart LR
 
 - [ ] 在隔离库实测 Thino 3.0.10 的保存目标、进阶存储、归档、评论与复习数据格式
 - [ ] 确认外部服务的实现范围、公开接口与授权条件
+- [x] 确认新品牌显示名称为 Actora
+- [ ] 核对名称唯一性、改名发布时间及稳定 ID 升级，见 [TSK-216](../tasks/TSK-216-actora-rebrand.md)
 - [ ] 完成分阶段实现、自动化、桌面和真实触屏验收

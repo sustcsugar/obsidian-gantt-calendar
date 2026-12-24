@@ -28,7 +28,7 @@
 
 ## 工作区和随想
 
-[视图开关](../../src/settings/views.ts)统一处理默认值、旧版 year 和关闭视图后的回退。桌面[工具栏插槽](../../src/ui/components/ToolbarSlot.tsx)只接收当前窗口控件。日视图空档在 [dayPlan](../../src/ui/views/dayPlan.ts) 计算。主视图和侧栏共享[随想索引](../../src/memo/service.ts)，[记录格式](../../src/memo/model.ts)和[本地接收](../../src/memo/localCapture.ts)分别测试。命令 open-memo-view、quick-memo 和 memo-selection 在[通用注册入口](../../src/commands/common.ts)装配。只使用合成笔记测试导入、移动和回收，不在真实库启动 HTTP 验收。
+[视图开关](../../src/settings/views.ts)统一处理默认值、旧版 year 和关闭视图后的回退。桌面[工具栏插槽](../../src/ui/components/ToolbarSlot.tsx)只接收当前窗口控件。日视图空档在 [dayPlan](../../src/ui/views/dayPlan.ts) 计算。主视图和侧栏共享[随想索引](../../src/memo/service.ts)，[记录格式](../../src/memo/model.ts)和[本地接收](../../src/memo/localCapture.ts)分别测试。命令 open-memo-view、quick-memo 和 memo-selection 在[通用注册入口](../../src/commands/common.ts)装配。[随想设置和命令](../../src/memo/settings.ts)注册检索、回顾、编辑器和归档入口。[迁移预览](../../src/memo/ImportDialog.tsx)基于[字段对照](../../src/memo/importPlan.ts)和独立索引，只读扫描后确认。复习 JSON 版本及匹配保护见[备份](../../src/memo/history.ts)，随想代码块使用[只读列表](../../src/memo/Embed.tsx)。只使用合成笔记测试导入、移动和回收，不在真实库启动 HTTP 验收。
 
 ## 项目笔记与命令
 

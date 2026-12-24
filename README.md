@@ -13,7 +13,7 @@ Keep tasks in their original notes. Bring scattered work into calendar, Gantt an
 
 ![Full desktop Gantt view with nested tasks, progress summaries and date bars.](docs/images/desktop/gantt.png)
 
-**Seven desktop views** · **Eight embedded views** · Task List, Daily Timeline and Memo sidebars · Mobile agenda & task library · Tasks + Dataview · Cross-note hierarchy · Recurrence · Optional Feishu sync
+**Seven desktop views** · **Nine embedded views** · Task List, Daily Timeline and Memo sidebars · Mobile agenda & task library · Tasks + Dataview · Cross-note hierarchy · Recurrence · Optional Feishu sync
 
 ## What it does
 
@@ -31,13 +31,17 @@ Keep tasks in their original notes. Bring scattered work into calendar, Gantt an
 
 ## Workspace and Memo
 
-Enable individual main views in **General**. Keep at least one enabled. Disabling the default selects the first available view. **Home** settings control the timer, project board, annual portrait and heatmap style. Filter projects on the right of the desktop Home and Tasks toolbars. Tree depth is also on the right. Select a project name directly in the task editor.
+Select tiles in **General** and **Home** to toggle views and modules. A check marks each enabled item. **Projects** suggests folders and template notes and previews the default note path and task heading. Keep at least one enabled. Disabling the default selects the first available view. **Home** settings control the timer, project board, annual portrait and heatmap style. Filter projects on the right of the desktop Home and Tasks toolbars. Tree depth is also on the right. Select a project name directly in the task editor.
 
 **Day** shows completion, scheduled time and conflicts. Select an hour or the next task to jump to it. Choose 30 or 60 minutes to prefill a new task in a free slot between 08:00 and 20:00.
 
 Open **Memo** in the main view or sidebar, or run **Quick memo**. Check the date and destination before saving. The default is `## memos` in daily notes. Memo settings also support weekly, monthly, yearly, individual and single notes, Canvas, a floating button and optional Home and Day entries. Filter by tag, date or keyword, explore the activity heatmap and review spaced repetitions. Drafts, pins, archives and review progress are local to this device. Preview compatible Thino settings before import. Unmapped fields stay with the original plugin. Avoid concurrent edits to the same entry in both plugins.
 
-Use filters such as `from:2026-01-01 type:task` or `prop:topic=books`. Set a separate heading for memo tasks if needed. Select entries to copy, share as an image or export to a new note. Exact tag replacement works on plain Markdown memos. A conflict stops later files and preserves changes already written.
+Use filters such as `from:2026-01-01 type:task` or `prop:topic=books`. Try `type:reply`, `type:untagged` or `type:reference`. Save and pin a named filter to recall its source, dates, category and time order. Set a separate heading for memo tasks if needed. Select entries to copy, share as an image or send to a new or existing Markdown note. Preview the destination and choose text, quote, list or callout. Sending leaves the original intact. Exact tag replacement works on plain Markdown memos. A conflict stops later files and preserves changes already written.
+
+Use the command palette to focus the editor, reference the current note, toggle task mode, save, search, open today, review, draw a random entry, or open the archive or trash. Choose list, gallery, chat, timeline, calendar or table. Markdown and visual inline editing support tag and note suggestions and local attachments.
+
+In **Memo → Preview import**, choose the fields and resolve conflicting destinations. Compare the read-only scan with your notes before applying. A blank read heading includes timestamped lists from other sections. Restore preserves fields changed after import. Service credentials and cloud settings are skipped. **Review backup** exports local schedules with paths and memo text. Keep this JSON private. Restore accepts this plugin’s format, skipping ambiguous matches and existing progress. Thino private review data is unverified.
 
 Capture selected text or prefill a memo with `obsidian://gantt-memo?text=Hello`. On desktops with CLI support run `obsidian gantt-calendar:memo text="Hello" id=demo-1`. Local HTTP capture starts off. Enable it in Memo settings and POST `{"text":"Hello","id":"demo-2"}` to the displayed loopback address with `Content-Type: application/json` and `Authorization: Bearer <temporary token>`. The request limit is 32 KiB. The plugin remembers the last 256 request IDs per session for retries.
 
@@ -93,8 +97,20 @@ sort: completion
 | `review` | Weekly and monthly reviews, completion history, annual completion heatmap and tag statistics. |
 | `home` | Review plus the Pomodoro timer and focus history. Open the full Home view for the project board, project statistics and annual planning mode. |
 | `pomodoro` | Timer and focus history only. All blocks in this vault on this device share one timer. Project blocks filter history by project. |
+| `memo` | Read-only feed of active memos. Click an entry to open its source. |
 
-**Scope and ordering**
+**Memo filters**
+
+```gantt-calendar
+view: memo
+date: today
+tag: "#work"
+limit: 10
+```
+
+Use `today` or `YYYY-MM-DD` for `date`, or use `from` and/or `to` instead. Optional fields include `query`, `tag`, `source` (daily, week, month, year, single, notes, canvas) and `limit` (1–200, default 20). Memo blocks ignore the host note’s project and reject task-specific fields.
+
+**Scope and ordering for the eight task views**
 
 - Only `view`, `project`, `status` and `sort` are accepted. An empty block or omitted `view` defaults to `project`. Day, Week and Year have no separate block types.
 - Set `project` to a unique project ID. If omitted, the block inherits the containing note’s project. In an ordinary note, `view: project` needs an explicit ID and the other seven views default to all indexed tasks in the vault. A missing or duplicated target ID displays a warning. Quote numeric IDs.

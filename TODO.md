@@ -99,6 +99,7 @@
 - [TSK-083 #43 与 #35 验证标签后置](docs/tasks/TSK-083-tag-order.md) · unknown · open · needs-regression
 - [TSK-085 触屏长按创建手势验收](docs/tasks/TSK-085-gesture-qa.md) · unknown · open · needs-regression
 - [TSK-087 #35 增加保持原顺序选项](docs/tasks/TSK-087-original-sort.md) · unknown · open · unverified
+- [TSK-216 将 Gantt Calendar 更名为 Actora 并保持升级兼容](docs/tasks/TSK-216-actora-rebrand.md) · unknown · open · unverified
 
 ## 待确认
 
