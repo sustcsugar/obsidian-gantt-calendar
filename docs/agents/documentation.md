@@ -43,4 +43,6 @@ type 可用 guide、plan、spec、report、research 或 validation。日期用 Y
 
 `npm run check:moves` 将 HEAD 与工作区比较，含未跟踪目标。`npm run check:moves -- --staged` 只检查暂存树。两者都可追加 `--base REV` 改变基准，均不暂存。迁移前后按实际引用核对附件，包括 CSV、ZIP 等文件。源码、构建配置和任务登记簿的引用按项目文件处理。检查 Markdown、docs 下文件及图片等附件，缺失、断链、未说明删除、目标冲突和附件字节变化都会拦截移动。
 
+当基准是 HEAD 第一父系上的提交，按迁移所属提交与其第一父提交逐次核验，再比较 HEAD 与工作区或暂存树。范围跨越检查器首次纳入仓库时，以其第一父提交作为迁移规则启用前的快照，并在日志记录该边界。指定 `--manifest` 或 `--preview` 时直接使用所选基准。
+
 纯移动按字节匹配。归档自动生成 docs/moves 下的 JSON。手工移动且编辑时，先准备目标，再用 `node scripts/check-moves.mjs --preview OLD NEW` 打印清单，多组路径可重复该选项。逐项复核原摘要、目标摘要和增删行，确认后保存为 docs/moves 下独立 JSON，同源和目标一起提交。检查器自动读取相对基准新增或修改的清单，也可用 `--manifest docs/moves/NAME.json` 指定。目标有修改时须重新复核。带清单的逐行编辑适用于 Markdown 与文本 SVG（例如标签本地化）；PNG、PDF 等二进制附件和其他附件仍须保持字节不变，改动会被拦截。旧路径改作新导航时，可保留已经改写的源文件。

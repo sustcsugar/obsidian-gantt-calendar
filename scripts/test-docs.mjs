@@ -135,6 +135,63 @@ test('edited moves must match reviewed edits, original bytes and binary attachme
 	assert.match(changed.out, /attachment.*a.png/);
 });
 
+test('move checks use the migration parent across push ranges', (t) => {
+	const { cwd, git, write, save, run } = repo(t);
+	const base = git('rev-parse', 'HEAD');
+	write('docs/old.md', '# Original');
+	save();
+	const parent = git('rev-parse', 'HEAD');
+	unlinkSync(join(cwd, 'docs/old.md'));
+	write('docs/new.md', '# Revised');
+	const preview = run('check-moves', '--preview', 'docs/old.md', 'docs/new.md');
+	assert.equal(preview.status, 0, preview.out);
+	write('docs/moves/rename.json', preview.out);
+	save();
+	for (const start of [base, parent]) {
+		const result = run('check-moves', '--staged', '--base', start);
+		assert.equal(result.status, 0, result.out);
+		assert.match(result.out, /moved and edited.*docs\/old\.md.*docs\/new\.md/);
+	}
+
+	unlinkSync(join(cwd, 'docs/new.md'));
+	save();
+	const deleted = run('check-moves', '--staged', '--base', base);
+	assert.equal(deleted.status, 1, deleted.out);
+	assert.match(deleted.out, /missing destination docs\/new\.md/);
+});
+
+test('a committed move with no source in its parent still fails', (t) => {
+	const { git, write, save, run } = repo(t);
+	const base = git('rev-parse', 'HEAD');
+	write('docs/new.md', '# New');
+	write('docs/moves/rename.json', JSON.stringify({ moves: [{ source: 'docs/absent.md', target: 'docs/new.md' }] }));
+	save();
+	const result = run('check-moves', '--staged', '--base', base);
+	assert.equal(result.status, 1, result.out);
+	assert.match(result.out, /missing source docs\/absent\.md/);
+});
+
+test('historical ranges use the documented boundary before move checks existed', (t) => {
+	const { cwd, git, write, save, run } = repo(t);
+	write('docs/legacy.md', '# Legacy');
+	write('docs/current.md', '# Current');
+	save();
+	const base = git('rev-parse', 'HEAD');
+	unlinkSync(join(cwd, 'docs/legacy.md'));
+	save();
+	write('scripts/check-moves.mjs', '// Move checks introduced.\n');
+	save();
+	const result = run('check-moves', '--staged', '--base', base);
+	assert.equal(result.status, 0, result.out);
+	assert.match(result.out, /move checks introduced at/);
+
+	unlinkSync(join(cwd, 'docs/current.md'));
+	save();
+	const deleted = run('check-moves', '--staged', '--base', base);
+	assert.equal(deleted.status, 1, deleted.out);
+	assert.match(deleted.out, /missing destination docs\/current\.md/);
+});
+
 test('reviewed moves may localize text SVG while binary attachments stay byte-locked', (t) => {
 	const { cwd, write, save, run } = repo(t);
 	write('docs/diagram.svg', '<svg><text>旧标签</text></svg>');

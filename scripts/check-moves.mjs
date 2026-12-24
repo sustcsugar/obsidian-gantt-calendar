@@ -173,6 +173,44 @@ export function checkMoves(before, tree, { staged = false, manifest } = {}) {
 	return { reports, errors };
 }
 
+function checkHistory(base) {
+	const head = git(['rev-parse', 'HEAD']).toString().trim();
+	if (base === head) return { base: head, reports: [], errors: [] };
+	const history = git(['rev-list', '--first-parent', '--reverse', '--parents', base + '..' + head])
+		.toString().trim().split('\n');
+	if (history[0].split(' ')[1] !== base)
+		return { base, reports: [], errors: [] };
+
+	// The first checked-in checker defines where this repository adopted move checks.
+	const checker = 'scripts/check-moves.mjs';
+	const adoption = git(['log', '--first-parent', '--reverse', '--diff-filter=A', '--format=%H',
+		base + '..' + head, '--', checker]).toString().trim().split(/\s+/)[0];
+	const reports = [], errors = [];
+	let parent = base;
+	let checking = !adoption || gitTree(base).files.has(checker);
+	for (const entry of history) {
+		const [commit] = entry.split(' ');
+		if (!checking && commit === adoption) {
+			reports.push('move checks introduced at ' + commit + ' (baseline ' + parent + ')');
+			checking = true;
+		}
+		if (checking) {
+			const changes = lines(git(['diff', '--name-status', '-z', '--no-renames',
+				'--diff-filter=ADMT', parent, commit]));
+			const hasMoveInput = changes.some((file, i) =>
+				i % 2 === 1 &&
+				(manifestPath(file) || (['D', 'T'].includes(changes[i - 1]) && related(file))));
+			if (hasMoveInput) {
+				const result = checkMoves(gitTree(parent), gitTree(commit), { staged: true });
+				reports.push(...result.reports);
+				errors.push(...result.errors.map((error) => commit.slice(0, 12) + ': ' + error));
+			}
+		}
+		parent = commit;
+	}
+	return { base: head, reports, errors };
+}
+
 function run() {
 	const { values, positionals } = parseArgs({
 		allowPositionals: true,
@@ -194,7 +232,14 @@ function run() {
 		console.log(JSON.stringify({ moves }, null, 2));
 		return;
 	}
-	const { reports, errors } = checkMoves(before, tree, values);
+	const revision = spawnSync('git', ['rev-parse', '--verify', '--quiet', '--end-of-options',
+		values.base + '^{commit}'], { encoding: 'utf8' });
+	const history = revision.status === 0 && !values.manifest
+		? checkHistory(revision.stdout.trim())
+		: { base, reports: [], errors: [] };
+	const result = checkMoves(history.base === base ? before : gitTree(history.base), tree, values);
+	const reports = [...history.reports, ...result.reports];
+	const errors = [...history.errors, ...result.errors];
 	for (const line of reports) console.log(line);
 	for (const line of errors) console.error(line);
 	if (errors.length) process.exitCode = 1;
