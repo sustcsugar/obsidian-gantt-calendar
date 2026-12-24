@@ -1,3 +1,4 @@
+import { captureText } from './preferences';
 import type { IncomingMessage, Server, ServerResponse } from 'http';
 import { Platform, Setting, type ButtonComponent } from 'obsidian';
 import type GanttCalendarPlugin from '../../main';
@@ -20,7 +21,7 @@ async function write(plugin: Plugin, text: string) {
 		const day = today();
 		const time = config.seconds || config.destination === 'notes' ? now() : now().slice(0, 5);
 		const path = destination(plugin, config.destination, day, time);
-		await storeFor(plugin).capture(text, day, time, config.destination, config.checkbox, path);
+		await storeFor(plugin).capture(captureText(text,config,true), day, time, config.destination, config.checkbox, path);
 		return 201;
 	} catch {
 		return 500;

@@ -1,3 +1,4 @@
+import { validComposition,validMemoDay } from './legacy';
 import type {ReviewState} from './review';
 import { TFile, type TAbstractFile } from 'obsidian';
 import { createDailyNote } from 'obsidian-daily-notes-interface';
@@ -9,12 +10,15 @@ import {
  type Entry,type MemoSettings,type Source
 } from './model';
 
+type MemoContext=Pick<IPluginContext,'app'|'settings'>;
 export const today=()=>window.moment().format('YYYY-MM-DD');
 export const now=()=>window.moment().format('HH:mm:ss');
-export const settings=(p:IPluginContext)=>({...defaults,...p.settings.memo});
+export const settings=(p:MemoContext)=>({...defaults,...p.settings.memo});
 const journal={week:'GGGG-[W]WW',month:'YYYY-MM',year:'YYYY'};
-function paths(p:IPluginContext) {
- const d=getResolvedDailyNoteSettings(p.settings);
+function paths(p:MemoContext) {
+ const d={...getResolvedDailyNoteSettings(p.settings)};
+ const custom=p.settings.memo?.journal?.daily;
+ if(custom){d.folder=custom.folder;d.momentFormat=custom.format||d.momentFormat;}
  const folder=d.folder==='/'?'':d.folder;
  return {...d,base:folder && !folder.endsWith('/')?folder+'/':folder};
 }
@@ -25,10 +29,10 @@ function verifyPath(path:string,extension:string){
 }
 function validateDay(day:string){
  const when=window.moment(day,'YYYY-MM-DD',true);
- if(!when.isValid())throw Error(tr('日期无效','Invalid date'));
+ if(!validMemoDay(day)||!when.isValid())throw Error(tr('日期无效','Invalid date'));
  return when;
 }
-export function destination(p:IPluginContext,source:Source,day:string,time:string){
+export function destination(p:MemoContext,source:Source,day:string,time:string){
  const s=settings(p),d=paths(p),when=validateDay(day);
  if(source==='daily'){
   const expected=d.base+when.format(d.momentFormat)+'.md';
@@ -39,14 +43,16 @@ export function destination(p:IPluginContext,source:Source,day:string,time:strin
  }
  if(source==='single')return verifyPath(s.single,'md');
  if(source==='canvas')return verifyPath(s.canvas,'canvas');
- const base=s.folder?s.folder+'/':'';
- return verifyPath(base+(source==='notes'?day+' '+time.split(':').join('-'):when.format(journal[source]))+'.md','md');
+ const independent=source==='notes'?undefined:s.journal?.[source];
+ const folder=independent?.folder??s.folder;
+ const base=folder?folder+'/':'';
+ return verifyPath(base+(source==='notes'?day+' '+time.split(':').join('-'):when.format(independent?.format||journal[source]))+'.md','md');
 }
 
-export function scanSource(file:TFile,d:ReturnType<typeof paths>,s:MemoSettings):{source:Source;day:string;legacy?:boolean}|undefined{
+export function scanSource(file:TFile,d:ReturnType<typeof paths>,s:MemoSettings):{source:Source;day:string;legacy?:boolean;custom?:boolean}|undefined{
  const fallback=()=>window.moment(file.stat.ctime).format('YYYY-MM-DD');
  const {path,basename}=file;
- if(s.legacyTrash && file.extension==='md' && (path===s.legacyTrash||path===s.legacyTrash+'.md'||path===d.base+s.legacyTrash+'.md'))return {source:'daily',day:fallback(),legacy:true};
+ if(s.legacyTrash && file.extension==='md' && (path===s.legacyTrash||path===s.legacyTrash+'.md'||path===d.base+s.legacyTrash+'.md'||path===d.base+s.legacyTrash))return {source:'daily',day:fallback(),legacy:true};
  if(s.enabled.includes('canvas')&&path===s.canvas&&file.extension==='canvas')return {source:'canvas',day:fallback()};
  if(file.extension!=='md')return;
  if(s.enabled.includes('single')&&path===s.single)return {source:'single',day:fallback()};
@@ -55,18 +61,29 @@ export function scanSource(file:TFile,d:ReturnType<typeof paths>,s:MemoSettings)
   const date=window.moment(part,d.momentFormat,true);
   if(date.isValid())return {source:'daily',day:date.format('YYYY-MM-DD')};
  }
- if(s.folder&&!path.startsWith(s.folder+'/'))return;
+
  for(const source of ['week','month','year'] as const){
-  if(s.enabled.includes(source)&&window.moment(basename,journal[source],true).isValid())return {source,day:fallback()};
+  const independent=s.journal?.[source];
+  const folder=independent?.folder??s.folder,base=folder?folder+'/':'';
+  if(!s.enabled.includes(source)||!path.startsWith(base))continue;
+  const format=independent?.format||journal[source];
+  const date=window.moment(format.includes('/')?path.slice(base.length,-3):basename,format,true);
+  if(date.isValid())return {source,day:date.format('YYYY-MM-DD')};
  }
- if(s.enabled.includes('notes'))return {source:'notes',day:fallback()};
+ if(s.enabled.includes('notes')&&(!s.folder||path.startsWith(s.folder+'/')))return {source:'notes',day:fallback()};
+ if((s.customFolder||s.customTag)&&(!s.customFolder||path.startsWith(s.customFolder+'/')))return {source:'notes',day:fallback(),custom:true};
 }
 
 type Mark=ReviewState & {pin?:boolean;archive?:boolean};
-interface State { pinnedTags?:string[]; marks:Record<string,Mark>; queries:string[]; draft:string }
+export interface SavedFilter {
+ version:1; id:string; name:string; pinned:boolean;
+ query:string; page:string; since:string; until:string; source:string; ascending:boolean;
+}
+interface State { filters?:SavedFilter[]; pinnedTags?:string[]; marks:Record<string,Mark>; queries:string[]; draft:string }
 const storageKey='gantt-calendar:memo:local:v1';
 export class MemoStore {
  private files=new Map<string,{rows:Entry[];text:string;file:TFile}>();
+ private childText=new WeakMap<Entry,string>();
  private changes=new Map<string,number>();
  private listeners=new Set<()=>void>();
  private revision=0;
@@ -82,7 +99,7 @@ export class MemoStore {
  private state:{items:Entry[];loading:boolean;errors:string[];local:State};
  private errors=new Set<string>();
  private releases:(()=>void)[]=[];
- constructor(private plugin:IPluginContext){
+ constructor(private plugin:MemoContext){
   const data=plugin.app.loadLocalStorage(storageKey) as Partial<State>|null;
   this.state={items:[],errors:[],loading:true,local:{marks:{},queries:[],draft:'',...data}};
  }
@@ -128,8 +145,39 @@ export class MemoStore {
  }
  private build(){
   const items=Array.from(this.files.values()).flatMap(item=>item.rows);
+  const marks={...this.state.local.marks};
+  const owners=new Map<string,Entry[]>();
+  for(const item of items){
+   const key=keyOf(item);
+   if(item.historicalPin||item.historicalArchive){
+    marks[key]={pin:item.historicalPin,archive:item.historicalArchive,...marks[key]};
+   }
+   if(!item.block||item.deleted)continue;
+   if(!this.childText.has(item))this.childText.set(item,item.children);
+   item.children=this.childText.get(item)!;
+   const group=owners.get(item.block)??[];
+   group.push(item);
+   owners.set(item.block,group);
+  }
+  const showReplies=settings(this.plugin).showReplies;
+  for(const reply of items){
+   if(reply.deleted||!reply.commentTo||!showReplies)continue;
+   const {path,block}=reply.commentTo;
+   const targets=owners.get(block)?.filter(r=>r.path===(path?path.endsWith('.md')?path:path+'.md':reply.path)||
+    (!!path&&!path.includes('/')&&r.path.endsWith('/'+path+'.md')));
+   if(targets?.length===1&&targets[0]!==reply){
+    const parent=targets[0];
+    parent.children+=(parent.children?'\n':'')+'  - '+reply.day+' '+reply.time+' '+reply.body;
+   }
+  }
   items.sort((a,b)=>b.day.localeCompare(a.day)||b.time.localeCompare(a.time)||b.line-a.line);
-  this.publish({items,loading:false,errors:Array.from(this.errors)});
+  this.publish({items,local:{...this.state.local,marks},loading:false,errors:Array.from(this.errors)});
+ }
+ async preview(){
+  const noop=()=>undefined;
+  this.listeners.add(noop);
+  try{await this.load();return this.snapshot();}
+  finally{this.listeners.delete(noop);}
  }
  async load(){
   if(!this.listeners.size)return;
@@ -157,12 +205,26 @@ export class MemoStore {
   try{
    const text=await this.plugin.app.vault.cachedRead(file);
    if(stale())return;
-   const read=(heading:string)=>entries(text,path,source.day,heading,source.legacy,this.plugin.settings.globalTaskFilter);
-   const rows=source.source==='canvas'?parseCanvas(text,path,source.day):read(source.legacy?'':s.readHeading);
+   const read=(heading:string)=>entries(text,path,source.day,heading,source.legacy,this.plugin.settings.globalTaskFilter,s.composition);
+   if(source.custom&&s.customTag&&!tagsOf(text).includes(s.customTag)){
+    this.errors.delete(path);
+    this.files.delete(path);
+    this.schedule();
+    return;
+   }
+   const rows=source.source==='canvas'?parseCanvas(text,path,source.day,s.composition):read(source.legacy||source.custom?'':s.readHeading);
    for(const heading of new Set([s.heading,s.taskHeading])){
-    if(!heading||source.legacy||source.source==='canvas'||!s.readHeading||s.readHeading===heading)continue;
+    if(!heading||source.custom||source.legacy||source.source==='canvas'||!s.readHeading||s.readHeading===heading)continue;
     const seen=new Set(rows.map(r=>r.line));
     rows.push(...read(heading).filter(r=>!seen.has(r.line)));
+   }
+   const seenIds=new Map<string,number>();
+   for(const row of rows.sort((a,b)=>a.line-b.line)){
+    row.occurrence=0;
+    const id=keyOf(row);
+    row.occurrence=seenIds.get(id)??0;
+    seenIds.set(id,row.occurrence+1);
+    if(source.custom)row.readOnly=true;
    }
    this.errors.delete(path);
    if(source.legacy&&rows.length<text.split(R.memoBreaks).filter(l=>l.trim()).length)this.errors.add(path);
@@ -189,14 +251,30 @@ export class MemoStore {
   this.local({marks});
  }
  async exportNote(rows:Entry[],path:string){
+  return (await this.prepareExport(rows,path,'quote',false)).write();
+ }
+ async prepareExport(rows:Entry[],path:string,format:'quote'|'callout'|'text'|'list',allowAppend=true){
   const vault=this.plugin.app.vault;
   verifyPath(path,'md');
-  if(!rows.length||vault.getAbstractFileByPath(path))throw Error(tr('请选择新笔记路径','Choose a new note path'));
+  const file=vault.getAbstractFileByPath(path);
+  if(!rows.length||(file&&(!allowAppend||!(file instanceof TFile)||rows.some(row=>row.path===path))))
+   throw Error(tr('请选择其他 Markdown 笔记','Choose a different Markdown note'));
+  const previous=file?await vault.read(file):'';
   const content=rows.map(row=>{
-   const body=(row.body+'\n'+row.children).trimEnd().split(R.memoBreaks).map(line=>'> '+line).join('\n');
-   return row.day+' '+row.time+' · [['+(row.path.endsWith('.md')?row.path.slice(0,-3):row.path)+']]\n\n'+body;
-  });
-  return vault.create(path,content.join('\n\n')+'\n');
+   const lines=(row.body+'\n'+row.children).trimEnd().split(R.memoBreaks);
+   const title=row.day+' '+row.time+' · [['+(row.path.endsWith('.md')?row.path.slice(0,-3):row.path)+']]';
+   if(format==='list')return '- '+title+'\n'+lines.map(line=>'  '+line).join('\n');
+   if(format==='text')return title+'\n'+lines.join('\n');
+   return (format==='callout'?'> [!note] '+title+'\n':title+'\n\n')+lines.map(line=>'> '+line).join('\n');
+  }).join('\n\n')+'\n';
+  return {append:!!file,content,write:async()=>{
+   if(!file)return vault.create(path,content);
+   await vault.process(file,current=>{
+    if(file.path!==path||current!==previous)throw Error(tr('目标已变化，请重新确认','Destination changed. Preview again.'));
+    return current+(current?'\n\n':'')+content;
+   });
+   return file;
+  }};
  }
  async renameTags(rows:Entry[],from:string,to:string){
   if(!from||!to||from===to||tagsOf(from)[0]!==from||tagsOf(to)[0]!==to)
@@ -229,7 +307,7 @@ export class MemoStore {
  }
  async modify(row:Entry,change:(text:string)=>string){
   const {vault}=this.plugin.app,record=this.files.get(row.path);
-  if(!record?.rows.includes(row)||record.file!==vault.getFileByPath(row.path)||row.legacy||this.config!==JSON.stringify(settings(this.plugin)))
+  if(!record?.rows.includes(row)||record.file!==vault.getFileByPath(row.path)||row.readOnly||row.legacy||this.config!==JSON.stringify(settings(this.plugin)))
    throw Error(tr('记录已变更，请刷新','Entry changed. Refresh.'));
   await vault.process(record.file,current=>{
    if(current!==record.text||record.file.path!==row.path)throw Error(tr('笔记已变更','Note changed'));
@@ -241,17 +319,30 @@ export class MemoStore {
  async capture(body:string,day:string,time:string,source:Source,task:boolean,expected:string){
   const p=this.plugin,v=p.app.vault,s=settings(p);
   const path=destination(p,source,day,time);
+  if(s.legacyTrash||s.legacyQuery){
+   const d=paths(p);
+   for(const name of [s.legacyTrash,s.legacyQuery]){
+    if(!name)continue;
+    const legacy=name.endsWith('.md')?name:name+'.md';
+    if(path===legacy||path===d.base+legacy)throw Error(tr('目标是旧版辅助文件','Destination is a protected legacy file'));
+   }
+  }
   if(expected!==path||!s.enabled.includes(source)||this.pending.has(path)||!body.trim())throw Error(tr('保存目标变化或内容为空','Destination changed or empty entry'));
   const filter=p.settings.globalTaskFilter?.trim();
   const prefix=task?'- [ ] '+(filter?filter+' ':''):'- ';
-  const line=prefix+(source==='daily'?'':day+' ')+time+' '+s.fixedPrefix+body.trim().replace(R.memoBreaks,'<br>')+s.fixedSuffix+(s.tag?' '+s.tag:'');
-  if((task&&source==='canvas')||line.includes('\n')||line.includes('\r')||!entries(line,path,day,'',false,filter).length)
+  const plain=s.fixedPrefix+body.trim().replace(R.memoBreaks,'<br>')+s.fixedSuffix;
+  const content=!s.tag?plain:(s.tagFirst?[s.tag,plain]:[plain,s.tag]).join(s.tagNewLine?'<br>':' ');
+  const pattern=s.composition;
+  if(!validComposition(pattern)||!R.memoClock.test(time)||time.match(R.memoClock)?.[0]!==time)throw Error(tr('时间或组合格式无效','Invalid time or composition'));
+  const line=prefix+(source==='daily'?'':day+' ')+pattern.slice(0,-9).split('{TIME}').join(time)+content;
+  if((task&&source==='canvas')||line.includes('\n')||line.includes('\r')||!entries(line,path,day,'',false,filter,s.composition).length)
    throw Error(tr('请检查时间、保存位置与文本格式','Check time, destination and text format'));
   this.pending.add(path);
   try{
    let file=v.getFileByPath(path);
    if(source==='notes'&&file)throw Error(tr('同一时间已有记录，请修改时间','A note already exists. Choose another time.'));
-   if(!file&&source==='daily'&&p.settings.followObsidianDailyNote){
+   const independent=source==='daily'||source==='week'||source==='month'||source==='year'?s.journal?.[source]:undefined;
+   if(!file&&source==='daily'&&!independent&&p.settings.followObsidianDailyNote){
     file=await createDailyNote(validateDay(day));
     if(file?.path!==path)throw Error(tr('日记路径变化，请重试','Daily path changed. Retry.'));
    }
@@ -265,8 +356,9 @@ export class MemoStore {
     const parent=path.slice(0,path.lastIndexOf('/')+1).slice(0,-1);
     if(parent&&!v.getAbstractFileByPath(parent))await v.createFolder(parent);
     let initial=source==='canvas'?'{"nodes":[],"edges":[]}':'';
-    const template=p.settings.dailyNoteTemplatePath;
-    if(source==='daily'&&template){
+    const template=independent?.template??(source==='daily'?p.settings.dailyNoteTemplatePath:'');
+    if(template){
+     verifyPath(template.endsWith('.md')?template:template+'.md','md');
      const note=v.getFileByPath(template)??v.getFileByPath(template+'.md');
      if(!note)throw Error(tr('日记模板缺失','Missing daily template'));
      initial=(await v.read(note)).split('{{date}}').join(day).split('{{time}}').join(time).split('{{title}}').join(path.split('/').pop()!.slice(0,-3));

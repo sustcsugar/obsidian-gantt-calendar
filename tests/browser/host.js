@@ -43,3 +43,4 @@ export class Component {}
 export function requestUrl() {
 	throw new Error('Network requests are disabled in browser fixtures');
 }
+export const getAllTags = cache => cache?.tags?.map(entry => entry.tag) ?? null;

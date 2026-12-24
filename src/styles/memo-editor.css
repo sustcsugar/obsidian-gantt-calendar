@@ -1,0 +1,51 @@
+[data-editor-field] {
+ min-width:0;
+ border-radius:8px;
+}
+[data-editor-field][data-dropping=true] {
+ outline:2px dashed var(--interactive-accent);
+ background:var(--memo-tint);
+}
+[data-editor-field] [data-rich] {
+ min-height:82px;
+ max-height:35vh;
+ overflow:auto;
+ font-size:var(--font-text-size);
+ line-height:1.55;
+ white-space:pre-wrap;
+ word-break:break-word;
+ outline:none;
+ padding:4px;
+}
+[data-editor-field] [data-rich]:empty::before {
+ content:attr(data-placeholder);
+ color:var(--text-faint);
+ pointer-events:none;
+}
+[data-memo] [data-editor-field][data-expanded=true] :is(textarea,[data-rich]) {
+ height:48dvh;
+ max-height:48dvh;
+ min-height:130px;
+}
+[data-editor-count] {font-variant-numeric:tabular-nums}
+[data-editor-count][data-over=true] {color:var(--text-error)}
+[data-memo] [data-editor-formats] {
+ gap:2px;
+ margin-block-start:5px;
+ padding-block-end:5px;
+ border-bottom:1px solid var(--memo-rule,var(--background-modifier-border));
+}
+[data-memo] [data-editor-options] {
+ padding:5px;
+ background:var(--background-secondary);
+ border-radius:8px;
+ max-height:140px;
+ overflow:auto;
+}
+[data-memo] [data-editor-options] button[data-gc-control] {
+ max-width:100%;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+ display:block;
+}

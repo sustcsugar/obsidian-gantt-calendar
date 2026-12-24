@@ -9,7 +9,7 @@ import { defaults, tr, type Entry } from './model';
 export function memoYear(items: readonly Entry[], year: number, goal: number) {
 	const counts = new Map<string, number>();
 	for (const item of items) {
-		if (!item.deleted && item.day.startsWith(year + '-')) {
+		if (!item.deleted && !item.commentTo && item.day.startsWith(year + '-')) {
 			counts.set(item.day, (counts.get(item.day) ?? 0) + 1);
 		}
 	}
@@ -48,7 +48,9 @@ interface Props {
 }
 
 export function MemoActivity({items, day, goal, onSelect}: Props) {
-	const monday = useOptionalPlugin()?.settings.startOnMonday ?? true;
+	const preferences=useOptionalPlugin()?.settings;
+	const start=preferences?.memo?.weekStart;
+	const monday=start==='sunday'?false:start==='monday'?true:preferences?.startOnMonday??true;
 	const selected = day || formatDate(new Date());
 	const selectedYear = Number(selected.slice(0,4));
 	const [chosen, setYear] = useState<number>();
@@ -64,7 +66,7 @@ export function MemoActivity({items, day, goal, onSelect}: Props) {
 		setMonth(undefined);
 	};
 	const detail = month === undefined ? undefined : data.months[month];
-	return <section data-memo-activity aria-label={tr('随想热力图','Memo activity')}>
+	return <section data-memo-activity data-ink={preferences?.memo?.heatColor} aria-label={tr('随想热力图','Memo activity')}>
 		<header>
 			<strong>{tr('随想热力图','Memo activity')}</strong>
 			<div>

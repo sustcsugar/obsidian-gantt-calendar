@@ -1,3 +1,8 @@
+import { editorDefaults,migrateEditor,type EditorSettings } from './editorOptions';
+import { displayDefaults,migrateDisplay,type DisplaySettings } from './displayOptions';
+import { legacyMatches,legacyPrefix,migrateStorage,validMemoDay } from './legacy';
+export {legacyQuery} from './legacy';
+import { localDefaults,localPreferences,type LocalPreferences } from './preferences';
 import type {ReviewOptions} from './review';
 import { isChineseLanguage } from '../i18n/i18n';
 import { taskBodyLines } from '../tasks/taskParser/step1';
@@ -8,7 +13,11 @@ export const sources=['daily','week','month','year','single','notes','canvas'] a
 export type Source=typeof sources[number];
 export const layouts=['list','gallery','chat','timeline','calendar','table'] as const;
 export type Layout=typeof layouts[number];
-export interface MemoSettings extends ReviewOptions {
+export interface MemoSettings extends Omit<ReviewOptions,keyof LocalPreferences>, LocalPreferences, EditorSettings, DisplaySettings {
+ composition:string;
+ customFolder:string;
+ customTag:string;
+ journal?:Partial<Record<'daily'|'week'|'month'|'year',{folder:string;format:string;template:string}>>;
  taskHeading:string;
  fixedPrefix:string;
  fixedSuffix:string;
@@ -39,13 +48,14 @@ export interface MemoSettings extends ReviewOptions {
  legacyQuery:string;
 }
 export const defaults:MemoSettings={
+ ...localDefaults,...editorDefaults,...displayDefaults,composition:'{TIME} {CONTENT}',customFolder:'',customTag:'',
  taskHeading:'',fixedPrefix:'',fixedSuffix:'',saveLabel:'',showDate:true,showTime:true,blankLine:false,collapsedEditor:false,autoFocus:false,
  heading:'## memos',readHeading:'## memos',goal:5,destination:'daily',enabled:['daily'],
  folder:'Memos',single:'Memos.md',canvas:'Memos.canvas',sourcePath:false,hideDone:false,seconds:false,
  checkbox:false,bottom:false,layout:'list',signature:'',tag:'',mask:false,legacyTrash:'',legacyQuery:''
 };
 export function migrate(raw:Record<string,unknown>){
- const settings:Partial<MemoSettings>={};
+ const settings:Partial<MemoSettings>={...localPreferences(raw),...migrateEditor(raw),...migrateDisplay(raw),...migrateStorage(raw)};
  if(raw.DifferentInsertTarget===true&&typeof raw.InsertAfterForTask==='string')settings.taskHeading=raw.InsertAfterForTask;
  if(raw.UseMemoFixedStrings===true){
   if(typeof raw.MemoFixedPrefix==='string')settings.fixedPrefix=raw.MemoFixedPrefix;
@@ -77,6 +87,7 @@ export function migrate(raw:Record<string,unknown>){
  if(layout)settings.layout=layout;
  const destination=location==='FILE'?'single':location==='MULTI'?'notes':sources.find(key=>key.toUpperCase()===location);
  if(!conflict && destination)settings.destination=destination;
+ if(conflict)delete settings.destination;
  return {settings,conflict};
 }
 
@@ -91,9 +102,14 @@ export interface Entry {
  block?:string;
  raw:string;
  deleted:boolean;
+ deletedAt?:string;
  legacy?:boolean;
  node?:string;
  occurrence?:number;
+ readOnly?:boolean;
+ commentTo?:{path:string;block:string};
+ historicalPin?:boolean;
+ historicalArchive?:boolean;
  source?:Source;
  children:string;
  tags:string[];
@@ -109,7 +125,7 @@ export function copyMemos(rows:Entry[],config:MemoSettings){
  }).join('\n\n');
  return content+(config.signature?'\n'+config.signature:'');
 }
-export const keyOf=(row:Entry)=>JSON.stringify([row.path,row.node,row.block||row.day,row.time,row.occurrence??0]);
+export const keyOf=(row:Entry)=>JSON.stringify([row.path,row.node,row.block||row.day,row.block?'':row.time,row.occurrence??0]);
 export const tagsOf=(text:string)=>Array.from(new Set((text.match(R.memoTag)??[]).map(s=>s.trim())));
 function conflict():never{throw Error(tr('源记录已变更或存在歧义，请重新打开。','Source changed or ambiguous. Reopen this entry.'));}
 function checkDocument(lines:string[]){
@@ -130,7 +146,7 @@ function boundaries(lines:string[],heading:string){
  return [start,end];
 }
 function newline(text:string){return text.includes('\r\n')?'\r\n':'\n';}
-export function entries(text:string,path:string,day:string,heading:string,legacy=false,taskFilter=''):Entry[]{
+export function entries(text:string,path:string,day:string,heading:string,legacy=false,taskFilter='',composition='{TIME} {CONTENT}'):Entry[]{
  const eol=newline(text), lines=text.split(eol);
  const [start,end]=boundaries(lines,heading);
  if(start<0)return [];
@@ -150,26 +166,36 @@ export function entries(text:string,path:string,day:string,heading:string,legacy
   const [head,...children]=content.split(R.memoBreaks);
   let clean=legacy?head.replace(R.memoLegacyTrash,''):head;
   const old=legacy?head.match(R.memoTrashID):null;
+  let deletedAt:string|undefined;
+  if(legacy&&!old&&clean===head)continue;
   if(old){
    const [,year,month,date,hour,minute,second,body]=old;
    const key=year+'-'+month+'-'+date;
-   const stamp=new Date(key+'T00:00:00Z');
-   if(!Number.isFinite(+stamp)||stamp.toISOString().slice(0,10)!==key)continue;
+   const d=old[8];
+   const deletionDay=d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8);
+   const deletionTime=d.slice(8,10)+':'+d.slice(10,12)+':'+d.slice(12,14);
+   if(!validMemoDay(key)||!validMemoDay(deletionDay)||deletionTime.match(R.memoClock)?.[0]!==deletionTime)continue;
+   deletedAt=deletionDay+' '+deletionTime;
    clean='- '+key+' '+hour+':'+minute+':'+second+' '+body;
   }
   if(taskFilter && R.memoTask.test(clean)){
    const offset=clean.indexOf('] ')+2;
    if(clean.slice(offset).startsWith(taskFilter.trim()+' '))clean=clean.slice(0,offset)+clean.slice(offset+taskFilter.trim().length+1);
   }
-  const matched=clean.match(R.memoLine);
+  const matched=(composition!=='{TIME} {CONTENT}'?legacyPrefix(clean,composition):undefined)??clean.match(R.memoLine);
   if(!matched)continue;
-  const [,prefix,checkbox,date,time,rest]=matched;
+  const [,prefix,checkbox,date,clock,rest]=matched;
+  if(!validMemoDay(date||day)||prefix.includes('<time>')!==prefix.includes('</time>')||!rest.trim())continue;
+  const time=clock.indexOf(':')===1?'0'+clock:clock;
   const block=rest.match(R.memoBlock)?.[1];
   const body=rest.replace(R.memoBlock,'').split('<br>').join('\n');
-  const id=[block||date||day,time].join(' ');
+  const id=block||[date||day,time].join(' ');
   const occurrence=counts.get(id)??0;
   counts.set(id,occurrence+1);
-  result.push({path,line,day:date||day,time,occurrence,body,prefix,checkbox,block,raw,deleted:!!deleted||legacy,legacy,
+  const comment=body.match(R.memoComment);
+  result.push({path,line,day:date||day,time,deletedAt,occurrence,body,prefix,checkbox,block,raw,deleted:!!deleted||legacy,legacy,
+   commentTo:comment?{path:comment[1],block:comment[2]}:undefined,
+   historicalPin:R.memoPinned.test(body),historicalArchive:R.memoArchived.test(body),
    children:children.join('\n'),tags:tagsOf(body)});
  }
  return result;
@@ -188,7 +214,7 @@ export function appendEntry(text:string,heading:string,line:string){
  return lines.join(eol);
 }
 function change(text:string,row:Entry,replace:string){
- if(row.legacy)conflict();
+ if(row.legacy||row.readOnly)conflict();
  const eol=newline(text),lines=text.split(eol);
  const count=row.raw.split(eol).length;
  if(lines.slice(row.line,row.line+count).join(eol)!==row.raw || !Array.from(taskBodyLines(lines)).includes(row.line))conflict();
@@ -209,14 +235,14 @@ export function replaceEntry(text:string,row:Entry,body:string){
  return change(text,row,next+row.raw.slice(head.length));
 }
 export function removeEntry(text:string,row:Entry){
- if(row.deleted||row.checkbox!==undefined||row.block||row.children.split('\n').some(s=>R.memoTask.test(s)))conflict();
+ if(row.deleted||row.checkbox!==undefined||row.block||row.children.split('\n').some(s=>R.memoProtectedChild.test(s)||R.memoBlock.test(s)))conflict();
  return change(text,row,'<!--gc-memo-trash:'+encodeURIComponent(row.raw).split('-').join('%2D')+'-->');
 }
 export function restoreEntry(text:string,row:Entry){
  const payload=row.raw.match(R.memoTrash)?.[1];
  if(!payload||row.legacy)conflict();
  const restored=decodeURIComponent(payload);
- if(!R.memoLine.test(restored.split(R.memoBreaks)[0]))conflict();
+ if(!restored.startsWith(row.prefix)||restored.split(R.memoBreaks).slice(1).some(line=>line===line.trimStart()||R.memoProtectedChild.test(line)))conflict();
  return change(text,row,restored);
 }
 export function commentEntry(text:string,row:Entry,body:string){
@@ -224,12 +250,13 @@ export function commentEntry(text:string,row:Entry,body:string){
  return change(text,row,row.raw+newline(text)+'  - '+body.trim().replace(R.memoBreaks,'<br>'));
 }
 export function matches(row:Entry,query:string){
+ if(query.startsWith('v1:'))return legacyMatches(row,query);
  const text=(row.body+' '+row.children+' '+row.path).toLowerCase();
  return query.toLowerCase().split('|').some(group=>group.trim().split(R.memoWords).every(term=>{
   const negative=term.startsWith('-'),word=negative?term.slice(1):term;
   let hit:boolean;
-  if(word.startsWith('from:'))hit=row.day>=word.slice(5);
-  else if(word.startsWith('to:'))hit=row.day<=word.slice(3);
+  if(word.startsWith('from:'))hit=validMemoDay(word.slice(5))&&row.day>=word.slice(5);
+  else if(word.startsWith('to:'))hit=validMemoDay(word.slice(3))&&row.day<=word.slice(3);
   else if(word.startsWith('source:'))hit=row.source===word.slice(7);
   else if(word.startsWith('prop:')){
    const [key,value]=word.slice(5).split('=');
@@ -239,6 +266,7 @@ export function matches(row:Entry,query:string){
    });
   }else if(word.startsWith('type:')){
    const types:Record<string,boolean>={task:row.checkbox!==undefined,note:row.checkbox===undefined,
+    untagged:!row.tags.length,reply:!!row.commentTo,reference:row.body.includes('[[')&&row.body.includes('#^'),
     done:row.checkbox?.toLowerCase()==='x',media:R.memoMedia.test(row.body),link:row.body.includes('[[')||row.body.includes('://')};
    hit=types[word.slice(5)]===true;
   }else hit=word.startsWith('#')?row.tags.some(t=>t.toLowerCase()===word||t.toLowerCase().startsWith(word+'/')):text.includes(word);
@@ -252,9 +280,9 @@ function canvas(text:string){
  if(!Array.isArray(value.nodes)||!Array.isArray(value.edges)||new Set(value.nodes.map(n=>n.id)).size!==value.nodes.length)conflict();
  return value;
 }
-export function parseCanvas(text:string,path:string,day:string){
+export function parseCanvas(text:string,path:string,day:string,composition?:string){
  return canvas(text).nodes.flatMap(n=>n.type==='text'&&typeof n.text==='string'?
-  entries(n.text,path,day,'').map(r=>({...r,node:n.id})):[]);
+  entries(n.text,path,day,'',false,'',composition).map(r=>({...r,node:n.id})):[]);
 }
 export function editCanvas(text:string,row:Entry,body:string){
  return updateCanvas(text,row,original=>replaceEntry(original,row,body));
@@ -271,25 +299,4 @@ export function appendCanvas(text:string,line:string){
  const y=value.nodes.reduce((max,n)=>Math.max(max,(n.y??0)+(n.height??0)+32),0);
  value.nodes.push({id:crypto.randomUUID(),type:'text',text:line,y,height:220,x:0,width:380} as CanvasNode);
  return JSON.stringify(value,null,2);
-}
-
-/** Translate only unambiguous literal Thino predicates. Keep unsupported queries in their source. */
-export function legacyQuery(line:string){
- const parts=line.match(R.memoQueryID);
- if(!parts)return;
- try{
-  const clauses:unknown=JSON.parse(parts[2]);
-  if(!Array.isArray(clauses)||!clauses.length)return;
-  let query='';
-  for(const clause of clauses as {type:string;value:{operator:string;value:string};relation:string}[]){
-   const term=clause.value.value;
-   if(!['TAG','TEXT'].includes(clause.type)||!['AND','OR'].includes(clause.relation)
-    ||!['CONTAIN','NOT_CONTAIN'].includes(clause.value.operator)||typeof term!=='string'||!term||term.includes('|')||term.startsWith('-')||R.memoWords.test(term))return;
-   if(query)query+=clause.relation==='OR'?' | ':' ';
-   if(clause.value.operator==='NOT_CONTAIN')query+='-';
-   if(clause.type==='TAG'&&!term.startsWith('#'))query+='#';
-   query+=term;
-  }
-  return {name:parts[1],query,pinned:!!parts[3]};
- }catch{return;}
 }

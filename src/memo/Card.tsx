@@ -11,7 +11,9 @@ import { openFileInExistingLeaf } from '../utils/fileOpener';
 import { updateTaskCompletion } from '../tasks/taskUpdater';
 import { completeRecurringTask } from '../tasks/recurringTaskCompleter';
 import { resolveAnchorDateField } from '../types';
-import { Markdown,message,quickMemo } from './Composer';
+import { DisplayBody } from './displayBody';
+import { dragText } from './display';
+import { message,quickMemo } from './Composer';
 import { type Entry, memoLink,copyMemos,keyOf,tr,replaceEntry,removeEntry,restoreEntry,commentEntry } from './model';
 import { storeFor,settings,today,now } from './service';
 import { parseSingleTaskLine } from '../tasks/taskParser/main';
@@ -65,19 +67,20 @@ export function MemoCard({row,selected,toggle,chooseTag,reviewing,masked}:{
  }
  add('source',tr('定位原文','Open source'),'file-text',source);
  add('copy',tr('复制文本','Copy text'),'copy',()=>navigator.clipboard.writeText(copyMemos([row],config)));
- add('image',tr('导出图片','Export image'),'image',()=>shareMemo([row],config));
+ add('image',tr('导出图片','Export image'),'image',()=>shareMemo([row],config,app));
  const link=memoLink(row);
+ add('link',tr('复制引用链接','Copy reference'),'link',()=>navigator.clipboard.writeText(link));
  if(row.deleted){
-  if(!row.legacy)add('restore',tr('恢复','Restore'),'undo-2',()=>store.modify(row,t=>restoreEntry(t,row)));
+  if(!row.legacy&&!row.readOnly)add('restore',tr('恢复','Restore'),'undo-2',()=>store.modify(row,t=>restoreEntry(t,row)));
   else add('recover',tr('复制到新随想','Copy to new memo'),'notebook-pen',()=>quickMemo(plugin,row.day,row.body));
  }else{
-  add('edit',tr('编辑','Edit'),'pencil',editNow);
+  if(!row.readOnly)add('edit',tr('编辑','Edit'),'pencil',editNow);
   add('pin',mark.pin?tr('取消置顶','Unpin'):tr('置顶','Pin'),'pin',()=>store.mark([row],{pin:!mark.pin}));
   add('archive',mark.archive?tr('取消归档','Unarchive'):tr('归档','Archive'),'archive',()=>store.mark([row],{archive:!mark.archive}));
-  add('review',mark.due?tr('停止复习','Stop review'):tr('加入复习','Add to review'),'book-open',()=>store.mark([row],{due:mark.due?undefined:today()}));
+  add('review',mark.due?tr('停止复习','Stop review'):tr('加入复习','Add to review'),'book-open',()=>store.mark([row],{due:mark.due?undefined:today(),dueAt:undefined}));
   add('quote',tr('引用到新随想','Quote in new memo'),'quote',()=>quickMemo(plugin,undefined,link+'\n> '+row.body));
-  if(!task){
-   add('comment',tr('添加评论','Comment'),'message-circle',async()=>{
+  if(!task&&!row.readOnly){
+   if(config.comments)add('comment',tr('添加评论','Comment'),'message-circle',async()=>{
     const body=await promptForText(tr('评论','Comment'),row.body.slice(0,50));
     if(body)await store.modify(row,t=>commentEntry(t,row,now().slice(0,5)+' '+body));
    });
@@ -89,12 +92,15 @@ export function MemoCard({row,selected,toggle,chooseTag,reviewing,masked}:{
  }
  const ratings=[['again',tr('重来','Again')],['hard',tr('困难','Hard')],['good',tr('记得','Good')],['easy',tr('简单','Easy')]] as const;
  return <article data-pinned={!!mark.pin} aria-busy={busy} data-selected={selected}
-  draggable={!hidden&&!edit} onDragStart={e=>e.dataTransfer.setData('text/plain',link)}>
+  draggable={!hidden&&edit===undefined} onDragStart={e=>{
+   if(hidden||edit!==undefined)return e.preventDefault();
+   e.dataTransfer.setData('text/plain',dragText(row,config));
+  }}>
   <header>
    {!hidden&&<Button aria-label={tr('选择','Select')} aria-pressed={selected} onClick={toggle}><Icon icon={selected?'square-check':'square'}/></Button>}
    {mark.pin&&<Icon icon="pin"/>}
    <Button onClick={()=>void source()}><time>{row.day} · {row.time}</time></Button>
-   {task&&!row.deleted&&!hidden&&<Button aria-label={tr('切换任务状态','Toggle task')} onClick={()=>void run(toggleTask)}>[{row.checkbox}]</Button>}
+   {task&&!row.deleted&&!row.readOnly&&!hidden&&<Button aria-label={tr('切换任务状态','Toggle task')} onClick={()=>void run(toggleTask)}>{config.taskLabel&&tr('任务','Task')} [{row.checkbox}]</Button>}
    {masked&&<Button aria-label={tr('切换遮蔽','Toggle mask')} onClick={()=>setShown(!shown)}><Icon icon={hidden?'eye':'eye-off'}/></Button>}
    {!hidden&&<DropdownMenu sections={[{items:actions}]}>{trigger=><Button {...trigger} aria-label={tr('更多操作','More actions')}><Icon icon="ellipsis"/></Button>}</DropdownMenu>}
   </header>
@@ -106,14 +112,18 @@ export function MemoCard({row,selected,toggle,chooseTag,reviewing,masked}:{
      await store.modify(row,t=>replaceEntry(t,row,edit));setEdit(undefined);
     })}>{tr('保存','Save')}</Button>
    </div>
-  </div>:<div onDoubleClick={()=>{if(!row.deleted)editNow();}}>
-   <Markdown text={row.body+(row.children?'\n'+row.children:'')} path={row.path}/>
+  </div>:<div>
+   <DisplayBody row={row} config={config} action={()=>{
+    if(config.doubleClick==='source')void run(source);
+    if(config.doubleClick==='copy')void run(()=>navigator.clipboard.writeText(copyMemos([row],config)));
+    if(config.doubleClick==='edit'&&!row.deleted&&!row.readOnly)editNow();
+   }}/>
    {config.sourcePath&&<small>{row.path}</small>}
    {!!row.tags.length&&<footer>{row.tags.map(tag=><Button key={tag} onClick={()=>chooseTag(tag)}>{tag}</Button>)}</footer>}
   </div>}
   {!hidden&&!!mark.history?.length&&<details>
    <summary>{tr('复习记录','Review history')} · {mark.history.length} {mark.due&&' → '+mark.due}</summary>
-   {mark.history.slice().reverse().map(item=><div key={item.day}>{item.day} · {ratings.find(([key])=>key===item.rating)?.[1]} → {item.due}</div>)}
+   {mark.history.slice().reverse().map((item,i)=><div key={item.day+i}>{item.day} · {ratings.find(([key])=>key===item.rating)?.[1]} → {item.due}</div>)}
   </details>}
   {!hidden&&reviewing&&<footer>{ratings.map(([key,label])=><Button key={key} onClick={()=>store.mark([row],review(mark,key,today(),config))}>{label}</Button>)}</footer>}
  </article>;

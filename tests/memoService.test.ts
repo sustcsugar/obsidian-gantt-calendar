@@ -80,3 +80,49 @@ test('memo tasks can have a separate section without hiding normal entries',asyn
  expect(store.snapshot().items.map(row=>row.body)).toEqual(['→ Call #work','Morning']);
  release();
 });
+
+test('append previews are guarded against stale destinations and preserve existing Markdown',async()=>{
+ const {store,plugin,file,text}=fixture();
+ const target=Object.assign(new TFile(),{path:'Digest.md',extension:'md'});
+ let content='# Digest';
+ Object.assign(plugin.app.vault,{
+  getAbstractFileByPath:(path:string)=>path===target.path?target:file,
+  read:async()=>content, process:async(f:TFile,fn:(s:string)=>string)=>{expect(f).toBe(target);content=fn(content);}
+ });
+ const {items}=await store.preview();
+ const send=await store.prepareExport(items,target.path,'callout');
+ expect(send.content).toContain('> [!note]');
+ content+=' changed';
+ await expect(send.write()).rejects.toThrow();
+ expect(content).toBe('# Digest changed');
+ await (await store.prepareExport(items,target.path,'list')).write();
+ expect(content).toContain('# Digest changed\n\n- 2026-12-23 06:55');
+ expect(text()).toContain('06:55 Morning');
+});
+
+test('preview scans 1047 synthetic journals with separate read and write scopes without writes',async()=>{
+ const {plugin}=fixture();
+ const files=Array.from({length:1047},(_,i)=>{
+  const day=moment('2023-01-01').add(i,'days').format('YYYY-MM-DD');
+  return {path:'Daily/'+day+'.md',name:day+'.md',basename:day,extension:'md',i};
+ });
+ const process=jest.fn(), create=jest.fn(), save=jest.fn();
+ Object.assign(plugin.app,{saveLocalStorage:save});
+ Object.assign(plugin.app.vault,{getFiles:()=>files,process,create,cachedRead:async({i}:{i:number})=>[
+  '---','status: active','---',...(i<688?['## memos','~~~','- 09:00 code','~~~']:[]),
+  ...(i<87?['- 09:15 First #work']:[]),...(i<39?['- 09:15 Second #ideas']:[]),
+  '## Tasks','- [ ] unrelated','- 11:00 Other'
+ ].join('\n')});
+ const {defaults,migrate}=await import('../src/memo/model');
+ for(const config of [defaults,{...defaults,...migrate({InsertAfter:'## memos',ProcessEntriesBelow:''}).settings}]){
+  plugin.settings.memo=config;
+  const {items,errors}=await new MemoStore(plugin).preview();
+  expect(items).toHaveLength(config.readHeading?126:1173);
+  expect(new Set(items.map(row=>row.day)).size).toBe(config.readHeading?87:1047);
+  expect(items.some(row=>row.body.includes('code')||row.body.includes('unrelated'))).toBe(false);
+  expect(errors).toEqual([]);
+ }
+ expect(process).not.toHaveBeenCalled();
+ expect(create).not.toHaveBeenCalled();
+ expect(save).not.toHaveBeenCalled();
+});

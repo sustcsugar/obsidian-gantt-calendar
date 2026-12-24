@@ -35,13 +35,13 @@ test('register one processor, keep commands current, bind the block to its sourc
 	plugin.pomodoro=new Pomodoro(plugin.app,jest.fn());
 	registerAllCommands(plugin);
 	expect(commands).toHaveLength(1);
-	const additions=['quick-memo','memo-selection','open-memo-view','create-project','open-project','manage-projects','edit-project','archive-project','restore-project','unmark-project',
+	const additions=['focus-memo-editor','capture-current-file','toggle-memo-task-type','save-memo','search-memos','random-memo','open-daily-memos','review-memos','open-memo-trash','open-archived-memos','quick-memo','memo-selection','open-memo-view','create-project','open-project','manage-projects','edit-project','archive-project','restore-project','unmark-project',
 		'edit-current-task','create-task-in-current-note','bind-task-project','unbind-task-project','move-task-to-project','open-task-project',
 		'open-task-review','open-completion-history','start-pomodoro','toggle-pomodoro','stop-pomodoro','focus-current-task'];
 	for(const id of additions)expect(cmds.has(id)).toBe(true);
 	expect(cmds.size).toBe(14+additions.length);
 	plugin.settings.disabledViews=['day','home','memo'];
-	for(const id of ['open-day-view','open-year-view','open-home-view','open-task-review','open-completion-history','open-memo-view','quick-memo']){
+	for(const id of ['open-day-view','open-year-view','open-home-view','open-task-review','open-completion-history','open-memo-view','quick-memo','focus-memo-editor','search-memos','review-memos']){
 		expect(cmds.get(id)!.checkCallback?.(true)).toBe(false);
 	}
 	plugin.settings.disabledViews=[];

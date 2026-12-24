@@ -1,8 +1,11 @@
+import { showConfirmDialog } from '../ui/modals/ConfirmDialog';
+import { EditorField } from './editorField';
+import { countWords } from './editorText';
 import { MarkdownRenderer, Component } from 'obsidian';
 import { useState,useEffect,useRef,useMemo,useSyncExternalStore } from 'react';
 import type { IPluginContext } from '../types';
 import { usePlugin,PluginContext } from '../ui/pluginContext';
-import { Button,TextArea,TextInput } from '../ui/components/Controls';
+import { Button,TextInput } from '../ui/components/Controls';
 import { DayPicker } from '../ui/components/DateTimePicker';
 import { Icon } from '../ui/components/Icon';
 import { Modal } from '../ui/components/Modal';
@@ -38,7 +41,7 @@ export function Markdown({text,path}:{text:string;path:string}){
  return failed?<div>{text}</div>:<div ref={ref} data-memo-markdown/>;
 }
 
-export function Composer({day,initial,finish,tags=[]}:{day?:string;initial?:string;finish?:()=>void;tags?:string[]}){
+export function Composer({day,initial,finish,tags=[],onEdit,focusRequest=0}:{focusRequest?:number;onEdit?:(value:string)=>void;day?:string;initial?:string;finish?:()=>void;tags?:string[]}){
  const plugin=usePlugin(),store=storeFor(plugin),config=settings(plugin);
  const [text,setText]=useState(initial??store.snapshot().local.draft);
  const localDraft=useSyncExternalStore(store.subscribeDraft,store.readDraft);
@@ -50,12 +53,12 @@ export function Composer({day,initial,finish,tags=[]}:{day?:string;initial?:stri
  const [preview,setPreview]=useState(false);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
- const fileInput=useRef<HTMLInputElement>(null);
- const editor=useRef<HTMLTextAreaElement>(null);
+ const count=countWords(text);
+ const over=config.maxWordCount>0&&count>config.maxWordCount;
  const stamp=useRef(now());
  const [collapsed,collapse]=useState(!finish&&config.collapsedEditor);
  const heading=task&&config.taskHeading?config.taskHeading:config.heading;
- useEffect(()=>{if(!collapsed&&!finish&&config.autoFocus)editor.current?.focus({preventScroll:true});},[collapsed,finish,config.autoFocus]);
+
  const target=date||today();
  const timestamp=time||stamp.current.slice(0,config.seconds?8:5);
  const result=useMemo(()=>{
@@ -64,15 +67,16 @@ export function Composer({day,initial,finish,tags=[]}:{day?:string;initial?:stri
  },[plugin,source,target,timestamp,config.single,config.folder,config.canvas]);
  function change(next:string){
   setText(next);
+  onEdit?.(next);
   if(initial===undefined)store.local({draft:next});
  }
  async function save(){
-  if(!result.path||!text.trim()||busy)return;
+  if(!result.path||!text.trim()||busy||over)return;
   setBusy(true);
   setError('');
   try{
    await store.capture(text,target,source==='notes'?timestamp:time||now().slice(0,config.seconds?8:5),source,task,result.path);
-   change('');
+   if(initial!==undefined||store.readDraft()===text)change('');
    setTime('');
    stamp.current=now();
    setPreview(false);
@@ -81,51 +85,67 @@ export function Composer({day,initial,finish,tags=[]}:{day?:string;initial?:stri
   }catch(e){setError(message(e));}
   finally{setBusy(false);}
  }
- async function attach(file:File){
+ async function attach(files:File[],insert:(value:string)=>void){
   if(busy||!result.path)return;
   setBusy(true);
+  setError('');
+  const links:string[]=[];
   try{
-   const path=await plugin.app.fileManager.getAvailablePathForAttachment(file.name,result.path);
-   const attachment=await plugin.app.vault.createBinary(path,await file.arrayBuffer());
-   const link=plugin.app.fileManager.generateMarkdownLink(attachment,result.path);
-   change(text+(text?' ':'')+(file.type.startsWith('image/')&&!link.startsWith('!')?'!':'')+link);
+   for(const file of files){
+    const path=await plugin.app.fileManager.getAvailablePathForAttachment(file.name,result.path);
+    const attachment=await plugin.app.vault.createBinary(path,await file.arrayBuffer());
+    const link=plugin.app.fileManager.generateMarkdownLink(attachment,result.path);
+    links.push((file.type.startsWith('image/')&&!link.startsWith('!')?'!':'')+link);
+   }
   }catch(e){setError(message(e));}
-  finally{setBusy(false);}
+  finally{
+   setBusy(false);
+   if(links.length){
+    if(initial===undefined&&store.readDraft()!==text)change(store.readDraft()+' '+links.join(' '));
+    else insert(links.join(' '));
+   }
+  }
  }
- const tag=text.slice(text.lastIndexOf(' ')+1);
  const labels=sourceNames();
+ useEffect(()=>{if(focusRequest)collapse(false);},[focusRequest]);
  if(collapsed)return <Button onClick={()=>collapse(false)}><Icon icon="pen-line"/>{tr('写随想','Write memo')}</Button>;
  return <div data-memo-compose>
-  {preview?<Markdown key={text} text={text} path={result.path??''}/>:<TextArea value={text} disabled={busy}
-   ref={editor} data-gc-initial-focus rows={finish?6:3} aria-label={tr('随想正文','Memo text')}
-   placeholder={tr('记下此刻的想法…  #标签  [[链接]]','Write a thought…  #tags  [[links]]')}
-   onChange={event=>change(event.target.value)}
-   onPaste={event=>{const file=event.clipboardData.files[0];if(file){event.preventDefault();void attach(file);}}}
-   onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing&&(event.ctrlKey||event.metaKey)){event.preventDefault();void save();}}}/>}
-  {tag.startsWith('#')&&<div data-memo-tools>{tags.filter(item=>item.startsWith(tag)).slice(0,6).map(item=>
-   <Button key={item} onClick={()=>{change(text.slice(0,-tag.length)+item+' ');editor.current?.focus();}}>{item}</Button>)}</div>}
+  {preview?<Markdown key={text} text={text} path={result.path??''}/>:<EditorField text={text} busy={busy}
+   tags={tags} dialog={!!finish} focus={focusRequest||(!finish&&config.autoFocus)} config={config}
+   save={save} attach={attach} change={change} error={setError}/>}
   <div data-memo-tools>
    {!finish&&config.collapsedEditor&&<Button aria-label={tr('收起','Collapse')} onClick={()=>collapse(true)}><Icon icon="chevron-up"/></Button>}
-   <Button aria-label={tr('任务','Task')} aria-pressed={task} disabled={source==='canvas'} onClick={()=>setTask(!task)}><Icon icon="square-check"/></Button>
-   <Button aria-label={tr('插入标签','Insert tag')} onClick={()=>{change(text+(text?' #':'#'));editor.current?.focus();}}><Icon icon="hash"/></Button>
-   <Button aria-label={tr('附件','Attach')} onClick={()=>fileInput.current?.click()}><Icon icon="paperclip"/></Button>
-   <TextInput hidden type="file" ref={fileInput} onChange={e=>{const file=e.target.files?.[0];if(file)void attach(file);e.target.value='';}}/>
+   <Button data-memo-task aria-label={tr('任务','Task')} aria-pressed={task} disabled={source==='canvas'} onClick={()=>setTask(!task)}><Icon icon="square-check"/></Button>
    <Button aria-label={tr('预览','Preview')} aria-pressed={preview} onClick={()=>setPreview(!preview)}><Icon icon={preview?'pencil':'eye'}/></Button>
    <DayPicker value={date?new Date(date+'T00:00:00'):null} label={tr('今天','Today')} onPick={d=>setDate(window.moment(d).format('YYYY-MM-DD'))}/>
    <TextInput aria-label={tr('记录时间','Time')} placeholder={tr('现在','Now')} value={time} onChange={e=>setTime(e.target.value)}/>
    {config.enabled.length>1&&<MobileChoice compact={!isMobileWorkspace()} kind="memo-destination" label={tr('保存位置','Destination')} value={source}
     options={config.enabled.map(value=>({value,label:labels[value]}))} onSelect={v=>{setSource(v as Source);if(v==='canvas')setTask(false);}}/>}
-   <Button intent="primary" disabled={busy||!text.trim()||!result.path} onClick={()=>void save()}><Icon icon="send"/>{config.saveLabel||tr('保存','Save')}</Button>
+   <Button data-memo-submit intent="primary" disabled={busy||!text.trim()||!result.path||over} title={!text.trim()?tr('请输入正文','Enter memo text'):undefined} onClick={()=>void save()}>{config.saveIcon&&<Icon icon={config.saveIcon}/>}{config.saveLabel||tr('保存','Save')}</Button>
   </div>
-  <small>{result.path}{source!=='canvas'&&heading?' · '+heading:''}</small>
+  <small>{(config.enableWordCount||over)&&<span data-editor-count data-over={over}>{count}{config.maxWordCount>0?' / '+config.maxWordCount:''} {tr('字','words')} · </span>}{result.path}{source!=='canvas'&&heading?' · '+heading:''}</small>
+  {over&&<div role="alert">{tr('字数超过上限，请缩短正文。','Above word limit. Shorten the memo.')}</div>}
   {(error||result.error)&&<div role="alert">{error||result.error}</div>}
  </div>;
 }
 
 export function quickMemo(plugin:IPluginContext,day?:string,text?:string){
+ let edited=text;
+ let checking=false;
+ function requestClose(){
+  if(checking)return;
+  if(text===undefined||edited===text||!edited?.trim())return close();
+  checking=true;
+  void showConfirmDialog(plugin.app,tr('放弃更改？','Discard changes?'),
+   tr('关闭后将丢失此次编辑内容。','Your edits will be lost.'),
+   {confirmText:tr('放弃','Discard')}).then(confirmed=>{
+    checking=false;
+    if(confirmed)close();
+   });
+ }
  const close=openReactModal(<PluginContext.Provider value={plugin}>
-  <Modal open mobileSheet={isMobileWorkspace()} title={tr('新随想','New memo')} onClose={()=>close()}>
-   <div data-memo><Composer day={day} initial={text} finish={()=>close()}/></div>
+  <Modal open mobileSheet={isMobileWorkspace()} title={tr('新随想','New memo')} onClose={requestClose}>
+   <div data-memo><Composer day={day} initial={text} onEdit={value=>{edited=value;}} finish={()=>close()}/></div>
   </Modal>
  </PluginContext.Provider>);
 }

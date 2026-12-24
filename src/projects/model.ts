@@ -91,9 +91,10 @@ export function projectInsertion(lines:string[], project:Project, headingName?:s
 	return position;
 }
 
-const views=['project','overview','list','calendar','gantt','review','pomodoro','home'] as const;
+const views=['project','overview','list','calendar','gantt','review','pomodoro','home','memo'] as const;
 export type View=typeof views[number];
-interface BlockConfig {
+export interface BlockConfig {
+ date?:string; from?:string; to?:string; limit?:number; tag?:string; source?:string; query?:string;
 	view:View;
 	project?:string;
 	status?:'all'|'open'|'done'|'cancelled';
@@ -102,6 +103,20 @@ interface BlockConfig {
 export function parseBlock(source:string):BlockConfig {
 	const options:unknown=source.trim()?parseYaml(source):{};
 	if(!options||typeof options!=='object'||Array.isArray(options)) throw Error(label('config'));
+	if('view' in options && options.view==='memo'){
+		const block:BlockConfig={view:'memo'};
+		for(const [key,value] of Object.entries(options)){
+			if(key==='view')continue;
+			if(key==='limit'&&typeof value==='number'&&Number.isInteger(value)&&value>=1&&value<=200){block.limit=value;continue;}
+			if(typeof value!=='string'||!value.trim())throw Error(label('config'));
+			if((key==='from'||key==='to'||key==='date')&&(isDay(value)||(key==='date'&&value==='today')))block[key]=value;
+			else if(key==='tag'||key==='query')block[key]=value;
+			else if(key==='source'&&['daily','week','month','year','notes','single','canvas'].includes(value))block.source=value;
+			else throw Error(label('config'));
+		}
+		if((block.date&&(block.from||block.to))||(block.from&&block.to&&block.from>block.to))throw Error(label('config'));
+		return block;
+	}
 	const fields:Record<string,readonly string[]>={view:views,status:['all','open','done','cancelled'],sort:['due','scheduled','start','completion','description']};
 	for(const [key,value] of Object.entries(options)){
 		if(key==='project'? !validId(value) : !Object.prototype.hasOwnProperty.call(fields,key)||typeof value!=='string'||!fields[key].includes(value))throw Error(label('config'));

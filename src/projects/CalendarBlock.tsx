@@ -1,3 +1,4 @@
+import { MemoEmbed } from '../memo/Embed';
 import { Button } from '../ui/components/Controls';
 import { MarkdownRenderChild } from 'obsidian';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -138,7 +139,7 @@ export function registerCalendarBlock(plugin:GanttCalendarPlugin){
 		const child=new MarkdownRenderChild(el);
 		ctx.addChild(child);
 		const unmount=mountReact(el,<PluginContext.Provider value={plugin}>
-			<CalendarBlock plugin={plugin} config={config} sourcePath={ctx.sourcePath}/>
+			{config.view==='memo'?<MemoEmbed config={config}/>:<CalendarBlock plugin={plugin} config={config} sourcePath={ctx.sourcePath}/>}
 		</PluginContext.Provider>);
 		roots.add(unmount);
 		child.register(()=>{if(roots.delete(unmount))unmount();});

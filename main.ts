@@ -167,6 +167,10 @@ export default class GanttCalendarPlugin extends Plugin {
 		this.scheduleViewFiltersSave();
 	}
 
+	async saveMemoSettings(): Promise<void> {
+		await this.settingsManager.saveSettings(this.settings);
+	}
+
 	async saveSettings(): Promise<void> {
 		refreshTaskPalette(this.settings);
 		if (this.settings.enableTaskHierarchy && this.taskCache?.getStatus().initialized) {
