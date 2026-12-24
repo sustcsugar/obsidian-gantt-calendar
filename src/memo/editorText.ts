@@ -10,6 +10,8 @@ export function formatSelection(text:string,start:number,end:number,marker:strin
 }
 
 export function tokenAt(text:string,at:number){
+ // A remote draft or a successful save can replace text before the selection effect runs.
+ if(!Number.isInteger(at)||at<0||at>text.length)return null;
  const prefix=text.slice(0,at);
  const link=prefix.lastIndexOf('[[');
  if(link>=0&&link>Math.max(prefix.lastIndexOf('\n'),prefix.lastIndexOf(']')))

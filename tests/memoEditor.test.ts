@@ -26,3 +26,8 @@ test('legacy options preserve false and reject invalid limits',()=>{
  expect(migrateEditor({maxWordCount:-2})).toEqual({});
  expect(countWords('中文 two words')).toBe(4);
 });
+test('a saved or shortened draft cannot supply a stale caret to completion',()=>{
+ expect(tokenAt('',12)).toBeNull();
+ expect(tokenAt('[[a',8)).toBeNull();
+ expect(tokenAt('@明天',-1)).toBeNull();
+});

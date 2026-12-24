@@ -109,7 +109,7 @@ export function EditorField({text,tags,config,busy,focus,dialog,change,save,atta
    commit(next,false);
   }
  }
- const token=config.editorSuggestions&&caret>=0?tokenAt(text,caret):null;
+ const token=config.editorSuggestions&&latest.current===text&&caret>=0?tokenAt(text,caret):null;
  const kind=token?.kind;
  const vaultTags=useMemo(()=>{
   if(!config.vaultSuggestions||kind!=='#')return [];

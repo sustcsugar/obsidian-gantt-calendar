@@ -39,6 +39,21 @@ test('main and sidebar share the daily index, live draft, filters and markdown e
   expect(source).toContain('Shared text\n## Tasks');
   await act(async()=>store.load());
   expect(host.querySelectorAll('[data-memo-feed] article')).toHaveLength(4);
+  for(const sidebar of [false,true]){
+   const panel=host.querySelector<HTMLElement>('[data-sidebar='+sidebar+']')!;
+   const area=panel.querySelector('textarea')!;
+   const content='今天的随想 '+sidebar+' #test';
+   await act(async()=>{
+    area.focus();
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!.call(area,content);
+    area.dispatchEvent(new Event('input',{bubbles:true}));
+    area.dispatchEvent(new Event('select',{bubbles:true}));
+   });
+   await act(async()=>panel.querySelector<HTMLButtonElement>('[data-memo-submit]')!.click());
+   expect(source).toContain(content);
+   expect(host.querySelectorAll('[data-memo-submit]')).toHaveLength(2);
+   expect(area.value).toBe('');
+  }
   await act(async()=>host.querySelector<HTMLElement>('[data-memo-markdown]')!.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})));
   expect(host.querySelector('article textarea')).toBeTruthy();
  }finally{
