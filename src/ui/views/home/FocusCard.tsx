@@ -1,3 +1,5 @@
+import { showConfirmDialog } from '../../modals/ConfirmDialog';
+import { usePlugin } from '../../pluginContext';
 import { Button, TextInput } from '../../components/Controls';
 import { membership, type ProjectIndex } from '../../../projects/model';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -32,6 +34,7 @@ function Countdown({ clock }: { clock: Pomodoro }) {
 }
 
 export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:string; projects:ProjectIndex; clock: Pomodoro; today: Date; tasks: GCTask[] }) {
+	const {app}=usePlugin();
 	const { active, mode, sessions:all } = useSyncExternalStore(clock.subscribe, clock.snapshot);
 	const sessions=scope?all.filter(s=>(s.projectId??'none')===scope):all;
 	const [stats,showStats]=useState(false);
@@ -93,7 +96,12 @@ export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:s
 				else if (action === 'resume') clock.resume();
 				else clock.pause();
 			}}><Icon icon={action === 'pause' ? 'pause' : 'play'}/>{label(action)}</Button>
-			{active && <Button aria-label={label('resetHint')} onClick={() => clock.reset()}><Icon icon="rotate-ccw"/>{label('reset')}</Button>}
+			{active && <Button data-clock-action="stop" onClick={()=>{
+				void showConfirmDialog(app,projectText('stopClock'),projectText('endConfirm')).then(ok=>{
+					if(ok&&clock.snapshot().active===active)clock.stop();
+				});
+			}}>{label('stop')}</Button>}
+			{active && <Button data-clock-action="reset" aria-label={label('resetHint')} onClick={() => clock.reset()}><Icon icon="rotate-ccw"/>{label('reset')}</Button>}
 		</div>
 		</div>}
 	</section>;

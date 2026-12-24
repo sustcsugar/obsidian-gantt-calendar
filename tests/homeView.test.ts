@@ -42,6 +42,8 @@ test.each([true,false])('open Home, drill into records, open source, return (mob
   await click('[data-mode-choice=stats]');
   expect(host.querySelectorAll('[data-timer] [data-focus-day]')).toHaveLength(7);
   expect(host.querySelector('[role=timer]')).toBeNull();
+  await click('[data-all-focus]');
+  expect(host.querySelectorAll('[data-focus-trace] li')).toHaveLength(1);
   await click('[data-mode-choice=focus]');
   expect(host.querySelector('[data-clock-action=pause]')).toBeTruthy();
   act(()=>plugin.pomodoro!.reset());

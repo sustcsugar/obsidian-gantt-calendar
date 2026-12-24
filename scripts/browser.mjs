@@ -612,6 +612,12 @@ async function homeCheck() {
 			await page.locator('[data-clock-action=start]').click();
 			await page.locator('[data-clock-action=pause]').click();
 			await page.locator('[data-clock-action=resume]').click();
+			await page.locator('[data-mode-choice=stats]').click();
+			await focus.locator('[data-all-focus]').click();
+			const trace=focus.locator('[data-focus-trace]').first();
+			await trace.locator('summary').click();
+			assert.equal(await trace.locator('li').count(),3);
+			await page.locator('[data-mode-choice=focus]').click();
 			await page.locator('[data-day="2026-12-23"]').click();
 			await page.locator('[data-record]').first().waitFor();
 			assert.equal(await page.locator('[data-record]').count(),3);

@@ -149,7 +149,7 @@ function registerWorkflowCommands(plugin:GanttCalendarPlugin){
 					if(active?.until===null)pomodoro.resume();
 					else pomodoro.pause();
 				}else void showConfirmDialog(app,label(key),label('endConfirm')).then(ok=>{
-					if(ok&&pomodoro.snapshot().active===active)pomodoro.reset();
+					if(ok&&pomodoro.snapshot().active===active)pomodoro.stop();
 				});
 			}
 			return true;

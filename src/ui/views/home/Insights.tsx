@@ -1,7 +1,7 @@
 import { Button } from '../../components/Controls';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { GCTask } from '../../../types';
-import type { Pomodoro } from '../../../tasks/pomodoro';
+import type { Pomodoro, Trace } from '../../../tasks/pomodoro';
 import { formatDate } from '../../../dateUtils/dateUtilsIndex';
 import { getEffectiveTimezoneOffset } from '../../../dateUtils/timezone';
 import { label, projectName, isDay, writable, type ProjectIndex } from '../../../projects/model';
@@ -14,9 +14,26 @@ import { Icon } from '../../components/Icon';
 import { home, label as homeText } from './shared';
 import { periodStart, step, type Period, type portrait } from './review';
 
+function elapsed(ms:number){
+	const seconds=Math.floor(ms/1000);
+	return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
+
+function RoundLog({trace,minutes}:{trace:Trace;minutes:number}){
+	const last=trace.events[trace.events.length-1];
+	const terminal=['complete','stop','reset'].includes(last.action);
+	return <details data-focus-trace>
+		<summary>{homeText(last.action)} · {terminal?elapsed(last.elapsedMs)+' / ':''}{minutes}:00</summary>
+		<ol>{trace.events.map((event,index)=><li key={index}>
+			<time>{new Date(event.at+getEffectiveTimezoneOffset()*60000).toISOString().slice(0,19).replace('T',' ')}</time>
+			{homeText(event.action)} · {elapsed(event.elapsedMs)}
+		</li>)}</ol>
+	</details>;
+}
+
 export function FocusHistory({clock,scope,today,projects}:{clock:Pomodoro;scope:string;today:Date;projects:ProjectIndex}){
 	const {settings}=usePlugin();
-	const {sessions}=useSyncExternalStore(clock.subscribe,clock.snapshot);
+	const {sessions,records:history}=useSyncExternalStore(clock.subscribe,clock.snapshot);
 	const [period,setPeriod]=useState<Period>('week');
 	const [anchor,setAnchor]=useState<Date>();
 	const [selected,select]=useState('');
@@ -30,7 +47,8 @@ export function FocusHistory({clock,scope,today,projects}:{clock:Pomodoro;scope:
 	const days=sessionDays(pool,dates,'');
 	const total=days.reduce((sum,d)=>sum+d.minutes,0);
 	const peak=Math.max(1,...days.map(d=>d.minutes));
-	const records=all?pool:(days.find(d=>d.day===selected)?.items??[]);
+	const records=useMemo(()=>history.filter(s=>(!scope||(s.projectId??'none')===scope)&&(all||s.day===selected))
+		.sort((a,b)=>b.end-a.end),[history,scope,all,selected]);
 	const reset=()=>{select('');setAll(false);more(40);};
 	const shift=(by:number)=>{reset();setAnchor(by?step(start,period,by):undefined);};
 	return <section data-focus-history>
@@ -66,10 +84,10 @@ export function FocusHistory({clock,scope,today,projects}:{clock:Pomodoro;scope:
 		{(all||selected)&&<div data-focus-log key={selected||'all'} tabIndex={0} aria-label={label('history')}
 			onScroll={({currentTarget:el})=>{if(el.scrollTop+el.clientHeight>=el.scrollHeight-48&&limit<records.length)more(n=>n+40);}}>
 		{!records.length&&<p>{label('emptyFocus')}</p>}
-		{records.slice(0,limit).map((s,i)=><div className={home('session')} data-focus-item key={s.end+'-'+i}>
-			<div><strong>{s.label||homeText('focus')}</strong><small>{s.day} · {new Date(s.end+getEffectiveTimezoneOffset()*60000).toISOString().slice(11,16)}
+		{records.slice(0,limit).map((s,i)=><div className={home('session')} data-focus-item key={s.trace?.id??s.end+'-'+i}>
+			<div><strong>{s.label||homeText(s.trace?.mode??'focus')}</strong><small>{s.day} · {new Date(s.end+getEffectiveTimezoneOffset()*60000).toISOString().slice(11,16)}
 				{s.projectId?' · '+projectName(projects,s.projectId):''}</small></div>
-			<span>{label('focusSum',{minutes:s.minutes})}</span>
+			{s.trace?<RoundLog trace={s.trace} minutes={s.minutes}/>:<span>{label('focusSum',{minutes:s.minutes})}</span>}
 		</div>)}
 		</div>}
 		</div>
