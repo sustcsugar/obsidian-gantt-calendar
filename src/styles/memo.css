@@ -187,6 +187,21 @@ section[data-memo] {
 [data-memo][data-compact=true] article {padding:5px 10px;margin-bottom:6px}
 [data-memo][data-focus=true] :is([data-memo-feed],[data-memo-top]) {max-width:670px}
 [data-memo][data-focus=true] article {border-color:transparent;box-shadow:none}
+[data-memo-layout=list] [data-memo-feed] article {
+ margin:0 3px 14px;
+ border-radius:18px;
+ border-start-start-radius:6px;
+ box-shadow:0 2px 5px color-mix(in srgb,var(--text-normal) 4%,transparent);
+}
+[data-memo-layout=list][data-compact=true] [data-memo-feed] article {
+ margin-bottom:9px;
+ padding:8px 10px 10px;
+}
+[data-memo-layout=list] [data-memo-feed] article:not([data-selected=true],[data-pinned=true]) {
+ background:color-mix(in srgb,var(--background-primary) 95%,var(--text-normal));
+ border-color:color-mix(in srgb,var(--text-normal) 7%,transparent);
+}
+[data-memo-layout=list][data-focus=true] [data-memo-feed] article {box-shadow:none}
 [data-memo][data-sidebar=true] [data-memo-body] {padding:6px}
 [data-memo-tags] {overflow-x:auto;flex-wrap:nowrap;min-height:34px}
 [data-memo-tags] button {flex-shrink:0}

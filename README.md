@@ -25,6 +25,8 @@ Select any image to open it at full size.
 
 ### Capture a thought and find it again
 
+In List view, each memo gets its own bubble. Switch to Compact to see more at once while keeping entries easy to tell apart.
+
 | List · Read and edit | Chat · Log thoughts | Timeline · Revisit a day |
 | :---: | :---: | :---: |
 | [![List · Read and edit](docs/images/memo/list.png)](docs/images/memo/list.png) | [![Chat · Log thoughts](docs/images/memo/chat.png)](docs/images/memo/chat.png) | [![Timeline · Revisit a day](docs/images/memo/timeline.png)](docs/images/memo/timeline.png) |

@@ -258,11 +258,6 @@
 	border-radius:6px;
 }
 [data-memo] [data-memo-feed] article > div > footer button[data-gc-control]:hover {background:var(--background-modifier-hover)}
-[data-memo-layout=list] [data-memo-feed] article:not([data-selected=true],[data-pinned=true]) {
-	border-width:0 0 1px;
-	border-radius:0;
-	margin-bottom:4px;
-}
 [data-memo-scrim] {
 	position:absolute;
 	inset:0;

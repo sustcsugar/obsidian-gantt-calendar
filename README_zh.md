@@ -25,6 +25,8 @@
 
 ### 随手记下，按线索找回来
 
+列表里，每条随想都有独立的气泡。切到紧凑模式，一屏能多看几条，记录之间依然留有空隙。
+
 | 列表 · 翻阅和编辑 | 对话 · 连续速记 | 时间流 · 按天回看 |
 | :---: | :---: | :---: |
 | [![列表 · 翻阅和编辑](docs/images/memo/list.png)](docs/images/memo/list.png) | [![对话 · 连续速记](docs/images/memo/chat.png)](docs/images/memo/chat.png) | [![时间流 · 按天回看](docs/images/memo/timeline.png)](docs/images/memo/timeline.png) |

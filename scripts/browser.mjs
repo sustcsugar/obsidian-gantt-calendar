@@ -571,6 +571,22 @@ async function memoSidebarCheck() {
 		await feed.locator('article').first().waitFor();
 		assert(await feed.evaluate(el => el.clientHeight > 0 && el.scrollHeight > el.clientHeight),
 			'Memo records must scroll inside the sidebar tab');
+		for (const dark of [false, true]) {
+			await page.evaluate(value => document.body.classList.toggle('theme-dark', value), dark);
+			const bubble = await feed.evaluate(el => {
+				const [first, second] = el.querySelectorAll('article');
+				const style = getComputedStyle(first);
+				return {
+					gap: second.getBoundingClientRect().top - first.getBoundingClientRect().bottom,
+					radius: parseFloat(style.borderBottomLeftRadius),
+					separate: style.backgroundColor !== getComputedStyle(el.closest('[data-memo]')).backgroundColor,
+					fits: el.scrollWidth <= el.clientWidth + 1,
+				};
+			});
+			assert(bubble.gap >= 8 && bubble.radius >= 12 && bubble.separate && bubble.fits,
+				'List memos need distinct, spaced bubbles: ' + JSON.stringify(bubble));
+		}
+		console.log('Memo list bubbles passed');
 		await feed.hover();
 		await page.mouse.wheel(0, 320);
 		await page.waitForFunction(() => document.querySelector('[data-memo-feed] > div').scrollTop > 0);
