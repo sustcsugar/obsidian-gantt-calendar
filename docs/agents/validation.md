@@ -28,6 +28,8 @@ Windows Git Bash 使用 Windows 版 Node.js、Git 和 Chrome，直接执行上�
 
 ## CI 证据
 
+README 上的[桌面测试](../../.github/workflows/desktop.yml)和[移动测试](../../.github/workflows/mobile.yml)分别运行对应界面单元测试和 Chrome 交互检查。构建后可分别运行 `npm run test:visual -- --desktop` 和 `npm run test:visual -- --mobile`。移动端使用触摸模拟，真机验收另行记录。无参数运行覆盖两端。
+
 [Verify](../../.github/workflows/verify.yml) 检查 PR 基线或推送前提交至暂存树的迁移。没有可用旧提交时在日志注明回退到父提交或 HEAD。成功后 `node scripts/check-evidence.mjs` 核对运行标识、提交和环境，重算三档各三轮中位数。下载对应运行与尝试编号的 verification 产物，解压到独立目录的 artifacts 后可复用此命令核验。保留七天，成功只含 verify.json 和 performance.json。失败时 verification-diagnostics 仅收集已生成的上述文件与合成网格截图、几何和错误类别。未进入对应阶段就没有该阶段产物。
 
 比较回归先确认 CPU、系统、架构、Node 和 Chrome 相同。跨环境仅记录差异，性能预算校准见 [TSK-124](../tasks/TSK-124-linux-budgets.md)。验收记录分别注明自动化、桌面、触屏和远端实测范围。

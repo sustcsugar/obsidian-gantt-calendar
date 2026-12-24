@@ -599,12 +599,12 @@ async function memoSidebarCheck() {
 	}
 }
 
-async function homeCheck() {
+async function homeCheck(widths) {
 	const { outputFiles } = await build({
 		entryPoints:['tests/browser/home.jsx'], alias:{obsidian:resolve('tests/browser/host.js')},
 		bundle:true,write:false,platform:'browser',define:{'process.env.NODE_ENV':'"production"'},
 	});
-	for(const width of [1280, 820, 390, 320]) {
+	for(const width of widths) {
 		const mobile = width < 500;
 		const page = await browser.newPage({viewport:{width,height:960},hasTouch:mobile,timezoneId:'Asia/Shanghai'});
 		page.setDefaultTimeout(4000);
@@ -795,6 +795,8 @@ async function mobileWorkspaceCheck() {
 		try {
 			await page.setContent('<!doctype html><body><main style="height:100dvh"></main></body>');
 			for (const path of ['styles.css', 'tests/browser/host.css']) await page.addStyleTag({ path });
+			// Keep the first sample task on today's agenda regardless of the runner date.
+			await page.clock.setFixedTime(new Date(2027, 0, 1, 12));
 			await page.addScriptTag({ content: outputFiles[0].text });
 			const sort = page.locator('[data-title-action="sort"]');
 			const color = () => sort.evaluate(el => getComputedStyle(el).backgroundColor);
@@ -839,14 +841,17 @@ async function mobileWorkspaceCheck() {
 			const first = await handles.first().boundingBox();
 			const second = await handles.nth(1).boundingBox();
 			const client = await page.context().newCDPSession(page);
-			const touch = (type, box) => client.send('Input.dispatchTouchEvent', {
-				type, touchPoints: box ? [{ x: box.x + 12, y: box.y + 22 }] : [],
+			// Model a deliberate drop. An instantaneous swipe starts a Chromium fling
+			// that consumes the next tap, even after switching views.
+			const start = Date.now() / 1000 - 0.4;
+			const touch = (type, box, elapsed) => client.send('Input.dispatchTouchEvent', {
+				type, timestamp: start + elapsed, touchPoints: box ? [{ x: box.x + 12, y: box.y + 22 }] : [],
 			});
-			await touch('touchStart', second);
-			await touch('touchMove', first);
+			await touch('touchStart', second, 0);
+			await touch('touchMove', first, 0.2);
 			await panel.locator('[data-sort-live]').filter({ hasText: '已移到第 1 位' }).waitFor({ state: 'attached' });
 			assert.equal(await panel.locator('[data-dragging]').evaluate(el => getComputedStyle(el).transform), 'none');
-			await touch('touchEnd');
+			await touch('touchEnd', null, 0.4);
 			assert.deepEqual(await rows(), ['Late', 'Early']);
 			const mode = page.locator('[data-title-action="mode"]');
 			await sort.click();
@@ -854,10 +859,15 @@ async function mobileWorkspaceCheck() {
 			await mode.click();
 			await page.locator('[data-main-top][data-mode="calendar"]').waitFor();
 			const today = page.locator('[data-agenda-group="open"]');
+			const content = page.locator('[data-agenda-group="open"] + .gc-mobile__group').getByText('Early', { exact: true });
+			assert.equal(await today.getAttribute('aria-expanded'), 'true');
+			assert(await content.isVisible());
 			await today.tap();
 			assert.equal(await today.getAttribute('aria-expanded'), 'false');
+			assert.equal(await content.count(), 0);
 			await today.tap();
 			assert.equal(await today.getAttribute('aria-expanded'), 'true');
+			assert(await content.isVisible());
 			await mode.click();
 			await page.locator('[data-main-top][data-mode="task"]').waitFor();
 			await page.locator('.gc-mobile__text > span').first().waitFor();
@@ -893,15 +903,22 @@ async function mobileWorkspaceCheck() {
 try {
 	if (process.argv.includes('--perf')) await performanceCheck();
 	else {
-		await memoSidebarCheck();
-		await homeCheck();
-		await mobileWorkspaceCheck();
-		for (const opts of [
-			{ width: 1848, scale: 1 },
-			{ width: 850, scale: 1.25, scroll: true },
-			{ width: 1848, scale: 2, dark: true, short: true },
-		])
-			await visual(opts);
+		const platform = process.argv[2] ?? 'all';
+		assert(['all', '--desktop', '--mobile'].includes(platform), 'Unknown browser test platform');
+		if (platform !== '--desktop') {
+			await homeCheck([390, 320]);
+			await mobileWorkspaceCheck();
+		}
+		if (platform !== '--mobile') {
+			await memoSidebarCheck();
+			await homeCheck([1280, 820]);
+			for (const opts of [
+				{ width: 1848, scale: 1 },
+				{ width: 850, scale: 1.25, scroll: true },
+				{ width: 1848, scale: 2, dark: true, short: true },
+			])
+				await visual(opts);
+		}
 	}
 } finally {
 	await browser.close();

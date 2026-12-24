@@ -8,7 +8,8 @@
 
 [![Obsidian 1.13+](https://img.shields.io/badge/Obsidian-1.13%2B-7C3AED?logo=obsidian&logoColor=white&style=flat-square)](https://obsidian.md)
 [![最新版本](https://img.shields.io/badge/dynamic/json?label=version&query=%24.version&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsustcsugar%2Fobsidian-gantt-calendar%2Fmaster%2Fmanifest.json&color=blue&style=flat-square)](https://github.com/sustcsugar/obsidian-gantt-calendar/releases)
-[![Verify](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/workflows/verify.yml/badge.svg?branch=master)](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/workflows/verify.yml)
+[![桌面版测试](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/workflows/desktop.yml/badge.svg?branch=master&event=push)](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/workflows/desktop.yml?query=branch%3Amaster)
+[![移动版测试](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/workflows/mobile.yml/badge.svg?branch=master&event=push)](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/workflows/mobile.yml?query=branch%3Amaster)
 [![MIT 许可](https://img.shields.io/badge/license-MIT-2EA44F?style=flat-square)](LICENSE)
 
 ## 界面一览
