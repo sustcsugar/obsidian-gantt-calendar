@@ -191,7 +191,6 @@ export function TaskFormModal({
 	};
 	const assignment=task&&!assignmentChanged?membership(task,projects):project==='none'?'none':owner?.id??inherited?.id??'none';
 	const destinationName = inherited ? inherited.path.slice(inherited.path.lastIndexOf('/') + 1, -3) : target;
-	const section=mode==='edit'?'':daily?context?.settings.newTaskHeading:inherited?(context?.settings.projectHeading||projectLabel('tasks')):undefined;
 	const cache = context?.taskCache ?? getPluginTaskCache(app);
 	const hierarchyEnabled = context?.settings?.enableTaskHierarchy !== false && (!task || isHierarchyEligible(task));
 	const priorityOptions = useMemo(getPriorityOptions, []);
@@ -799,9 +798,6 @@ export function TaskFormModal({
 							<Icon icon="folder-input"/><span>{projectLabel('move')}</span>
 						</Button>}
 					</div>}
-					{context?.projects&&!isEdit&&(owner||location||inherited)&&<small data-project-preview title={target}>
-						{destinationName} · {section||projectLabel('end')}
-					</small>}
 					{task && !mobile && <small className={ui.source} title={task.filePath}><Icon icon="file-text" />{task.filePath} · {task.lineNumber}</small>}
 					<div className={ui.headline}>
 						{!mobile && statusChoice}

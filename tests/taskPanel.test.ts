@@ -2,6 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from 'obsidian';
+import { projectIndex } from '../src/projects/model';
 import { TaskFormModal } from '../src/ui/modals/TaskFormModal';
 import { installObsidianDom } from './harness/obsidianDom';
 import type { GCTask, IPluginContext } from '../src/types';
@@ -36,6 +37,26 @@ async function typeEach(textarea: HTMLTextAreaElement, values: string[]): Promis
 		});
 	}
 }
+
+test('selected project and destination appear once above the description', async () => {
+	installFormDom();
+	const host = document.body.createDiv();
+	const root = createRoot(host);
+	const project = { id: 'launch', path: 'Projects/Launch.md', status: 'active' } as const;
+	const index = projectIndex([project]);
+	const plugin = { settings: {}, projects: { snapshot: () => index } } as unknown as IPluginContext;
+	try {
+		await act(async () => root.render(createElement(TaskFormModal, {
+			app: Object.assign(new App(), { vault: {} }), plugin, mode: 'create', project, onSuccess: jest.fn(), onClose: jest.fn(),
+		})));
+		expect(document.querySelector('[data-project-id=launch]')?.getAttribute('aria-pressed')).toBe('true');
+		expect(document.querySelector('[data-project-fields] [data-project-target]')?.getAttribute('title')).toContain('Launch');
+		expect(document.querySelector('[data-project-preview]')).toBeNull();
+	} finally {
+		await act(async () => root.unmount());
+		host.remove();
+	}
+});
 
 test('compact capture guards draft and continues with fresh receipt', async () => {
 	installFormDom();

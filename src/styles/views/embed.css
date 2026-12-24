@@ -113,10 +113,6 @@
 	[data-project-scope] button {min-width:44px;min-height:44px}
 	.gc-embed__picker input {font-size:16px;min-height:44px}
 }
-.gc-edit-task-modal [data-project-preview] {
-	display:block;margin-block:0 6px;color:var(--text-muted);
-	font-size:var(--font-ui-smaller);line-height:1.35;overflow-wrap:anywhere;
-}
 .gc-embed__picker [data-project-dates] {display:grid;gap:6px}
 .gc-embed__picker [data-project-dates]>div {display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .gc-embed__picker [data-project-dates]>div>small {margin-inline-end:auto}

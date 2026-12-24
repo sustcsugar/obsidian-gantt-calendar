@@ -73,3 +73,9 @@ Verification: needs-regression
 
 - M11 · 用户本轮确认验收通过。沿用用户的验收结论，未在本轮重新进行真机键盘测试。
 - M22 · 手机标题栏的 More 向上展开、Less 向下收起，桌面方向保留。tests/mobileWorkspace.test.ts 检查两种状态。
+
+### 2026-12-24 · 精简新建任务面板
+
+- 移除描述上方重复的笔记名与小节预览，保留项目选中态和保存位置按钮。
+- 自动化 · taskPanel 使用合成项目复现 Launch · Tasks，修复后面板与项目选择共 9 项通过，npm run verify 12 步通过。
+- 桌面与触屏 · Chrome 视觉检查通过，Obsidian 桌面和触屏真机待复核选择项目后的布局。
