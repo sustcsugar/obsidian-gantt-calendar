@@ -11,8 +11,11 @@ import { RegularExpressions as R } from '../utils/RegularExpressions';
 export const tr=(zh:string,en:string)=>isChineseLanguage()?zh:en;
 export const sources=['daily','week','month','year','single','notes','canvas'] as const;
 export type Source=typeof sources[number];
-export const layouts=['list','gallery','chat','timeline','calendar','table'] as const;
+// Memo 2.0 keeps three reading layouts. Retired values (gallery, calendar,
+// table), unknown and empty values all resolve to list.
+export const layouts=['list','chat','timeline'] as const;
 export type Layout=typeof layouts[number];
+export const validLayout=(value:unknown):Layout=>layouts.find(key=>key===value)??'list';
 export interface MemoSettings extends Omit<ReviewOptions,keyof LocalPreferences>, LocalPreferences, EditorSettings, DisplaySettings {
  composition:string;
  customFolder:string;
@@ -83,8 +86,10 @@ export function migrate(raw:Record<string,unknown>){
  if(typeof raw.DefaultEditorLocation==='string')settings.bottom=raw.DefaultEditorLocation.toLowerCase()==='bottom';
  if(typeof raw.DeleteFileName==='string')settings.legacyTrash=raw.DeleteFileName;
  if(typeof raw.QueryFileName==='string')settings.legacyQuery=raw.QueryFileName;
- const layout=layouts.find(key=>key===raw.MemoListView);
- if(layout)settings.layout=layout;
+  // A retired or unknown Thino value is dropped so the merged default (list)
+  // applies and the import preview never lists a spurious layout change.
+  const layout=layouts.find(key=>key===raw.MemoListView||key===String(raw.MemoListView).toLowerCase());
+  if(layout)settings.layout=layout;
  const destination=location==='FILE'?'single':location==='MULTI'?'notes':sources.find(key=>key.toUpperCase()===location);
  if(!conflict && destination)settings.destination=destination;
  if(conflict)delete settings.destination;

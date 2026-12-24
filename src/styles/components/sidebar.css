@@ -57,6 +57,11 @@
 	padding: 10px 8px;
 }
 
+/* 随想列表独立滚动，标签页必须把侧栏的可用高度传给它。 */
+.gc-sidebar__content > div:has(> [data-memo][data-sidebar=true]) {
+	height: 100%;
+}
+
 /* 搜索框 */
 .gc-sidebar__search-input {
 	margin-bottom: 8px;

@@ -14,7 +14,7 @@ import { bindSettingControls } from '../settings/bindSettingControls';
 import { notifyTask } from '../ui/mobile/feedback';
 import { showConfirmDialog } from '../ui/modals/ConfirmDialog';
 import { message, quickMemo, sourceNames } from './Composer';
-import { appendEntry, layouts, legacyQuery, sources, tr, type MemoSettings, type Layout, type Source } from './model';
+import { appendEntry, layouts, legacyQuery, sources, tr, validLayout, type MemoSettings, type Layout, type Source } from './model';
 import { RegularExpressions as R } from '../utils/RegularExpressions';
 import { getResolvedDailyNoteSettings } from '../utils/dailyNoteSettingsBridge';
 import { destination, now, settings, storeFor, today } from './service';
@@ -83,8 +83,7 @@ export function registerMemo(plugin:GanttCalendarPlugin){
 }
 
 export function layoutNames():Record<Layout,string>{
- return {list:tr('列表','List'),gallery:tr('图库','Gallery'),chat:tr('对话','Chat'),timeline:tr('时间流','Timeline'),
-  calendar:tr('日历','Calendar'),table:tr('表格','Table')};
+  return {list:tr('列表','List'),chat:tr('对话','Chat'),timeline:tr('时间流','Timeline')};
 }
 
 export function renderMemoSettings(el:HTMLElement,plugin:GanttCalendarPlugin){
@@ -229,11 +228,13 @@ export function renderMemoSettings(el:HTMLElement,plugin:GanttCalendarPlugin){
   }
  }
  field(tr('显示与分享','Display and sharing')).setHeading();
- addSettingChoice(el,field(tr('默认布局','Default layout')),choice=>{
-  const names=layoutNames();
-  for(const key of layouts)choice.addOption(key,names[key]);
-  choice.setValue(draft.layout).onChange(value=>{draft.layout=value as Layout;});
- });
+  addSettingChoice(el,field(tr('默认布局','Default layout')),choice=>{
+    const names=layoutNames();
+    for(const key of layouts)choice.addOption(key,names[key]);
+    // The next explicit save writes the canonical value, so a retired layout is
+    // upgraded only when the user actually saves their settings.
+    choice.setValue(validLayout(draft.layout)).onChange(value=>{draft.layout=validLayout(value);});
+  });
  field(tr('每日记录目标','Daily goal')).addText(input=>input.setValue(String(draft.goal)).onChange(value=>{
   if(Number.isSafeInteger(+value)&&+value>0)draft.goal=+value;
  }));

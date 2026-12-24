@@ -214,3 +214,4 @@ TSK-213-memo-capture.md
 TSK-214-project-heading-level.md
 TSK-215-workspace-views.md
 TSK-216-actora-rebrand.md
+TSK-217-memo-sidebar-wheel.md

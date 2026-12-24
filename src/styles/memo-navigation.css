@@ -1,0 +1,301 @@
+[data-memo-rail]:not([hidden]) {
+	display:flex;
+	flex-direction:column;
+	flex:none;
+	width:clamp(260px,24cqi,298px);
+	min-height:0;
+	--rail-pad:18px;
+	--rail-surface:color-mix(in srgb,var(--background-secondary) 80%,var(--background-primary));
+	background:var(--rail-surface);
+	border-inline-end:1px solid var(--memo-rule);
+	font-size:var(--font-ui-small);
+	font-variant-numeric:tabular-nums;
+}
+[data-memo-rail-head], [data-memo-find], [data-memo-caption], [data-memo-scale] {
+	display:flex;
+	align-items:center;
+	gap:6px;
+}
+[data-memo-rail-head] {
+	padding:16px calc(var(--rail-pad) - 5px) 8px var(--rail-pad);
+}
+[data-memo-find] {
+	flex:1;
+	min-width:0;
+	background:var(--background-primary);
+	border:1px solid var(--memo-rule);
+	color:var(--text-muted);
+	border-radius:10px;
+	padding-inline:10px 4px;
+}
+[data-memo-find] input[data-memo-search] {
+	width:100%;
+	min-width:0;
+	height:35px;
+	padding:0;
+	font-size:inherit;
+	background:transparent;
+	border:none;
+	box-shadow:none;
+}
+/* MEM-203 quiet focus: the shared control ring is suppressed on Memo text
+   fields, then restored as one thin marker only after a keyboard event. */
+[data-memo] :is(input[data-memo-search],[data-memo-compose] input[type=text],[data-rich],textarea[data-gc-control]):focus-visible {
+	outline:none;
+}
+[data-memo]:is([data-memo-input=keyboard],:not([data-memo-input])) :is(input[data-memo-search],[data-memo-compose] input[type=text],[data-rich],textarea[data-gc-control]):focus-visible {
+	outline:1px solid var(--text-muted);
+	outline-offset:-1px;
+}
+[data-memo][data-memo-input=pointer] :is(input[data-memo-search],[data-memo-compose] input[type=text],[data-rich],textarea[data-gc-control]):focus-visible,
+[data-memo][data-memo-input=touch] :is(input[data-memo-search],[data-memo-compose] input[type=text],[data-rich],textarea[data-gc-control]):focus-visible {
+	outline:none;
+}
+[data-memo-rail] :is([data-memo-rail-head],[data-memo-caption],[data-memo-modes]) button[data-gc-control] {
+	margin:0;
+	color:var(--text-muted);
+	background:transparent;
+	box-shadow:none;
+	border:none;
+	height:auto;
+	min-height:32px;
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	padding:6px;
+	gap:6px;
+	border-radius:8px;
+	font-size:inherit;
+	transition:background-color .16s,color .16s;
+}
+[data-memo-rail] button[data-gc-control]:hover {
+	color:var(--text-normal);
+	background:var(--background-modifier-hover);
+}
+[data-memo-rail] button[data-gc-control]:focus-visible {
+	outline:2px solid var(--interactive-accent);
+	outline-offset:1px;
+}
+[data-memo-rail-head] button[data-gc-control][aria-expanded=true],
+[data-memo-rail] [data-memo-modes] button[data-gc-control][aria-pressed=true] {
+	background:color-mix(in srgb,var(--interactive-accent) 13%,var(--background-primary));
+	color:var(--text-accent);
+	font-weight:600;
+	box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--interactive-accent) 22%,transparent);
+}
+[data-memo-rail-scroll] {
+	flex:1;
+	min-height:0;
+	overflow:auto;
+	overflow-anchor:none;
+	overscroll-behavior:contain;
+	scrollbar-width:thin;
+	padding:0 var(--rail-pad) 20px;
+}
+[data-memo-rail-scroll] > section {
+	padding-block:16px;
+}
+[data-memo-rail-scroll] > section + section {border-top:1px solid var(--memo-rule)}
+[data-memo-caption], [data-memo-rail] [data-memo-activity] header strong {
+	justify-content:space-between;
+	font-size:var(--font-ui-small);
+	font-weight:600;
+	color:var(--text-normal);
+}
+[data-memo-caption] {margin-bottom:10px}
+[data-memo-rail] [data-memo-caption] button[data-memo-tag-toggle] {
+	flex:1;
+	justify-content:start;
+	padding-inline:0;
+	color:inherit;
+	font-weight:inherit;
+}
+[data-memo-tag-toggle] [data-gc-icon]:last-child {margin-inline-start:auto}
+[data-memo-modes] {
+	display:grid;
+	grid-template-columns:repeat(3,minmax(0,1fr));
+	gap:4px;
+}
+[data-memo-rail] [data-memo-modes] button[data-gc-control] {
+	flex-direction:column;
+	min-height:58px;
+	font-size:var(--font-ui-smaller);
+	border-radius:10px;
+	white-space:normal;
+	overflow-wrap:anywhere;
+}
+[data-memo-modes] [data-gc-icon] {--icon-size:19px}
+[data-memo-library] [data-memo-tools] button[data-gc-control] {
+	flex:auto;
+	background:var(--background-primary);
+	box-shadow:inset 0 0 0 1px var(--memo-rule);
+	min-height:34px;
+}
+[data-memo-library] [data-memo-shortcuts] {
+	display:grid;
+	grid-template-columns:repeat(2,minmax(0,1fr));
+	gap:4px;
+	margin-bottom:8px;
+}
+[data-memo-library] [data-memo-shortcuts] button[data-gc-control] {
+	justify-content:flex-start;
+	min-width:0;
+	white-space:normal;
+	overflow-wrap:anywhere;
+	text-align:start;
+}
+[data-memo-library] [data-memo-shortcuts] button[data-gc-control][aria-pressed=true] {
+	color:var(--text-accent);
+	background:color-mix(in srgb,var(--interactive-accent) 13%,var(--background-primary));
+	box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--interactive-accent) 22%,transparent);
+}
+[data-memo-filters] [data-memo-tools] {margin-block:8px}
+[data-memo-filters] [data-memo-range] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-memo-range] button[data-gc-control] {width:100%;white-space:normal;overflow-wrap:anywhere}
+[data-memo-filters] summary {font-size:var(--font-ui-smaller);color:var(--text-muted);cursor:pointer}
+[data-memo-filters] [data-memo-tools] button[data-gc-control] {flex:auto;background:var(--background-primary)}
+[data-memo-filters] [data-memo-tags] {flex-wrap:wrap;margin-top:10px;overflow:visible}
+[data-memo-filters] [data-memo-tags]:empty {display:none}
+[data-memo-saved-filter] {max-width:100%}
+[data-memo-tags] button[data-gc-control]:first-child {flex-shrink:1;overflow-wrap:anywhere;white-space:normal}
+[data-memo-selection] button[data-memo-reset] {white-space:normal;overflow-wrap:anywhere;color:var(--text-accent)}
+[data-memo-rail] [data-memo-activity] {
+	gap:8px;
+	--memo-track:color-mix(in srgb,var(--text-muted) 13%,var(--rail-surface));
+}
+[data-memo-rail] [data-memo-activity] header > div {width:100%}
+[data-memo-rail] [data-memo-activity] header button {
+	min-height:26px;
+	display:inline-flex;
+	align-items:center;
+	gap:3px;
+	color:var(--text-muted);
+}
+[data-memo-rail] [data-memo-activity] button[data-memo-year-toggle] {
+	outline:none;
+	background:transparent;
+	padding-inline:5px 0;
+	color:var(--text-accent);
+}
+[data-memo-axis], [data-memo-weeks] {
+	display:grid;
+	grid-template-columns:repeat(16,minmax(0,1fr));
+	gap:3px;
+}
+[data-memo-period] {
+	display:flex;
+	gap:24px;
+	margin:0 0 14px;
+	color:var(--text-muted);
+	font-size:var(--font-ui-smaller);
+}
+[data-memo-period] strong {
+	display:block;
+	font-size:24px;
+	font-weight:600;
+	line-height:1.3;
+	letter-spacing:-.04em;
+	color:var(--text-normal);
+}
+[data-memo-axis] {
+	margin-bottom:6px;
+	font-size:11px;
+	color:var(--text-muted);
+	white-space:nowrap;
+}
+[data-memo-axis] span {grid-row:1}
+[data-memo-weeks] {
+	grid-template-rows:repeat(7,auto);
+	grid-auto-flow:column;
+}
+[data-memo-recent] [data-memo-weeks] button[data-memo-date],
+[data-memo-scale] i {
+	display:block;
+	padding:0;
+	width:100%;
+	height:auto;
+	min-height:0;
+	aspect-ratio:1;
+	border-radius:3px;
+	background:var(--memo-fill);
+	transition:transform .12s;
+}
+[data-memo-weeks] button[data-today=true] {box-shadow:inset 0 0 0 1px var(--memo-ink)}
+[data-memo-weeks] button[data-memo-date]:is(:hover,:focus-visible,[aria-pressed=true]) {
+	outline:1.5px solid var(--memo-ink);
+	outline-offset:1px;
+	transform:scale(1.07);
+}
+[data-memo-recent] footer {margin-top:10px}
+[data-memo-scale] {gap:3px}
+[data-memo-scale] i {width:9px;border-radius:2px}
+[data-memo-heading] {margin-bottom:6px}
+[data-memo-heading] strong {margin:0;font-size:20px}
+[data-memo-heading] small {align-self:center;margin-inline-start:3px}
+[data-memo-top] [data-memo-compose] {
+	border-radius:16px;
+	padding:14px 16px;
+	box-shadow:0 3px 12px color-mix(in srgb,var(--text-normal) 5%,transparent);
+}
+/* The time field blends into the tool row; it carries no ring of its own. */
+[data-memo-compose] [data-memo-tools] input[type=text] {
+	background:var(--background-secondary);
+	color:var(--text-normal);
+	font-size:var(--font-ui-small);
+	border:none;
+	box-shadow:none;
+	border-radius:7px;
+	padding:5px 8px;
+}
+[data-memo-feed] article > header > div:last-child {margin-inline-start:auto}
+[data-memo-feed] article > div > footer {margin-top:6px}
+[data-memo] [data-memo-feed] article > div > footer button[data-gc-control] {
+	background:var(--memo-tint);
+	color:var(--text-accent);
+	font-size:var(--font-ui-smaller);
+	min-height:24px;
+	padding:3px 7px;
+	border-radius:6px;
+}
+[data-memo] [data-memo-feed] article > div > footer button[data-gc-control]:hover {background:var(--background-modifier-hover)}
+[data-memo-layout=list] [data-memo-feed] article:not([data-selected=true],[data-pinned=true]) {
+	border-width:0 0 1px;
+	border-radius:0;
+	margin-bottom:4px;
+}
+[data-memo-scrim] {
+	position:absolute;
+	inset:0;
+	background:color-mix(in srgb,var(--background-modifier-cover,rgba(0,0,0,.4)) 70%,transparent);
+	z-index:3;
+}
+[data-memo][data-overlay=true] [data-memo-rail] {
+	position:absolute;
+	inset-block:0;
+	inset-inline-start:0;
+	width:min(324px,96%);
+	z-index:4;
+	box-shadow:var(--shadow-l);
+}
+[data-memo-rail] button[data-memo-show-results] {
+	background:var(--interactive-accent);
+	color:var(--text-on-accent);
+	margin:8px var(--rail-pad) max(12px,env(safe-area-inset-bottom));
+	min-height:40px;
+	border:none;
+	border-radius:10px;
+}
+@container (width < 520px) {
+	[data-memo-top] [data-memo-compose] {padding:9px}
+	[data-memo-rail]:not([hidden]) {--rail-pad:12px}
+}
+@media (pointer:coarse) {
+	[data-memo-rail] :is([data-memo-rail-head],[data-memo-caption],[data-memo-nav]) button[data-gc-control] {min-height:40px}
+	[data-memo-find] input[data-memo-search] {font-size:16px}
+	[data-memo] [data-memo-feed] article > div > footer button[data-gc-control] {min-height:40px}
+	[data-memo-compose] [data-memo-tools] input[type=text] {font-size:16px}
+	[data-memo-rail] [data-memo-activity] header button {min-height:40px}
+}
+@media (prefers-reduced-motion:reduce) {
+	[data-memo-rail] button[data-gc-control] {transition:none}
+}

@@ -1,9 +1,9 @@
 import { useMemoRoute } from './routes';
 import { isDue,reviewQueue } from './review';
-import { localImage,pastToday,timelineGroups,tagCounts } from './display';
+import { chatBreaks,dayGroups,localImage,pastToday,timelineGroups,tagCounts } from './display';
 import { promptForText } from '../ui/modals/TextPrompt';
 import { showConfirmDialog } from '../ui/modals/ConfirmDialog';
-import { useMemo,useEffect,useRef,useState,useSyncExternalStore } from 'react';
+import { Fragment,useMemo,useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore } from 'react';
 import { usePlugin } from '../ui/pluginContext';
 import { Button,TextInput } from '../ui/components/Controls';
 import { Icon } from '../ui/components/Icon';
@@ -13,14 +13,14 @@ import { MobileChoice } from '../ui/mobile/MobileChoice';
 import { isMobileWorkspace } from '../ui/utils/platform';
 import { openFileInExistingLeaf } from '../utils/fileOpener';
 import { RegularExpressions as R } from '../utils/RegularExpressions';
-import { keyOf,matches,tr,layouts,type Layout } from './model';
+import { keyOf,matches,tr,validLayout,type Layout } from './model';
 import { storeFor,settings,today } from './service';
 import { shareMemo } from './share';
 import { copyMemos } from './model';
 import { MemoCard,report } from './Card';
 import { MemoActivity } from './Activity';
 import { Composer,sourceNames } from './Composer';
-import { layoutNames } from './settings';
+import { MemoModes, MemoPages, useMemoNavigation } from './Navigation';
 
 export function MemoView({sidebar=false}:{sidebar?:boolean}){
  const plugin=usePlugin(),store=storeFor(plugin);
@@ -31,32 +31,39 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
  const [since,start]=useState('');
  const [until,end]=useState('');
  const [source,setSource]=useState('');
- const [layout,setLayout]=useState<Layout>(sidebar?'list':config.layout);
+  const [layout,setLayout]=useState<Layout>(sidebar?'list':validLayout(config.layout));
  const [filter,showFilter]=useState(false);
- const [stats,showStats]=useState(false);
  const [masked,mask]=useState(config.mask);
  const [ascending,sort]=useState(false);
  const [compact,condense]=useState(sidebar||config.appearance==='compact');
  const [focus,setFocus]=useState(config.appearance==='focus');
  const [group,setGroup]=useState(config.dayMark?config.groupBy:'');
  const [navigation,showNavigation]=useState(config.sideTags&&!sidebar);
- const [columns,setColumns]=useState(1);
  const [back,setBack]=useState(false);
+ const [backLatest,setBackLatest]=useState(false);
+ const [folded,setFolded]=useState(new Set<string>());
  const [tick,refresh]=useState(0);
  const feed=useRef<HTMLDivElement>(null);
+ const atTail=useRef(true);
+ const knownItems=useRef(new Set<string>());
+ const railScroll=useRef<HTMLDivElement>(null);
  const [random,pick]=useState('');
  const [shufflePending,deferShuffle]=useState(false);
  const [format,setFormat]=useState<'quote'|'text'|'callout'|'list'>('quote');
  const seen=useRef(new Set<string>());
  const [selection,select]=useState(new Set<string>());
- const [focusRequest,requestFocus]=useState(0);
- const search=useRef<HTMLInputElement>(null);
+  const [focusRequest,requestFocus]=useState(0);
+  // MEM-203: text inputs can match :focus-visible after a pointer click, so the
+  // root records the latest input modality and the styles key off that instead.
+  const [input,setInput]=useState<'keyboard'|'pointer'|'touch'>('pointer');
+ const nav=useMemoNavigation(sidebar,focus);
  useMemoRoute(sidebar,route=>{
   selectDay(route.date);setQuery(route.query);setSource('');select(new Set());
   setPage(['random','search','compose'].includes(route.page)?'all':route.page);
   if(route.page==='random')deferShuffle(true);
   if(route.page==='compose')requestFocus(n=>n+1);
-  if(route.page==='search')search.current?.focus();
+  if(route.page==='search')nav.find();
+  else if(nav.overlay&&nav.open)nav.leaveForEditor();
  });
  useEffect(()=>{
   if(page!=='review')return;
@@ -64,7 +71,7 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
   return ()=>window.clearInterval(timer);
  },[page]);
  const day=today();
- const names=layoutNames(),labels=sourceNames();
+ const labels=sourceNames();
  const pages=[
   ['all',tr('全部','All')],['task',tr('任务','Tasks')],['image',tr('图片','Media')],['link',tr('链接','Links')],
   ['past',tr('历史上的今天','On this day')],['pin',tr('置顶','Pinned')],['review',tr('复习','Review')],['archive',tr('归档','Archive')],['trash',tr('回收站','Trash')]
@@ -85,11 +92,13 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
  const scoped=useMemo(()=>scope.filter(row=>row.deleted||(page==='review'&&config.reviewArchived)||!!local.marks[keyOf(row)]?.archive===(page==='archive')),[scope,page,local.marks,config.reviewArchived]);
  const filtered=useMemo(()=>{
   const rows=scoped.filter(row=>(!since||row.day>=since)&&(!until||row.day<=until));
-  if(ascending)rows.reverse();
+  if(layout==='timeline'&&page!=='review')rows.sort((a,b)=>
+   (ascending?1:-1)*(a.day.localeCompare(b.day)||a.time.localeCompare(b.time))||a.line-b.line);
+  else if(ascending)rows.reverse();
   const pinned=rows.filter(row=>local.marks[keyOf(row)]?.pin);
-  const ordered=config.hidePinned?rows:pinned.concat(rows.filter(row=>!local.marks[keyOf(row)]?.pin));
+  const ordered=config.hidePinned||layout==='timeline'?rows:pinned.concat(rows.filter(row=>!local.marks[keyOf(row)]?.pin));
   return page==='review'?reviewQueue(ordered,items,day,config.fsrsDailyLimit??100,row=>local.marks[keyOf(row)]):ordered;
- },[items,day,scoped,since,until,ascending,page,local.marks,config.hidePinned,config.fsrsDailyLimit]);
+ },[items,day,scoped,since,until,ascending,page,layout,local.marks,config.hidePinned,config.fsrsDailyLimit]);
  const shuffle=()=>{
   if(loading){deferShuffle(true);return;}
   const pool=config.archiveRandom&&page==='all'?scope.filter(row=>(!since||row.day>=since)&&(!until||row.day<=until)):filtered;
@@ -106,23 +115,30 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
   if(!loading&&shufflePending){deferShuffle(false);shuffle();}
  },[loading,shufflePending]);
  const results=useMemo(()=>random?scope.filter(row=>keyOf(row)===random):filtered,[scope,filtered,random]);
- const grouped=useMemo(()=>timelineGroups(results,masked&&(group==='tag'||group==='link')?'':group),[results,group,masked]);
- useEffect(()=>{
+ const grouped=useMemo(()=>layout==='chat'
+  ?chatBreaks(results).map(item=>({...item,label:''}))
+  :timelineGroups(results,masked&&(group==='tag'||group==='link')?'':group).map(item=>({...item,break:false})),[results,group,masked,layout]);
+ const days=useMemo(()=>dayGroups(results),[results]);
+ useLayoutEffect(()=>{
+  const keys=new Set(items.map(keyOf));
+  const addedItems=new Set(items.filter(row=>!knownItems.current.has(keyOf(row))).map(keyOf));
+  const added=results.some(row=>addedItems.has(keyOf(row)));
+  knownItems.current=keys;
+  if(layout!=='chat'){setBackLatest(false);return;}
   const node=feed.current;
-  if(!node||layout!=='gallery'||typeof ResizeObserver==='undefined')return;
-  const observer=new ResizeObserver(()=>setColumns(Math.max(1,Math.floor(node.clientWidth/270))));
-  observer.observe(node);
-  return ()=>observer.disconnect();
- },[layout]);
- const gallery=useMemo(()=>{
-  const bands:(typeof grouped)[]=[];
-  if(layout==='gallery')for(const item of grouped){
-   const last=bands.at(-1);
-   if(!last||last.length>=columns||item.label)bands.push([item]);
-   else last.push(item);
-  }
-  return bands;
- },[grouped,columns,layout]);
+  if(!node)return;
+  if(atTail.current){node.scrollTop=node.scrollHeight;setBackLatest(false);}
+  else if(added)setBackLatest(true);
+ },[layout,items,results]);
+ const trackFeedScroll=(target:EventTarget)=>{
+   const node=feed.current;
+   if(!node||target!==node)return;
+   setBack(node.scrollTop>220);
+   if(layout==='chat'){
+    atTail.current=node.scrollHeight-node.scrollTop-node.clientHeight<=2;
+    if(atTail.current)setBackLatest(false);
+   }
+ };
  const counts=useMemo(()=>navigation&&!masked?tagCounts(items.filter(row=>!row.deleted)):[],[navigation,items,masked]);
  const cover=layout==='timeline'&&!masked?localImage(plugin.app,config.momentBg):'';
  const avatar=layout==='timeline'&&!masked?localImage(plugin.app,config.momentIcon):'';
@@ -169,9 +185,24 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
   select(new Set());
   await openFileInExistingLeaf(plugin.app,file.path);
  }
+ const hasFilters=!!(since||until||source||random||query||page!=='all');
+ function reset(){
+  setQuery('');setPage('all');setSource('');selectDay('');
+ }
+ function chooseDay(date:string){
+  selectDay(date);
+  if(nav.overlay)nav.dismiss();
+ }
+ function choosePage(value:string){
+  if(value==='today'){chooseDay(since===day&&until===day?'':day);return;}
+  setPage(value);pick('');select(new Set());
+  if(value==='all')selectDay('');
+  if(nav.overlay)nav.dismiss();
+ }
  const composer=<Composer tags={tags} focusRequest={focusRequest}/>;
  const reviewing=page==='review';
- const card=({row,label}:typeof grouped[number])=><>
+ const card=({row,label,break:session}:typeof grouped[number])=><>
+  {session&&<div data-memo-chat-break={row.day+' '+row.time}><time>{row.day} · {row.time}</time></div>}
   {label&&<h4 data-memo-group>{label}</h4>}
   <MemoCard key={keyOf(row)+String(masked)} row={row} reviewing={reviewing} masked={masked} selected={selection.has(keyOf(row))}
   toggle={()=>{
@@ -179,34 +210,45 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
    if(next.has(id))next.delete(id);else next.add(id);
    select(next);
   }} chooseTag={tag=>{setQuery(tag);pick('');}}/></>;
- return <section data-memo data-chat={config.chatStyle} data-scroll={config.showScrollbar} data-memo-layout={layout} data-compact={compact} data-sidebar={sidebar} data-focus={focus}>
-  <div data-memo-top>
-   <div data-memo-tools>
-    <strong>{tr('随想','Memo')}</strong>
-    <Button aria-pressed={since===day&&until===day} onClick={()=>selectDay(since===day&&until===day?'':day)}>
-     {tr('今天','Today')} {count}/{config.goal}
-    </Button>
-    <span data-space/>
-    {button('chart-no-axes-column',tr('统计','Statistics'),()=>showStats(!stats),stats)}
-    {button('shuffle',tr('随机回顾','Random review'),shuffle)}
-    {button(masked?'eye-off':'eye',tr('遮蔽正文','Mask text'),()=>{mask(!masked);select(new Set());},masked)}
-    {button(focus?'minimize':'maximize',tr('专注','Focus'),()=>setFocus(!focus),focus)}
+  return <section ref={nav.root} data-memo data-memo-input={input} data-overlay={nav.overlay} data-chat={config.chatStyle} data-scroll={config.showScrollbar} data-memo-layout={layout} data-compact={compact} data-sidebar={sidebar} data-focus={focus}
+   onKeyDown={()=>{if(input!=='keyboard')setInput('keyboard');}}
+   onPointerDown={event=>{
+    // Some hosts report an empty pointerType; leave the modality alone then.
+    const next=event.pointerType==='touch'?'touch':event.pointerType?'pointer':'';
+    if(next&&next!==input)setInput(next);
+   }}>
+  {nav.overlay&&nav.open&&<div data-memo-scrim onClick={nav.dismiss}/>}
+  <aside data-memo-rail hidden={!nav.open} aria-label={tr('随想导航','Memo navigation')}
+   onKeyDown={event=>{
+    if(event.key==='Escape'&&nav.overlay&&!event.defaultPrevented){
+     event.stopPropagation();nav.dismiss();
+    }
+   }}>
+   <div data-memo-rail-head>
+    <div data-memo-find>
+     <Icon icon="search"/>
+     <TextInput ref={nav.search} data-memo-search type="search" aria-label={tr('搜索随想','Search memos')}
+      placeholder={tr('搜索随想或 #标签','Search memos or #tags')} value={query}
+      onChange={e=>{setQuery(e.target.value);pick('');}}
+      onKeyDown={e=>{
+       if(e.key==='Enter'&&!e.nativeEvent.isComposing&&nav.overlay){
+        e.preventDefault();
+        nav.dismiss();
+       }
+      }}/>
+     {!!query&&!masked&&button('bookmark',tr('保存搜索','Save search'),saveQuery,local.queries.includes(query))}
+    </div>
+    <Button data-memo-filter-toggle aria-expanded={filter} aria-label={tr('筛选','Filters')} title={tr('筛选','Filters')}
+     onClick={()=>{
+      if(railScroll.current)railScroll.current.scrollTop=0;
+      showFilter(!filter);
+     }}><Icon icon="sliders-horizontal"/></Button>
+    {nav.overlay&&<Button ref={nav.close} aria-label={tr('关闭侧栏','Close sidebar')} onClick={nav.dismiss}><Icon icon="x"/></Button>}
    </div>
-   {!config.bottom&&composer}
-   <div data-memo-tools>
-    <TextInput ref={search} data-memo-search type="search" aria-label={tr('搜索随想','Search memos')} placeholder={tr('搜索 · #标签 · -排除 · A | B','Search · #tag · -exclude · A | B')}
-     value={query} onChange={e=>{setQuery(e.target.value);pick('');}}/>
-    {!focus&&<>
-    {!!query&&button('bookmark',tr('保存搜索','Save search'),saveQuery,local.queries.includes(query))}
-    <MobileChoice kind="memo-page" compact={compactMenu} label={tr('类型','Type')} options={pages} value={page} onSelect={v=>{setPage(v);pick('');select(new Set());}}/>
-    <MobileChoice kind="memo-layout" compact={compactMenu} label={tr('布局','Layout')} options={layouts.map(value=>({value,label:names[value]}))}
-     value={layout} onSelect={v=>setLayout(v as Layout)}/>
-    {!masked&&button('tags',tr('标签导航','Tag navigation'),()=>showNavigation(!navigation),navigation)}
-    {button('sliders-horizontal',tr('筛选','Filters'),()=>showFilter(!filter),filter)}
-    </>}
-   </div>
-   {filter&&!focus&&<>
-    <div data-memo-tools>
+   <div data-memo-rail-scroll ref={railScroll}>
+    {filter&&<section data-memo-filters>
+     <div data-memo-caption>{tr('筛选','Filters')}{hasFilters&&<Button onClick={reset}>{tr('重置','Reset')}</Button>}</div>
+    <div data-memo-tools data-memo-range>
      <MobileChoice kind="memo-source" compact={compactMenu} label={tr('来源','Source')} value={source}
       options={[{value:'',label:tr('全部来源','All sources')},...config.enabled.map(value=>({value,label:labels[value]}))]}
       onSelect={v=>{setSource(v);pick('');}}/>
@@ -217,14 +259,17 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
       {tr('近 '+n+' 天','Last '+n+' days')}</Button>)}
      <DayPicker label={tr('开始','From')} value={since?new Date(since+'T00:00:00'):null} onPick={d=>{pick('');start(d?window.moment(d).format('YYYY-MM-DD'):'');}}/>
      <DayPicker label={tr('结束','To')} value={until?new Date(until+'T00:00:00'):null} onPick={d=>{pick('');end(d?window.moment(d).format('YYYY-MM-DD'):'');}}/>
-     {button(ascending?'arrow-up':'arrow-down',tr('按时间排序','Reverse time order'),()=>sort(!ascending))}
+    </div>
+    <div data-memo-tools>
+     {button(ascending?'arrow-up':'arrow-down',tr('按时间排序','Reverse time order'),()=>sort(!ascending),ascending)}
      {button('rows-3',tr('紧凑','Compact'),()=>condense(!compact),compact)}
      {!masked&&button('bookmark-plus',tr('保存当前筛选','Save current filters'),()=>void saveFilter().catch(report))}
      {button('refresh-cw',tr('刷新','Refresh'),()=>void store.load())}
     </div>
-    <small>from:2026-01-01 · to:2026-12-31 · type:task · source:daily · prop:topic=books</small>
+    <details><summary>{tr('搜索语法','Search syntax')}</summary>
+     <small>#tag · -word · A | B · from:2026-01-01 · to:2026-12-31 · type:task · source:daily · prop:topic=books</small>
+    </details>
     {!masked&&<div data-memo-tags>
-     {tags.includes(query)&&button('pin',tr('置顶标签','Pin tag'),()=>store.local({pinnedTags:pins.includes(query)?pins.filter(t=>t!==query):[query,...pins]}),pins.includes(query))}
      {filters.slice().sort((a,b)=>Number(b.pinned)-Number(a.pinned)).map(item=><span key={item.id} data-memo-saved-filter>
       <Button onClick={()=>{setQuery(item.query);setPage(item.page);setSource(item.source);start(item.since);end(item.until);sort(item.ascending);pick('');}}>
        {item.name}
@@ -233,16 +278,63 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
       {button('x',tr('删除筛选','Delete filter')+' · '+item.name,()=>store.local({filters:filters.filter(f=>f!==item)}))}
      </span>)}
      {local.queries.map(q=><Button key={'query'+q} onClick={()=>{setQuery(q);pick('');}}><Icon icon="bookmark"/>{q.startsWith('v1:')?q.slice(3).split(' · ')[0]:q}</Button>)}
-     {[...pins.filter(t=>tags.includes(t)),...tags.filter(t=>!pins.includes(t))].map(tag=><Button key={tag} onClick={()=>{setQuery(tag);pick('');}}>{pins.includes(tag)&&<Icon icon="pin"/>}{tag}</Button>)}
     </div>}
-   </>}
-   {(stats||layout==='calendar')&&!focus&&<MemoActivity items={scoped} day={since===until?since:''} goal={config.goal} onSelect={selectDay}/>}
+    </section>}
+    <MemoActivity rail items={scoped} day={since===until?since:''} goal={config.goal} onSelect={chooseDay}/>
+    <section>
+     <div data-memo-caption>{tr('布局','Layout')}</div>
+      <MemoModes layout={layout} change={mode=>{
+       if(mode==='chat'){atTail.current=true;setBackLatest(false);}
+      setLayout(mode);
+       if(nav.overlay)nav.dismiss();
+      }}/>
+    </section>
+    <section data-memo-library>
+     <div data-memo-caption>{tr('浏览','Browse')}</div>
+     <MemoPages page={page} allSelected={page==='all'&&!since&&!until} todaySelected={since===day&&until===day}
+      count={count+'/'+config.goal} select={choosePage}/>
+     <div data-memo-tools>
+      <MobileChoice kind="memo-page" compact={compactMenu} label={tr('类型','Type')} options={pages} value={page}
+       onSelect={v=>{setPage(v);pick('');select(new Set());if(nav.overlay)nav.dismiss();}}/>
+     </div>
+    </section>
+    {!masked&&<section>
+     <div data-memo-caption>
+      <Button data-memo-tag-toggle aria-expanded={navigation} onClick={()=>showNavigation(!navigation)}>
+       <Icon icon="tags"/>{tr('标签','Tags')}<Icon icon={navigation?'chevron-up':'chevron-down'}/>
+      </Button>
+     {tags.includes(query)&&button('pin',tr('置顶标签','Pin tag'),()=>store.local({pinnedTags:pins.includes(query)?pins.filter(t=>t!==query):[query,...pins]}),pins.includes(query))}
+     </div>
+     {navigation&&<nav data-memo-nav aria-label={tr('标签导航','Tag navigation')}>
+      {counts.length===0&&<small>{tr('还没有标签','No tags yet')}</small>}
+      {counts.slice().sort(([a],[b])=>Number(pins.includes(b))-Number(pins.includes(a))).map(([tag,n])=>
+       <Button key={tag} aria-pressed={query===tag} onClick={()=>{setQuery(query===tag?'':tag);pick('');if(nav.overlay)nav.dismiss();}}>
+        {pins.includes(tag)&&<Icon icon="pin"/>}<span>{tag}</span><small>{n}</small>
+       </Button>)}
+     </nav>}
+    </section>}
+   </div>
+   {nav.overlay&&<Button data-memo-show-results onClick={nav.dismiss}>{tr('查看随想','Show memos')} · {results.length}</Button>}
+  </aside>
+  <div data-memo-body inert={nav.overlay&&nav.open}>
+  <div data-memo-top>
+   <div data-memo-tools data-memo-heading>
+    <Button ref={nav.trigger} data-memo-rail-toggle aria-label={tr('随想侧栏','Memo sidebar')} title={tr('随想侧栏','Memo sidebar')}
+     aria-expanded={nav.open} onClick={nav.toggle}><Icon icon={nav.open?'panel-left-close':'panel-left-open'}/></Button>
+    <strong>{page==='all'?tr('随想','Memo'):pages.find(p=>p.value===page)?.label}</strong>
+    <small>{loading?tr('读取中…','Loading…'):results.length}</small>
+    <span data-space/>
+    {button('shuffle',tr('随机回顾','Random review'),shuffle)}
+    {button(masked?'eye-off':'eye',tr('遮蔽正文','Mask text'),()=>{mask(!masked);select(new Set());},masked)}
+    {button(focus?'minimize':'maximize',tr('专注','Focus'),()=>setFocus(!focus),focus)}
+   </div>
+   {layout!=='chat'&&!config.bottom&&composer}
    {!!errors.length&&<details><summary>{tr('需核对原文','Check source notes')} · {errors.length}</summary>
     {errors.map(path=><Button key={path} onClick={()=>void openFileInExistingLeaf(plugin.app,path)}>{path}</Button>)}</details>}
-   <div data-memo-tools>
-    <small>{loading?tr('读取中…','Loading…'):results.length+' '+tr('条随想','memos')}</small>
-    {(!!since||!!until||!!source||!!random||!!query||page!=='all')&&<Button onClick={()=>{setQuery('');setPage('all');setSource('');selectDay('');}}>
-     {random?tr('结束回顾','End review'):[since,until!==since?until:''].filter(Boolean).join(' – ')} <Icon icon="x"/>{tr('重置','Reset')}
+   {(hasFilters||selection.size>0)&&<div data-memo-tools data-memo-selection>
+    {hasFilters&&<Button data-memo-reset onClick={reset}>
+     {random?tr('结束回顾','End review'):[!masked&&query,source&&labels[source as keyof typeof labels],since,until!==since&&until].filter(Boolean).join(' · ')}
+     <Icon icon="x"/>{tr('重置','Reset')}
     </Button>}
     {!masked&&selection.size>selected.length&&<Button onClick={()=>select(new Set(selected.map(keyOf)))}>{tr('取消隐藏项选择','Deselect hidden')} · {selection.size-selected.length}</Button>}
     {!!selected.length&&<>
@@ -260,28 +352,30 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
      {page!=='trash'&&<Button onClick={()=>{store.mark(selected,{archive:page!=='archive'});select(new Set());}}>
       {page==='archive'?tr('恢复','Restore'):tr('归档','Archive')}</Button>}
     </>}
-   </div>
+   </div>}
   </div>
-  <div data-memo-body>
-  {!!counts.length&&!focus&&<aside data-memo-nav>
-   {counts.map(([tag,n])=><Button key={tag} aria-pressed={query===tag} onClick={()=>{setQuery(query===tag?'':tag);pick('');}}>
-    <span>{tag}</span><small>{n}</small>
-   </Button>)}
-  </aside>}
-  <div data-memo-feed onScrollCapture={e=>{if(e.target===feed.current)setBack(feed.current.scrollTop>220);}}>
+   <div data-memo-feed onScrollCapture={e=>trackFeedScroll(e.target)}>
    {layout==='timeline'&&!masked&&(cover||avatar||config.momentQuote)&&<div data-memo-profile>
     {cover&&<img alt="" src={cover}/>}
     {avatar&&<img data-avatar alt="" src={avatar}/>}
     <strong>{config.momentQuote}</strong>
    </div>}
-   {layout==='gallery'?<WindowList scrollRef={feed} items={gallery} itemKey={band=>keyOf(band[0].row)} renderItem={band=>
-    <div data-memo-gallery style={{gridTemplateColumns:'repeat('+columns+',minmax(0,1fr))'}}>
-     {band.map(item=><div key={keyOf(item.row)}>{card(item)}</div>)}
-    </div>}/>:<WindowList scrollRef={feed} items={grouped} itemKey={item=>keyOf(item.row)} renderItem={card}/>}
+    {layout==='timeline'?<WindowList scrollRef={feed} items={days} itemKey={item=>item.day} renderItem={item=>{
+     const open=!folded.has(item.day);
+     return <section data-memo-day={item.day} data-memo-day-open={open}>
+      <Button data-memo-day-toggle aria-expanded={open} onClick={()=>setFolded(current=>{
+       const next=new Set(current);if(next.has(item.day))next.delete(item.day);else next.add(item.day);return next;
+      })}><Icon icon={open?'chevron-down':'chevron-right'}/><time>{item.day}</time><small data-memo-day-count>{item.rows.length}</small></Button>
+      {open&&item.rows.map(row=><Fragment key={keyOf(row)}>{card({row,label:'',break:false})}</Fragment>)}
+     </section>;
+    }}/>:<WindowList scrollRef={feed} items={grouped} itemKey={item=>keyOf(item.row)} renderItem={card}/>}
+    {layout==='chat'&&backLatest&&<Button data-memo-back-latest aria-label={tr('回到最新随想','Back to latest memo')}
+     onClick={()=>{if(feed.current)feed.current.scrollTop=feed.current.scrollHeight;atTail.current=true;setBackLatest(false);}}>
+     <Icon icon="arrow-down"/>{tr('回到最新','Back to latest')}</Button>}
    {config.scrollTop&&back&&<Button data-memo-up aria-label={tr('回到顶部','Back to top')} onClick={()=>{if(feed.current)feed.current.scrollTop=0;}}><Icon icon="arrow-up"/></Button>}
    {!loading&&!results.length&&<p>{reviewing?tr('今天没有待复习的随想','Nothing due today'):tr('当前范围还没有随想','No memos in this selection')}</p>}
   </div>
+  {(layout==='chat'||config.bottom)&&composer}
   </div>
-  {config.bottom&&composer}
  </section>;
 }

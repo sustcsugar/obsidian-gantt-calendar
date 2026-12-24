@@ -26,5 +26,7 @@
 @import "memo.css";
 
 @import "memo-activity.css";
+@import "memo-navigation.css";
 @import "memo-extensions.css";
 @import "memo-editor.css";
+@import "memo-studio.css";

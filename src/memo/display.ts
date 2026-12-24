@@ -38,6 +38,30 @@ export function tagCounts(rows:Entry[]){
  }
  return Array.from(tags).sort(([a,x],[b,y])=>y-x||a.localeCompare(b));
 }
+
+// Chat is always read oldest first. Decorate with the caller index so equal
+// timestamps remain stable instead of relying on the host's Array.sort behavior.
+export function chatBreaks(rows:Entry[]){
+ const ordered=rows.map((row,index)=>({row,index})).sort((a,b)=>
+  a.row.day.localeCompare(b.row.day)||a.row.time.localeCompare(b.row.time)||a.row.line-b.row.line||a.index-b.index);
+ return ordered.map(({row},index)=>{
+  const previous=ordered[index-1]?.row;
+  const elapsed=previous?+new Date(row.day+'T'+row.time)-+new Date(previous.day+'T'+previous.time):0;
+  return {row,break:!previous||row.day!==previous.day||elapsed>=30*60*1000};
+ });
+}
+
+// Grouping must not sort: review order and the user's chosen time order are
+// already decided by the caller. Map insertion order keeps days stable too.
+export function dayGroups(rows:Entry[]){
+ const groups=new Map<string,Entry[]>();
+ for(const row of rows){
+  const group=groups.get(row.day);
+  if(group)group.push(row);else groups.set(row.day,[row]);
+ }
+ return Array.from(groups,([day,rows])=>({day,rows}));
+}
+
 export function timelineGroups(rows:Entry[],by:string){
  if(!by)return rows.map(row=>({row,label:''}));
  const groups=new Map<string,Entry[]>();

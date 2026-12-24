@@ -4,6 +4,7 @@
 
 ## 2026-12
 
+- [TSK-217 随想侧边栏吞掉鼠标滚轮，无法上下滚动记录](TSK-217-memo-sidebar-wheel.md) · P1 · done · verified
 - [TSK-199 建立手机任务库多规则排序模型与比较器](TSK-199-mobile-sort-rules.md) · P1 · done · verified
 - [TSK-200 持久化手机任务库排序规则并迁移旧 sort 偏好](TSK-200-mobile-sort-prefs.md) · P1 · done · verified
 - [TSK-201 实现手机任务库多规则排序面板与行交互](TSK-201-mobile-sort-panel.md) · P1 · done · verified

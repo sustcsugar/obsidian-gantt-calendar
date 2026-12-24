@@ -1,4 +1,4 @@
-import { migrate,tr,type MemoSettings,type Source } from './model';
+import { migrate,tr,validLayout,type MemoSettings,type Source } from './model';
 
 const excluded=new Set(['password','needVerify','general','CaptureKey','tokenForVerify','startSync','SyncManually','superEnabled','wechat','EnabledHttpApi','HttpApiIpType','HttpApiPort','secretContentRegex']);
 export type Option=keyof MemoSettings;
@@ -25,12 +25,12 @@ export function mergeSelected(current:MemoSettings,values:Partial<MemoSettings>,
 
 export function rollback(current:MemoSettings,previous:MemoSettings,applied:MemoSettings){
  const conflicts:Option[]=[];
- const restored={...current};
+  const restored={...current,layout:validLayout(current.layout)};
  for(const key of Object.keys(applied) as Option[]){
   const expected=JSON.stringify(applied[key]);
   if(JSON.stringify(previous[key])===expected)continue;
   if(JSON.stringify(current[key])!==expected){conflicts.push(key);continue;}
-  Object.assign(restored,{[key]:previous[key]});
+    Object.assign(restored,{[key]:key==='layout'?validLayout(previous[key]):previous[key]});
  }
  if(!restored.enabled.includes(restored.destination))restored.enabled=[...restored.enabled,restored.destination];
  return {restored,conflicts};

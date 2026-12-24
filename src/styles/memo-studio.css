@@ -1,0 +1,470 @@
+/* 分享工作室 · MEM-205
+ * 预览在左约六成，参数在右；窄窗与手机上下堆叠，主操作固定在底部安全区之上。
+ * 画布内的纸张与墨色由渲染器决定，这里的色值只用于宿主界面与主题缩略卡片。 */
+.gc-modal__overlay:has([data-memo-studio]) {
+  --studio-gap: 14px;
+  --studio-rule: var(--memo-rule, var(--background-modifier-border));
+  --studio-surface: color-mix(in srgb, var(--background-secondary) 70%, var(--background-primary));
+  /* 工作室 portal 到 body，不在 [data-memo] 内；自身声明容器供下方 @container 断点使用。 */
+  container-type: inline-size;
+}
+.gc-modal__overlay:has([data-memo-studio]) > .gc-modal__panel {
+  width: min(1120px, 94vw);
+  max-width: 94vw;
+  height: min(820px, 90dvh);
+  max-height: 90dvh;
+}
+.gc-modal__overlay:has([data-memo-studio]) .gc-modal__header {
+  flex: none;
+}
+.gc-modal__overlay:has([data-memo-studio]) .gc-modal__header small[data-memo-studio-progress] {
+  margin-inline-end: auto;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.gc-modal__overlay:has([data-memo-studio]) .gc-modal__content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+}
+
+[data-memo-studio] {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "preview side"
+    "actions actions";
+  gap: var(--studio-gap);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+/* ---- 预览区 ---- */
+[data-memo-preview] {
+  grid-area: preview;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 12px;
+  background:
+    repeating-conic-gradient(color-mix(in srgb, var(--text-muted) 7%, transparent) 0 25%, transparent 0 50%) 0 0 / 20px 20px,
+    var(--studio-surface);
+  border: 1px solid var(--studio-rule);
+  overflow: hidden;
+}
+div[data-memo-preview-fit] {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+[data-memo-preview] img[data-memo-studio-preview] {
+  display: block;
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  box-shadow: 0 12px 32px rgb(0 0 0 / .22), 0 2px 6px rgb(0 0 0 / .14);
+  background: #fff;
+  border-radius: 3px;
+  transition: width .18s var(--gc-ease-out, ease-out), height .18s var(--gc-ease-out, ease-out);
+}
+[data-memo-preview][data-zoomed] [data-memo-preview-fit] {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+[data-memo-preview][data-state=loading] img { opacity: .35; }
+[data-memo-preview][data-state=loading] [data-memo-preview-fit]::after,
+[data-memo-preview-hint] {
+  position: absolute;
+  inset: auto 0 50%;
+  translate: 0 50%;
+  text-align: center;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--background-primary) 88%, transparent);
+  border-radius: 999px;
+  width: max-content;
+  max-width: 80%;
+  margin-inline: auto;
+}
+[data-memo-preview-bar] {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--studio-rule);
+  background: color-mix(in srgb, var(--background-primary) 85%, transparent);
+}
+[data-memo-preview-bar] button[data-gc-control] {
+  min-height: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  margin: 0;
+  font-size: var(--font-ui-smaller);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 7px;
+  color: var(--text-muted);
+}
+[data-memo-preview-bar] button[data-gc-control]:enabled:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+[data-memo-preview-bar] button[data-gc-control][aria-pressed=true] {
+  color: var(--text-accent);
+  background: var(--memo-tint, var(--gc-accent-soft));
+}
+[data-memo-preview-page] {
+  margin-inline: 2px 4px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  min-width: 3.5em;
+  text-align: center;
+}
+
+/* ---- 参数区 ---- */
+[data-memo-studio-side] {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 12px;
+  border: 1px solid var(--studio-rule);
+  background: color-mix(in srgb, var(--background-primary) 92%, transparent);
+  overflow: hidden;
+}
+[data-memo-studio-panels] {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px 12px 12px;
+}
+[data-memo-studio-panel] {
+  margin: 0;
+  padding: 10px 0 6px;
+  border: 0;
+  min-width: 0;
+}
+[data-memo-studio-panel] + [data-memo-studio-panel] { border-top: 1px solid var(--studio-rule); }
+[data-memo-studio-panel] > legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  width: 100%;
+}
+[data-memo-studio-panel]::after { content: ''; display: block; clear: both; }
+[data-memo-field] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 8px 0;
+  min-width: 0;
+}
+[data-memo-field] > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+[data-memo-field] > span output {
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+[data-memo-field] input[data-gc-control=text] {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  font-size: var(--font-ui-small);
+  border-radius: 7px;
+}
+[data-memo-field] button[data-gc-control] {
+  justify-self: start;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 10px;
+  margin: 0;
+  font-size: var(--font-ui-smaller);
+  border-radius: 7px;
+}
+[data-memo-seg] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--background-secondary);
+  min-width: 0;
+}
+[data-memo-seg] button[data-gc-control] {
+  flex: 1 1 auto;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 8px;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+[data-memo-seg] button[data-gc-control]:enabled:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+[data-memo-seg] button[data-gc-control][aria-pressed=true] {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .08);
+}
+[data-memo-range] input[type=range] {
+  width: 100%;
+  margin: 2px 0;
+  accent-color: var(--interactive-accent);
+}
+[data-memo-field] button[data-gc-control][aria-pressed=true]:not([data-memo-seg] *) {
+  color: var(--text-accent);
+  background: var(--memo-tint, var(--gc-accent-soft));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 24%, transparent);
+}
+
+/* 主题选择器：六张缩略卡片展示同一句短文 */
+[data-memo-themes] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+[data-memo-themes] button[data-gc-control] {
+  display: flex;
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px;
+  margin: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  border-radius: 10px;
+  color: var(--text-muted);
+}
+[data-memo-themes] button[data-gc-control]:enabled:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+[data-memo-themes] button[data-gc-control][aria-pressed=true] {
+  border-color: var(--interactive-accent);
+  background: var(--memo-tint, var(--gc-accent-soft));
+  color: var(--text-normal);
+}
+[data-memo-theme-card] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 3 / 4;
+  padding: 9% 8%;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--theme-paper);
+  color: var(--theme-ink);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .06), 0 1px 3px rgb(0 0 0 / .1);
+  font-size: 10px;
+  line-height: 1.45;
+  text-align: left;
+  word-break: break-word;
+}
+[data-memo-theme-card][data-serif] { font-family: var(--font-serif); }
+[data-memo-theme="study"] [data-memo-theme-card]::after,
+[data-memo-theme="editorial"] [data-memo-theme-card]::after {
+  content: '';
+  position: absolute;
+  right: 9%;
+  bottom: 8%;
+  width: 14%;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--theme-accent);
+  opacity: .85;
+}
+[data-memo-theme="sticky"] [data-memo-theme-card]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% -40%;
+  width: 42%;
+  height: 7%;
+  background: rgb(255 255 255 / .62);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .12);
+  transform: rotate(-1deg);
+}
+[data-memo-theme-label] {
+  font-size: var(--font-ui-smaller);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 状态、失败与提示 */
+[data-memo-studio][data-memo-studio-state=exporting] { cursor: progress; }
+[data-memo-studio][data-memo-studio-state=exporting] [data-memo-studio-panels] { opacity: .7; pointer-events: none; }
+[data-memo-studio-error] {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--background-modifier-error) 14%, var(--background-primary));
+  border: 1px solid color-mix(in srgb, var(--background-modifier-error) 40%, transparent);
+}
+[data-memo-studio-error] p { flex: 1 1 160px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+[data-memo-studio-error] button[data-gc-control] { min-height: 30px; height: 30px; margin: 0; padding: 0 12px; font-size: var(--font-ui-smaller); border-radius: 7px; }
+[data-memo-studio-hint] {
+  flex: none;
+  margin: 0;
+  padding: 6px 12px 10px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+/* ---- 操作栏：宽窗横排，恢复默认在左，导出在右 ---- */
+[data-memo-studio-actions] {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+[data-memo-studio-actions] button[data-gc-control] {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 14px;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px;
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+}
+[data-memo-studio-actions] button[data-gc-control] [data-gc-icon] svg { width: 15px; height: 15px; }
+[data-memo-studio-actions] [data-memo-studio-reset] { margin-inline-end: auto; color: var(--text-muted); background: transparent; box-shadow: inset 0 0 0 1px var(--studio-rule); }
+[data-memo-studio-actions] [data-memo-studio-reset]:enabled:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+[data-memo-studio-actions] button[data-intent=primary] { margin-inline-start: auto; }
+[data-memo-studio-actions] > div { display: contents; }
+
+/* ---- 窄窗与手机：上下堆叠，分组标签，控件独立滚动 ---- */
+@container (width < 760px) {
+  [data-memo-studio] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(180px, 42%) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "preview"
+      "side"
+      "actions";
+  }
+  [data-memo-themes] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__content:has(> [data-memo-studio]) {
+  padding: 8px 10px 0;
+  display: flex;
+  flex-direction: column;
+}
+.gc-modal__overlay[data-mobile-sheet=true] [data-memo-studio] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(160px, 38%) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "preview"
+    "side"
+    "actions";
+  gap: 8px;
+}
+[data-memo-studio][data-mobile] [data-memo-studio-tabs] {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--studio-rule);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+[data-memo-studio][data-mobile] [data-memo-studio-tabs] button[data-gc-control] {
+  flex: 1 0 auto;
+  min-height: 34px;
+  height: 34px;
+  padding: 0 12px;
+  margin: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+[data-memo-studio][data-mobile] [data-memo-studio-tabs] button[data-gc-control][aria-selected=true] {
+  color: var(--text-accent);
+  background: var(--memo-tint, var(--gc-accent-soft));
+  font-weight: 600;
+}
+[data-memo-studio][data-mobile] [data-memo-studio-actions] {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+  margin-inline: -2px;
+  background: linear-gradient(transparent, var(--background-primary) 28%);
+}
+[data-memo-studio][data-mobile] [data-memo-studio-actions] [data-memo-studio-reset] { display: none; }
+[data-memo-studio][data-mobile] [data-memo-studio-actions] button[data-gc-control] { min-height: 42px; height: 42px; padding: 0 14px; }
+[data-memo-studio][data-mobile] [data-memo-studio-actions] button[data-intent=primary] { flex: 1 1 60%; justify-content: center; }
+[data-memo-studio][data-mobile] div[data-memo-preview-fit] { padding: 12px; }
+[data-memo-studio][data-mobile] [data-memo-studio-actions] { margin-inline: 0; }
+[data-memo-studio][data-mobile] [data-memo-field] input[data-gc-control=text] { font-size: 16px; }
+
+@container (width < 420px) {
+  [data-memo-themes] { gap: 4px; }
+  [data-memo-theme-card] { aspect-ratio: auto; height: 78px; padding: 6px; }
+  [data-memo-theme-label] { font-size: 11px; }
+  [data-memo-preview-bar] button[data-gc-control] { min-width: 28px; padding: 0 6px; }
+}
+
+@media (pointer: coarse) {
+  [data-memo-studio] :is(button[data-gc-control], input[type=range]) { touch-action: manipulation; }
+  [data-memo-themes] button[data-gc-control] { padding: 4px; }
+  [data-memo-seg] button[data-gc-control] { min-height: 34px; height: 34px; }
+  [data-memo-field] button[data-gc-control] { min-height: 34px; height: 34px; }
+  [data-memo-preview-bar] button[data-gc-control] { min-height: 36px; height: 36px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-memo-preview] img[data-memo-studio-preview] { transition: none; }
+}

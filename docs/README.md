@@ -5,6 +5,7 @@
 | 我想了解 | 维护入口 |
 |---|---|
 | 使用方法、已支持功能与路线图 | [中文](../README_zh.md) · [English](../README.md) |
+| 随想、任务写法、项目笔记和手机操作 | [进阶指南](README-advanced_zh.md) · [Field guide](README-advanced.md) |
 | 开始一次变更、保护笔记和确认操作边界 | [项目协作指引](../AGENTS.md) |
 | 从症状定位代码、理解视图和数据流 | [开发导航](agents/development.md) |
 | 核对领域术语和决策依据 | [领域文档约定](agents/domain.md) · [设计决策](adr/ADR-index.md) |
@@ -26,7 +27,7 @@
 | 飞书同步可靠性与引擎收敛 | [实施规格](plans/2026-12-18-feishu-sync-quality-spec.md) | [TSK-057](tasks/TSK-057-sync-engine.md) |
 | 双格式适配、任务数据层与任务管理架构 | [专项实施规格（草案）](plans/2026-12-19-task-format-data-architecture-spec.md) | [字段定义](tasks/TSK-103-field-table.md) · [诊断](tasks/TSK-104-field-errors.md) · [原文保真](tasks/TSK-105-field-range.md) |
 | 甘特增量插入与身份一致性 | [插入与复用](plans/2026-12-13-gantt-incremental-insertion-spec.md) | [TSK-012](tasks/TSK-012-gantt-incremental-insertion.md) |
-| 随想速记与历史记录、配置兼容 | [集成实施规格（草案）](plans/2026-12-23-memo-integration-spec.md) · [Thino 3.0.10 调研](plans/2026-12-23-thino-research.md) | [TSK-213](tasks/TSK-213-memo-capture.md) |
+| 随想速记与历史记录、配置兼容 | [Memo 2.0 体验与分享规格](plans/2026-12-24-memo-2-sharing-spec.md) · [集成实施规格（草案）](plans/2026-12-23-memo-integration-spec.md) · [Thino 3.0.10 调研](plans/2026-12-23-thino-research.md) | [TSK-213](tasks/TSK-213-memo-capture.md) |
 
 ## 查历史和维护文档
 

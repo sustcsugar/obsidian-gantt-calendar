@@ -1,5 +1,25 @@
 import { rollback,importPlan,mergeSelected } from '../src/memo/importPlan';
-import { defaults } from '../src/memo/model';
+import { defaults, layouts, migrate, validLayout } from '../src/memo/model';
+
+test('only list, chat and timeline are layouts; retired, unknown and empty values fall back to list',()=>{
+  expect(layouts).toEqual(['list','chat','timeline']);
+  for(const value of layouts)expect(validLayout(value)).toBe(value);
+  for(const value of ['gallery','calendar','table','',null,undefined,'LIST',' list ','<script>'])expect(validLayout(value)).toBe('list');
+});
+test('local settings, import preview and restore paths all normalize the layout without writing notes',()=>{
+  // Local settings after defaults are merged.
+  for(const [raw,expected] of [['gallery','list'],['calendar','list'],['table','list'],['timeline','timeline'],['chat','chat'],[undefined,'list']] as const)
+    expect({...defaults,...migrate({MemoListView:raw}).settings}.layout).toBe(expected);
+  // Thino MemoListView import preview.
+  expect(importPlan({MemoListView:'gallery'}).values.layout).toBeUndefined();
+  expect(importPlan({MemoListView:'chat'}).values.layout).toBe('chat');
+  expect(importPlan({MemoListView:'bogus'}).values.layout).toBeUndefined();
+  // A backup restored over a retired value lands on list, and a valid value is kept.
+  const previous={...defaults,layout:'timeline' as const};
+  const applied={...previous,layout:'chat' as const};
+  expect(rollback({...applied,layout:'gallery' as never},previous,applied).restored.layout).toBe('list');
+  expect(rollback(applied,previous,applied).restored.layout).toBe('timeline');
+});
 
 test('migration reports every field without persisting secrets or implicitly activating receivers',()=>{
  const plan=importPlan({ShowDate:false,InsertAfter:'### Log',MemoSaveLocation:'DAILY',saveThinoType:'FILE',startSync:true,EnabledHttpApi:true,password:'hidden value',customOther:'private value'});

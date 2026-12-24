@@ -554,6 +554,35 @@ async function mobileChoicesCheck(page, width) {
 	console.log('mobile feedback and choices passed', width);
 }
 
+async function memoSidebarCheck() {
+	const { outputFiles } = await build({
+		entryPoints: ['tests/browser/memoSidebar.jsx'], alias: { obsidian: resolve('tests/browser/host.js') },
+		bundle: true, write: false, define: { 'process.env.NODE_ENV': '"production"' },
+	});
+	const page = await browser.newPage({ viewport: { width: 280, height: 740 } });
+	try {
+		page.setDefaultTimeout(3500);
+		page.on('pageerror', e => console.error(e.message));
+		await page.setContent('<!doctype html><main style="height:100dvh"></main>');
+		for (const path of ['styles.css', 'tests/browser/host.css']) await page.addStyleTag({ path });
+		await page.addScriptTag({ content: outputFiles[0].text });
+		await page.locator('.gc-sidebar__tab-bar button').click();
+		const feed = page.locator('[data-memo-feed] > div').first();
+		await feed.locator('article').first().waitFor();
+		assert(await feed.evaluate(el => el.clientHeight > 0 && el.scrollHeight > el.clientHeight),
+			'Memo records must scroll inside the sidebar tab');
+		await feed.hover();
+		await page.mouse.wheel(0, 320);
+		await page.waitForFunction(() => document.querySelector('[data-memo-feed] > div').scrollTop > 0);
+		await page.mouse.wheel(0, -640);
+		await page.waitForFunction(() => document.querySelector('[data-memo-feed] > div').scrollTop === 0);
+		assert.equal(await page.locator('.gc-sidebar__content').evaluate(el => el.scrollTop), 0);
+		console.log('Memo sidebar wheel passed');
+	} finally {
+		await page.close();
+	}
+}
+
 async function homeCheck() {
 	const { outputFiles } = await build({
 		entryPoints:['tests/browser/home.jsx'], alias:{obsidian:resolve('tests/browser/host.js')},
@@ -848,6 +877,7 @@ async function mobileWorkspaceCheck() {
 try {
 	if (process.argv.includes('--perf')) await performanceCheck();
 	else {
+		await memoSidebarCheck();
 		await homeCheck();
 		await mobileWorkspaceCheck();
 		for (const opts of [
