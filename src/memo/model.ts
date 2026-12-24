@@ -218,12 +218,13 @@ export function appendEntry(text:string,heading:string,line:string){
  if(!Array.from(taskBodyLines(lines)).includes(pos))conflict();
  return lines.join(eol);
 }
-function change(text:string,row:Entry,replace:string){
+function change(text:string,row:Entry,replace:string|null){
  if(row.legacy||row.readOnly)conflict();
  const eol=newline(text),lines=text.split(eol);
  const count=row.raw.split(eol).length;
  if(lines.slice(row.line,row.line+count).join(eol)!==row.raw || !Array.from(taskBodyLines(lines)).includes(row.line))conflict();
- lines.splice(row.line,count,replace);
+ if(replace===null)lines.splice(row.line,count);
+ else lines.splice(row.line,count,replace);
  return lines.join(eol);
 }
 export function renameEntryTag(text:string,row:Entry,from:string,to:string){
@@ -248,12 +249,21 @@ export function removeEntry(text:string,row:Entry){
  if(row.deleted||row.checkbox!==undefined||row.block||row.children.split('\n').some(s=>R.memoProtectedChild.test(s)||R.memoBlock.test(s)))conflict();
  return change(text,row,'<!--gc-memo-trash:'+encodeURIComponent(row.raw).split('-').join('%2D')+'-->');
 }
-export function restoreEntry(text:string,row:Entry){
+function trashContent(row:Entry){
  const payload=row.raw.match(R.memoTrash)?.[1];
- if(!payload||row.legacy)conflict();
+ if(!row.deleted||row.legacy||row.readOnly||!payload||payload.includes('-->'))conflict();
  const restored=decodeURIComponent(payload);
  if(!restored.startsWith(row.prefix)||restored.split(R.memoBreaks).slice(1).some(line=>line===line.trimStart()||R.memoProtectedChild.test(line)))conflict();
- return change(text,row,restored);
+ return restored;
+}
+export function restoreEntry(text:string,row:Entry){
+ return change(text,row,trashContent(row));
+}
+export function purgeEntry(text:string,row:Entry){
+ // Only the exact encoded marker may disappear. change checks the current source line.
+ trashContent(row);
+ if(row.checkbox!==undefined||row.block)conflict();
+ return change(text,row,null);
 }
 export function commentEntry(text:string,row:Entry,body:string){
  if(row.deleted||row.checkbox!==undefined||!body.trim())conflict();

@@ -2,7 +2,7 @@
 const moment=jest.requireActual<typeof import('moment')>('moment');
 import {TFile} from 'obsidian';
 import type {IPluginContext} from '../src/types';
-import {keyOf,replaceEntry} from '../src/memo/model';
+import {keyOf,replaceEntry,removeEntry,restoreEntry,purgeEntry} from '../src/memo/model';
 import {MemoStore,destination} from '../src/memo/service';
 
 function fixture(){
@@ -169,4 +169,37 @@ test('move writes and verifies a copy before recycling source, rejects tasks and
  await store.load();
  await expect(store.prepareMove(store.snapshot().items,target.path,'quote')).rejects.toThrow();
  release();
+});
+
+test('purge rechecks the trash marker at write time and preserves neighboring text on reload',async()=>{
+ const {store,text,overwrite}=fixture();
+ const release=store.subscribe(()=>{});
+ try{
+  const original='## memos\r\n- 06:55 Morning\r\n    details\r\n- 09:00 Keep\r\n## Tasks\r\n- [ ] Other\r\n';
+  overwrite(original);
+  await store.load();
+  const live=store.snapshot().items.find(r=>r.body==='Morning')!;
+  await expect(store.modify(live,t=>purgeEntry(t,live))).rejects.toThrow();
+  expect(()=>purgeEntry(original,{...live,deleted:true})).toThrow();
+  await store.modify(live,t=>removeEntry(t,live));
+  const trash=store.snapshot().items.find(r=>r.deleted)!;
+  const saved=text();
+  for(const guard of [{readOnly:true},{legacy:true},{deleted:false}]){
+   expect(()=>purgeEntry(saved,{...trash,...guard})).toThrow();
+  }
+  overwrite(original);
+  await expect(store.modify(trash,t=>purgeEntry(t,trash))).rejects.toThrow();
+  expect(text()).toBe(original);
+  overwrite(saved);
+  await store.modify(trash,t=>restoreEntry(t,trash));
+  expect(text()).toBe(original);
+  await expect(store.modify(trash,t=>purgeEntry(t,trash))).rejects.toThrow();
+  const restored=store.snapshot().items.find(r=>r.body==='Morning')!;
+  await store.modify(restored,t=>removeEntry(t,restored));
+  const current=store.snapshot().items.find(r=>r.deleted)!;
+  await store.modify(current,t=>purgeEntry(t,current));
+  await store.load();
+  expect(text()).toBe('## memos\r\n- 09:00 Keep\r\n## Tasks\r\n- [ ] Other\r\n');
+  expect(store.snapshot().items.map(r=>r.body)).toEqual(['Keep']);
+ }finally{release();}
 });

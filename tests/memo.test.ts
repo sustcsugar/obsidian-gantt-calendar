@@ -1,4 +1,4 @@
-import { memoLink,copyMemos,defaults,appendEntry, entries, replaceEntry, removeEntry, restoreEntry, matches, migrate, parseCanvas, editCanvas } from '../src/memo/model';
+import { memoLink,copyMemos,defaults,appendEntry, entries, replaceEntry, removeEntry, restoreEntry, purgeEntry, matches, migrate, parseCanvas, editCanvas } from '../src/memo/model';
 
 const file='2026-01-01.md';
 const day='2026-01-01';
@@ -78,4 +78,15 @@ test('memo links and sharing preserve canvas names, Markdown anchors and custom 
  expect(text).toContain('2026-01-01\n\nFirst');
  expect(text).not.toContain('09:00');
  expect(text.endsWith('Task\nMe')).toBe(true);
+});
+
+test('permanent deletion targets only the selected marker and refuses attached text',()=>{
+ const marker='<!--gc-memo-trash:%2D%2009%3A00%20Same-->';
+ const text=[section,marker,'- 09:30 Between',marker,'## Other','Unrelated'].join('\n');
+ const [first,,second]=entries(text,file,day,section);
+ expect(purgeEntry(text,second)).toBe([section,marker,'- 09:30 Between','## Other','Unrelated'].join('\n'));
+ expect(purgeEntry(text,first)).toBe([section,'- 09:30 Between',marker,'## Other','Unrelated'].join('\n'));
+ const extra=text.replace(marker,marker+'\n  unrelated detail');
+ expect(()=>purgeEntry(extra,entries(extra,file,day,section)[0])).toThrow();
+ expect(()=>purgeEntry(restoreEntry(text,first),first)).toThrow();
 });

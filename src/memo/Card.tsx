@@ -14,7 +14,7 @@ import { resolveAnchorDateField } from '../types';
 import { DisplayBody } from './displayBody';
 import { dragText } from './display';
 import { message,quickMemo } from './Composer';
-import { type Entry, memoLink,copyMemos,keyOf,tr,replaceEntry,removeEntry,restoreEntry,commentEntry } from './model';
+import { type Entry, memoLink,copyMemos,keyOf,tr,replaceEntry,removeEntry,restoreEntry,purgeEntry,commentEntry } from './model';
 import { storeFor,settings,today,now } from './service';
 import { parseSingleTaskLine } from '../tasks/taskParser/main';
 import { review } from './review';
@@ -71,7 +71,17 @@ export function MemoCard({row,selected,toggle,chooseTag,reviewing,masked}:{
  const link=memoLink(row);
  add('link',tr('复制引用链接','Copy reference'),'link',()=>navigator.clipboard.writeText(link));
  if(row.deleted){
-  if(!row.legacy&&!row.readOnly)add('restore',tr('恢复','Restore'),'undo-2',()=>store.modify(row,t=>restoreEntry(t,row)));
+  if(!row.legacy&&!row.readOnly){
+   add('restore',tr('恢复','Restore'),'undo-2',()=>store.modify(row,t=>restoreEntry(t,row)));
+   if(!task&&!row.block){
+    const title=tr('永久删除','Delete permanently');
+    add('purge',title,'trash-2',async()=>{
+     const warning=tr('这条随想将无法恢复。','This memo cannot be restored.');
+     if(await showConfirmDialog(app,title,warning+'\n\n'+row.body,{isDestructive:true,confirmText:title}))
+      await store.modify(row,t=>purgeEntry(t,row));
+    });
+   }
+  }
   else add('recover',tr('复制到新随想','Copy to new memo'),'notebook-pen',()=>quickMemo(plugin,row.day,row.body));
  }else{
   if(!row.readOnly)add('edit',tr('编辑','Edit'),'pencil',editNow);

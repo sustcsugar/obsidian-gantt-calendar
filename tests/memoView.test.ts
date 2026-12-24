@@ -6,6 +6,7 @@ import {installObsidianDom} from './harness/obsidianDom';
 import {initializeI18n} from '../src/i18n/i18n';
 import {PluginContext} from '../src/ui/pluginContext';
 import type {IPluginContext} from '../src/types';
+import * as dialogs from '../src/ui/modals/ConfirmDialog';
 import {MemoView} from '../src/memo/View';
 import {openMemos} from '../src/memo/routes';
 import {storeFor} from '../src/memo/service';
@@ -397,4 +398,41 @@ test('A07: review keeps its scheduled order in the timeline and folds do not reo
     await act(async()=>h.host.querySelector<HTMLButtonElement>('[data-memo-day-toggle]')!.click());
     expect(Array.from(h.host.querySelectorAll('[data-memo-day] article time')).map(t=>t.textContent)).toEqual(times);
   }finally{await h.close();}
+});
+
+test.each([false,true])('only trash offers permanent deletion and cancellation preserves it (mobile %s)',async mobile=>{
+  const {Platform}=await import('obsidian');
+  const original={isMobile:Platform.isMobile,isPhone:Platform.isPhone};
+  const path='Daily/2026-12-23.md';
+  const sources={[path]:'## memos\n- 08:00 Keep\n<!--gc-memo-trash:%2D%2009%3A00%20Discard-->\n## Other\nBody'};
+  const before=sources[path];
+  const confirm=jest.spyOn(dialogs,'showConfirmDialog').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  Object.assign(Platform,{isMobile:mobile,isPhone:mobile});
+  const view=await memoHost(sources);
+  try{
+    const menu=async()=>{
+      await view.click('article [aria-label="More actions"]');
+      const menus=document.querySelectorAll('[role=menu]');
+      return Array.from(menus[menus.length-1].querySelectorAll<HTMLButtonElement>('[role=menuitem]'));
+    };
+    const actions=await menu();
+    expect(actions.map(b=>b.textContent)).toContain('Move to trash');
+    expect(actions.map(b=>b.textContent)).not.toContain('Delete permanently');
+    await view.click('article [aria-label="More actions"]');
+    await view.click('[data-memo-page=trash]');
+    for(const ok of [false,true]){
+      const items=await menu();
+      expect(items.map(b=>b.textContent)).toContain('Restore');
+      const purge=items.find(b=>b.textContent==='Delete permanently');
+      expect(purge).toBeDefined();
+      await act(async()=>purge!.click());
+      expect(confirm).toHaveBeenCalledWith(view.plugin.app,'Delete permanently',expect.stringContaining('Discard'),expect.objectContaining({isDestructive:true}));
+      expect(sources[path]).toBe(ok?'## memos\n- 08:00 Keep\n## Other\nBody':before);
+    }
+    expect(view.texts()).toHaveLength(0);
+  }finally{
+    confirm.mockRestore();
+    Object.assign(Platform,original);
+    await view.close();
+  }
 });

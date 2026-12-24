@@ -28,6 +28,8 @@ Select any image to open it at full size.
 
 In List view, each memo gets its own bubble. Switch to Compact to see more at once while keeping entries easy to tell apart.
 
+Moved a memo to Trash by mistake? Open **Trash** and choose **Restore**. Only there can you **Delete permanently**, one memo at a time, after confirmation.
+
 | List · Read and edit | Chat · Log thoughts | Timeline · Revisit a day |
 | :---: | :---: | :---: |
 | [![List · Read and edit](docs/images/memo/list.png)](docs/images/memo/list.png) | [![Chat · Log thoughts](docs/images/memo/chat.png)](docs/images/memo/chat.png) | [![Timeline · Revisit a day](docs/images/memo/timeline.png)](docs/images/memo/timeline.png) |

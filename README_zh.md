@@ -28,6 +28,8 @@
 
 列表里，每条随想都有独立的气泡。切到紧凑模式，一屏能多看几条，记录之间依然留有空隙。
 
+误删了随想？打开**回收站**，在记录菜单里选择**恢复**。只有在回收站里才能逐条**永久删除**，操作前会再次确认。
+
 | 列表 · 翻阅和编辑 | 对话 · 连续速记 | 时间流 · 按天回看 |
 | :---: | :---: | :---: |
 | [![列表 · 翻阅和编辑](docs/images/memo/list.png)](docs/images/memo/list.png) | [![对话 · 连续速记](docs/images/memo/chat.png)](docs/images/memo/chat.png) | [![时间流 · 按天回看](docs/images/memo/timeline.png)](docs/images/memo/timeline.png) |
