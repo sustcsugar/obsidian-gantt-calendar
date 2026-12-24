@@ -32,7 +32,8 @@ for(let i=0;i<51;i++) {
 }
 tasks.push({...tasks[0],lineNumber:250,description:'Missing',completionDate:undefined});
 const app={loadLocalStorage:()=>({mode:'focus',sessions:[1,2,3].map(i=>({
-	label:'CUDA',minutes:25,end:Date.now()-i*3600000,day:'2026-12-23'}))}),saveLocalStorage(){}};
+	label:'CUDA',minutes:25,end:Date.now()-i*3600000,day:'2026-12-23'})).concat(Array.from({length:52},(_,i)=>({
+	label:'Reading '+i,minutes:25,end:Date.UTC(2026,10,30)-i*1800000,day:'2026-11-29'})))}),saveLocalStorage(){}};
 const projects=[{id:'weekly',path:'Projects/Weekly review.md',status:'active'}];
 const files=[...projects.map(p=>p.path),'Diary.md'].map(path=>Object.assign(new TFile(),{path,name:path,extension:'md'}));
 const notes={'Diary.md':'# Diary'};

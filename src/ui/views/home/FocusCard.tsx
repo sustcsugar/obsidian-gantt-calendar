@@ -64,14 +64,14 @@ export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:s
 					}}>{label(value)}</Button>)}
 			<Button data-mode-choice="stats" aria-pressed={stats} onClick={() => showStats(true)}>{label('stats')}</Button>
 		</div>
-		{stats ? <FocusHistory clock={clock} projects={projects} today={today} scope={scope}/> : <>
+		{stats ? <FocusHistory clock={clock} projects={projects} today={today} scope={scope}/> : <div data-clock-panel>
 		<Countdown clock={clock}/>
-		{!active&&<label data-clock-length>{projectText('duration')}
-			<TextInput type="number" min="1" max="180" step="1" key={mode} defaultValue={clock.minutes(mode)}
+		<label data-clock-length>{projectText('duration')}
+			<TextInput disabled={!!active} type="number" min="1" max="180" step="1" key={mode} defaultValue={clock.minutes(mode)}
 				onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}
 				onBlur={e=>{clock.configure(mode,e.target.valueAsNumber);e.target.value=String(clock.minutes(mode));}}/>
-		</label>}
-		{mode === 'focus' && <div className={home('topic')} onBlur={e => {
+		</label>
+		{mode === 'focus' ? <div className={home('topic')} onBlur={e => {
 			if (!e.currentTarget.contains(e.relatedTarget)) setSuggest(false);
 		}}>
 			<TextInput aria-label={label('label')} placeholder={label('label')} value={active?.label ?? topic}
@@ -83,7 +83,7 @@ export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:s
 					<span>{t.description}</span><small>{t.filePath}</small>
 				</Button>)}
 			</div>}
-		</div>}
+		</div> : <div data-rest-note><Icon icon={mode==='break'?'coffee':'armchair'}/>{label(mode==='break'?'shortHint':'longHint')}</div>}
 		<div className={home('actions')}>
 			<Button className={home('primary')} data-clock-action={action} onClick={() => {
 				if (action === 'start') {
@@ -95,6 +95,6 @@ export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:s
 			}}><Icon icon={action === 'pause' ? 'pause' : 'play'}/>{label(action)}</Button>
 			{active && <Button aria-label={label('resetHint')} onClick={() => clock.reset()}><Icon icon="rotate-ccw"/>{label('reset')}</Button>}
 		</div>
-		</>}
+		</div>}
 	</section>;
 }

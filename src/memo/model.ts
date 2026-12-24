@@ -228,6 +228,11 @@ export function renameEntryTag(text:string,row:Entry,from:string,to:string){
  const after=row.body.replace(R.memoTag,(tag:string)=>tag.trim()===from?tag.slice(0,-from.length)+to:tag);
  return change(text,row,row.prefix+after.split('\n').join('<br>')+row.raw.slice(row.prefix.length+before.length));
 }
+export function addBlock(text:string,row:Entry,block:string){
+ if(row.node||row.deleted||row.checkbox!==undefined||row.block||(' '+block).match(R.memoBlock)?.[1]!==block||text.includes(block))conflict();
+ const head=row.raw.split(newline(text))[0];
+ return change(text,row,head+' '+block+row.raw.slice(head.length));
+}
 export function replaceEntry(text:string,row:Entry,body:string){
  if(row.deleted||row.checkbox!==undefined||!body.trim())conflict();
  const head=row.raw.split(newline(text))[0];

@@ -9,14 +9,14 @@ import {openReactModal} from '../ui/modals/modalHost';
 import {message,sourceNames} from './Composer';
 import {destination,MemoStore,now,today} from './service';
 import {tr,sources,type MemoSettings,type Source} from './model';
-import {mergeSelected,type importPlan,type Option} from './importPlan';
+import {mergeSelected,type importPlan,type hotkeyPlan,type Option} from './importPlan';
 
 type Props={
  plugin:GanttCalendarPlugin; current:MemoSettings; plan:ReturnType<typeof importPlan>;
- version:string; ownerDocument:Document; finish:(settings?:MemoSettings)=>void;
+ shortcuts:ReturnType<typeof hotkeyPlan>; version:string; ownerDocument:Document; finish:(settings?:MemoSettings)=>void;
 };
 type Scan={path:string;count:number;trash:number;days:number;errors:string[]};
-function Preview({plugin,current,plan,version,ownerDocument,finish}:Props){
+function Preview({plugin,current,plan,shortcuts,version,ownerDocument,finish}:Props){
  const keys=(Object.keys(plan.values) as Option[]).filter(key=>key!=='destination');
  const [selected,select]=useState(keys);
  const [target,setTarget]=useState<Source|undefined>(plan.conflict?undefined:plan.values.destination??current.destination);
@@ -43,6 +43,14 @@ function Preview({plugin,current,plan,version,ownerDocument,finish}:Props){
    <strong>{tr('来源字段','Source fields')} · {plan.total}</strong>
    {([['mapped',tr('参与转换','Used for conversion')],['remaining',tr('未生效或暂不支持','Inactive or unsupported')],['excluded',tr('隐私和服务设置，跳过','Private or service settings skipped')]] as const).map(([key,title])=>
     <details key={key}><summary>{title} · {plan[key].length}</summary><small>{plan[key].join(' · ')}</small></details>)}
+   <details>
+    <summary>{tr('快捷键对照','Shortcut mapping')} · {shortcuts.filter(item=>item.key).length}</summary>
+    <small>{tr('仅检查自定义按键。请在 Obsidian 快捷键设置中解除旧绑定并分配新命令。','Custom shortcuts only. Reassign old bindings in Obsidian Hotkeys.')}</small>
+    {shortcuts.map(item=><div key={item.source+item.key}>
+     <strong>{item.key} {item.assigned?'✓':''}</strong> {item.source} → {item.target}
+     {!!item.conflicts.length&&<small>{tr('其他占用','Also bound')} · {item.conflicts.join(', ')}</small>}
+    </div>)}
+   </details>
    {plan.conflict&&<p role="alert">{tr('旧版保存目标冲突，请指定一个写入位置。','Conflicting destinations. Choose a write target.')}</p>}
    {!busy&&<MobileChoice compact={!mobile} kind="memo-import" label={tr('写入位置','Destination')} value={target} options={sources.map(value=>({value,label:labels[value]}))}
     onSelect={value=>{setScan(undefined);setTarget(value as Source);}}/>}

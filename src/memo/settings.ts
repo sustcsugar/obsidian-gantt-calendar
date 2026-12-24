@@ -1,6 +1,6 @@
 import {openHistory} from "./HistoryDialog";
 import { chooseImport } from './ImportDialog';
-import { importPlan,rollback } from './importPlan';
+import { importPlan,rollback,hotkeyPlan } from './importPlan';
 import { validComposition } from './legacy';
 import { openMemos } from './routes';
 import { captureText,validWeights } from './preferences';
@@ -127,7 +127,12 @@ export function renderMemoSettings(el:HTMLElement,plugin:GanttCalendarPlugin){
   const raw=await adapter.read(dir+'data.json');
   const plan=importPlan(JSON.parse(raw));
   const before=JSON.stringify(plugin.settings.memo);
-  const next=await chooseImport({plugin,plan,current:draft,version:manifest.version,ownerDocument});
+  let keys:unknown;
+  try{
+   const path=plugin.app.vault.configDir+'/hotkeys.json';
+   if(await adapter.exists(path))keys=JSON.parse(await adapter.read(path));
+  }catch{notifyTask(tr('无法读取自定义快捷键','Could not read custom shortcuts'));}
+  const next=await chooseImport({plugin,plan,shortcuts:hotkeyPlan(keys),current:draft,version:manifest.version,ownerDocument});
   if(!next)return;
   const changes:string[]=[];
   const folder=getResolvedDailyNoteSettings(plugin.settings).folder;

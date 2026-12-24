@@ -39,6 +39,7 @@ export interface GanttCalendarSettings {
 	taskSortField: SortField; // 任务排序字段
 	taskSortOrder: SortOrder; // 任务排序顺序
 	disabledViews?: string[];
+	focusJournal?: boolean;
 	homeHideFocus?: boolean;
 	homeHideAnnual?: boolean;
 	homeHideProjects?: boolean;

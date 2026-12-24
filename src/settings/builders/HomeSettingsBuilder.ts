@@ -22,6 +22,16 @@ export class HomeSettingsBuilder extends BaseBuilder {
 				});
 			}
 		});
+		this.createSettingGroup(i18n.t('home.timer'), group => {
+			group.addSetting(setting=>{
+				setting.setName(i18n.t('home.journal')).setDesc(i18n.t('home.journalHint'));
+				addSettingSwitch(page,setting,!!s.focusJournal,value=>{
+					s.focusJournal=value;
+					this.plugin.updateFocusJournal();
+					void this.plugin.saveSettings();
+				});
+			});
+		});
 		if (s.homeHideAnnual) return;
 		this.createSettingGroup(i18n.t('settings.homeSections.homeHideAnnual'), group => {
 			group.listEl.dataset.gcGrid = 'annual';

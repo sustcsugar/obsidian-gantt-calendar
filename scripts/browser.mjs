@@ -576,7 +576,15 @@ async function homeCheck() {
 			await page.locator('[data-portrait]').waitFor();
 			assert(await page.locator('.gc-home').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
 			await page.screenshot({path:`${dir}/home-${width}.png`});
+			const timer=page.locator('[data-timer]').first();
+			const geometry=()=>timer.evaluate(el=>[el.offsetHeight,el.querySelector('[role=timer]')?.getBoundingClientRect().top-el.getBoundingClientRect().top]);
+			const baseline=await geometry();
+			for(const mode of ['break','longBreak','focus']){
+				await timer.locator('[data-mode-choice='+mode+']').click();
+				assert.deepEqual(await geometry(),baseline);
+			}
 			await page.locator('[data-mode-choice=stats]').click();
+			assert.equal((await geometry())[0],baseline[0]);
 			const focus=page.locator('[data-focus-history]');
 			const board=page.locator('[data-project-board]');
 			for(const block of [focus,board])assert(await block.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -586,8 +594,20 @@ async function homeCheck() {
 			await focus.screenshot({path:`${dir}/daily-focus-${width}.png`});
 			await focus.locator('[aria-pressed=false]').first().click();
 			assert.equal(await focus.locator('[data-focus-day]').count(),31);
+			const fullWidth=await focus.locator('[data-focus-chart]').evaluate(el=>el.clientWidth);
 			await focus.locator('[data-all-focus]').click();
-			assert.equal(await focus.locator('[data-focus-item]').count(),3);
+			assert.equal((await geometry())[0],baseline[0]);
+			assert(await focus.locator('[data-focus-chart]').evaluate(el=>el.clientWidth)<fullWidth);
+			assert(await focus.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+			assert.equal(await focus.locator('[data-focus-item]').count(),40);
+			const history=focus.locator('[data-focus-log]');
+			await history.hover();
+			await page.mouse.wheel(0,20000);
+			await focus.locator('[data-focus-item]').nth(54).waitFor({state:'attached'});
+			assert(await history.evaluate(el=>el.scrollTop>0));
+			assert.equal((await geometry())[0],baseline[0]);
+			await focus.locator('[data-all-focus]').click();
+			assert.equal(await history.count(),0);
 			await page.locator('[data-mode-choice=focus]').click();
 			await page.locator('[data-clock-action=start]').click();
 			await page.locator('[data-clock-action=pause]').click();

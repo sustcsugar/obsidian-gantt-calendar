@@ -126,3 +126,47 @@ test('preview scans 1047 synthetic journals with separate read and write scopes 
  expect(create).not.toHaveBeenCalled();
  expect(save).not.toHaveBeenCalled();
 });
+
+test('block reference creation preserves child comments and local marks and refuses a stale undo',async()=>{
+ const {store,text,overwrite}=fixture();
+ overwrite('## memos\n- 06:55 Morning\n  - comment\n## Tasks');
+ const release=store.subscribe(()=>{});
+ await store.load();
+ const row=store.snapshot().items[0];
+ store.mark([row],{pin:true});
+ const {link,undo}=await store.createReference(row,'gc-test');
+ expect(link).toBe('[[Daily/2026-12-23#^gc-test]]');
+ expect(text()).toContain('Morning ^gc-test\n  - comment');
+ expect(store.snapshot().local.marks[keyOf(store.snapshot().items[0])]?.pin).toBe(true);
+ await undo();
+ expect(text()).toContain('Morning\n  - comment');
+ const again=await store.createReference(store.snapshot().items[0],'gc-next');
+ overwrite(text()+' changed');
+ await expect(again.undo()).rejects.toThrow();
+ release();
+});
+
+test('move writes and verifies a copy before recycling source, rejects tasks and leaves originals on conflict',async()=>{
+ const {store,plugin,overwrite,text,file}=fixture();
+ const release=store.subscribe(()=>{});
+ await store.load();
+ const target=Object.assign(new TFile(),{path:'Summary.md',extension:'md'});
+ let saved='';
+ const create=jest.fn(async(_path:string,body:string)=>{saved=body;return target;});
+ Object.assign(plugin.app.vault,{create,read:async(f:TFile)=>f===file?text():saved,getAbstractFileByPath:()=>null});
+ const first=store.snapshot().items[0];
+ const plan=await store.prepareMove([first],target.path,'quote');
+ const original=text();
+ overwrite(text()+' edit');
+ await expect(plan.write()).rejects.toThrow();
+ expect(create).not.toHaveBeenCalled();
+ overwrite(original);
+ await plan.write();
+ expect(saved).toContain('> Morning');
+ expect(text()).toContain('gc-memo-trash');
+ expect(text()).toContain('Other');
+ overwrite('## memos\n- [ ] 07:00 task');
+ await store.load();
+ await expect(store.prepareMove(store.snapshot().items,target.path,'quote')).rejects.toThrow();
+ release();
+});

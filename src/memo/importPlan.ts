@@ -35,3 +35,33 @@ export function rollback(current:MemoSettings,previous:MemoSettings,applied:Memo
  if(!restored.enabled.includes(restored.destination))restored.enabled=[...restored.enabled,restored.destination];
  return {restored,conflicts};
 }
+
+// Only inspect explicit shortcuts. Obsidian retains ownership of hotkey assignments.
+export function hotkeyPlan(input:unknown){
+ const pairs=[
+  ['open-memos','open-memo-view'],['focus-on-memos-editor','focus-memo-editor'],
+  ['show-daily-memo','open-daily-memos'],['note-it','save-memo'],
+  ['focus-on-search-bar','search-memos'],['change-status','toggle-memo-task-type'],
+  ['show-memos-in-popover','quick-memo']
+ ];
+ const assignments=new Map<string,string[]>();
+ if(input&&typeof input==='object'){
+  for(const [id,bindings] of Object.entries(input)){
+   if(!Array.isArray(bindings))continue;
+   for(const entry of bindings as unknown[]){
+    const binding=entry as {key?:unknown;modifiers?:unknown};
+    if(typeof binding?.key!=='string'||!Array.isArray(binding.modifiers)||!binding.modifiers.every(m=>typeof m==='string'))continue;
+    const name=[...binding.modifiers.slice().sort(),binding.key.toUpperCase()].join('+');
+    assignments.set(name,[...assignments.get(name)??[],id]);
+   }
+  }
+ }
+ return pairs.flatMap(([source,target])=>{
+  const from='obsidian-memos:'+source,to='gantt-calendar:'+target;
+  const keys=[...assignments].filter(([,ids])=>ids.includes(from)).map(([key])=>key);
+  return (keys.length?keys:['']).map(key=>{
+   const ids=assignments.get(key)??[];
+   return {source,target,key,assigned:ids.includes(to),conflicts:ids.filter(id=>id!==from&&id!==to)};
+  });
+ });
+}

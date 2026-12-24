@@ -1,3 +1,4 @@
+import { watchJournal } from './src/tasks/focusJournal';
 import { checkRecovery } from './src/projects/Maintenance';
 import type { ProjectRegistry } from './src/projects/registry';
 import { Pomodoro } from './src/tasks/pomodoro';
@@ -32,6 +33,13 @@ export default class GanttCalendarPlugin extends Plugin {
 	settings: GanttCalendarSettings;
 	taskCache: TaskStore;
 	pomodoro: Pomodoro;
+	private stopJournal?: () => void;
+	updateFocusJournal(){
+		this.stopJournal?.();
+		this.stopJournal = this.settings.focusJournal
+			? watchJournal(this.app,this.pomodoro,()=>notifyTask(i18n.t('home.journalError')))
+			: undefined;
+	}
 	projects: ProjectRegistry;
 	/** taskCache 初始化延迟句柄，onunload 时取消 */
 	private initTimeout: number | null = null;
@@ -98,6 +106,7 @@ export default class GanttCalendarPlugin extends Plugin {
 			notifyTask(i18n.t(event === 'storageError' ? 'home.storageError' : event === 'focus' ? 'home.focusDone' : 'home.breakDone'));
 		});
 
+		if(this.settings.focusJournal)this.updateFocusJournal();
 		this.taskCache = new TaskStore(this.app);
 		this.scheduleTaskCacheInit();
 
@@ -132,6 +141,7 @@ export default class GanttCalendarPlugin extends Plugin {
 	}
 
 	onunload() {
+		this.stopJournal?.();
 		this.pomodoro?.dispose();
 		// 取消尚未触发的初始化，防止卸载后对已销毁对象调用 initialize
 		if (this.initTimeout !== null) {

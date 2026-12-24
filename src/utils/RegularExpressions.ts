@@ -3,6 +3,7 @@
  * 用于解析任务行和列表项
  */
 export class RegularExpressions {
+    static readonly memoDaysAgo = /^(\d{1,4})\s*(?:days? ago|天前)$/i;
     static readonly memoDate = /^\d{4}-\d{2}-\d{2}$/;
     static readonly memoConnected = /\[@[^\]]+\]\([^)]+\)/;
     static readonly memoLinked = /(?:https?|ftp):\/\/[^\s]+/i;

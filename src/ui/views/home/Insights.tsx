@@ -21,7 +21,7 @@ export function FocusHistory({clock,scope,today,projects}:{clock:Pomodoro;scope:
 	const [anchor,setAnchor]=useState<Date>();
 	const [selected,select]=useState('');
 	const [all,setAll]=useState(false);
-	const [limit,more]=useState(6);
+	const [limit,more]=useState(40);
 	const start=periodStart(anchor??today,period,settings.startOnMonday);
 	const end=step(start,period,1);
 	const dates=[];
@@ -30,23 +30,30 @@ export function FocusHistory({clock,scope,today,projects}:{clock:Pomodoro;scope:
 	const days=sessionDays(pool,dates,'');
 	const total=days.reduce((sum,d)=>sum+d.minutes,0);
 	const peak=Math.max(1,...days.map(d=>d.minutes));
-	const records=all?pool:days.filter(d=>!selected||d.day===selected).reverse().flatMap(d=>d.items);
-	const reset=()=>{select('');setAll(false);more(6);};
+	const records=all?pool:(days.find(d=>d.day===selected)?.items??[]);
+	const reset=()=>{select('');setAll(false);more(40);};
 	const shift=(by:number)=>{reset();setAnchor(by?step(start,period,by):undefined);};
 	return <section data-focus-history>
-		<header><h3><Icon icon="timer"/>{label('focusPanel')}</h3>
+		<header data-focus-range>
 			<div className={home('segments')}>{(['week','month'] as const).map(p=>
 				<Button key={p} aria-pressed={p===period} onClick={()=>{setPeriod(p);shift(0);}}>{homeText(p)}</Button>)}</div>
-		</header>
 		<div className={home('pager')}>
 			<Button aria-label={homeText('previous')} onClick={()=>shift(-1)}><Icon icon="chevron-left"/></Button>
-			<Button onClick={()=>shift(0)}>{period==='month'?dates[0].slice(0,7):dates[0]+' – '+dates[6].slice(5)}</Button>
+			<Button title={dates[0]+' – '+dates.at(-1)} onClick={()=>shift(0)}>{period==='month'?dates[0].slice(0,7):dates[0].slice(5)+' – '+dates[6].slice(5)}</Button>
 			<Button aria-label={homeText('next')} disabled={end>today} onClick={()=>shift(1)}><Icon icon="chevron-right"/></Button>
 		</div>
+		</header>
 		<div data-focus-summary><strong>{label('focusSum',{minutes:total})}</strong>
 			<span>{label('sessions',{count:days.reduce((sum,d)=>sum+d.items.length,0)})}</span>
 			<small>{label('activeDays')} · {days.filter(d=>d.minutes>0).length}</small>
 		</div>
+		<div data-focus-toolbar>
+			<strong>{selected||label('history')}</strong>
+			<Button data-all-focus aria-pressed={all} onClick={()=>{reset();setAll(!all);}}>
+				<Icon icon={all?'panel-right-close':'list'}/>{all?homeText('closeHistory'):label('allHistory')}
+			</Button>
+		</div>
+		<div data-focus-body data-split={!!selected||all}>
 		<div data-focus-chart data-monthly={period==='month'}>{days.map(({day,minutes},i)=>{
 			const title=label('forDay',{day,minutes});
 			return <Button key={day} title={title} aria-label={title} data-focus-day={day} aria-pressed={day===selected}
@@ -56,16 +63,16 @@ export function FocusHistory({clock,scope,today,projects}:{clock:Pomodoro;scope:
 				<small>{period==='week'||i===0||i===days.length-1||(i+1)%5===0&&i<26?Number(day.slice(-2)):''}</small>
 			</Button>;
 		})}</div>
-		<header><strong>{selected||label('history')}</strong>
-			<Button data-all-focus aria-pressed={all} onClick={()=>{reset();setAll(!all);}}>{all?homeText('period'):label('allHistory')}</Button>
-		</header>
+		{(all||selected)&&<div data-focus-log key={selected||'all'} tabIndex={0} aria-label={label('history')}
+			onScroll={({currentTarget:el})=>{if(el.scrollTop+el.clientHeight>=el.scrollHeight-48&&limit<records.length)more(n=>n+40);}}>
 		{!records.length&&<p>{label('emptyFocus')}</p>}
 		{records.slice(0,limit).map((s,i)=><div className={home('session')} data-focus-item key={s.end+'-'+i}>
 			<div><strong>{s.label||homeText('focus')}</strong><small>{s.day} · {new Date(s.end+getEffectiveTimezoneOffset()*60000).toISOString().slice(11,16)}
 				{s.projectId?' · '+projectName(projects,s.projectId):''}</small></div>
 			<span>{label('focusSum',{minutes:s.minutes})}</span>
 		</div>)}
-		{records.length>6&&<Button onClick={()=>more(limit<records.length?records.length:6)}>{limit<records.length?label('seeAll',{count:records.length}):label('showLess')}</Button>}
+		</div>}
+		</div>
 	</section>;
 }
 

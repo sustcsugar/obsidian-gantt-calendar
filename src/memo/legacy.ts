@@ -6,6 +6,16 @@ export function validMemoDay(day:string){
  const d=new Date(day+'T00:00:00Z');
  return Number.isFinite(+d)&&d.toISOString().slice(0,10)===day;
 }
+function queryDate(value:string){
+ const literal=value.trim().split('/').join('-').toLowerCase();
+ if(validMemoDay(literal))return literal;
+ const offset=literal.match(R.memoDaysAgo);
+ const days=offset?Number(offset[1]):['today','今天','今日'].includes(literal)?0:
+  ['yesterday','昨天','昨日'].includes(literal)?1:['前天','day before yesterday'].includes(literal)?2:undefined;
+ if(days===undefined)return;
+ const date=new Date();
+ return new Date(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()-days)).toISOString().slice(0,10);
+}
 interface Clause {type:string;value:{value:string;operator:string};relation:string}
 function clauses(raw:string){
  const list=JSON.parse(raw) as Clause[];
@@ -16,7 +26,7 @@ function clauses(raw:string){
   if(type==='TYPE'){
    if(!['IS','IS_NOT'].includes(operator)||!['CONNECTED','NOT_TAGGED','LINKED','IMAGED'].includes(value))return;
   }else if(!['TAG','TEXT','DATE'].includes(type)||!['CONTAIN','NOT_CONTAIN'].includes(operator))return;
-  if(type==='DATE'&&!validMemoDay(value.split('/').join('-')))return;
+  if(type==='DATE'&&!queryDate(value))return;
   output.push({type,relation,value:{value,operator}});
  }
  return output;
@@ -47,7 +57,7 @@ export function legacyMatches(row:Entry,query:string){
     const tag=value.startsWith('#')?value:'#'+value;
     hit=row.tags.some(t=>t===tag||t.startsWith(tag+'/'));
    }else if(type==='TEXT')hit=row.body.includes(value);
-   else if(type==='DATE')hit=row.day>value.split('/').join('-');
+   else if(type==='DATE')hit=row.day>queryDate(value)!;
    else if(value==='CONNECTED')hit=R.memoConnected.test(row.body);
    else if(value==='LINKED')hit=R.memoLinked.test(row.body);
    else if(value==='NOT_TAGGED')hit=!row.tags.length;

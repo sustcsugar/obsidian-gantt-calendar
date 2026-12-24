@@ -1,3 +1,4 @@
+import { journalPath } from '../tasks/focusJournal';
 import { validComposition,validMemoDay } from './legacy';
 import type {ReviewState} from './review';
 import { TFile, type TAbstractFile } from 'obsidian';
@@ -6,10 +7,11 @@ import { getResolvedDailyNoteSettings } from '../utils/dailyNoteSettingsBridge';
 import { RegularExpressions as R } from '../utils/RegularExpressions';
 import type { IPluginContext } from '../types';
 import {
- appendCanvas,appendEntry,defaults,entries,keyOf,parseCanvas,tr,updateCanvas,renameEntryTag,tagsOf,
+ removeEntry,addBlock,memoLink,appendCanvas,appendEntry,defaults,entries,keyOf,parseCanvas,tr,updateCanvas,renameEntryTag,tagsOf,
  type Entry,type MemoSettings,type Source
 } from './model';
 
+type SendFormat='quote'|'callout'|'text'|'list';
 type MemoContext=Pick<IPluginContext,'app'|'settings'>;
 export const today=()=>window.moment().format('YYYY-MM-DD');
 export const now=()=>window.moment().format('HH:mm:ss');
@@ -253,11 +255,11 @@ export class MemoStore {
  async exportNote(rows:Entry[],path:string){
   return (await this.prepareExport(rows,path,'quote',false)).write();
  }
- async prepareExport(rows:Entry[],path:string,format:'quote'|'callout'|'text'|'list',allowAppend=true){
+ async prepareExport(rows:Entry[],path:string,format:SendFormat,allowAppend=true){
   const vault=this.plugin.app.vault;
   verifyPath(path,'md');
   const file=vault.getAbstractFileByPath(path);
-  if(!rows.length||(file&&(!allowAppend||!(file instanceof TFile)||rows.some(row=>row.path===path))))
+  if(!rows.length||rows.some(row=>row.path===path)||path===journalPath||(file&&(!allowAppend||!(file instanceof TFile))))
    throw Error(tr('请选择其他 Markdown 笔记','Choose a different Markdown note'));
   const previous=file?await vault.read(file):'';
   const content=rows.map(row=>{
@@ -274,6 +276,46 @@ export class MemoStore {
     return current+(current?'\n\n':'')+content;
    });
    return file;
+  }};
+ }
+ async prepareMove(rows:Entry[],path:string,format:SendFormat){
+  const vault=this.plugin.app.vault;
+  const plans=new Map<string,{file:TFile;before:string;after:string}>();
+  for(const row of [...rows].sort((a,b)=>b.line-a.line)){
+   const record=this.files.get(row.path);
+   if(!record?.rows.includes(row)||row.node||row.commentTo||row.readOnly||row.legacy)
+    throw Error(tr('只支持移动普通 Markdown 随想','Only plain Markdown memos can be moved'));
+   const plan=plans.get(row.path)??{file:record.file,before:record.text,after:record.text};
+   plan.after=removeEntry(plan.after,row);
+   plans.set(row.path,plan);
+  }
+  const copy=await this.prepareExport(rows,path,format);
+  const stale=()=>this.config!==JSON.stringify(settings(this.plugin));
+  const changed=()=>Error(tr('原文已变化，请重新预览','Source changed. Preview again.'));
+  let attempted=false;
+  return {...copy,write:async()=>{
+   if(attempted||stale())throw changed();
+   for(const [name,plan] of plans){
+    if(vault.getFileByPath(name)!==plan.file||await vault.read(plan.file)!==plan.before)throw changed();
+   }
+   attempted=true;
+   const target=await copy.write();
+   let completed=0;
+   try{
+    for(const [name,plan] of plans){
+     if(target.path!==path||!(await vault.read(target)).endsWith(copy.content))throw changed();
+     await vault.process(plan.file,text=>{
+      if(stale()||plan.file.path!==name||text!==plan.before)throw changed();
+      return plan.after;
+     });
+     completed++;
+     await this.refresh(plan.file);
+    }
+   }catch{
+    throw Error(tr('已复制到 ','Copied to ')+path+' · '+tr('已回收原文文件数 ','Sources recycled ')+completed+'/'+plans.size+
+     tr('。请检查剩余原文，勿重复发送。','. Check remaining originals before sending again.'));
+   }finally{this.build();}
+   return target;
   }};
  }
  async renameTags(rows:Entry[],from:string,to:string){
@@ -305,6 +347,37 @@ export class MemoStore {
    }
   }
  }
+ async createReference(row:Entry,id:string){
+  const block='^'+id;
+  const siblings=this.files.get(row.path)?.rows.filter(other=>!other.block&&row.day===other.day&&row.time===other.time);
+  if(siblings?.length!==1)throw Error(tr('同一时间有多条记录，请先在原文设置块 ID','Several entries have the same time. Set a block ID in the source.'));
+  const source=keyOf(row),target=keyOf({...row,block,occurrence:0});
+  const transfer=(from:string,to:string)=>{
+   const marks={...this.state.local.marks};
+   if(!marks[from])return;
+   marks[to]=marks[from];
+   delete marks[from];
+   this.local({marks});
+  };
+  if(this.state.local.marks[target])throw Error(tr('块 ID 已占用','Block ID in use'));
+  let original='',written='';
+  await this.modify(row,text=>{
+   original=text;
+   written=addBlock(text,row,block);
+   return written;
+  });
+  transfer(source,target);
+  const link=memoLink({...row,block});
+  return {link,undo:async()=>{
+   const current=this.files.get(row.path)?.rows.find(r=>keyOf(r)===target);
+   if(!current||this.state.local.marks[source])throw Error(tr('原文已变更','Source changed'));
+   await this.modify(current,text=>{
+    if(text!==written)throw Error(tr('原文已变更','Source changed'));
+    return original;
+   });
+   transfer(target,source);
+  }};
+ }
  async modify(row:Entry,change:(text:string)=>string){
   const {vault}=this.plugin.app,record=this.files.get(row.path);
   if(!record?.rows.includes(row)||record.file!==vault.getFileByPath(row.path)||row.readOnly||row.legacy||this.config!==JSON.stringify(settings(this.plugin)))
@@ -319,6 +392,7 @@ export class MemoStore {
  async capture(body:string,day:string,time:string,source:Source,task:boolean,expected:string){
   const p=this.plugin,v=p.app.vault,s=settings(p);
   const path=destination(p,source,day,time);
+  if(path===journalPath&&p.settings.focusJournal)throw Error(tr('目标是专注历史文件','Reserved focus journal'));
   if(s.legacyTrash||s.legacyQuery){
    const d=paths(p);
    for(const name of [s.legacyTrash,s.legacyQuery]){

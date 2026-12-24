@@ -53,3 +53,14 @@ test('legacy trash validates both dates and requires deletion evidence',()=>{
  expect(rows).toHaveLength(1);
  expect(rows[0].deletedAt).toBe('2024-03-01 12:15:00');
 });
+
+test('relative dates resolve on the local calendar and retain the old strict after comparison',()=>{
+ jest.useFakeTimers().setSystemTime(new Date(2024,2,1,1));
+ try{
+  for(const value of ['yesterday','昨天','1 day ago','1 天前']){
+   const query=legacyQuery('202412311121001 recent '+JSON.stringify([{type:'DATE',relation:'AND',value:{operator:'CONTAIN',value}}]))!;
+   expect(matches(read('- 08:00 Hello')[0],query.query)).toBe(false);
+   expect(matches(read('- 2024-03-01 08:00 Hello')[0],query.query)).toBe(true);
+  }
+ }finally{jest.useRealTimers();}
+});

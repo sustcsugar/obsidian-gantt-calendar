@@ -157,13 +157,14 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
   await store.renameTags(affected,from,to);
   select(new Set());
  }
- async function exportNote(){
-  const path=await promptForText(tr('发送到笔记','Send to note'),'Memos.md');
+ async function exportNote(move=false){
+  const action=move?tr('移动到笔记','Move to note'):tr('发送到笔记','Send to note');
+  const path=await promptForText(action,'Memos.md');
   if(!path)return;
   const target=path.endsWith('.md')?path:path+'.md';
-  const plan=await store.prepareExport(selected,target,format);
+  const plan=move?await store.prepareMove(selected,target,format):await store.prepareExport(selected,target,format);
   if(!await showConfirmDialog(plugin.app,(plan.append?tr('追加到 ','Append to '):tr('新建 ','Create '))+target,
-   selected.length+' · '+format+'\n'+plan.content.slice(0,500)+(plan.content.length>500?'…':'')))return;
+   (move?tr('确认后原随想进入回收站。','Originals will go to Memo trash.')+'\n':'')+selected.length+' · '+format+'\n'+plan.content.slice(0,500)+(plan.content.length>500?'…':'')))return;
   const file=await plan.write();
   select(new Set());
   await openFileInExistingLeaf(plugin.app,file.path);
@@ -253,6 +254,8 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
       options={[['quote',tr('引用','Quote')],['list',tr('列表','List')],['text',tr('文本','Text')],['callout','Callout']].map(([value,label])=>({value,label}))}
       onSelect={v=>setFormat(v as typeof format)}/>
      {button('file-output',tr('发送到笔记','Send to note'),()=>void exportNote().catch(report))}
+     {page!=='trash'&&selected.every(row=>!row.node&&!row.block&&!row.legacy&&!row.readOnly&&!row.commentTo&&row.checkbox===undefined)&&
+      button('file-symlink',tr('移动到笔记','Move to note'),()=>void exportNote(true).catch(report))}
      {page!=='trash'&&!selected.some(row=>row.readOnly)&&button('tags',tr('批量修改标签','Rename tag'),()=>void rename().catch(report))}
      {page!=='trash'&&<Button onClick={()=>{store.mark(selected,{archive:page!=='archive'});select(new Set());}}>
       {page==='archive'?tr('恢复','Restore'):tr('归档','Archive')}</Button>}

@@ -41,6 +41,7 @@ export class Pomodoro {
 		if (!this.writable) this.notify('storageError');
 		this.schedule();
 	}
+	importSessions(sessions:Session[]){this.save({...this.state,sessions});}
 	snapshot = () => this.state;
 	subscribe = (listener: () => void) => {
 		this.listeners.add(listener);

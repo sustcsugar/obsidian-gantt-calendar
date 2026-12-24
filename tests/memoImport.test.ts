@@ -30,3 +30,14 @@ test('3.0.10 display and weekly preferences preserve zero and CSS units',()=>{
  const {values}=importPlan({ThinoMaxHeight:0,MinHeightForShare:'200px',StartDate:'Sunday',doubleClickBehavior:'edit-thino',DraggingBehavior:'block-link',HeatmapColorScheme:'default'});
  expect(values).toMatchObject({maxHeight:0,shareMin:200,weekStart:'sunday',doubleClick:'edit',drag:'link',heatColor:'default'});
 });
+
+import {hotkeyPlan} from '../src/memo/importPlan';
+test('legacy custom shortcuts keep mapping, conflict and matching targets distinct',()=>{
+ const key={key:'M',modifiers:['Mod','Shift']};
+ const shortcuts={'obsidian-memos:open-memos':[key],'another:command':[{key:'m',modifiers:['Shift','Mod']}],
+  'gantt-calendar:open-memo-view':[key],'obsidian-memos:missing':[key]};
+ const plan=hotkeyPlan(shortcuts);
+ expect(plan.find(row=>row.target==='open-memo-view')).toMatchObject({assigned:true,conflicts:['another:command','obsidian-memos:missing']});
+ expect(plan.find(row=>row.target==='quick-memo')?.source).toBe('show-memos-in-popover');
+ expect(key.modifiers).toEqual(['Mod','Shift']);
+});

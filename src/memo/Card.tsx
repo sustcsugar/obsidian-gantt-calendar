@@ -6,7 +6,7 @@ import { DropdownMenu,type MenuItemDef } from '../ui/components/DropdownMenu';
 import { openEditTaskModal } from '../ui/modals/TaskFormModal';
 import { promptForText } from '../ui/modals/TextPrompt';
 import { showConfirmDialog } from '../ui/modals/ConfirmDialog';
-import { notifyTask } from '../ui/mobile/feedback';
+import { notifyTask,presentFeedback } from '../ui/mobile/feedback';
 import { openFileInExistingLeaf } from '../utils/fileOpener';
 import { updateTaskCompletion } from '../tasks/taskUpdater';
 import { completeRecurringTask } from '../tasks/recurringTaskCompleter';
@@ -80,6 +80,15 @@ export function MemoCard({row,selected,toggle,chooseTag,reviewing,masked}:{
   add('review',mark.due?tr('停止复习','Stop review'):tr('加入复习','Add to review'),'book-open',()=>store.mark([row],{due:mark.due?undefined:today(),dueAt:undefined}));
   add('quote',tr('引用到新随想','Quote in new memo'),'quote',()=>quickMemo(plugin,undefined,link+'\n> '+row.body));
   if(!task&&!row.readOnly){
+   if(!row.node&&!row.block&&!row.legacy)add('block',tr('创建并复制块引用','Create and copy block reference'),'link-2',async()=>{
+    const id='gc-'+crypto.randomUUID();
+    if(!await showConfirmDialog(app,tr('为原文添加块 ID','Add block ID to source'),memoLink({...row,block:'^'+id})))return;
+    const ref=await store.createReference(row,id);
+    try{await navigator.clipboard.writeText(ref.link);}
+    catch(error){await ref.undo();throw error;}
+    presentFeedback('undo',{message:tr('已复制块引用','Block reference copied'),timeout:8000,
+     action:{icon:'undo-2',label:tr('撤销','Undo'),run:()=>void ref.undo().catch(report)}});
+   });
    if(config.comments)add('comment',tr('添加评论','Comment'),'message-circle',async()=>{
     const body=await promptForText(tr('评论','Comment'),row.body.slice(0,50));
     if(body)await store.modify(row,t=>commentEntry(t,row,now().slice(0,5)+' '+body));
