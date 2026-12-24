@@ -1,3 +1,5 @@
+import { Button } from '../ui/components/Controls';
+import { Icon } from '../ui/components/Icon';
 import { DayPicker } from '../ui/components/DateTimePicker';
 import { formatDate } from '../dateUtils/dateUtilsIndex';
 import type { Setting } from 'obsidian';
@@ -65,6 +67,19 @@ function controlRoot(page: HTMLElement, setting: Setting) {
 	return root;
 }
 
+function SettingTile({label, icon, initial, change}: {label:string; icon:string; initial:boolean; change:(value:boolean)=>void}) {
+ const [checked,setChecked]=useState(initial);
+ return createElement(Button, {
+  role:'switch', 'aria-checked':checked,
+  onClick(){setChecked(!checked);change(!checked);},
+ },createElement(Icon,{icon}),createElement('span',null,label),createElement(Icon,{icon:'check'}));
+}
+
+export function addSettingTile(page:HTMLElement,setting:Setting,icon:string,initial:boolean,change:(value:boolean)=>void){
+ setting.settingEl.dataset.gcTile='';
+ controlRoot(page,setting).render(createElement(SettingTile,{label:setting.nameEl.textContent??'',icon,initial,change}));
+}
+
 function SettingSwitch({label, initial, change}: {label: string; initial: boolean; change: (value: boolean) => void}) {
 	const [checked, setChecked] = useState(initial);
 	return createElement('button', {
@@ -75,6 +90,7 @@ function SettingSwitch({label, initial, change}: {label: string; initial: boolea
 }
 
 export function addSettingSwitch(page: HTMLElement, setting: Setting, initial: boolean, change: (value: boolean) => void) {
+	if (setting.settingEl) setting.settingEl.dataset.gcSwitchRow = '';
 	controlRoot(page, setting).render(createElement(SettingSwitch, {
 		label: setting.nameEl.textContent ?? '', initial, change,
 	}));
@@ -100,4 +116,22 @@ export function addSettingDay(page: HTMLElement, setting: Setting, initial: stri
 	}));
 	render(initial);
 	return render;
+}
+
+// Preserve the original Setting nodes, labels and React roots when grouping a flat page.
+export function groupSwitchRows(page: HTMLElement) {
+	let grid: HTMLElement | undefined;
+	for (const item of Array.from(page.children)) {
+		if (!item.hasAttribute('data-gc-switch-row')) {
+			grid = undefined;
+			continue;
+		}
+		if (!grid) {
+			if (!item.nextElementSibling?.hasAttribute('data-gc-switch-row')) continue;
+			grid = page.createDiv();
+			grid.dataset.gcGrid = 'paired';
+			item.before(grid);
+		}
+		grid.appendChild(item);
+	}
 }

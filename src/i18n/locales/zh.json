@@ -1129,6 +1129,20 @@
         "failed": "清除任务出错: {{error}}"
       }
     },
+    "compact": {
+      "modules": "首页模块",
+      "defaults": "项目默认值",
+      "template": "模板笔记",
+      "builtin": "使用内置模板",
+      "root": "知识库根目录",
+      "example": "示例项目",
+      "preview": "新建笔记预览",
+      "count": "每日数量",
+      "heat": "热力着色",
+      "lunar": "农历字号",
+      "depth": "立体效果",
+      "palette": "配色方案"
+    },
     "homeSections": {
       "homeHideFocus": "番茄时钟与统计",
       "homeHideProjects": "项目看板",

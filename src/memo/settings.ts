@@ -9,7 +9,7 @@ import { renderEditorSettings } from './editorOptions';
 import { useCalendarStore } from '../ui/store/calendarStore';
 import { Setting } from 'obsidian';
 import type GanttCalendarPlugin from '../../main';
-import { addSettingChoice, addSettingSwitch, releaseSettingChoices } from '../settings/settingChoice';
+import { addSettingChoice, addSettingSwitch, groupSwitchRows, releaseSettingChoices } from '../settings/settingChoice';
 import { bindSettingControls } from '../settings/bindSettingControls';
 import { notifyTask } from '../ui/mobile/feedback';
 import { showConfirmDialog } from '../ui/modals/ConfirmDialog';
@@ -272,4 +272,5 @@ export function renderMemoSettings(el:HTMLElement,plugin:GanttCalendarPlugin){
    if(!draft.enabled.includes(draft.destination))draft.enabled=[...draft.enabled,draft.destination];
    void apply(draft).catch(e=>notifyTask(message(e)));
   }));
+ groupSwitchRows(el);
 }

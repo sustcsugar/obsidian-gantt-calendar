@@ -1,3 +1,4 @@
+import { i18n } from '../../i18n/i18n';
 import { HEATMAP_PALETTES } from '../constants';
 import { SettingsHeatmapChipClasses } from '../../utils/bem';
 
@@ -26,10 +27,11 @@ export class HeatmapPalettePicker {
 		const row = this.config.container.createDiv(cls.elements.row);
 
 		Object.values(HEATMAP_PALETTES).forEach((palette) => {
+			const name = i18n.t(`settings.heatmapPalettes.${palette.key}`);
 			const chip = row.createDiv(cls.elements.chip);
 			chip.setAttribute('role', 'radio');
 			chip.setAttribute('aria-checked', String(this.config.currentPalette === palette.key));
-			chip.setAttribute('aria-label', palette.label);
+			chip.setAttribute('aria-label', name);
 			chip.setAttribute('tabindex', '0');
 
 			if (this.config.currentPalette === palette.key) {
@@ -42,7 +44,7 @@ export class HeatmapPalettePicker {
 			preview.style.background = `linear-gradient(to right, ${gradient})`;
 
 			// Label
-			chip.createSpan(cls.elements.label).setText(palette.label);
+			chip.createSpan(cls.elements.label).setText(name);
 
 			const select = async () => {
 				Array.from(row.children).forEach(el => {

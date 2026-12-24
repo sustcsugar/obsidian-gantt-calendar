@@ -1129,6 +1129,20 @@
         "failed": "Clear tasks error: {{error}}"
       }
     },
+    "compact": {
+      "modules": "Home modules",
+      "defaults": "Project defaults",
+      "template": "Template note",
+      "builtin": "Built-in template",
+      "root": "Vault root",
+      "example": "Example",
+      "preview": "New note preview",
+      "count": "Daily count",
+      "heat": "Heatmap",
+      "lunar": "Lunar size",
+      "depth": "Cell depth",
+      "palette": "Palette"
+    },
     "homeSections": {
       "homeHideFocus": "Pomodoro and stats",
       "homeHideProjects": "Project board",

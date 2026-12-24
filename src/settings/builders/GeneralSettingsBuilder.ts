@@ -1,6 +1,6 @@
 import { refreshMemoRibbon } from '../../memo/settings';
 import { useCalendarStore } from '../../ui/store/calendarStore';
-import { addSettingChoice, addSettingSwitch } from '../settingChoice';
+import { addSettingTile, addSettingChoice, addSettingSwitch } from '../settingChoice';
 import { mainViews, availableViews, resolveView, toggleView } from '../views';
 import { Setting } from 'obsidian';
 import { BaseBuilder } from './BaseBuilder';
@@ -22,11 +22,13 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 		this.createSettingGroup(i18n.t('settings.general.visibility'), group => {
 			const settings = this.plugin.settings;
 			const enabled = availableViews(settings);
+			group.listEl.dataset.gcGrid = 'views';
+			const icons = { home: 'house', day: 'sun', week: 'columns-3', month: 'calendar-days', task: 'list-checks', gantt: 'chart-gantt', memo: 'notebook-pen' };
 			for (const view of mainViews) {
 				group.addSetting(setting => {
 					setting.setName(i18n.t(`toolbar.leftButtons.${view}.label`));
-					if (view === 'home') setting.setDesc(i18n.t('settings.general.keepOne'));
-					addSettingSwitch(this.containerEl, setting, enabled.includes(view), value => {
+
+					addSettingTile(this.containerEl, setting, icons[view], enabled.includes(view), value => {
 						toggleView(settings, view, value);
 						refreshMemoRibbon(this.plugin);
 						if (view === 'memo') useCalendarStore.getState().bumpSettings();
@@ -34,6 +36,7 @@ export class GeneralSettingsBuilder extends BaseBuilder {
 					});
 				});
 			}
+			group.listEl.createDiv({ text: i18n.t('settings.general.keepOne') }).dataset.gcGridHint = '';
 		});
 		// ===== 通用 =====
 		this.createSettingGroup(i18n.t('settings.general.groupTitle'), (group) => {

@@ -38,6 +38,7 @@ export class CalendarViewSettingsBuilder extends BaseBuilder {
 
 		// 农历与节日显示控制
 		this.createSettingGroup(i18n.t('settings.calendarView.lunarFestival.groupTitle'), (group) => {
+			group.listEl.dataset.gcGrid = 'paired';
 			const addSetting = (cb: (setting: Setting) => void) => {
 				group.addSetting(cb);
 			};
