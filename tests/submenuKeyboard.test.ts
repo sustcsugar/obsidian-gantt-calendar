@@ -42,7 +42,7 @@ describe('TSK-233 submenu keyboard and dismissal', () => {
 		const panel = document.querySelector('[data-gc-submenu-popup]') as HTMLElement;
 		expect(panel).toBeTruthy();
 		expect(document.activeElement?.textContent).toContain('Postpone 1');
-		await act(async () => { (panel.querySelectorAll('button')[1] as HTMLButtonElement).click(); });
+		await act(async () => { panel.querySelectorAll('button')[1].click(); });
 		expect(calls).toEqual(['p2']);
 		expect(closed).toBe(1);
 	});
