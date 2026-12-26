@@ -1,6 +1,7 @@
 import { watchJournal } from './src/tasks/focusJournal';
 import { checkRecovery } from './src/projects/Maintenance';
 import type { ProjectRegistry } from './src/projects/registry';
+import { membership } from './src/projects/model';
 import { Pomodoro } from './src/tasks/pomodoro';
 import { notifyTask } from './src/ui/mobile/feedback';
 import { refreshTaskPalette } from './src/ui/taskPalette';
@@ -24,6 +25,9 @@ import { SyncManagerBridge } from './src/managers/SyncManagerBridge';
 import { DailyNoteIndex } from './src/utils/dailyNoteSettingsBridge';
 import { initModalHost, destroyModalHost } from './src/ui/modals/modalHost';
 import { useCalendarStore } from './src/ui/store/calendarStore';
+import { wireDayExecutionSlots } from './src/ui/views/dayExecutionWiring';
+import { createDayExecutionFocusController, type DayExecutionFocusController } from './src/ui/views/DayExecutionFocus';
+import { bindCompletionSettlement } from './src/tasks/completionSettlement';
 import { StatusBarPresenter } from './src/statusBar/statusBarPresenter';
 
 /** 视图筛选变更写回 data.json 的防抖间隔（点击级频率，无需即时时效） */
@@ -34,6 +38,12 @@ export default class GanttCalendarPlugin extends Plugin {
 	taskCache: TaskStore;
 	pomodoro: Pomodoro;
 	private stopJournal?: () => void;
+	/** 日视图执行面板子票区块的统一退订句柄，onunload 时调用 */
+	private unwireDayExecution?: () => void;
+	/** TSK-222 专注控制器：把专注服务会话关联到任务；onunload 释放订阅（不停会话） */
+	private dayExecutionFocus?: DayExecutionFocusController;
+	/** 共享完成入口的结算绑定退订句柄，onunload 时解绑 */
+	private unbindCompletionSettlement?: () => void;
 	updateFocusJournal(){
 		this.stopJournal?.();
 		this.stopJournal = undefined;
@@ -120,6 +130,30 @@ export default class GanttCalendarPlugin extends Plugin {
 		this.themeManager = new ThemeManager();
 		this.themeManager.initialize(() => this.viewManager?.refreshAllViews());
 
+		// 日视图执行面板子票区块（TSK-220 当前与下一项、TSK-223 快速随想/日记）经统一接线注册。
+		// 注册表是模块级的，这里只接一次；onunload 清理，重复注册按 id 幂等替换。
+		// TSK-222：专注控制器由插件持有、注入选择/待处理/专注区块；共享完成入口经模块级回调结算，
+		// 因此不必给卡片、甘特、随想、移动端任务行各加一个可选参数。
+		this.dayExecutionFocus = createDayExecutionFocusController({
+			clock: this.pomodoro,
+			// 与 Home 的专注统计同源：关联会话补项目归属，Home 按项目汇总时能对上
+			storage: this.app,
+			projectIdForTask: (task) => {
+				const index = this.projects?.snapshot();
+				if (!index) return undefined;
+				const id = membership(task, index);
+				return id === 'none' || id === ':missing' || id === ':conflict' ? undefined : id;
+			},
+		});
+		this.unbindCompletionSettlement = bindCompletionSettlement(
+			(task) => this.dayExecutionFocus?.settleOnCompleted(task),
+		);
+		this.unwireDayExecution = wireDayExecutionSlots({
+			settings: this.settings,
+			focus: this.dayExecutionFocus.source,
+			focusController: this.dayExecutionFocus,
+		});
+
 		this.registerView(GC_VIEW_ID, (leaf) => new GCMainView(leaf, this));
 		this.registerView(GC_SIDEBAR_VIEW_ID, (leaf) => new GCSidebarView(leaf, this));
 
@@ -145,6 +179,14 @@ export default class GanttCalendarPlugin extends Plugin {
 
 	onunload() {
 		this.stopJournal?.();
+		// 先解绑共享完成结算，再退订区块：卸载期间的写回不得再回调已销毁的控制器
+		this.unbindCompletionSettlement?.();
+		this.unbindCompletionSettlement = undefined;
+		this.unwireDayExecution?.();
+		this.unwireDayExecution = undefined;
+		// 只释放订阅与监听，不停正在进行的专注会话（会话归专注服务，Home 仍在计时）
+		this.dayExecutionFocus?.dispose();
+		this.dayExecutionFocus = undefined;
 		this.pomodoro?.dispose();
 		// 取消尚未触发的初始化，防止卸载后对已销毁对象调用 initialize
 		if (this.initTimeout !== null) {

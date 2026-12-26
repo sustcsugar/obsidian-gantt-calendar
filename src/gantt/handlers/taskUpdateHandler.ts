@@ -12,6 +12,7 @@ import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { refreshAfterSave } from '../../tasks/refreshAfterSave';
 import { TaskConflictError, updateTaskCompletion, updateTaskProperties } from '../../tasks/taskUpdater';
 import { completeRecurringTask } from '../../tasks/recurringTaskCompleter';
+import { settleCompletedTask } from '../../tasks/completionSettlement';
 import { i18n } from '../../i18n/i18n';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
 
@@ -88,6 +89,9 @@ export class TaskUpdateHandler {
 			notifyTask(i18n.t('gantt.updateProgressFailed', { error: failureMessage(error) }));
 			throw error;
 		}
+		// 写回成功且为「完成」方向：结算关联专注会话一次（取消完成不结算，失败不结算）。
+		// 用写回返回的 saved（锁内最新一行）而不是渲染时的 task（复审 v4 F-1）。
+		if (completed) settleCompletedTask(saved);
 		if (await refreshAfterSave(this.plugin.taskCache, task.filePath, { before: task, after: saved })) {
 			notifyTask(completed ? i18n.t('gantt.markedComplete') : i18n.t('gantt.markedIncomplete'));
 		}

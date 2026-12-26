@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getEffectiveTimezoneOffset, getTodayInTimezone } from '../../dateUtils/timezone';
+import { getTodayInTimezone } from '../../dateUtils/timezone';
 import { i18n, isChineseLanguage } from '../../i18n/i18n';
 import { Button } from '../components/Controls';
 import { Icon } from '../components/Icon';
@@ -7,6 +7,7 @@ import { openCreateTaskModal } from '../modals/TaskFormModal';
 import { usePlugin } from '../pluginContext';
 import { dayPlan } from './dayPlan';
 import { formatMinutes, type DayTimelineModel } from './week/timelineModel';
+import { dayMinuteOf } from './DayExecutionSelection';
 
 interface OverviewProps {
 	day: Date;
@@ -26,8 +27,9 @@ export function DayOverview({ day, model, availability, jump, refresh }: Overvie
 		return () => window.clearInterval(timer);
 	}, []);
 	const today = getTodayInTimezone();
-	const local = new Date(now + getEffectiveTimezoneOffset() * 60000);
-	const minute = local.getUTCHours() * 60 + local.getUTCMinutes();
+	// 「今天」按配置时区；「现在几点」相对选中日、按系统本地时分——与时间线画布现在线、
+	// 执行面板同一基准（任务时间由 createDate 解析成系统本地 Date，D-R07-2 残余）
+	const minute = dayMinuteOf(day, new Date(now));
 	const isToday = +day === +today;
 	const after = isToday ? minute : 0;
 	const plan = useMemo(() => dayPlan(model, after, duration), [model, after, duration]);

@@ -54,6 +54,8 @@
 	--plan-edge: 1px solid var(--background-modifier-border);
 	--plan-radius: 16px;
 	container-type: inline-size;
+	/* 抽屉与遮罩以日视图根为定位上下文，贴住 leaf 边缘并覆盖整个视图 */
+	position: relative;
 	padding: 0;
 	min-height: 490px;
 	min-width: 0;
@@ -74,8 +76,101 @@
 	gap: 0;
 	overflow: hidden;
 }
-[data-day-planner] [data-journal-hidden=true] > :not(.gc-day-view__section--tasks) { display: none; }
-[data-day-planner] [data-journal-hidden=true] > .gc-day-view__section--tasks { flex: 1 1 100% !important; }
+/* ===== R07-01 执行工作台：主区 + 可折叠右侧面板 =====
+ * 宽窄按 leaf 可用空间（容器查询）判断，不用浏览器媒体阈值。
+ * 面板收起时网格只有主区一列，主区自然扩展。 */
+[data-day-workspace] {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) clamp(260px, 24cqw, 340px);
+	gap: 12px;
+	flex: 1 1 0;
+	min-height: 0;
+	min-width: 0;
+}
+[data-day-workspace][data-panel-open=false] { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 720px) {
+	[data-day-workspace] { grid-template-columns: minmax(0, 1fr); }
+}
+[data-day-side] {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	background: var(--background-primary);
+	border: var(--plan-edge);
+	border-radius: var(--plan-radius);
+}
+[data-day-side] .gc-day-view__notes-header h3 { min-width: 0; }
+[data-day-side-body] {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	padding: 12px;
+	display: grid;
+	align-content: start;
+	gap: 12px;
+	font-size: var(--font-ui-small);
+}
+/* 右侧面板内容在「执行 / 日记」间切换：hidden 属性必须压过上面的 display 布局声明 */
+[data-day-side-body][hidden],
+[data-day-journal-content][hidden],
+[data-day-side] .gc-day-view__notes-content[hidden] { display: none; }
+/* 日记内容（TSK-223）：既有日记编辑器与按日回顾/随想列表并列，各自滚动、互不挤压 */
+[data-day-journal-content] {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+[data-day-journal-content] .gc-day-view__notes-content { min-height: 120px; }
+[data-day-journal-panel-host] {
+	flex: 0 1 auto;
+	min-width: 0;
+	max-height: 58%;
+	overflow: auto;
+	overscroll-behavior: contain;
+	padding: 12px;
+	border-top: var(--plan-edge);
+	font-size: var(--font-ui-small);
+}
+[data-day-slot] { min-width: 0; }
+[data-day-side] [data-day-slot-empty],
+[data-day-history-note] {
+	margin: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+[data-day-planner] [data-day-history-note] {
+	padding: 6px 12px 10px;
+	border-top: var(--plan-edge);
+}
+/* 窄 leaf：面板为抽屉，覆盖在主区之上 */
+[data-day-workspace][data-drawer=true] { grid-template-columns: minmax(0, 1fr); }
+[data-day-workspace][data-drawer=true] [data-day-side] {
+	position: absolute;
+	/* 相对 .gc-view--day：贴右缘、覆盖全高 */
+	inset: 0 0 0 auto;
+	z-index: 7;
+	width: min(340px, calc(100% - 18px));
+	border-radius: 0;
+	box-shadow: var(--shadow-sider);
+}
+[data-day-drawer-backdrop] {
+	position: absolute;
+	inset: 0;
+	z-index: 6;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	/* 遮罩要压暗主区，不能与面板同色系到看不出来 */
+	background: color-mix(in srgb, var(--background-secondary) 55%, transparent);
+	box-shadow: none;
+}
 [data-day-overview] {
 	flex: none;
 	padding: 14px 18px 10px;
@@ -103,7 +198,7 @@
 	width: 15px;
 	height: 15px;
 }
-[data-day-planner] :is([data-day-overview], [data-plan-controls], [data-day-agenda] > div) > button,
+[data-day-planner] :is([data-day-overview], [data-plan-controls], [data-plan-controls] [data-day-zoom], [data-day-agenda] > div) > button,
 [data-day-overview] button {
 	display: inline-flex;
 	align-items: center;
@@ -168,6 +263,27 @@
 [data-day-overview] [data-book-slot] { color: var(--text-accent); font-weight: 600; }
 [data-day-planner] [data-day-gap] [aria-pressed=true],
 [data-day-planner] [data-plan-controls] [aria-pressed=true] { background: var(--plan-accent); color: var(--text-accent); }
+/* R07-06 · TSK-219：缩放与跟随控件（工具栏内，仅时间线模式） */
+[data-day-zoom] {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	margin-inline-start: auto;
+	padding-inline-start: 8px;
+}
+/* 日记与面板入口紧随其后；缩放组先靠右，把视图切换留在左侧 */
+[data-day-zoom] ~ [data-toggle-journal] { margin-inline-start: 0; }
+[data-day-zoom] button { padding-inline: 6px; }
+[data-day-zoom] button:disabled { opacity: .38; cursor: default; }
+[data-hour-px-label] {
+	min-width: 58px;
+	text-align: center;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+[data-hour-px-label] small { color: var(--text-faint); }
 [data-day-planner] :is([data-plan-controls],.gc-day-view__notes-header) {
 	height: 48px;
 	box-sizing: border-box;
@@ -184,6 +300,7 @@
 	font-size: var(--font-ui-small);
 }
 [data-plan-controls] [data-toggle-journal] { margin-inline-start: auto; }
+[data-plan-controls] [data-toggle-panel] { padding-inline: 6px; }
 [data-day-planner] .gc-day-view__allday {
 	background: var(--background-primary-alt);
 	padding: 6px 12px;
@@ -197,6 +314,8 @@
 	overflow: auto;
 	overscroll-behavior: contain;
 }
+/* 时间线可聚焦以支持键盘滚动：轮廓收进容器内，不产生外扩的焦点框 */
+[data-day-planner] [data-day-scroll]:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -3px; }
 [data-day-agenda] { padding: 4px 12px; }
 [data-day-agenda] > div {
 	display: grid;

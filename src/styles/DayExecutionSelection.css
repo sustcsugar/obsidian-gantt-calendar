@@ -1,0 +1,218 @@
+/*
+ * TSK-220 · 日视图执行面板「当前与下一项」区块的独立样式。
+ *
+ * 全部使用 data-* 属性选择器，与组件 DayExecutionSelectionSlot.tsx 的钩子一一对应；
+ * 不引入新的 BEM block，不改共享样式。依赖 day-projects.css 在
+ * .gc-view--day[data-day-planner] 作用域内定义的 --plan-accent / --plan-edge / --plan-radius，
+ * 以及 Obsidian 主题变量。接入时由集成方在 styles.css 聚合处 @import 本文件。
+ */
+
+[data-des-root] {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+}
+
+/* ===== 当前事项卡片 ===== */
+[data-des-card] {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	padding: 10px 12px;
+	border: var(--plan-edge);
+	border-left: 3px solid var(--interactive-accent);
+	border-radius: calc(var(--plan-radius) * 0.6);
+	background: var(--plan-accent);
+}
+
+[data-des-head] {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	min-width: 0;
+}
+[data-des-head] h4 {
+	margin: 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--font-ui-medium);
+	font-weight: 600;
+}
+/* 来源标签：专注 / 固定 / 自动 */
+[data-des-kind] {
+	flex: none;
+	padding: 1px 8px;
+	border-radius: 999px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	background: color-mix(in srgb, var(--text-muted) 14%, transparent);
+}
+[data-des-kind="focus"] {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+}
+[data-des-kind="pinned"] {
+	color: var(--text-on-accent);
+	background: var(--text-accent);
+}
+
+[data-des-card] > [data-des-span],
+[data-des-row] [data-des-span] {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+/* ===== 计划时段进度 ===== */
+[data-des-progress-wrap] {
+	display: grid;
+	gap: 4px;
+}
+[data-des-progress-row] {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+[data-des-progress-value] {
+	font-variant-numeric: tabular-nums;
+	color: var(--text-normal);
+}
+[data-des-progress] {
+	position: relative;
+	height: 6px;
+	border-radius: 999px;
+	overflow: hidden;
+	background: color-mix(in srgb, var(--text-muted) 20%, transparent);
+}
+[data-des-progress-bar] {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--interactive-accent);
+	transition: width 240ms ease-out;
+}
+/* 进度条走完（时段已过）时转中性色，避免看起来像「完成了」 */
+[data-des-progress][aria-valuenow="100"] [data-des-progress-bar] {
+	background: var(--text-faint);
+}
+
+/* ===== 操作区 ===== */
+[data-des-actions] {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+[data-des-actions] button {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 28px;
+	padding: 2px 10px;
+	font-size: var(--font-ui-smaller);
+}
+
+/* ===== 重叠提示 ===== */
+[data-des-overlap] {
+	display: grid;
+	gap: 4px;
+	padding: 6px 8px;
+	border-radius: calc(var(--plan-radius) * 0.4);
+	border: 1px solid color-mix(in srgb, var(--text-error) 35%, transparent);
+	background: color-mix(in srgb, var(--text-error) 8%, transparent);
+}
+[data-des-overlap] > strong {
+	color: var(--text-error);
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+}
+
+/* ===== 时段行（重叠项 / 下一项） ===== */
+[data-des-row] {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+[data-des-row] button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	min-height: 28px;
+	padding: 2px 8px;
+	border-radius: calc(var(--plan-radius) * 0.35);
+	font-size: var(--font-ui-smaller);
+	text-align: start;
+}
+[data-des-row] button:hover {
+	background: var(--background-modifier-hover);
+}
+[data-des-row] [data-des-open] {
+	min-width: 0;
+	overflow: hidden;
+}
+[data-des-name] {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+[data-des-next] {
+	min-width: 0;
+	padding: 6px 8px;
+	border-radius: calc(var(--plan-radius) * 0.4);
+	background: var(--background-secondary);
+}
+
+/* ===== 下一项区块 ===== */
+[data-des-next-section] {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+[data-des-next-title] {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	min-width: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+}
+[data-des-next-title] [data-des-next-in] {
+	margin-left: auto;
+	color: var(--text-faint);
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ===== 空态 ===== */
+[data-des-empty],
+[data-des-next-empty] {
+	margin: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+/* ===== 窄面板 / 抽屉 ===== */
+@container (max-width: 320px) {
+	[data-des-head] {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 4px;
+	}
+	[data-des-actions] button {
+		flex: 1 1 auto;
+	}
+}

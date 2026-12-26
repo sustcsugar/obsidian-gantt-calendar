@@ -2,7 +2,7 @@
 type: spec
 status: draft
 created: 2026-12-19
-reviewed: 2026-12-19
+reviewed: 2026-12-25
 tasks: [TSK-103, TSK-104, TSK-105, TSK-005, TSK-009, TSK-010, TSK-012, TSK-015, TSK-016, TSK-048, TSK-049, TSK-080, TSK-106, TSK-114, TSK-115, TSK-134, TSK-138, TSK-139, TSK-140, TSK-141, TSK-142, TSK-143, TSK-144, TSK-148, TSK-153, TSK-154, TSK-155, TSK-156, TSK-157, TSK-158, TSK-159, TSK-160, TSK-161, TSK-162, TSK-163, TSK-164, TSK-165, TSK-166, TSK-167, TSK-168, TSK-169, TSK-170, TSK-171, TSK-172, TSK-173]
 supersededBy: null
 gaps:
@@ -314,3 +314,7 @@ flowchart TD
 | AC-F02 | [TSK-103](../tasks/TSK-103-field-table.md) | F02 自动化通过，F01 待实施 | `tests/serializer-roundtrip.test.ts` 新增 19 例；`priorityLevelToDataview` 改为输出 `[priority:: level]` |
 
 全量 Jest 73 套 920 例通过，lint 0 错误；三项数据层变更不涉及桌面、触屏与远端。TSK-103 保持 partial，继续 F01。TSK-155 核心保护（同名无身份拒写）已在 `locateTaskLine` 与 G12 用例中就位，剩余为持久身份插行/改名定位的契约测试与位置键/stableId 职责说明。
+
+## 2026-12-25 · 主线复核
+
+本轮 taskFieldContract 和 incrementalMatchesRescan 专项通过。已有生命周期、事件及增量测试提供 TSK-153、154、167 的基线。TSK-105、155、160 的原文、身份和并发契约仍是后续组合操作的前置。混合字段策略、默认写入与周期继承保留第 5 节决策，真实 Tasks／Dataview 联合验收仍待执行。

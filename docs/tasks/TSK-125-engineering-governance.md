@@ -38,3 +38,5 @@ Related: TSK-119,TSK-124
 - 2026-12-16 · partial → partial · 复核修正 · 93b7ca7 处理七项问题，覆盖测试仓库隔离、旧目录入链与迁移清单、归档未勾选项、共享附件恢复、按引用核对附件、敏感输入排除及历史搜索。7f2f32b 隔离副本升级时曾报 125 项错误，修正后工作区及暂存树的迁移检查均为 0 项错误。含归档搜索旧问题中的 50ms 时间窗原句仅命中 TSK-001 的 history。合入 f739478 后，`npm run check:docs` 的 18 项测试、`npm run check:verify` 的 13 项测试通过。12 仍待实测远端成功和失败产物，保留 partial。
 
 - 2026-12-21 · partial → partial · check-moves 的受审清单现允许 Markdown 与文本 SVG 的逐行编辑（PNG、PDF 等附件仍须字节不变）；新增隔离仓库用例覆盖 SVG 本地化与清单外篡改，node --test scripts/test-docs.mjs 23 项通过，docs/agents/documentation.md 已同步。12 仍待真实 GitHub Actions 成功与失败产物。
+
+- 2026-12-25 · e10b372 的 [Verify 成功运行](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/runs/51586826263) 已发现，成功产物曾列为未过期。验收 12 仍须下载并逐项核对成功与失败产物内容、环境、三档样本和脱敏诊断。文档迁移基线的已验与未验范围单列于 [TSK-126](TSK-126-migration-base.md)。

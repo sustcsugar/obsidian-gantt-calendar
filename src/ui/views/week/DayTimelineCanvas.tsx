@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
 import type { DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { notifyTask } from '../../mobile/feedback';
 import type { GCTask } from '../../../types';
@@ -22,11 +22,9 @@ import {
 	getTaskInterval,
 	clampSingleFieldWrite,
 	clampForwardPointEnd,
-	minutesToPx,
-	pxToMinutes,
 	snapMinutes,
 	formatMinutes,
-	DAY_PX,
+	HOUR_PX,
 	MIN_DURATION_MIN,
 	MINUTES_PER_DAY,
 } from './timelineModel';
@@ -72,6 +70,18 @@ export interface DayTimelineCanvasProps {
 	tasks: GCTask[];
 	/** 写回成功后的刷新回调 */
 	refresh: () => void;
+	/**
+	 * 每小时像素（可选）。缺省沿用共享的 HOUR_PX（50），周视图与宿主侧栏行为不变。
+	 * 日视图传入后，块位置、画布高度与指针换算都按同一比例缩放（R07-06）。
+	 */
+	hourPx?: number;
+	/**
+	 * 当前时间指示线的位置（可选）：返回相对 `day` 的分钟，返回 null 不画线。
+	 * 缺省沿用共享行为——画布日为**系统本地**今天时按本地时分画线（侧栏每日时间线不变）。
+	 * 日视图传入后与执行面板同一基准：选中日为配置时区的今天才画，分钟相对选中日、按系统本地
+	 * 时分（与任务时间的解析基准一致，D-R07-2 残余）；选中日已整体过去或尚未到来时为 null。
+	 */
+	nowMinute?: (now: Date) => number | null;
 }
 
 /**
@@ -79,13 +89,19 @@ export interface DayTimelineCanvasProps {
  * 与周视图同语义：分钟级定位、点击/拖选空白创建、边缘拖拽改起止时间、
  * 块边缘落点的 HTML5 拖放 + 触屏长按拖动、落点预览、当前时间线。
  */
-export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTimelineCanvasProps): JSX.Element {
+export function DayTimelineCanvas({ day, model, config, tasks, refresh, hourPx = HOUR_PX, nowMinute }: DayTimelineCanvasProps): JSX.Element {
 	const plugin = usePlugin();
 	const app = useApp();
 
 	const startField = plugin.settings.ganttStartField || 'startDate';
 	const endField = plugin.settings.ganttEndField || 'dueDate';
 	const enabledFormats = plugin.settings.enabledTaskFormats || [];
+
+	// ===== 缩放换算：与 timelineModel 的线性关系一致（px = minute / 60 × hourPx）=====
+	// 缺省 hourPx === HOUR_PX 时结果与共享函数逐像素相同，共享调用方不受影响。
+	const px = useCallback((minutes: number): number => (minutes / 60) * hourPx, [hourPx]);
+	const toMinutes = useCallback((pixels: number): number => (pixels / hourPx) * 60, [hourPx]);
+	const dayPx = hourPx * 24;
 
 	const canvasRef = useRef<HTMLDivElement | null>(null);
 	const ghostRef = useRef<HTMLDivElement | null>(null);
@@ -244,8 +260,8 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTim
 		const canvas = canvasRef.current;
 		if (!canvas) return 0;
 		const rect = canvas.getBoundingClientRect();
-		return snapMinutes(pxToMinutes(clientY - rect.top), false);
-	}, []);
+		return snapMinutes(toMinutes(clientY - rect.top), false);
+	}, [toMinutes]);
 
 	const showGhost = useCallback((startMin: number, endMin: number, dragging: boolean): void => {
 		const ghost = ghostRef.current;
@@ -253,13 +269,13 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTim
 		if (!ghost) return;
 		const clampedEnd = Math.min(Math.max(endMin, startMin + 1), MINUTES_PER_DAY);
 		setCssProps(ghost, { display: 'block' });
-		ghost.style.top = `${minutesToPx(startMin)}px`;
-		ghost.style.height = `${minutesToPx(clampedEnd - startMin)}px`;
+	ghost.style.top = `${px(startMin)}px`;
+	ghost.style.height = `${px(clampedEnd - startMin)}px`;
 		ghost.classList.toggle(DayCanvasClasses.modifiers.ghostDragging, dragging);
 		if (label) label.textContent = dragging
 			? `${formatMinutes(startMin)} – ${formatMinutes(clampedEnd)}`
 			: formatMinutes(startMin);
-	}, []);
+	}, [px]);
 
 	const hideGhost = useCallback((): void => {
 		const ghost = ghostRef.current;
@@ -417,7 +433,7 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTim
 			setDropLine(null);
 			const canvas = canvasRef.current;
 			if (!canvas) return;
-			const topMin = snapMinutes(pxToMinutes(e.clientY - meta.offsetPx - canvas.getBoundingClientRect().top), false);
+		const topMin = snapMinutes(toMinutes(e.clientY - meta.offsetPx - canvas.getBoundingClientRect().top), false);
 			const endMin = Math.min(topMin + meta.durationMin, MINUTES_PER_DAY);
 			setDropPreview((prev) => (prev && prev.startMin === topMin ? prev : { startMin: topMin, endMin }));
 			return;
@@ -451,35 +467,39 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTim
 		commitBlockMove(task, minutesFromEvent(topEdgeClientY));
 	}, [tasks, minutesFromEvent, commitBlockMove]);
 
-	// ===== 当前时间指示线（仅画布日为今天时显示；30s 刷新） =====
-	const isToday = useMemo(() => {
-		const now = new Date();
+	// ===== 当前时间指示线（30s 刷新） =====
+	// 缺省（共享调用方）：画布日为系统本地今天时按本地时分画线。日视图传入 nowMinute 后与其同基准。
+	const defaultNowMinute = useCallback((now: Date): number | null => {
 		const d0 = new Date(day);
-		return now.getFullYear() === d0.getFullYear() && now.getMonth() === d0.getMonth() && now.getDate() === d0.getDate();
+		const sameDay = now.getFullYear() === d0.getFullYear() && now.getMonth() === d0.getMonth() && now.getDate() === d0.getDate();
+		return sameDay ? now.getHours() * 60 + now.getMinutes() : null;
 	}, [day]);
+	const nowMinuteOf = nowMinute ?? defaultNowMinute;
 
 	const [nowTop, setNowTop] = useState<number | null>(null);
 	useEffect(() => {
-		if (!isToday) {
+		// 不画线时不保留计时器（与缺省行为一致：非今天无 30s 刷新）
+		if (nowMinuteOf(new Date()) === null) {
 			setNowTop(null);
 			return;
 		}
 		const update = () => {
-			const now = new Date();
-			setNowTop(minutesToPx(now.getHours() * 60 + now.getMinutes()));
+			const minute = nowMinuteOf(new Date());
+			setNowTop(minute === null ? null : px(minute));
 		};
 		update();
 		const timer = window.setInterval(update, 30_000);
 		return () => window.clearInterval(timer);
-	}, [isToday, model]);
+	}, [nowMinuteOf, model, px]);
 
 	const canvasCls = [
 		DayCanvasClasses.elements.canvas,
 		dragOver ? DayCanvasClasses.modifiers.canvasDragOver : '',
 	].filter(Boolean).join(' ');
 
+	// 每小时像素挂在共同父容器上：时间沟槽与画布是兄弟节点，都要读到同一比例
 	return (
-		<div className={DayCanvasClasses.elements.body}>
+		<div className={DayCanvasClasses.elements.body} style={{ '--gc-tl-hour-h': `${hourPx}px` } as CSSProperties}>
 			{/* 时间沟槽 */}
 			<div className={DayCanvasClasses.elements.gutter}>
 				{Array.from({ length: 24 }, (_, hour) => (
@@ -493,7 +513,7 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTim
 				ref={canvasRef}
 				data-day-idx={0}
 				className={canvasCls}
-				style={{ height: `${DAY_PX}px`, '--gc-tl-hour-h': `${DAY_PX / 24}px` } as CSSProperties}
+			style={{ height: `${dayPx}px` }}
 				onPointerMove={handlePointerMove}
 				onPointerLeave={handlePointerLeave}
 				onPointerDown={handlePointerDown}
@@ -511,8 +531,8 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTim
 						seg.stackedIndex > 0 ? DayCanvasClasses.modifiers.blockStacked : '',
 					].filter(Boolean).join(' ');
 					const style: CSSProperties = {
-						top: `${minutesToPx(seg.startMin)}px`,
-						height: `${minutesToPx(durationMin)}px`,
+					top: `${px(seg.startMin)}px`,
+					height: `${px(durationMin)}px`,
 						left: `calc(${(seg.lane / seg.laneCount) * 100}% + ${(seg.stackedIndex > 0 ? seg.stackedIndex * 3 : 0) + 1}px)`,
 						width: `calc(${100 / seg.laneCount}% - 2px)`,
 						zIndex: seg.lane + (seg.stackedIndex > 0 ? 4 : 1),
@@ -568,13 +588,13 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh }: DayTim
 				})}
 				{/* 拖放吸附指示线（外部来源） */}
 				{dropLine !== null ? (
-					<div className={DayCanvasClasses.elements.dropLine} style={{ top: `${minutesToPx(dropLine)}px` }} />
+				<div className={DayCanvasClasses.elements.dropLine} style={{ top: `${px(dropLine)}px` }} />
 				) : null}
 				{/* 整块拖动落点预览 */}
 				{dropPreview ? (
 					<div
 						className={DayCanvasClasses.elements.dropPreview}
-						style={{ top: `${minutesToPx(dropPreview.startMin)}px`, height: `${minutesToPx(dropPreview.endMin - dropPreview.startMin)}px` }}
+					style={{ top: `${px(dropPreview.startMin)}px`, height: `${px(dropPreview.endMin - dropPreview.startMin)}px` }}
 					>
 						<span className={DayCanvasClasses.elements.ghostLabel}>
 							{`${formatMinutes(dropPreview.startMin)} – ${formatMinutes(dropPreview.endMin)}`}

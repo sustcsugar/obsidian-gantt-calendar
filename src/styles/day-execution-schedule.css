@@ -1,0 +1,333 @@
+/*
+ * TSK-221 · 已过时段 / 延长 / 重排（独立样式，不触碰共享 day-view.css）。
+ *
+ * 作用域限定在 .gc-day-exec-schedule 区块内，只读取 Obsidian 主题变量，
+ * 不影响 DayView、画布或其它面板区块。
+ * 接入：在 src/styles/main.css 末尾追加一行
+ *   @import "day-execution-schedule.css";
+ */
+
+.gc-day-exec-schedule {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	font-size: var(--font-ui-small);
+}
+
+.gc-day-exec-schedule__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+}
+
+.gc-day-exec-schedule__header-title {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+}
+
+.gc-day-exec-schedule__count {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+}
+
+.gc-day-exec-schedule__hint,
+.gc-day-exec-schedule__empty,
+.gc-day-exec-schedule__status {
+	margin: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.gc-day-exec-schedule__status {
+	padding: 5px 8px;
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+	color: var(--text-accent);
+}
+
+.gc-day-exec-schedule__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.gc-day-exec-schedule__item {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	grid-template-areas:
+		"time title"
+		"status actions";
+	align-items: center;
+	gap: 4px 8px;
+	padding: 8px;
+	background: var(--background-primary);
+}
+
+.gc-day-exec-schedule__item + .gc-day-exec-schedule__item {
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.gc-day-exec-schedule__item[data-readonly="true"] {
+	opacity: 0.7;
+}
+
+.gc-day-exec-schedule__item-time {
+	grid-area: time;
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.gc-day-exec-schedule__item-title {
+	grid-area: title;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+}
+
+/* 标题即「打开事项详情」入口（R07-01）：按钮复位成文字形态，悬停显示可点 */
+button.gc-day-exec-schedule__item-title {
+	justify-self: start;
+	display: block;
+	max-width: 100%;
+	width: auto;
+	height: auto;
+	min-height: 24px;
+	padding: 1px 2px;
+	background: transparent;
+	color: var(--text-normal);
+	border: 0;
+	border-radius: 4px;
+	box-shadow: none;
+	text-align: start;
+	cursor: pointer;
+}
+
+button.gc-day-exec-schedule__item-title:hover {
+	color: var(--text-accent);
+	background: var(--background-modifier-hover);
+}
+
+button.gc-day-exec-schedule__item-title:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+}
+
+.gc-day-exec-schedule__item-status {
+	grid-area: status;
+	color: var(--text-error);
+	font-size: var(--font-ui-smaller);
+	white-space: nowrap;
+}
+
+.gc-day-exec-schedule__item[data-readonly="true"] .gc-day-exec-schedule__item-status {
+	color: var(--text-muted);
+}
+
+.gc-day-exec-schedule__actions {
+	grid-area: actions;
+	display: flex;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.gc-day-exec-schedule__actions button,
+.gc-day-exec-schedule__dialog button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	width: auto;
+	height: auto;
+	min-height: 28px;
+	padding: 3px 8px;
+	background: transparent;
+	color: var(--text-muted);
+	border: 0;
+	border-radius: 6px;
+	box-shadow: none;
+	font-size: var(--font-ui-smaller);
+}
+
+.gc-day-exec-schedule__actions button:enabled:hover,
+.gc-day-exec-schedule__dialog button:enabled:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.gc-day-exec-schedule__actions button:disabled,
+.gc-day-exec-schedule__dialog button:disabled {
+	opacity: 0.45;
+}
+
+.gc-day-exec-schedule__actions button svg,
+.gc-day-exec-schedule__dialog button svg {
+	display: block;
+	width: 13px;
+	height: 13px;
+}
+
+.gc-day-exec-schedule__dialog button.gc-day-exec-schedule__action--primary {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent, white);
+	font-weight: 600;
+}
+
+.gc-day-exec-schedule__dialog button.gc-day-exec-schedule__action--primary:enabled:hover {
+	background: color-mix(in srgb, var(--interactive-accent) 88%, var(--text-normal));
+	color: var(--text-on-accent, white);
+}
+
+/* ===== 调整对话框（面板内嵌确认区） ===== */
+
+.gc-day-exec-schedule__dialog {
+	display: grid;
+	gap: 8px;
+	padding: 12px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 10px;
+	background: var(--background-secondary);
+}
+
+.gc-day-exec-schedule__dialog--busy {
+	opacity: 0.8;
+}
+
+.gc-day-exec-schedule__dialog-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.gc-day-exec-schedule__dialog-title {
+	min-width: 0;
+	font-size: var(--font-ui-small);
+}
+
+.gc-day-exec-schedule__dialog-header button {
+	flex: none;
+	padding: 3px;
+}
+
+.gc-day-exec-schedule__dialog-meta {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.gc-day-exec-schedule__dialog-meta span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.gc-day-exec-schedule__dialog-body {
+	display: grid;
+	gap: 8px;
+}
+
+.gc-day-exec-schedule__field {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+}
+
+.gc-day-exec-schedule__field-label {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.gc-day-exec-schedule__select,
+.gc-day-exec-schedule__input {
+	width: 100%;
+	min-width: 0;
+	min-height: 30px;
+	padding: 3px 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font: inherit;
+}
+
+.gc-day-exec-schedule__proposal {
+	margin: 0;
+	padding: 6px 8px;
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--interactive-accent) 11%, var(--background-primary));
+	color: var(--text-normal);
+	font-variant-numeric: tabular-nums;
+}
+
+.gc-day-exec-schedule__conflict {
+	margin: 0;
+	padding: 6px 8px;
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--color-orange, var(--text-warning)) 16%, var(--background-primary));
+	color: var(--text-normal);
+	font-size: var(--font-ui-smaller);
+}
+
+.gc-day-exec-schedule__conflict p {
+	margin: 0;
+}
+
+.gc-day-exec-schedule__conflict ul {
+	margin: 4px 0;
+	padding-inline-start: 16px;
+}
+
+.gc-day-exec-schedule__conflict li {
+	overflow-wrap: anywhere;
+}
+
+.gc-day-exec-schedule__conflict--danger {
+	background: color-mix(in srgb, var(--text-error) 16%, var(--background-primary));
+}
+
+.gc-day-exec-schedule__footer {
+	display: flex;
+	justify-content: flex-end;
+	gap: 6px;
+}
+
+@container (max-width: 320px) {
+	.gc-day-exec-schedule__item {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas:
+			"time"
+			"title"
+			"status"
+			"actions";
+	}
+	.gc-day-exec-schedule__actions {
+		justify-content: flex-start;
+	}
+}
+
+@media (pointer: coarse) {
+	.gc-day-exec-schedule__actions button,
+	.gc-day-exec-schedule__dialog button {
+		min-height: 36px;
+	}
+	.gc-day-exec-schedule__select,
+	.gc-day-exec-schedule__input {
+		min-height: 36px;
+		font-size: 16px;
+	}
+}

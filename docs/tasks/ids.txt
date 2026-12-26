@@ -215,3 +215,10 @@ TSK-214-project-heading-level.md
 TSK-215-workspace-views.md
 TSK-216-actora-rebrand.md
 TSK-217-memo-sidebar-wheel.md
+TSK-218-day-execution-layout.md
+TSK-219-day-execution-follow.md
+TSK-220-day-execution-selection.md
+TSK-221-day-execution-schedule.md
+TSK-222-day-execution-focus.md
+TSK-223-day-execution-journal.md
+TSK-224-memo-sidebar-inactive-button.md

@@ -19,6 +19,7 @@
 
 | 工作 | 实施规格 | 最新进展 |
 |---|---|---|
+| 桌面日视图执行工作台 | [R07 行为与验收](plans/2026-12-25-desktop-day-execution-spec.md) | [TSK-215](tasks/TSK-215-workspace-views.md) |
 | 月视图、实时配色与层级列表 | [行为与验收](plans/2026-12-19-calendar-list-spec.md) | [TSK-174](tasks/TSK-174-calendar-list-ux.md) |
 | 移动端日程、侧栏、任务库和表单 | [V3 设计与验收](plans/2026-12-19-mobile-v3-spec.md) | [入口](tasks/TSK-145-mobile-shell.md) · [日程](tasks/TSK-146-mobile-agenda.md) · [任务库](tasks/TSK-147-mobile-library.md) · [表单](tasks/TSK-148-mobile-form.md) · [移动端组件巡检](tasks/TSK-205-mobile-ui-consistency.md) |
 | 手机端紧凑任务行、标题栏入口与滚动惯性（增量） | [增量行为与验收（草案）](plans/2026-12-20-mobile-compact-workspace-spec.md) | [入口](tasks/TSK-145-mobile-shell.md) · [日程](tasks/TSK-146-mobile-agenda.md) · [任务库](tasks/TSK-147-mobile-library.md) |

@@ -1,0 +1,238 @@
+/* TSK-223 · R07-07 日视图执行面板「快速随想 · 按日回顾 · 日记」的独立样式。
+ *
+ * 独立文件：按票据约束，本票不改 styles.css / main.css 等共享样式与构建产物，
+ * 由集成方在 src/styles/main.css 末尾追加一行 `@import "day-execution-journal.css";` 接入。
+ * 作用域：所有选择器都挂在 [data-day-journal-slot] / [data-day-journal-panel] 之下，
+ * 不影响 DayView、随想主视图、侧栏或任何既有面板区块。
+ * 仅使用 Obsidian 主题变量与既有 token，深浅主题自动适配；无硬编码色值。
+ */
+
+/* ===== 区块容器（执行面板内的一节） ===== */
+[data-day-journal-slot],
+[data-day-journal-panel] {
+	min-width: 0;
+	display: grid;
+	gap: 8px;
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+}
+
+/* ===== 标题行：图标 + 标题 + 计数 + 日记按钮 ===== */
+[data-day-journal-slot-head],
+[data-day-journal-heading] {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	margin: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	letter-spacing: .02em;
+}
+[data-day-journal-slot-head] svg,
+[data-day-journal-heading] svg {
+	display: block;
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+[data-day-journal-slot-title] {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+[data-day-journal-count] {
+	margin-inline-start: auto;
+	color: var(--text-faint);
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+/* 标题行里的日记按钮：紧凑、与标题等高 */
+[data-day-journal-slot-head] button[data-gc-control],
+[data-day-journal-footer] button[data-gc-control] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	width: auto;
+	height: auto;
+	min-height: 26px;
+	padding: 3px 7px;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: var(--text-muted);
+	box-shadow: none;
+	font-size: var(--font-ui-smaller);
+}
+[data-day-journal-slot-head] button[data-gc-control]:hover,
+[data-day-journal-footer] button[data-gc-control]:hover {
+	color: var(--text-accent);
+	background: var(--background-modifier-hover);
+}
+[data-day-journal-slot-head] button[data-gc-control]:focus-visible,
+[data-day-journal-footer] button[data-gc-control]:focus-visible,
+[data-day-journal-actions] button[data-gc-control]:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+}
+
+/* ===== 输入区：草稿与回顾共用一套外观 ===== */
+[data-day-journal-slot] form,
+[data-day-journal-review-form] {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+[data-day-journal-slot] textarea,
+[data-day-journal-panel] textarea {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	min-height: 62px;
+	max-height: 32vh;
+	resize: vertical;
+	padding: 7px 9px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 9px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	box-shadow: none;
+	font-size: var(--font-ui-small);
+	line-height: 1.5;
+}
+/* 焦点：单个细边框，不加发光，与随想主视图的安静焦点一致 */
+[data-day-journal-slot] textarea:focus-visible,
+[data-day-journal-panel] textarea:focus-visible {
+	outline: none;
+	border-color: var(--text-muted);
+}
+[data-day-journal-slot] textarea::placeholder,
+[data-day-journal-panel] textarea::placeholder {
+	color: var(--text-faint);
+}
+
+/* ===== 操作行：错误 / 提示 + 主按钮 ===== */
+[data-day-journal-actions] {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	flex-wrap: wrap;
+}
+[data-day-journal-actions] button[data-gc-control] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	width: auto;
+	height: auto;
+	min-height: 28px;
+	padding: 4px 11px;
+	margin: 0;
+	margin-inline-start: auto;
+	border: 0;
+	border-radius: 8px;
+	box-shadow: none;
+	font-size: var(--font-ui-smaller);
+}
+[data-day-journal-actions] button[data-gc-control][data-intent='primary'] {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent, white);
+}
+[data-day-journal-actions] button[data-gc-control][data-intent='primary']:disabled {
+	opacity: .45;
+	cursor: default;
+}
+[data-day-journal-actions] svg { width: 14px; height: 14px; }
+[data-day-journal-error] {
+	flex: 1 1 100%;
+	color: var(--text-error);
+	font-size: var(--font-ui-smaller);
+	overflow-wrap: anywhere;
+}
+[data-day-journal-hint] {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+/* ===== 随想列表（最新在前）：区块内紧凑列表，面板内卡片列表 ===== */
+[data-day-journal-slot-memos],
+[data-day-journal-memo-list] {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	min-width: 0;
+	display: grid;
+	gap: 4px;
+}
+[data-day-journal-slot-memo],
+[data-day-journal-memo] {
+	min-width: 0;
+	margin: 0;
+	padding: 5px 8px;
+	border-radius: 8px;
+	background: var(--background-secondary);
+	overflow-wrap: anywhere;
+}
+[data-day-journal-slot-time],
+[data-day-journal-memo-time] {
+	display: block;
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+[data-day-journal-slot-body],
+[data-day-journal-memo-body] {
+	margin: 2px 0 0;
+	color: var(--text-normal);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	line-height: 1.5;
+}
+[data-day-journal-empty] {
+	margin: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+/* ===== 面板分节与底部 ===== */
+[data-day-journal-panel] section {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+[data-day-journal-panel] section + section {
+	margin-top: 4px;
+	padding-top: 10px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+[data-day-journal-footer] {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 4px;
+}
+
+/* ===== 触屏：保证可触达面积 ===== */
+@media (pointer: coarse) {
+	[data-day-journal-slot] textarea,
+	[data-day-journal-panel] textarea { font-size: 16px; min-height: 72px; }
+	[data-day-journal-actions] button[data-gc-control],
+	[data-day-journal-slot-head] button[data-gc-control],
+	[data-day-journal-footer] button[data-gc-control] { min-height: 40px; }
+	[data-day-journal-slot-memo],
+	[data-day-journal-memo] { padding: 8px 10px; }
+}
+
+/* ===== 窄抽屉：紧凑间距，避免横向溢出 ===== */
+@container (max-width: 360px) {
+	[data-day-journal-slot],
+	[data-day-journal-panel] { gap: 6px; }
+	[data-day-journal-count] { display: none; }
+}

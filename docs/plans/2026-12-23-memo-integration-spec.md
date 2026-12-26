@@ -2,7 +2,7 @@
 type: spec
 status: draft
 created: 2026-12-23
-reviewed: 2026-12-23
+reviewed: 2026-12-25
 tasks: [TSK-213, TSK-216]
 supersededBy: null
 gaps:
@@ -561,3 +561,7 @@ flowchart LR
 - [x] 确认新品牌显示名称为 Actora
 - [ ] 核对名称唯一性、改名发布时间及稳定 ID 升级，见 [TSK-216](../tasks/TSK-216-actora-rebrand.md)
 - [ ] 完成分阶段实现、自动化、桌面和真实触屏验收
+
+## 2026-12-25 · 主线复核
+
+本地工作流和迁移白名单已有实现，相关 Jest 定向回归已通过。新版浏览、主题与导出验收见 [Memo 2.0 规格](2026-12-24-memo-2-sharing-spec.md)。3.0.10 的私有存储、历史配置往返、外部接口授权、Actora 升级及真实设备仍按原分期验收。

@@ -2,6 +2,8 @@
 
 [文档导航](docs/README.md)按意图查找现行规则和规格。涉及历史方案或缺陷，先查[方案时间线](docs/archive/timeline-2026-12-15.md#方案时间线)，再核对当前代码。旧操作指令和授权只适用于原会话。
 
+处理用户反馈先查 [SUGAR 项目设置](.sugar/project.md)。仅当项目已启用且本次有记录写入授权时，按 sugar-assets 登记明确改进。只读、提问和讨论留在对话。开发按单独授权执行。
+
 ## 每次变更
 
 1. 读完[当前任务](TODO.md)和相关详情。检查 `git status --short --untracked-files=all`、`git diff`、`git diff --cached`，保留已有改动。`npm run context` 可查看任务与验证概况。

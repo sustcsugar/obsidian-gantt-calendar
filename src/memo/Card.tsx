@@ -10,6 +10,7 @@ import { notifyTask,presentFeedback } from '../ui/mobile/feedback';
 import { openFileInExistingLeaf } from '../utils/fileOpener';
 import { updateTaskCompletion } from '../tasks/taskUpdater';
 import { completeRecurringTask } from '../tasks/recurringTaskCompleter';
+import { settleCompletedTask } from '../tasks/completionSettlement';
 import { resolveAnchorDateField } from '../types';
 import { DisplayBody } from './displayBody';
 import { dragText } from './display';
@@ -55,12 +56,17 @@ export function MemoCard({row,selected,toggle,chooseTag,reviewing,masked}:{
   if(item)openEditTaskModal(app,item,formats,()=>{},true,plugin);
   else void source();
  };
- const toggleTask=async()=>{
-  const item=taskItem();
-  if(!item)return source();
-  if(item.repeat&&!item.completed)await completeRecurringTask(app,item,formats,resolveAnchorDateField(item)??'dueDate');
-  else await updateTaskCompletion(app,item,!item.completed,formats);
- };
+  const toggleTask=async()=>{
+    const item=taskItem();
+    if(!item)return source();
+    const completing=!item.completed;
+    // 写回返回文件里实际写入的那一行（锁内最新），结算用它而不是渲染时的 item（复审 v4 F-1）
+    const saved=item.repeat&&!item.completed
+      ?await completeRecurringTask(app,item,formats,resolveAnchorDateField(item)??'dueDate')
+      :await updateTaskCompletion(app,item,!item.completed,formats);
+    // 写回成功后结算关联专注会话（仅完成方向；取消完成或写回抛错都不结算）
+    if(completing)settleCompletedTask(saved);
+  };
  const actions:MenuItemDef[]=[];
  function add(key:string,title:string,icon:string,act:()=>unknown){
   actions.push({key,title,icon,onClick:()=>void run(act)});

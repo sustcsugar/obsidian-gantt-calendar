@@ -18,7 +18,7 @@ export const DEFAULT_SETTINGS: GanttCalendarSettings = {
 	enabledTaskFormats: ['tasks'], // 启用的任务格式
 	showGlobalFilterInTaskText: true, // 默认显示 global filter
 	enableDailyNote: true, // 默认在日视图中显示 Daily Note
-	dayViewLayout: 'horizontal', // 默认水平（左右分屏）布局
+	dayViewLayout: 'horizontal', // 暂无效果的旧分屏偏好：保留以承载用户数据，入口已隐藏
 	dailyNotePath: 'DailyNotes', // 默认 daily note 文件夹路径
 	dailyNoteNameFormat: 'yyyy-MM-dd', // 默认文件名格式
 	followObsidianDailyNote: false, // 默认不跟随 Obsidian 日记设置

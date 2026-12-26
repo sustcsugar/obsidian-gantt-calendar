@@ -691,14 +691,6 @@
       "showDailyNote": {
         "name": "Show Daily Note",
         "description": "Display Daily Note content in the day view"
-      },
-      "layout": {
-        "name": "Day View Layout",
-        "description": "Choose the layout for Daily Note and task list",
-        "options": {
-          "horizontal": "Split Left/Right (tasks left, note right)",
-          "vertical": "Split Top/Bottom (tasks top, note bottom)"
-        }
       }
     },
     "monthView": {

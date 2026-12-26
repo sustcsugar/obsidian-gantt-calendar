@@ -86,3 +86,5 @@ Verification: needs-regression
 
 - 普通随想仅移至回收站。桌面、移动共用单条菜单，保留恢复，仅可写的本插件回收站记录可确认后永久删除。旧版和只读来源不改写。
 - 隔离数据覆盖取消、恢复、写入时原文变化、重新载入与同文件其他内容保护。未对真实笔记执行删除，未做真机触控验收。
+
+- 2026-12-25 · e10b372 复核：473988a 后手机日程点按断言有专项修复，主线 [Verify](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/runs/51586826263)、[桌面模拟](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/runs/51586825999) 和 [手机模拟](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/runs/51586825942) 已成功。与缓存日志、任务面板、飞书重放同跑的 Jest 共 27 套 283 项通过，覆盖随想读写、回收站、样例幂等、主题和图片导出。保留 partial：真实 Thino 私有数据往返、外部服务范围及授权、字体许可、样张评审、触屏键盘和系统分享仍待验。

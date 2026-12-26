@@ -2,7 +2,7 @@
 type: spec
 status: draft
 created: 2026-12-24
-reviewed: 2026-12-24
+reviewed: 2026-12-25
 tasks: [TSK-213]
 supersededBy: null
 gaps:
@@ -228,3 +228,7 @@ npm run check:docs
 | Q1 瘦金体字体许可、嵌入与缺字 | P4 实施者提供字体来源、许可和两平台样张，维护者确认 | 阻塞该字体随包分发及 TH-02 正式验收。可用本地字体和明确标记的临时衬线样张继续开发 |
 | Q2 视觉取舍 | P4 提交 18 组样张后由用户评审字形、纸纹和留白 | 先按主题表开发，保留样张版本，待评审后定稿 |
 | Q3 真机能力 | P6 验收者记录实际 Obsidian 版本、系统及分享目标 | 未覆盖的平台明确标为未测，保留保存 PNG 路径 |
+
+## 2026-12-25 · 主线复核
+
+已复跑 tests/exampleMemos.test.ts，固定样例覆盖 A01 的 150 条／72 天、预演无写入及重复执行无新增。A02 已覆盖保留已有日记、后续标题、用户修改和精确回退；保留中断重跑的完整组合验收。tests/memoShareStudioContract.test.ts 与 tests/memoShareStudioIntegration.test.ts 核验日期等显示开关、简洁模式及真实渲染器的有序 PNG 输出。保留 A15～A22 中未核验的实机系统能力、用户评审和字体授权，并按 A23 单独记录宿主重载与产物一致性。

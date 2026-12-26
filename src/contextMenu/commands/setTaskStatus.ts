@@ -7,6 +7,7 @@ import { taskUndo } from '../../tasks/taskUndo';
 import { getStatusByKey } from '../../tasks/taskStatus';
 import { Logger } from '../../utils/logger';
 import { i18n } from '../../i18n/i18n';
+import { settleCompletedTask } from '../../tasks/completionSettlement';
 
 /**
  * 设置任务状态
@@ -25,7 +26,10 @@ export async function setTaskStatus(
 ): Promise<void> {
 	try {
 		const updates = { status };
-		await updateTaskProperties(app, task, updates, enabledFormats);
+		const saved = await updateTaskProperties(app, task, updates, enabledFormats);
+		// 未完成 → 已完成且写回成功：用写回返回的任务结算一次（R07-03，复审 v5 入口核对）；
+		// 其他状态变更（取消、进行中等）与已完成的任务不结算
+		if (status === 'done' && !task.completed && saved) settleCompletedTask(saved);
 		await refreshTaskView(app, task.filePath);
 
 		const statusInfo = getStatusByKey(status);

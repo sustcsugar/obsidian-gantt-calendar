@@ -88,7 +88,14 @@ export function App(): JSX.Element {
 					<AnimatePresence mode="wait" initial={false}>
 						{!isGantt ? (
 							<motion.div
-								key={`${viewType}-${settingsVersion}`}
+								/*
+								 * 桌面日视图不随 settingsVersion 换 key（R07 · D5）：宿主切换明暗主题会经
+								 * ThemeManager → refreshAllViews → bumpSettings 改变该版本，换 key 会把整个日视图
+								 * 子树重挂载——草稿与会话虽存于模块级状态不丢，但抽屉打开态、列表 / 时间线模式、
+								 * 缩放、暂停跟随、焦点与正在输入的内容全部丢失。日视图自行订阅 settingsVersion
+								 * 重渲染以读取新设置（见 DayView），其他视图维持原 key 行为不变。
+								 */
+								key={viewType === 'day' ? 'day' : `${viewType}-${settingsVersion}`}
 								className={`calendar-content${isGantt ? ' gantt-mode' : ''}`}
 								style={{ overflow: isWaterfall ? 'visible' : undefined }}
 								initial={{ opacity: 0 }}

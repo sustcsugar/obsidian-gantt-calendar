@@ -1,0 +1,90 @@
+/*
+ * TSK-222 · 桌面日视图执行面板「专注」控件（DayExecutionFocusPanel.tsx）独立样式。
+ * 全部使用 data-day-focus-* 属性选择器，不引入新的 BEM block，不改共享样式；
+ * 接入时由集成方在 styles 入口聚合 @import "DayExecutionFocus.css"。
+ * 依赖 day-projects.css 在工作区定义的 --plan-accent / --plan-edge / --plan-radius 与主题变量。
+ */
+
+[data-day-focus] {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+	padding: 10px 12px;
+	border: var(--plan-edge);
+	border-left: 3px solid var(--interactive-accent);
+	border-radius: calc(var(--plan-radius) * 0.6);
+	background: var(--plan-accent);
+}
+
+[data-day-focus-head],
+[data-day-focus-row] {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-width: 0;
+}
+
+[data-day-focus-title],
+[data-day-focus-actual] {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+[data-day-focus-pill] {
+	flex: none;
+	padding: 1px 8px;
+	border-radius: 999px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	background: color-mix(in srgb, var(--text-muted) 14%, transparent);
+}
+
+[data-day-focus-status="running"] [data-day-focus-pill] {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+}
+
+[data-day-focus-status="paused"] [data-day-focus-pill] {
+	color: var(--text-accent);
+	background: color-mix(in srgb, var(--text-accent) 16%, transparent);
+}
+
+[data-day-focus-label] {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--font-ui-medium);
+	font-weight: 600;
+}
+
+[data-day-focus-elapsed],
+[data-day-focus-task-elapsed] {
+	font-variant-numeric: tabular-nums;
+	font-size: var(--font-ui-medium);
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+[data-day-focus-actions] {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	min-width: 0;
+}
+
+[data-day-focus-busy],
+[data-day-focus-notice] {
+	margin: 0;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+[data-day-focus-notice][role="alert"] {
+	color: var(--text-error);
+}

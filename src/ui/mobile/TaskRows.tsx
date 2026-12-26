@@ -14,6 +14,7 @@ import { usePlugin } from '../pluginContext';
 import { isVirtualTask } from '../../tasks/virtualTaskGenerator';
 import { updateTaskCompletion } from '../../tasks/taskUpdater';
 import { completeRecurringTask } from '../../tasks/recurringTaskCompleter';
+import { settleCompletedTask } from '../../tasks/completionSettlement';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
 import { deleteTask } from '../../contextMenu/commands/deleteTask';
 import { openEditTaskModal, openCreateTaskModal } from '../modals/TaskFormModal';
@@ -177,14 +178,19 @@ export function MobileRow({
   if(virtual)return;
   openEditTaskModal(app,t,formats,()=>{},true,plugin,false,field,onScheduled);
  };
- const toggle=async()=>{
+  const toggle=async()=>{
   if(virtual)return;
   if(completion){await completion.toggle(t);return;}
   if(pending.has(key))return;
   pending.add(key);setBusy(true);
   try{
-   if(!t.completed&&t.repeat)await completeRecurringTask(app,t,formats,resolveAnchorDateField(t)??'dueDate');
-   else await updateTaskCompletion(app,t,!t.completed,formats);
+    const completing=!t.completed;
+    // 写回返回文件里实际写入的那一行（锁内最新），结算用它而不是渲染时的 t（复审 v4 F-1）
+    const saved=!t.completed&&t.repeat
+      ?await completeRecurringTask(app,t,formats,resolveAnchorDateField(t)??'dueDate')
+      :await updateTaskCompletion(app,t,!t.completed,formats);
+    // 写回成功后结算关联专注会话（仅完成方向；取消完成或写回抛错都不结算）
+    if(completing)settleCompletedTask(saved);
    await taskCache.refreshFile(t.filePath);
    useCalendarStore.getState().notifyTasksUpdated(taskCache.getAllTasks('TaskRows.toggle'),t.filePath);
   }catch{notifyTask(label('failed'));}

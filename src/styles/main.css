@@ -23,6 +23,14 @@
 @import "views/embed.css";
 
 @import "day-projects.css";
+/* TSK-220 当前与下一项：依赖 day-projects.css 在 .gc-view--day 作用域内定义的 --plan-* 变量，须排在其后 */
+@import "DayExecutionSelection.css";
+/* TSK-222 专注状态卡与任务控件：同样只读取 --plan-* 与 Obsidian 主题变量，排在 --plan-* 定义之后 */
+@import "DayExecutionFocus.css";
+/* TSK-221 待处理/延长/重排：作用域限定在 .gc-day-exec-schedule，排在 --plan-* 定义之后 */
+@import "day-execution-schedule.css";
+/* TSK-223 快速随想与日记内容：作用域限定在 [data-day-journal-*]，同样在 day-projects.css 之后 */
+@import "day-execution-journal.css";
 @import "memo.css";
 
 @import "memo-activity.css";

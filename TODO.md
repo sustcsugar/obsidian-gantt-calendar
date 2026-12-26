@@ -6,6 +6,7 @@
 
 - [TSK-061 核实日周月单次排序与等价性](docs/tasks/TSK-061-sort.md) · P0 · partial · needs-regression
 - [TSK-125 完善任务并发保护、文档归档与验证证据](docs/tasks/TSK-125-engineering-governance.md) · P0 · partial · unverified
+- [TSK-126 修复跨版本文档迁移基线](docs/tasks/TSK-126-migration-base.md) · P0 · partial · needs-regression
 - [TSK-211 跨文件任务移动中断恢复与项目写入保护](docs/tasks/TSK-211-project-recovery.md) · P0 · partial · needs-regression
 - [TSK-103 统一任务字段检测、提取与清理规则](docs/tasks/TSK-103-field-table.md) · P1 · partial · needs-regression
 - [TSK-138 创建和编辑任务共用紧凑日期时间与连续选区](docs/tasks/TSK-138-task-date-range.md) · P1 · partial · needs-regression
@@ -46,8 +47,13 @@
 - [TSK-210 首页展示项目进度、计划日期和投入统计](docs/tasks/TSK-210-home-projects.md) · P1 · partial · needs-regression
 - [TSK-212 统一桌面及跨端 UI 组件并建立组件清单](docs/tasks/TSK-212-desktop-ui.md) · P1 · partial · needs-regression
 - [TSK-215 整合主页与项目设置、视图开关、工具栏和日视图](docs/tasks/TSK-215-workspace-views.md) · P1 · partial · needs-regression
+- [TSK-218 建立桌面日视图执行布局和日期模式](docs/tasks/TSK-218-day-execution-layout.md) · P1 · in-progress · needs-regression
+- [TSK-219 跟随现在并缩放日视图时间线](docs/tasks/TSK-219-day-execution-follow.md) · P1 · in-progress · needs-regression
+- [TSK-220 按日期识别当前事项和下一项](docs/tasks/TSK-220-day-execution-selection.md) · P1 · in-progress · needs-regression
+- [TSK-221 处理已过时段并保存重排或延长](docs/tasks/TSK-221-day-execution-schedule.md) · P1 · in-progress · needs-regression
+- [TSK-222 关联任务专注并在完成后结算](docs/tasks/TSK-222-day-execution-focus.md) · P1 · in-progress · needs-regression
+- [TSK-223 在执行面板按日速记并按需打开日记](docs/tasks/TSK-223-day-execution-journal.md) · P1 · in-progress · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
-- [TSK-198 在任务缓存日志中标明调用方](docs/tasks/TSK-198-cache-caller-log.md) · P2 · in-progress · unverified
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
 - [TSK-015 跨文件三级关系与性能验收](docs/tasks/TSK-015-hierarchy-qa.md) · unknown · in-progress · needs-regression
 - [TSK-016 复核父子关系访问器与写入契约](docs/tasks/TSK-016-hierarchy-audit.md) · unknown · partial · needs-regression
@@ -58,7 +64,6 @@
 ## 待办
 
 - [TSK-105 单字段编辑保留非目标原文](docs/tasks/TSK-105-field-range.md) · P0 · open · reproduced
-- [TSK-126 修复跨版本文档迁移基线](docs/tasks/TSK-126-migration-base.md) · P0 · ready-for-agent · reproduced
 - [TSK-127 建立隔离 Git 交付集成测试](docs/tasks/TSK-127-git-delivery-tests.md) · P0 · ready-for-agent · unverified
 - [TSK-128 建立多代理协作与集成规范](docs/tasks/TSK-128-agent-integration.md) · P0 · ready-for-agent · unverified
 - [TSK-155 明确任务身份契约并拒绝无法证明的同名写回](docs/tasks/TSK-155-task-position-identity.md) · P0 · ready-for-agent · reproduced
@@ -138,3 +143,4 @@
 - [TSK-121 评估统一 React 与命令式悬浮运行时](docs/tasks/TSK-121-tooltip-runtime.md) · unknown · needs-triage · unverified
 - [TSK-124 核验远端 Verify 并校准 Linux 甘特性能预算](docs/tasks/TSK-124-linux-budgets.md) · unknown · needs-triage · needs-regression
 - [TSK-214 项目任务标题支持 Markdown 层级并统一预览与写入](docs/tasks/TSK-214-project-heading-level.md) · unknown · needs-triage · unverified
+- [TSK-224 桌面侧边栏随想按钮在未选中时仍显示黑底](docs/tasks/TSK-224-memo-sidebar-inactive-button.md) · unknown · needs-triage · unverified

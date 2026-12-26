@@ -12,6 +12,7 @@ import type { GCTask } from '../../types';
 import { resolveAnchorDateField } from '../../types';
 import { updateTaskCompletion } from '../../tasks/taskUpdater';
 import { completeRecurringTask } from '../../tasks/recurringTaskCompleter';
+import { settleCompletedTask } from '../../tasks/completionSettlement';
 import { i18n } from '../../i18n/i18n';
 import { usePlugin } from '../pluginContext';
 import { useCalendarStore } from '../store/calendarStore';
@@ -136,17 +137,21 @@ export function useMobileCompletionController(
 			next.set(key, { key, index, original: task, target, exit, phase: 'writing', token });
 			commit(next);
 			const formats = plugin.settings.enabledTaskFormats;
+			// 写回返回文件里实际写入的那一行（锁内最新），结算用它而不是渲染时的 task（复审 v4 F-1）
+			let saved: GCTask | undefined;
 			try {
 				if (!task.completed && task.repeat) {
-					await completeRecurringTask(
+					saved = await completeRecurringTask(
 						plugin.app,
 						task,
 						formats,
 						resolveAnchorDateField(task) ?? 'dueDate',
 					);
 				} else {
-					await updateTaskCompletion(plugin.app, task, target, formats);
+					saved = await updateTaskCompletion(plugin.app, task, target, formats);
 				}
+				// 写回成功后结算关联专注会话（仅完成方向；失败路径在上面 catch，不会走到这里）
+				if (target && saved) settleCompletedTask(saved);
 				await plugin.taskCache.refreshFile(task.filePath);
 				// 日期、模式、任务库切换或卸载后，过期写回不得再把旧结果灌入当前全局 store；
 				// 文件本身已经写回，后续仓库回流仍会更新缓存。

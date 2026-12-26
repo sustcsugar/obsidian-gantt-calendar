@@ -13,6 +13,7 @@ import { Icon } from '../components/Icon';
 import { ALL_BUILTIN_STATUSES } from '../../tasks/taskStatus';
 import { RegularExpressions } from '../../utils/RegularExpressions';
 import { completeRecurringTask } from '../../tasks/recurringTaskCompleter';
+import { settleCompletedTask } from '../../tasks/completionSettlement';
 import { getNextOccurrence, parseRepeatRule, withinLimit } from '../../tasks/recurrenceCalculator';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { checkFormEdits, TaskConflictError, TaskEditConflict } from '../../tasks/taskUpdater';
@@ -545,28 +546,37 @@ export function TaskFormModal({
 			if (contentChanged && parsed.text !== task.description) updates.content = parsed.text.trim();
 			if (tagsChanged || parsed.tags.length) updates.tags = displayTags;
 
-			const formats = enabledFormats ?? context?.settings.enabledTaskFormats ?? [];
-			let relationship;
-			const recurring = statusChanged && status === 'done' && !!repeat;
-			if (parentChanged && hierarchyEnabled) {
-				const all = cache?.getAllTasks('TaskFormModal.saveTask') ?? useCalendarStore.getState().tasks;
-				try {
-					relationship = parentSelection
-						? await assignParent(app, task, parentSelection, all, formats, updates)
-						: await clearParent(app, task, formats, updates);
-				} finally {
-					if (parentSelection && !parentSelection.tid) await refreshTaskView(app, parentSelection.filePath, cache);
-				}
-			} else if (recurring) {
-				const anchor = dates.dueDate ? 'dueDate' : dates.scheduledDate ? 'scheduledDate' : 'startDate';
-				await completeRecurringTask(app, task, formats, anchor, updates);
-			} else if (Object.keys(updates).length) {
-				await updateTaskProperties(app, task, updates, formats, latest => {
-					checkFormEdits(task, latest, updates);
-					return { updates };
-				});
+		const formats = enabledFormats ?? context?.settings.enabledTaskFormats ?? [];
+		let relationship;
+		const recurring = statusChanged && status === 'done' && !!repeat;
+		// 未完成 → 已完成才结算（R07-03）：取消、已完成再保存、仅改属性都不结算
+		const completing = statusChanged && status === 'done' && !task.completed;
+		// 写回返回的已完成原任务（锁内最新一行）：结算用它而不是渲染时的 task（复审 v4 F-1 / v5 G-1）
+		let saved: GCTask | undefined;
+		if (parentChanged && hierarchyEnabled) {
+			const all = cache?.getAllTasks('TaskFormModal.saveTask') ?? useCalendarStore.getState().tasks;
+			try {
+				relationship = parentSelection
+					? await assignParent(app, task, parentSelection, all, formats, updates)
+					: await clearParent(app, task, formats, updates);
+			} finally {
+				if (parentSelection && !parentSelection.tid) await refreshTaskView(app, parentSelection.filePath, cache);
 			}
-			setOpen(false);
+			// 同时改父任务与状态：关系写回内部合并了本次表单变更，返回的即是写回后的原行
+			saved = relationship?.task;
+		} else if (recurring) {
+			const anchor = dates.dueDate ? 'dueDate' : dates.scheduledDate ? 'scheduledDate' : 'startDate';
+			// 返回被标记完成的**原行**；插入的下一实例已移除 tid，不会被认领
+			saved = await completeRecurringTask(app, task, formats, anchor, updates);
+		} else if (Object.keys(updates).length) {
+			saved = await updateTaskProperties(app, task, updates, formats, latest => {
+				checkFormEdits(task, latest, updates);
+				return { updates };
+			});
+		}
+		// 写回成功后结算一次：用写回返回的任务；之后的刷新 / 撤销登记失败不影响已落盘的完成与结算
+		if (completing && saved) settleCompletedTask(saved);
+		setOpen(false);
 			if (!relationship?.changed && !Object.keys(updates).length) return;
 			await refreshTaskView(app, task.filePath, cache);
 			if (relationship?.changed) {

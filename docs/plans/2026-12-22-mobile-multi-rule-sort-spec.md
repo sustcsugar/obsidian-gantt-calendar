@@ -136,3 +136,7 @@ interface MobileSortRule { field: MobileSortField; order: MobileSortOrder }
 
 - 无阻塞项；Q1–Q26 已全部确认。
 - 实现细节可选：是否把字段比较函数从 `taskSorter.ts` 导出复用（建议是）；迁移写入采用惰性还是立即（建议惰性）；面板是否复用现有 `data-popover` 机制（建议复用）。这些不改变已确认行为。
+
+## 2026-12-25 · 主线复核
+
+TSK-199～202 的规则模型、偏好迁移、交互与键盘拖拽已关闭。TSK-203 继续保留 iOS／Android 实机及桌面排序验收。

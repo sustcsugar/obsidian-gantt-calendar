@@ -26,7 +26,12 @@ export interface GanttCalendarSettings {
 	enabledTaskFormats: string[];
 	showGlobalFilterInTaskText: boolean; // 是否在任务列表文本中显示 global filter 前缀
 	enableDailyNote: boolean; // 是否在日视图中显示 Daily Note
-	dayViewLayout: 'horizontal' | 'vertical'; // 日视图布局：水平（左右分屏）或垂直（上下分屏）
+	/**
+	 * 日视图「左右 / 上下分屏」偏好。
+	 * R07-01 之后宽窄由 leaf 可用空间决定，此值暂无可观察效果，设置页已隐藏入口；
+	 * 为不丢失用户已有偏好而保留在数据模型中（只读不写，不迁移删除）。
+	 */
+	dayViewLayout: 'horizontal' | 'vertical';
 	dailyNotePath: string; // Daily note 文件夹路径
 	dailyNoteNameFormat: string; // Daily note 文件名格式 (如 yyyy-MM-dd)
 	followObsidianDailyNote: boolean; // 是否跟随 Obsidian 核心/Periodic Notes 插件的日记设置

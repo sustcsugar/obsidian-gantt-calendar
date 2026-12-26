@@ -21,6 +21,7 @@ import { openFileInExistingLeaf } from '../../utils/fileOpener';
 import { isTouchNow } from '../utils/platform';
 import { updateTaskCompletion } from '../../tasks/taskUpdater';
 import { completeRecurringTask } from '../../tasks/recurringTaskCompleter';
+import { settleCompletedTask } from '../../tasks/completionSettlement';
 import { openEditTaskModal } from '../modals/TaskFormModal';
 import { createNoteFromTask } from '../../contextMenu/commands/createNoteFromTask';
 import { createNoteFromTaskAlias } from '../../contextMenu/commands/createNoteFromTaskAlias';
@@ -104,9 +105,13 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 	const style = taskPaletteStyle(task.status);
 
 	// ===== 富文本描述 =====
+	// 直接依赖实际读取的两个原始值：plugin.settings 是就地修改的同一引用，
+	// 若把整个对象放进 memo 依赖，这两项变更后 memo 不会重算（R07 · D7）。
+	const globalTaskFilter = plugin.settings.globalTaskFilter;
+	const showGlobalFilterInTaskText = plugin.settings.showGlobalFilterInTaskText;
 	const description = useMemo(() => {
 		if (!config.showDescription) return null;
-		const gf = (plugin.settings.globalTaskFilter || '').trim();
+		const gf = (globalTaskFilter || '').trim();
 		const textCls = [TaskCardClasses.elements.text];
 		if (config.maxLines) textCls.push(TaskCardClasses.modifiers.textLimited);
 		const style: CSSProperties | undefined = config.maxLines
@@ -114,11 +119,11 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 			: undefined;
 		return (
 			<div className={textCls.join(' ')} style={style}>
-				{plugin.settings.showGlobalFilterInTaskText && gf ? `${gf} ` : ''}
+				{showGlobalFilterInTaskText && gf ? `${gf} ` : ''}
 				<DescriptionWithLinks text={task.description} app={app} />
 			</div>
 		);
-	}, [config.showDescription, config.maxLines, plugin.settings, task.description, app]);
+	}, [config.showDescription, config.maxLines, globalTaskFilter, showGlobalFilterInTaskText, task.description, app]);
 
 	// ===== 右键菜单（声明式 sections，复用 contextMenu 命令模块） =====
 	const projectIndex=useProjectIndex(plugin.projects);
@@ -288,13 +293,19 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 	const handleCheckboxChange = (checked: boolean) => {
 		void (async () => {
 			try {
+				// 写回返回文件里实际写入的那一行（锁内最新），结算必须用它而不是渲染时捕获的 task：
+				// 文件可能已被改成另一件事而卡片尚未重渲染（复审 v4 F-1，R07-03「完成其他任务不误结束」）
+				let saved: GCTask | undefined;
 				if (checked && task.repeat && !virtual) {
 					// 重复任务完成：写入锚定字段（回退链，无锚点写截止日）
 					const dateField = resolveAnchorDateField(task) ?? 'dueDate';
-					await completeRecurringTask(app, task, plugin.settings.enabledTaskFormats, dateField);
+					saved = await completeRecurringTask(app, task, plugin.settings.enabledTaskFormats, dateField);
 				} else if (!virtual) {
-					await updateTaskCompletion(app, task, checked, plugin.settings.enabledTaskFormats);
+					saved = await updateTaskCompletion(app, task, checked, plugin.settings.enabledTaskFormats);
 				}
+				// 写回成功后结算关联专注会话（R07-03）：从卡片完成也走到同一个结算点，
+				// 与待处理面板、专注卡片的完成入口等价；取消完成不结算；用写回返回的任务结算。
+				if (checked && saved && !virtual) settleCompletedTask(saved);
 				// 写回完成后立即刷新 Repository 缓存并推送最新数据到视图，
 				// 跳过文件修改事件的 50+75ms 防抖回流（与拖拽修复同模式）
 				await plugin.taskCache.refreshFile(task.filePath);

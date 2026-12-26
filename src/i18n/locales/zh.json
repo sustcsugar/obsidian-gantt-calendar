@@ -691,14 +691,6 @@
       "showDailyNote": {
         "name": "显示 Daily Note",
         "description": "在日视图中显示当天的 Daily Note 内容"
-      },
-      "layout": {
-        "name": "日视图布局",
-        "description": "选择 Daily Note 和任务列表的布局方式",
-        "options": {
-          "horizontal": "左右分屏（任务在左，笔记在右）",
-          "vertical": "上下分屏（任务在上，笔记在下）"
-        }
       }
     },
     "monthView": {

@@ -4,6 +4,7 @@
 
 ## 2026-12
 
+- [TSK-198 在任务缓存日志中标明调用方](TSK-198-cache-caller-log.md) · P2 · done · verified
 - [TSK-217 随想侧边栏吞掉鼠标滚轮，无法上下滚动记录](TSK-217-memo-sidebar-wheel.md) · P1 · done · verified
 - [TSK-199 建立手机任务库多规则排序模型与比较器](TSK-199-mobile-sort-rules.md) · P1 · done · verified
 - [TSK-200 持久化手机任务库排序规则并迁移旧 sort 偏好](TSK-200-mobile-sort-prefs.md) · P1 · done · verified

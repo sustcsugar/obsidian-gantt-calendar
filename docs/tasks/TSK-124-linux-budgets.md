@@ -28,3 +28,5 @@ Related: TSK-125
 ## 进展
 
 - 2026-12-15 登记。
+
+- 2026-12-25 · 主线 [Verify](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/runs/51586826263) 在 e10b372 成功。此记录提供运行入口，仍缺同一提交的 Ubuntu 多轮数据、环境版本、三档比较与阈值依据。
