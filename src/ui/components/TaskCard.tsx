@@ -320,7 +320,8 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 	const hasCardStatus = !!(progress || relationWarningBadge || searchHitBadge || revealHidden);
 
 	// ===== 组装 =====
-	const hasQuickActions = menuSections[0]?.items.some(item => item.key === 'chooseParent');
+	// R02 后层级命令位于首层「层级」子面板内，判定需同时看子项
+	const hasQuickActions = menuSections[0]?.items.some(item => item.key === 'chooseParent' || item.children?.some(child => child.key === 'chooseParent'));
 	const cardContent = (
 		<div
 			className={classes.join(' ')}

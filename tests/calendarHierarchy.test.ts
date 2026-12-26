@@ -370,7 +370,20 @@ describe('显式清空筛选后逐视图操作', () => {
 
 	async function cardAction(key: string) {
 		await act(async () => { card('复核')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })); });
+		await openGroupIfHidden(key);
+		expect(button(i18n.t(key))).toBeTruthy();
 		await click(button(i18n.t(key)));
+	}
+	// R02：层级命令收进「层级」二级面板，先显式打开该子菜单再点目标命令
+	async function openGroupIfHidden(key: string) {
+		const target = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(el => el.textContent?.includes(i18n.t(key)));
+		if (!target()) {
+			const groups = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-submenu-open]'));
+			const group = groups.find(el => el.textContent?.includes(i18n.t('contextMenu.hierarchyGroup')));
+			expect(group).toBeDefined();
+			await click(group!);
+		}
+		expect(target()).toBeDefined();
 	}
 
 	async function changeDate(field: string, value: string) {
@@ -1212,6 +1225,7 @@ describe('显式清空筛选后逐视图操作', () => {
 		await switchTo(type);
 		if (type === 'task') {
 			await click(card('复核')!.querySelector<HTMLElement>('.' + TaskCardClasses.elements.relationships)!);
+			await openGroupIfHidden('taskHierarchy.changeParent');
 			await click(button(i18n.t('taskHierarchy.changeParent')));
 		} else {
 			await cardAction('taskHierarchy.changeParent');

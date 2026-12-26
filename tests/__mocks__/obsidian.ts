@@ -49,8 +49,9 @@ export class Modal {
 }
 
 /** 常用工具函数桩 */
-export const addIcon = jest.fn();
-export const removeIcon = jest.fn();
+// 该 mock 同时被 tests/browser/host.js 打进浏览器夹具，不能引用 jest
+export const addIcon = (_id: string, _svg: string) => {};
+export const removeIcon = (_id: string) => {};
 export function setIcon(_el: HTMLElement, _icon: string): void {}
 export function getLanguage(): string { return 'en'; }
 export class Notice {
