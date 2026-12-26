@@ -5,7 +5,8 @@ import { membership } from './src/projects/model';
 import { Pomodoro } from './src/tasks/pomodoro';
 import { notifyTask } from './src/ui/mobile/feedback';
 import { refreshTaskPalette } from './src/ui/taskPalette';
-import { Plugin, Platform, setIcon } from 'obsidian';
+import { REVEAL_ICON, REVEAL_SVG } from './src/revealIcon';
+import { Plugin, Platform, addIcon, removeIcon, setIcon } from 'obsidian';
 import { GCMainView, GC_VIEW_ID } from './src/GCMainView';
 import { GCSidebarView, GC_SIDEBAR_VIEW_ID } from './src/GCSidebarView';
 import { GanttCalendarSettingTab } from './src/settings';
@@ -154,6 +155,7 @@ export default class GanttCalendarPlugin extends Plugin {
 			focusController: this.dayExecutionFocus,
 		});
 
+		addIcon(REVEAL_ICON, REVEAL_SVG);
 		this.registerView(GC_VIEW_ID, (leaf) => new GCMainView(leaf, this));
 		this.registerView(GC_SIDEBAR_VIEW_ID, (leaf) => new GCSidebarView(leaf, this));
 
@@ -178,6 +180,7 @@ export default class GanttCalendarPlugin extends Plugin {
 	}
 
 	onunload() {
+		removeIcon(REVEAL_ICON);
 		this.stopJournal?.();
 		// 先解绑共享完成结算，再退订区块：卸载期间的写回不得再回调已销毁的控制器
 		this.unbindCompletionSettlement?.();
@@ -361,7 +364,7 @@ export default class GanttCalendarPlugin extends Plugin {
 	}
 
 	private registerUIElements(): void {
-		const ribbonIconEl = this.addRibbonIcon('goal', i18n.t('main.ribbonTooltip'), () => {
+		const ribbonIconEl = this.addRibbonIcon(REVEAL_ICON, i18n.t('main.ribbonTooltip'), () => {
 			void this.activateView();
 		});
 		ribbonIconEl.addClass('gantt-calendar-ribbon');

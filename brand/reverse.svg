@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img">
+<title>Gantt Calendar</title>
+<g transform="rotate(-4 50 50)" fill="#fff">
+<path fill-rule="evenodd" d="M26 12H74Q94 12 94 32V76Q94 96 74 96H26Q6 96 6 76V32Q6 12 26 12Z
+M25 35h26a6 6 0 0 1 0 12H25a6 6 0 0 1 0-12Z
+M37 52h26a6 6 0 0 1 0 12H37a6 6 0 0 1 0-12Z
+M49 69h26a6 6 0 0 1 0 12H49a6 6 0 0 1 0-12Z"/>
+<path d="M29 9v12M71 9v12" stroke="#fff" stroke-width="11" stroke-linecap="round"/>
+</g>
+</svg>

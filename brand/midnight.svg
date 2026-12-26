@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="none" role="img">
+<title>Gantt Calendar</title>
+<g transform="rotate(-4 50 50)">
+<rect x="6" y="10" width="88" height="86" rx="19" fill="#a28bff"/>
+<rect x="13" y="17" width="74" height="71" rx="15" fill="#242244"/>
+<path d="M29 9v16M71 9v16" stroke="#d2caff" stroke-width="11" stroke-linecap="round"/>
+<rect x="19" y="35" width="38" height="12" rx="6" fill="#a88dff"/>
+<rect x="31" y="52" width="38" height="12" rx="6" fill="#67baff"/>
+<rect x="43" y="69" width="38" height="12" rx="6" fill="#47e6ce"/>
+</g>
+</svg>

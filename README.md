@@ -91,6 +91,8 @@ Start with the [Plugin Tour](example-vault/Plugin%20Tour.md). Reschedule one tas
 
 Requires **Obsidian 1.13.0 or later**. Go to **Settings → Community plugins → Browse**, search for **Gantt Calendar**, then install and enable it. See [manual installation and updates](docs/README-advanced.md#install) for other options.
 
+On desktop, click the [purple calendar with three colored bars](brand/compact.svg) in the left ribbon to open Gantt Calendar.
+
 1. Paste the line below into any note. Replace both dates with today’s date.
 2. Open the command palette, search for **Gantt Calendar** and choose **Day**.
 3. Drag “Choose three examples” to a different hour. Open your note again to see the new time.

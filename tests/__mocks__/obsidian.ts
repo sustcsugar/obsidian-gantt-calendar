@@ -49,6 +49,8 @@ export class Modal {
 }
 
 /** 常用工具函数桩 */
+export const addIcon = jest.fn();
+export const removeIcon = jest.fn();
 export function setIcon(_el: HTMLElement, _icon: string): void {}
 export function getLanguage(): string { return 'en'; }
 export class Notice {

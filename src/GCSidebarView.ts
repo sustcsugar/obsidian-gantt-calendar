@@ -1,3 +1,4 @@
+import { REVEAL_ICON } from './revealIcon';
 import { bindTaskPalette } from './ui/taskPalette';
 import { ItemView, WorkspaceLeaf } from 'obsidian';
 import { createElement } from 'react';
@@ -39,7 +40,7 @@ export class GCSidebarView extends ItemView {
 	}
 
 	getIcon(): string {
-		return 'goal';
+		return REVEAL_ICON;
 	}
 
 	async onOpen(): Promise<void> {

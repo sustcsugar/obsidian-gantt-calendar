@@ -1,3 +1,4 @@
+import { REVEAL_ICON } from '../revealIcon';
 import { bindSettingKeys } from '../ui/components/useSettingEscape';
 import { bindSettingControls } from './bindSettingControls';
 import { releaseSettingChoices } from './settingChoice';
@@ -72,7 +73,7 @@ export class GanttCalendarSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
-	override icon: IconName = 'calendar-days';
+	override icon: IconName = REVEAL_ICON;
 
 	/**
 	 * 声明式设置入口：返回非空定义后框架使用声明式渲染，

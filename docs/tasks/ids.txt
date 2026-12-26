@@ -231,3 +231,4 @@ TSK-230-context-menu-regroup.md
 TSK-231-context-submenu-position.md
 TSK-232-context-submenu-triangle.md
 TSK-233-context-submenu-keyboard.md
+TSK-234-reveal-icon.md

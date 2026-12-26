@@ -1,4 +1,5 @@
 import { resolveView } from './settings/views';
+import { REVEAL_ICON } from './revealIcon';
 import { bindTaskPalette } from './ui/taskPalette';
 import { ItemView, WorkspaceLeaf } from 'obsidian';
 import { createElement } from 'react';
@@ -40,7 +41,7 @@ export class GCMainView extends ItemView {
 	}
 
 	getIcon(): string {
-		return 'calendar-days';
+		return REVEAL_ICON;
 	}
 
 	async onOpen(): Promise<void> {
