@@ -768,7 +768,8 @@
         "checkbox": "Checkbox",
         "tags": "Tags",
         "priority": "Priority",
-        "extraContent": "Extra Content"
+        "extraContent": "Extra Content",
+        "project": "Project"
       },
       "views": {
         "day": "Day View",
@@ -1568,6 +1569,13 @@
     "cancelTask": "Cancel Task",
     "restoreTask": "Restore Task",
     "deleteTask": "Delete Task",
+    "schedule": "Schedule",
+    "postponeGroup": "Postpone due date",
+    "setDueGroup": "Set due date (from today)",
+    "projectGroup": "Project",
+    "hierarchyGroup": "Hierarchy",
+    "createNoteGroup": "Create Task Note",
+    "mark": "Mark",
     "commands": {
       "cancelled": "Task cancelled",
       "cancelFailed": "Failed to cancel task",
@@ -1860,6 +1868,7 @@
   },
   "taskCard": {
     "priority": "Priority",
+    "project": "Project",
     "due": "Due",
     "created": "Created",
     "start": "Start",

@@ -3,21 +3,14 @@ import { MenuSections } from './MenuSections';
 import { Fragment, useCallback, useLayoutEffect, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ContextMenuClasses } from '../../utils/bem';
+import { ContextMenuClasses, TaskCardClasses } from '../../utils/bem';
 import { MOTION, panelVariants, easeOutTransition } from '../motion';
 import { isPhoneNow } from '../utils/platform';
+import type { MenuItemDef, DropdownMenuSection } from './DropdownMenu';
 
-export interface ContextMenuItemDef {
-	key: string;
-	title: ReactNode;
-	icon?: string;
-	disabled?: boolean;
-	onClick?: () => void;
-}
-
-export interface ContextMenuSection {
-	items: ContextMenuItemDef[];
-}
+/** 右键菜单项与下拉菜单共用定义（含 children 子菜单，TSK-230/231） */
+export type ContextMenuItemDef = MenuItemDef;
+export type ContextMenuSection = DropdownMenuSection;
 
 export interface ContextMenuTriggerProps {
 	/** 触发右键菜单的目标内容 */
@@ -50,10 +43,13 @@ export function ContextMenuTrigger({
 }: ContextMenuTriggerProps): JSX.Element {
 	const [state, setState] = useState<MenuState | null>(null);
 	const menuRef = useRef<HTMLDivElement | null>(null);
+	/** 右键命中的卡片：菜单关闭且焦点落回 body 时归还焦点（TSK-233） */
+	const cardRef = useRef<HTMLElement | null>(null);
 
 	const handleContextMenu = useCallback((e: ReactMouseEvent) => {
 		e.preventDefault();
 		e.stopPropagation();
+		cardRef.current = (e.target as HTMLElement).closest<HTMLElement>(`.${TaskCardClasses.block}`) ?? (e.currentTarget as HTMLElement);
 		onOpen?.();
 		setState({ x: e.clientX, y: e.clientY });
 	}, [onOpen]);
@@ -100,7 +96,16 @@ export function ContextMenuTrigger({
 		}
 	}, []);
 
-	const close = useCallback(() => setState(null), []);
+	const close = useCallback(() => {
+		setState(null);
+		const card = cardRef.current;
+		window.requestAnimationFrame(() => {
+			const doc = card?.ownerDocument;
+			if (!card || !doc || !card.isConnected || doc.activeElement !== doc.body) return;
+			if (card.tabIndex < 0) card.tabIndex = -1;
+			card.focus({ preventScroll: true });
+		});
+	}, []);
 
 	useMenuDismiss(!!state, menuRef, close);
 

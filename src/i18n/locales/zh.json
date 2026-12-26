@@ -768,7 +768,8 @@
         "checkbox": "复选框",
         "tags": "标签",
         "priority": "优先级",
-        "extraContent": "附加内容"
+        "extraContent": "附加内容",
+        "project": "项目"
       },
       "views": {
         "day": "日视图",
@@ -1568,6 +1569,13 @@
     "cancelTask": "取消任务",
     "restoreTask": "恢复任务",
     "deleteTask": "删除任务",
+    "schedule": "安排日期",
+    "postponeGroup": "延期",
+    "setDueGroup": "设置截止（从今天起算）",
+    "projectGroup": "项目",
+    "hierarchyGroup": "层级",
+    "createNoteGroup": "创建任务笔记",
+    "mark": "标记",
     "commands": {
       "cancelled": "任务已取消",
       "cancelFailed": "取消任务失败",
@@ -1861,6 +1869,7 @@
     }
   },
   "taskCard": {
+    "project": "项目",
     "priority": "优先级",
     "due": "截止",
     "created": "创建",

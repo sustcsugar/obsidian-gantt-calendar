@@ -4,7 +4,7 @@ import { priorityIcons } from '../../ui/mobile/choiceIcons';
  *
  * React TooltipProvider 与命令式 TooltipManager 共用，
  * 保证两端分组顺序与字段永不漂移：
- * 时间 → 父/子任务 → 优先级 → 标签 → 元数据 → 文件位置。
+ * 时间 → 项目 → 父/子任务 → 优先级 → 标签 → 元数据 → 文件位置。
  */
 
 import type { GCTask } from '../../types';
@@ -49,6 +49,27 @@ const DEFAULT_MAX_CHILDREN = 6;
 
 const DONE_MARK = '✓';
 const PENDING_MARK = '○';
+
+/** 所属项目行（TSK-228）：独立于卡片项目开关；未归属不渲染。 */
+export interface TooltipProjectContext {
+	name: string;
+	/** 完整路径（不含 .md），同名消歧用 */
+	path?: string;
+	/** 归属缺失或冲突时标红 */
+	warning?: boolean;
+}
+
+function buildProjectSection(project: TooltipProjectContext): TooltipSection {
+	return {
+		key: 'project',
+		rows: [{
+			label: i18n.t('taskCard.project'),
+			icon: 'folder',
+			value: project.name,
+			valueClass: project.warning ? TooltipClasses.modifiers.propertyValueMissing : undefined,
+		}],
+	};
+}
 
 /** 父任务区块：一行；断链时标红提示，被筛选隐藏时追加标注 */
 function buildParentSection(task: GCTask, hierarchy: TooltipHierarchyContext): TooltipSection | null {
@@ -121,7 +142,7 @@ function buildChildrenSection(task: GCTask, hierarchy: TooltipHierarchyContext):
 	return { key: 'children', rows };
 }
 
-export function buildTooltipSections(task: GCTask, hierarchy?: TooltipHierarchyContext): TooltipSection[] {
+export function buildTooltipSections(task: GCTask, hierarchy?: TooltipHierarchyContext, project?: TooltipProjectContext): TooltipSection[] {
 	const sections: TooltipSection[] = [];
 
 	const timeRows: TooltipPropRow[] = [];
@@ -143,6 +164,7 @@ export function buildTooltipSections(task: GCTask, hierarchy?: TooltipHierarchyC
 	pushTime(task.completionDate, i18n.t('taskCard.done'), task.datePrecision?.completionDate);
 	if (task.repeat) timeRows.push({ label: i18n.t('taskCard.repeat'), value: task.repeat });
 	if (timeRows.length > 0) sections.push({ key: 'time', rows: timeRows });
+	if (project) sections.push(buildProjectSection(project));
 
 	if (hierarchy) {
 		const parentSection = buildParentSection(task, hierarchy);

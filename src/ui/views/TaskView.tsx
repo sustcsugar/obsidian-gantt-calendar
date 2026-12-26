@@ -32,6 +32,7 @@ export function TaskView(): JSX.Element {
 			showTags: plugin.settings.taskViewShowTags ?? true,
 			showPriority: plugin.settings.taskViewShowPriority ?? true,
 			showTicktick: plugin.settings.taskViewShowTicktick ?? true,
+			showProject: plugin.settings.taskViewShowProject ?? true,
 		}),
 		[plugin.settings],
 	);

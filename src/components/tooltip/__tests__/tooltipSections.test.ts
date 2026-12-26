@@ -2,6 +2,7 @@ import type { GCTask } from '../../../types';
 import { i18n } from '../../../i18n/i18n';
 import { buildTaskHierarchy } from '../../../tasks/hierarchy/taskHierarchy';
 import { buildTooltipSections } from '../tooltipSections';
+import { projectIndex, projectSummary } from '../../../projects/model';
 
 function makeTask(lineNumber: number, overrides: Partial<GCTask> = {}): GCTask {
 	return {
@@ -151,5 +152,31 @@ describe('buildTooltipSections —— 元数据过滤', () => {
 		});
 		const index = buildTaskHierarchy([task]);
 		expect(buildTooltipSections(task, { index }).some((s) => s.key === 'metadata')).toBe(false);
+	});
+});
+
+describe('TSK-228 tooltip project row', () => {
+	const index = projectIndex([{ id: 'gantt', path: '200 project/Gantt calendar.md', status: 'active' }]);
+	const base = makeTask(1);
+
+	it('renders a project row after time when assigned', () => {
+		const task = { ...base, filePath: '200 project/Gantt calendar.md', dueDate: new Date('2026-12-30') };
+		const ctx = projectSummary(task, index)!;
+		expect(ctx).toEqual({ name: 'Gantt calendar', path: '200 project/Gantt calendar', warning: false });
+		const sections = buildTooltipSections(task, undefined, ctx);
+		expect(sections.map((s) => s.key)).toEqual(['time', 'project', 'file']);
+	});
+
+	it('renders nothing for unassigned and stays identical without context', () => {
+		expect(projectSummary(base, index)).toBeUndefined();
+		expect(projectSummary(base, undefined)).toBeUndefined();
+		expect(buildTooltipSections(base, undefined, undefined)).toEqual(buildTooltipSections(base));
+	});
+
+	it('flags broken membership as warning', () => {
+		const task = { ...base, metadataFields: [{ key: 'gc-project', value: 'ghost' }] };
+		const ctx = projectSummary(task, index)!;
+		expect(ctx.warning).toBe(true);
+		expect(buildTooltipSections(task, undefined, ctx).find((s) => s.key === 'project')!.rows[0].valueClass).toBeTruthy();
 	});
 });

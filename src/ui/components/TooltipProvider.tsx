@@ -22,6 +22,8 @@ import {
 	type TooltipHierarchyContext,
 	type TooltipSection,
 } from '../../components/tooltip/tooltipSections';
+import { projectSummary } from '../../projects/model';
+import { useProjectIndex } from '../../projects/Scope';
 import { useCalendarStore } from '../store/calendarStore';
 import { useOptionalPlugin } from '../pluginContext';
 import { computeTooltipPosition } from '../../components/tooltip/tooltipPosition';
@@ -148,9 +150,11 @@ function TooltipContent({ state, onClose }: { state: TooltipState; onClose: () =
 		() => (hierarchyEnabled && hierarchy ? { index: hierarchy } : undefined),
 		[hierarchy, hierarchyEnabled]
 	);
+	const projects = useProjectIndex(plugin?.projects);
+	const projectContext = useMemo(() => projectSummary(task, plugin?.projects ? projects : undefined), [task, projects, plugin]);
 	const sections = useMemo(
-		() => buildTooltipSections(task, hierarchyContext),
-		[task, hierarchyContext]
+		() => buildTooltipSections(task, hierarchyContext, projectContext),
+		[task, hierarchyContext, projectContext]
 	);
 
 	return createPortal(

@@ -15,6 +15,7 @@ export function buildSidebarConfig(settings: GanttCalendarSettings): TaskCardCon
 		showFileLocation: settings.sidebarShowFileLocation,
 		showWarning: false,
 		showTicktick: settings.sidebarShowTicktick,
+		showProject: settings.sidebarShowProject ?? true,
 		showGlobalFilter: false,
 		showTimes: settings.sidebarShowDueDate,
 		timeFields: {

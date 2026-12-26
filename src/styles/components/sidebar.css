@@ -50,6 +50,26 @@
 	font-weight: 600;
 }
 
+/* TSK-224 / R05：随想页签是 <button data-gc-control>，会继承通用按钮底色；
+   显式与同组 <div> 页签对齐：未选中透明，仅悬停与激活态有底色。 */
+.gc-sidebar__tab-bar button.gc-sidebar__tab-btn {
+	height: auto;
+	border: 0;
+	box-shadow: none;
+	background: transparent;
+	font: inherit;
+}
+.gc-sidebar__tab-bar button.gc-sidebar__tab-btn:hover {
+	color: var(--text-normal);
+	background: var(--gc-hover-wash);
+}
+.gc-sidebar__tab-bar button.gc-sidebar__tab-btn.gc-sidebar__tab-btn--active,
+.gc-sidebar__tab-bar button.gc-sidebar__tab-btn[aria-pressed="true"] {
+	color: var(--text-normal);
+	background: var(--gc-active-wash);
+	font-weight: 600;
+}
+
 /* 内容区域 */
 .gc-sidebar__content {
 	flex: 1;
@@ -330,5 +350,4 @@
 	pointer-events: none;
 	white-space: nowrap;
 }
-
 

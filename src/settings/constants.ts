@@ -64,6 +64,7 @@ export const DEFAULT_SETTINGS: GanttCalendarSettings = {
 	taskViewShowTags: true,
 	taskViewShowPriority: true,
 	taskViewShowTicktick: true,
+	taskViewShowProject: true,
 
 	// DayView
 	dayViewSortField: 'dueDate',
@@ -75,6 +76,7 @@ export const DEFAULT_SETTINGS: GanttCalendarSettings = {
 	dayViewShowTags: true,
 	dayViewShowPriority: true,
 	dayViewShowTicktick: true,
+	dayViewShowProject: true,
 
 	// WeekView
 	weekViewSortField: 'priority',
@@ -87,6 +89,7 @@ export const DEFAULT_SETTINGS: GanttCalendarSettings = {
 	weekViewShowTags: false,
 	weekViewShowPriority: false,
 	weekViewShowTicktick: false,
+	weekViewShowProject: true,
 
 	// MonthView
 	monthViewSortField: 'dueDate',
@@ -99,12 +102,14 @@ export const DEFAULT_SETTINGS: GanttCalendarSettings = {
 	monthViewShowTags: false,
 	monthViewShowPriority: false,
 	monthViewShowTicktick: false,
+	monthViewShowProject: true,
 
 	// 侧边栏卡片显示控制
 	sidebarShowCheckbox: true,
 	sidebarShowTags: false,
 	sidebarShowPriority: false,
 	sidebarShowTicktick: false,
+	sidebarShowProject: true,
 	sidebarShowFileLocation: false,
 	sidebarShowDueDate: false,
 

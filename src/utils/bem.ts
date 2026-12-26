@@ -302,6 +302,9 @@ export const ContextMenuClasses = {
 	itemDisabled: bem(BLOCKS.CONTEXT_MENU, 'item', 'disabled'),
 	itemIcon: bem(BLOCKS.CONTEXT_MENU, 'item-icon'),
 	itemLabel: bem(BLOCKS.CONTEXT_MENU, 'item-label'),
+	itemEnd: bem(BLOCKS.CONTEXT_MENU, 'item-end'),
+	submenu: bem(BLOCKS.CONTEXT_MENU, 'submenu'),
+	submenuHeader: bem(BLOCKS.CONTEXT_MENU, 'submenu-header'),
 	// 手机端底部操作面板
 	sheet: bem(BLOCKS.CONTEXT_MENU, 'sheet'),
 	sheetOverlay: bem(BLOCKS.CONTEXT_MENU, 'sheet-overlay'),

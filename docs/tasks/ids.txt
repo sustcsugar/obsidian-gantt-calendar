@@ -222,3 +222,12 @@ TSK-221-day-execution-schedule.md
 TSK-222-day-execution-focus.md
 TSK-223-day-execution-journal.md
 TSK-224-memo-sidebar-inactive-button.md
+TSK-225-project-short-name.md
+TSK-226-card-project-setting.md
+TSK-227-card-project-live-refresh.md
+TSK-228-tooltip-project-row.md
+TSK-229-context-menu-compact.md
+TSK-230-context-menu-regroup.md
+TSK-231-context-submenu-position.md
+TSK-232-context-submenu-triangle.md
+TSK-233-context-submenu-keyboard.md

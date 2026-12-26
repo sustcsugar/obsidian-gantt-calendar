@@ -6,6 +6,7 @@ import {
 	type TooltipHierarchyContext,
 	type TooltipPropRow,
 } from '../components/tooltip/tooltipSections';
+import { projectSummary } from '../projects/model';
 import { useCalendarStore } from '../ui/store/calendarStore';
 import { computeTooltipPosition } from '../components/tooltip/tooltipPosition';
 import {
@@ -159,7 +160,7 @@ export class TooltipManager {
 		const strongEl = this.cachedElements.description.createEl('strong');
 		strongEl.setText(task.description || '');
 
-		const sections = buildTooltipSections(task, this.buildHierarchyContext());
+		const sections = buildTooltipSections(task, this.buildHierarchyContext(), projectSummary(task, this.plugin?.projects?.snapshot?.()));
 
 		if (this.cachedElements.properties) {
 			this.cachedElements.properties.empty();

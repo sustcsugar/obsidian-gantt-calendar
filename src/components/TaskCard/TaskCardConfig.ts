@@ -58,6 +58,8 @@ export interface TaskCardConfig {
 	showWarning: boolean;
 	/** 显示 ticktick（%%content%%） */
 	showTicktick: boolean;
+	/** 显示所属项目名（TSK-226，缺省视为开启） */
+	showProject?: boolean;
 
 	/** ===== 时间属性配置 ===== */
 

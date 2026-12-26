@@ -139,7 +139,23 @@ export function projectName(index:ProjectIndex,id:string){
 	if(id==='none')return label('none');
 	if(id===':conflict')return label('conflict');
 	const path=index.byId.get(id)?.path;
-	return path?path.slice(0,-3):label('badLink');
+	if(!path)return label('badLink');
+	// TSK-225：展示层只取路径末段并去掉 .md；归属与写回仍使用完整路径。
+	return stripMarkdown(path.slice(path.lastIndexOf('/')+1));
+}
+/** 去掉末尾的 .md 扩展名（大小写不敏感） */
+const stripMarkdown = (name:string)=>name.toLowerCase().endsWith('.md')?name.slice(0,-3):name;
+/** 完整项目路径（不含 .md），用于同名消歧的 title 提示。 */
+export function projectPath(index:ProjectIndex,id:string){
+	const path=index.byId.get(id)?.path;
+	return path?stripMarkdown(path):undefined;
+}
+/** 悬浮详情项目行数据（TSK-228）：未归属返回 undefined。 */
+export function projectSummary(task:GCTask,index:ProjectIndex|undefined){
+	if(!index)return undefined;
+	const id=membership(task,index);
+	if(id==='none')return undefined;
+	return {name:projectName(index,id),path:id.startsWith(':')?undefined:projectPath(index,id),warning:id.startsWith(':')};
 }
 
 export function filterTasks(tasks:GCTask[], config:BlockConfig,index:ProjectIndex,id?:string) {

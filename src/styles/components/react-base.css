@@ -291,6 +291,30 @@ button.gc-context-menu__item--disabled {
     white-space: nowrap;
 }
 
+/* --- 二级面板（TSK-231）：复用主菜单外观；触屏内联展开 --- */
+.gc-context-menu__item-end {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-muted);
+}
+.gc-context-menu__submenu {
+    z-index: calc(var(--layer-popover) + 1);
+    max-height: min(60vh, 480px);
+    overflow-y: auto;
+}
+.gc-context-menu__submenu-header {
+    padding: 4px 10px 2px;
+    font-size: var(--font-ui-smaller);
+    color: var(--text-muted);
+}
+.gc-context-menu__sheet .gc-context-menu__submenu {
+    margin: 2px 0 2px 12px;
+    box-shadow: none;
+    border: 0;
+    background: transparent;
+}
+
 /* --- 工具提示内联包裹 (TooltipTrigger) --- */
 .gc-u-inline {
     display: inline;
@@ -511,13 +535,33 @@ body:not(.is-mobile) [data-repeat-until] button[data-day-trigger] {
     font-size: var(--font-ui-small);
 }
 .gc-dropdown-menu[data-choice-menu][data-mobile=false] button.gc-dropdown-menu__item,
-body:not(.is-mobile) :is(.gc-dropdown-menu, .gc-context-menu) button[role^=menuitem] {
+body:not(.is-mobile) .gc-dropdown-menu button[role^=menuitem] {
     min-height: 34px;
     height: auto;
     padding: 6px 10px;
     gap: 8px;
     border-radius: 6px;
     font-size: var(--font-ui-small);
+}
+/* TSK-229 / R01：桌面右键菜单紧凑行距与组距；触屏（.is-mobile / pointer: coarse）沿用上面的基础 6px 10px 热区，不缩小。 */
+body:not(.is-mobile) .gc-context-menu button[role^=menuitem] {
+    min-height: 28px;
+    height: 28px;
+    padding: 3px 10px;
+    gap: 8px;
+    border-radius: 6px;
+    font-size: var(--font-ui-small);
+}
+body:not(.is-mobile) .gc-context-menu .gc-context-menu__section + .gc-context-menu__section {
+    margin-top: 2px;
+    padding-top: 2px;
+}
+@media (pointer: coarse) {
+    .gc-context-menu button[role^=menuitem] {
+        min-height: 34px;
+        height: auto;
+        padding: 6px 10px;
+    }
 }
 .gc-dropdown-menu[data-choice-menu][data-mobile=false] svg,
 button[data-choice][data-compact=true] [data-choice-icon] svg { width: 16px; height: 16px; }

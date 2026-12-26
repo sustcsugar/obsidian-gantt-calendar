@@ -20,13 +20,18 @@ export { DropdownMenuClasses } from '../../utils/bem';
 
 export interface MenuItemDef {
 	key: string;
-	title: ReactNode;
+	/** 普通项必填；分组标题行（header）可省略 */
+	title?: ReactNode;
 	checked?: boolean;
 	disabled?: boolean;
 	icon?: string;
 	/** 点击后是否关闭菜单（多选场景设为 true，默认 false） */
 	keepOpen?: boolean;
 	onClick?: () => void;
+	/** 子菜单（TSK-231）：悬停/点击打开二级面板；仅支持一层 */
+	children?: MenuItemDef[];
+	/** 子面板内的分组标题行（非按钮） */
+	header?: ReactNode;
 }
 
 export interface DropdownMenuSection {

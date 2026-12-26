@@ -1,10 +1,10 @@
 # TSK-224 桌面侧边栏随想按钮在未选中时仍显示黑底
 
-Status: needs-triage
+Status: partial
 Priority: unknown
 Area: 视图
+Verification: needs-regression
 Related: TSK-215
-Verification: unverified
 
 ## 目标与来源
 
@@ -29,3 +29,6 @@ Verification: unverified
 ## 进展
 
 - 2026-12-26 登记。待在桌面复现，核对浅色和深色主题、鼠标移入移出及 Tab 焦点。轮换选中三项，始终只有当前项使用激活底色，焦点提示清晰。
+- 2026-12-26 作为 SPEC-002 R05 实施单元复用本票。输入：`SidebarApp.tsx` 三个 `.gc-sidebar__tab-btn`。输出：未选中随想按钮与同组未选中按钮同底色，仅 `--active` 用激活底色。改动文件：`src/styles/components/sidebar.css`、必要时 `src/styles/components/toolbar.css` 第 762 行覆盖段；禁止改 `MemoView` 与按钮结构。前置：无。验收同上节，补浅/深主题桌面截图核对。
+
+- 2026-12-26 · needs-triage → partial · 2026-12-26 R05 已实现：sidebar.css 新增 .gc-sidebar__tab-bar button.gc-sidebar__tab-btn 规则，未选中透明、悬停/激活沿用同组底色。tests/sidebarMemoTabBackground.test.ts 1/1。待人工：浅/深主题桌面截图核对。

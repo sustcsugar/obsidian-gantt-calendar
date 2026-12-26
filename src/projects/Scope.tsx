@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { GCTask, IPluginContext } from '../types';
 import { Icon } from '../ui/components/Icon';
 import { MobileChoice } from '../ui/mobile/MobileChoice';
-import { label, membership, projectIndex, projectName, type ProjectIndex } from './model';
+import { label, membership, projectIndex, projectName, projectPath, type ProjectIndex } from './model';
 import { openPicker } from './Picker';
 
 const empty=projectIndex([]);
@@ -17,7 +17,8 @@ export function ProjectBadge({task,plugin}:{task:GCTask;plugin:IPluginContext}){
 	const id=membership(task,index);
 	if(id==='none'||!plugin.projects)return null;
 	const name=projectName(index,id);
-	return <span data-project-badge title={name} data-warning={id.startsWith(':')||undefined}>
+	const path=id.startsWith(':')?undefined:projectPath(index,id);
+	return <span data-project-badge title={path??name} data-warning={id.startsWith(':')||undefined}>
 		<Icon icon={id.startsWith(':')?'alert-triangle':'folder'}/><span>{name}</span>
 	</span>;
 }

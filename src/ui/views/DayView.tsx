@@ -91,6 +91,7 @@ export function DayView(): JSX.Element {
 		showTags: plugin.settings.dayViewShowTags ?? true,
 		showPriority: plugin.settings.dayViewShowPriority ?? true,
 		showTicktick: plugin.settings.dayViewShowTicktick ?? true,
+		showProject: plugin.settings.dayViewShowProject ?? true,
 		variant: 'timeline' as const,
 		// 以 settingsVersion 为依赖：设置对象是就地修改的同一引用，重渲染本身不会让这个 memo 重算
 	}), [plugin.settings, settingsVersion]);

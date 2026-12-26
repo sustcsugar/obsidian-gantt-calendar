@@ -17,6 +17,7 @@ function getSharedChips(): ChipDef[] {
 		{ label: i18n.t('settings.cardDisplay.chips.tags'), keys: { day: 'dayViewShowTags', week: 'weekViewShowTags', month: 'monthViewShowTags', task: 'taskViewShowTags', sidebar: 'sidebarShowTags' } },
 		{ label: i18n.t('settings.cardDisplay.chips.priority'), keys: { day: 'dayViewShowPriority', week: 'weekViewShowPriority', month: 'monthViewShowPriority', task: 'taskViewShowPriority', sidebar: 'sidebarShowPriority' } },
 		{ label: i18n.t('settings.cardDisplay.chips.extraContent'), keys: { day: 'dayViewShowTicktick', week: 'weekViewShowTicktick', month: 'monthViewShowTicktick', task: 'taskViewShowTicktick', sidebar: 'sidebarShowTicktick' } },
+		{ label: i18n.t('settings.cardDisplay.chips.project'), keys: { day: 'dayViewShowProject', week: 'weekViewShowProject', month: 'monthViewShowProject', task: 'taskViewShowProject', sidebar: 'sidebarShowProject' } },
 	];
 }
 

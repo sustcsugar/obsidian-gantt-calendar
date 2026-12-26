@@ -119,6 +119,7 @@ export function MonthView(): JSX.Element {
 		showTags: plugin.settings.monthViewShowTags,
 		showPriority: plugin.settings.monthViewShowPriority,
 		showTicktick: plugin.settings.monthViewShowTicktick,
+		showProject: plugin.settings.monthViewShowProject ?? true,
 	}), [plugin.settings]);
 
 	const monthData = useMemo(() => {

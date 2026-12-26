@@ -53,6 +53,15 @@
 - [TSK-221 处理已过时段并保存重排或延长](docs/tasks/TSK-221-day-execution-schedule.md) · P1 · in-progress · needs-regression
 - [TSK-222 关联任务专注并在完成后结算](docs/tasks/TSK-222-day-execution-focus.md) · P1 · in-progress · needs-regression
 - [TSK-223 在执行面板按日速记并按需打开日记](docs/tasks/TSK-223-day-execution-journal.md) · P1 · in-progress · needs-regression
+- [TSK-225 统一项目名展示为路径末段去 .md](docs/tasks/TSK-225-project-short-name.md) · P1 · partial · needs-regression
+- [TSK-226 设置卡片显示新增项目列并默认开启可持久化](docs/tasks/TSK-226-card-project-setting.md) · P1 · partial · needs-regression
+- [TSK-227 项目开关切换后各视图卡片即时独立刷新](docs/tasks/TSK-227-card-project-live-refresh.md) · P1 · partial · needs-regression
+- [TSK-228 两个任务悬浮详情入口显示所属项目](docs/tasks/TSK-228-tooltip-project-row.md) · P1 · partial · needs-regression
+- [TSK-229 桌面右键菜单紧凑样式且不缩小触屏热区](docs/tasks/TSK-229-context-menu-compact.md) · P1 · partial · needs-regression
+- [TSK-230 右键菜单精简分组并移除完成按钮保留命令语义](docs/tasks/TSK-230-context-menu-regroup.md) · P1 · partial · needs-regression
+- [TSK-231 安排日期与设置优先级悬停子面板右开翻转避让](docs/tasks/TSK-231-context-submenu-position.md) · P1 · partial · needs-regression
+- [TSK-232 子菜单动态三角保护含间隙与方向并有界退出](docs/tasks/TSK-232-context-submenu-triangle.md) · P1 · partial · needs-regression
+- [TSK-233 子菜单键盘 Esc 逐层焦点与外点分窗移动兼容](docs/tasks/TSK-233-context-submenu-keyboard.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
 - [TSK-015 跨文件三级关系与性能验收](docs/tasks/TSK-015-hierarchy-qa.md) · unknown · in-progress · needs-regression
@@ -60,6 +69,7 @@
 - [TSK-017 树形列表、键盘与移动端真机验收](docs/tasks/TSK-017-tree-qa.md) · unknown · partial · needs-regression
 - [TSK-053 快捷键体系](docs/tasks/TSK-053-shortcuts.md) · unknown · partial · needs-regression
 - [TSK-213 支持随想速记与 Thino 历史记录及配置迁移](docs/tasks/TSK-213-memo-capture.md) · unknown · partial · needs-regression
+- [TSK-224 桌面侧边栏随想按钮在未选中时仍显示黑底](docs/tasks/TSK-224-memo-sidebar-inactive-button.md) · unknown · partial · needs-regression
 
 ## 待办
 
@@ -143,4 +153,3 @@
 - [TSK-121 评估统一 React 与命令式悬浮运行时](docs/tasks/TSK-121-tooltip-runtime.md) · unknown · needs-triage · unverified
 - [TSK-124 核验远端 Verify 并校准 Linux 甘特性能预算](docs/tasks/TSK-124-linux-budgets.md) · unknown · needs-triage · needs-regression
 - [TSK-214 项目任务标题支持 Markdown 层级并统一预览与写入](docs/tasks/TSK-214-project-heading-level.md) · unknown · needs-triage · unverified
-- [TSK-224 桌面侧边栏随想按钮在未选中时仍显示黑底](docs/tasks/TSK-224-memo-sidebar-inactive-button.md) · unknown · needs-triage · unverified

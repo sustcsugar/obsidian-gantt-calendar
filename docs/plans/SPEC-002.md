@@ -36,3 +36,5 @@ R03：卡片右侧只显示项目名。R04：在设置顶部任务卡片显示�
 ## 进展与验收结果
 
 - 2026-12-26 登记 R03、R04、R06。默认值、旧配置、同名消歧及悬浮独立性待确认。待开发，AC-01 至 AC-03 均未执行。
+- 2026-12-26 主人授权开发 R01–R06。拆票：R03→TSK-225（AC-01）；R04→TSK-226 设置列与持久化、TSK-227 即时独立刷新（AC-02）；R06→TSK-228（AC-03）；R05→复用 TSK-224。默认五组开启，旧配置补默认值；同名以 title 显示完整路径；悬浮行独立于卡片开关。
+- 2026-12-26 开发完成（定向测试通过：projectName 3、cardProjectSetting 3、cardProjectLiveRefresh 4、tooltip 15、sidebarMemoTabBackground 1）。AC-01 至 AC-03 的桌面/触屏人工核对未执行，票状态 partial / needs-regression。

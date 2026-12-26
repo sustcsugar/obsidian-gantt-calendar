@@ -85,6 +85,7 @@ export interface GanttCalendarSettings {
 	taskViewShowTags: boolean;
 	taskViewShowPriority: boolean;
 	taskViewShowTicktick: boolean;
+	taskViewShowProject: boolean;
 
 	// DayView 状态
 	dayViewSortField: SortField;
@@ -97,6 +98,7 @@ export interface GanttCalendarSettings {
 	dayViewShowTags: boolean;
 	dayViewShowPriority: boolean;
 	dayViewShowTicktick: boolean;
+	dayViewShowProject: boolean;
 
 	// WeekView 状态
 	weekViewSortField: SortField;
@@ -108,7 +110,8 @@ export interface GanttCalendarSettings {
 	weekViewShowCheckbox: boolean;
 	weekViewShowTags: boolean;
 	weekViewShowPriority: boolean;
-		weekViewShowTicktick: boolean;
+	weekViewShowTicktick: boolean;
+	weekViewShowProject: boolean;
 
 	// MonthView 状态
 	monthViewSortField: SortField;
@@ -120,7 +123,8 @@ export interface GanttCalendarSettings {
 	monthViewShowCheckbox: boolean;
 	monthViewShowTags: boolean;
 	monthViewShowPriority: boolean;
-		monthViewShowTicktick: boolean;
+	monthViewShowTicktick: boolean;
+	monthViewShowProject: boolean;
 
 	// YearView 状态
 	yearViewSelectedTags: string[];
@@ -131,6 +135,7 @@ export interface GanttCalendarSettings {
 	sidebarShowTags: boolean;
 	sidebarShowPriority: boolean;
 	sidebarShowTicktick: boolean;
+	sidebarShowProject: boolean;
 	sidebarShowFileLocation: boolean;
 	sidebarShowDueDate: boolean;
 
