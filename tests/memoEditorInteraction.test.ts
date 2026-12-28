@@ -30,7 +30,8 @@ test.each([
   await act(async()=>{
    area().focus();
    area().setSelectionRange(0,3);
-   area().dispatchEvent(new Event('select',{bubbles:true}));
+   // React tracks keyboard selection on keyup. A synthetic select alone can leave the focus caret cached.
+   area().dispatchEvent(new KeyboardEvent('keyup',{bubbles:true,key:'ArrowRight',shiftKey:true}));
   });
   await act(async()=>{area().dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'b',ctrlKey:true}));});
   expect(area().value).toBe('**abc** def');
