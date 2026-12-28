@@ -784,3 +784,14 @@
 	background: var(--interactive-accent);
 	box-shadow: var(--shadow-s);
 }
+
+.gc-toolbar:has([data-view-project]) {container-type:inline-size}
+.gc-toolbar [data-view-project=true] button[data-choice] {
+	background:color-mix(in srgb,var(--interactive-accent) 16%,var(--background-primary));
+	color:var(--text-accent);
+}
+@container (max-width:760px) {
+	.gc-toolbar [data-view-project] button[data-choice]>span:not(:first-child) {display:none}
+	.gc-toolbar [data-view-project=true] button[data-choice] {box-shadow:inset 0 -2px var(--interactive-accent)}
+}
+.gc-dropdown-menu[data-choice-menu=project] {z-index:max(101,calc(var(--layer-modal,50) + 2))}

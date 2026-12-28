@@ -26,6 +26,8 @@ Select any image to open it at full size.
 
 Right-click a task card and choose **Schedule**. Postponing adds days to the existing due date, or to today if there’s no due date. Setting a due date always counts from today. Use ↑ and ↓ within a menu and Esc to go back one level. On a touchscreen, press and hold a task card, then lift your finger and tap a menu item.
 
+In Week, Month and Gantt, choose **Project** to filter the current view. Choose **All projects** to keep your other filters and clear only the project selection. Switching views resets the project selection.
+
 In card display settings, you can hide project names separately for each view and the sidebar. The open **+N** list in Month view updates in place. Task details still show the project when the card hides it.
 
 ### Capture a thought and find it again

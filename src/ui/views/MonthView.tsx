@@ -1,3 +1,4 @@
+import { useViewProjects } from '../../projects/Scope';
 import { Button } from '../components/Controls';
 import { Fragment, useMemo, useCallback, useEffect, useRef, useState, useLayoutEffect, type JSX } from 'react';
 import { AnimatePresence, motion, type Variants } from 'motion/react';
@@ -128,9 +129,10 @@ export function MonthView(): JSX.Element {
 	}, [currentDate, startOnMonday]);
 
 	// 全局筛选（先不排序：只有与月网格相交的候选才参与排序与建模）
+	const {visible, control} = useViewProjects(plugin, tasks);
 	const scoped = useMemo(() => (
-		applyTagFilter(applyStatusFilter(tasks, filter.status), filter.tag)
-	), [tasks, filter]);
+		applyTagFilter(applyStatusFilter(visible, filter.status), filter.tag)
+	), [visible, filter]);
 
 	// 预生成整月虚拟周期实例（锚定回退链解析）
 	const virtualInstances = useMemo(() => {
@@ -241,6 +243,7 @@ export function MonthView(): JSX.Element {
 
 	return (
 		<div className="gc-month-anim">
+			{control}
 			{panel && detail && <MonthPanel key={panel.date.getTime()} {...panel} day={detail} close={closePanel} config={config} refresh={handleCardRefresh} />}
 			<AnimatePresence initial={false} custom={slideDir} mode="popLayout">
 				<motion.div

@@ -1,3 +1,5 @@
+import { membership, projectName } from '../../projects/model';
+import { useViewProjects } from '../../projects/Scope';
 import { Button } from '../components/Controls';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { isChineseLanguage } from '../../i18n/i18n';
@@ -39,7 +41,8 @@ const GANTT_CONFIG: GanttChartConfig = {
 export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalendarStore}={}): JSX.Element {
 	const plugin = usePlugin();
 	const app = useApp();
-	const tasks = useStore((s) => s.tasks);
+	const pool = useStore((s) => s.tasks);
+	const {visible: tasks, control, active, index} = useViewProjects(plugin, pool);
 	const hierarchyIndex = useStore((s) => s.hierarchy);
 	const collapsedTids = useStore((s) => s.ganttCollapsedTids);
 	const toggleCollapsed = useStore((s) => s.toggleGanttCollapsed);
@@ -196,7 +199,7 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 
 	const revealNotice = revealTarget && !target && (
 		<div role="status" className={GanttClasses.elements.emptyHint}>
-			{!TaskDataAdapter.applyFilters([revealTarget], filter.status, filter.tag.selectedTags, filter.tag.operator, hierarchy).length
+			{(active && membership(revealTarget, index) !== active) || !TaskDataAdapter.applyFilters([revealTarget], filter.status, filter.tag.selectedTags, filter.tag.operator, hierarchy).length
 				? i18n.t('gantt.createdFiltered') : i18n.t('gantt.createdUnscheduled')}
 			<Button type="button" onClick={() => {
 				void openFileInExistingLeaf(app, revealTarget.filePath, revealTarget.lineNumber);
@@ -222,6 +225,7 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 
 	const emptyReasons = useMemo(() => {
 		const reasons: string[] = [];
+		if (active) reasons.push(projectName(index, active));
 		if (filter.status.selectedStatuses.length > 0) {
 			reasons.push(i18n.t('views.ganttView.currentFilter', { count: filter.status.selectedStatuses.length }));
 		}
@@ -232,11 +236,12 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 			reasons.push(i18n.t('views.ganttView.missingFieldConfig'));
 		}
 		return reasons;
-	}, [filter, startField, endField]);
+	}, [filter, startField, endField, active, index]);
 
 	if (!hasTasks) {
 		return (
 			<div className={`${ViewClasses.block} ${ViewClasses.modifiers.gantt}`}>
+				{control}
 				<div ref={emptyRef} className={GanttClasses.elements.emptyState}>
 					{revealNotice}
 					<div className={GanttClasses.elements.emptyIcon}>{'📊'}</div>
@@ -254,6 +259,7 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 
 	return (
 		<div className={`${ViewClasses.block} ${ViewClasses.modifiers.gantt}`}>
+			{control}
 			{revealNotice}
 			{errorMsg ? (
 				<div className={GanttClasses.elements.error}>
