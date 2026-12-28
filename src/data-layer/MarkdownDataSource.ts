@@ -451,8 +451,26 @@ export class MarkdownDataSource implements IDataSource {
 		for (const path of this.cache.keys()) if (!present.has(path)) staged.set(path, null);
 		const preview: GCTask[] = [];
 		let shown = false;
+		let yieldToView: Promise<void> | undefined;
+		const started = performance.now();
+		let sliceStart = started;
+		// Restoring entries otherwise occupies an uninterrupted microtask chain.
+		// All workers share one yield, including the first paint of the preview.
+		const yieldRestore = () => {
+			if (yieldToView || typeof window === 'undefined') return;
+			yieldToView = new Promise<void>(resolve => window.setTimeout(resolve, 0)).then(() => {
+				yieldToView = undefined;
+				sliceStart = performance.now();
+			});
+		};
+		const show = () => {
+			if (shown || !preview.length || this.scanning !== scan || !this.onPreview) return;
+			shown = true;
+			this.onPreview(preview);
+		};
 		const unresolved: string[] = [];
 		const visit = async (path: string, retry: boolean) => {
+			if (yieldToView) await yieldToView;
 			if (scan !== this.scanning) return;
 			const file = this.app.vault.getAbstractFileByPath(path);
 			if (!(file instanceof TFile)) return;
@@ -474,18 +492,23 @@ export class MarkdownDataSource implements IDataSource {
 			const entry = next ?? (await this.parseFileFromContent(path))?.cache ?? null;
 			if (scan !== this.scanning || scan?.changed.has(path)) return;
 			staged.set(path, entry);
-			if (!shown && !this.statusKey && !next && entry && paths.length > 128) {
+			if (!shown && !this.statusKey && entry?.tasks.length && paths.length > 128) {
 				preview.push(...entry.tasks);
-				if (preview.length >= 280) {
-					shown = true;
-					this.onPreview?.(preview);
+				if (preview.length >= 280 || (retry && performance.now() - started >= 120)) {
+					show();
+					if (next) yieldRestore();
 				}
 			}
+			if (next && performance.now() - sliceStart >= 12) yieldRestore();
 		};
 		await this.pool(paths, path => visit(path, false));
 		// Known task files get the first read slots. During that pass the host
 		// may confirm negative results via changed(file, data, cache).
-		if (unresolved.length) await this.pool(unresolved, path => visit(path, true));
+		if (unresolved.length) {
+			// Sparse vaults may have fewer than 280 tasks among all candidates.
+			show();
+			await this.pool(unresolved, path => visit(path, true));
+		}
 		// Keep vault order independent of read completion order.
 		const ordered = new Map<string, MarkdownFileCache | null>();
 		for (const path of paths) if (staged.has(path)) ordered.set(path, staged.get(path) ?? null);

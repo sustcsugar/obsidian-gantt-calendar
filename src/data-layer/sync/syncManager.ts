@@ -109,7 +109,7 @@ export class SyncManager {
      */
     async sync(): Promise<SyncResult> {
         const lock = this.versionStorage?.lockKey ?? this.versionStorage;
-        if (this.isSyncing || (lock && SyncManager.activeStorage.has(lock))) {
+        if (this.destroyed || this.isSyncing || (lock && SyncManager.activeStorage.has(lock))) {
             Logger.warn('SyncManager', 'Sync already in progress, skipping');
             return {
                 success: false,
@@ -173,6 +173,7 @@ export class SyncManager {
         result.endTime = new Date();
         this.isSyncing = false;
         if (lock) SyncManager.activeStorage.delete(lock);
+        if (this.destroyed) this.releaseSources();
 
         // 发布同步完成事件
         this.eventBus.emit('sync:completed', {
@@ -385,6 +386,7 @@ export class SyncManager {
      * 启动自动同步
      */
     startAutoSync(): void {
+        if (this.destroyed) return;
         if (this.configuration.syncInterval > 0) {
             const intervalMs = this.configuration.syncInterval * 60 * 1000;
 
@@ -432,6 +434,11 @@ export class SyncManager {
     destroy(): void {
         this.destroyed = true;
         this.stopAutoSync();
+        // Keep the current transaction's version state intact until its writes settle.
+        if (!this.isSyncing) this.releaseSources();
+    }
+
+    private releaseSources(): void {
         for (const [sourceId, source] of this.dataSources) {
             if (sourceId !== 'markdown') source.destroy();
         }

@@ -124,7 +124,7 @@ On this device, each vault caches matching Markdown task lines, line numbers, pa
 | Put a progress chart in a project note | [Project notes](docs/README-advanced.md#project-notes-and-embedded-views) · [Embed examples](docs/README-advanced.md#code-block-reference) |
 | Repeat a task or break it into subtasks | [Task formats](docs/README-advanced.md#task-syntax) · [Sample note](example-vault/Projects/Task%20Workbench.md) |
 | Sort and filter on my phone | [Mobile guide](docs/README-advanced.md#mobile-guide) |
-| Connect Feishu Tasks | [Sync guide](docs/README-advanced.md#feishu-sync) · Authorize on desktop. A test sync writes real tasks, so back up first and use a separate account. |
+| Connect Feishu Tasks | [Sync guide](docs/README-advanced.md#feishu-sync) · Turn on **Enable task sync** in Sync settings, then authorize on desktop. Sync defaults to off for new users. Turning it off hides sync details and preserves your settings. A test sync writes real tasks, so back up first and use a separate account. |
 
 [Field guide](docs/README-advanced.md) · [Development](docs/README-advanced.md#development) · [Releases](https://github.com/sustcsugar/obsidian-gantt-calendar/releases) · [Report an issue](https://github.com/sustcsugar/obsidian-gantt-calendar/issues) · [MIT license](LICENSE)
 

@@ -53,6 +53,7 @@
 - [TSK-232 子菜单动态三角保护含间隙与方向并有界退出](docs/tasks/TSK-232-context-submenu-triangle.md) · P1 · partial · needs-regression
 - [TSK-233 子菜单键盘 Esc 逐层焦点与外点分窗移动兼容](docs/tasks/TSK-233-context-submenu-keyboard.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
+- [TSK-151 增加任务同步总开关，关闭时隐藏状态栏同步信息](docs/tasks/TSK-151-sync-toggle.md) · P2 · partial · needs-regression
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
 - [TSK-015 跨文件三级关系与性能验收](docs/tasks/TSK-015-hierarchy-qa.md) · unknown · in-progress · needs-regression
 - [TSK-016 复核父子关系访问器与写入契约](docs/tasks/TSK-016-hierarchy-audit.md) · unknown · partial · needs-regression
@@ -90,7 +91,6 @@
 - [TSK-008 量测月模型逐周遍历成本并验证分桶收益](docs/tasks/TSK-008-month-model-per-week-rescan.md) · P2 · open · needs-regression
 - [TSK-009 减少重复修改读取并核验空文件扫描成本](docs/tasks/TSK-009-parse-no-mtime-gate-no-negative-cache.md) · P2 · open · reproduced
 - [TSK-010 核实命令和表单保存的实际提交次数](docs/tasks/TSK-010-residual-second-store-commit.md) · P2 · open · needs-regression
-- [TSK-151 增加任务同步总开关，关闭时隐藏状态栏同步信息](docs/tasks/TSK-151-sync-toggle.md) · P2 · open · unverified
 - [TSK-165 验证任务稳定身份匹配与规模成本](docs/tasks/TSK-165-stable-id-match-cost.md) · P2 · open · unverified
 - [TSK-048 将设置迁入 store](docs/tasks/TSK-048-settings.md) · unknown · open · unverified
 - [TSK-049 列表虚拟化与日期范围索引](docs/tasks/TSK-049-virtual-list.md) · unknown · open · unverified

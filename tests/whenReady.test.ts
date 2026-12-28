@@ -130,3 +130,42 @@ it('keeps the preview outside the complete index and limits concurrent reads', a
 	expect(store.getPreview()).toBeNull();
 	expect(store.getStatus()).toMatchObject({ phase: 'complete', initialized: true, taskCount: 450 });
 });
+
+it('publishes sparse task files before a slow unindexed tail, including restored rows', async () => {
+	const app = makeApp();
+	const files = Array.from({ length: 150 }, (_, i) => Object.assign(new TFile(), {
+		path: i + '.md', extension: 'md', stat: { mtime: 1, ctime: 1, size: 64 },
+	}));
+	const storage = new Map<string, unknown>();
+	Object.assign(app, {
+		loadLocalStorage: (k: string) => storage.get(k),
+		saveLocalStorage: (k: string, v: unknown) => storage.set(k, v),
+	});
+	let release!: (s: string) => void;
+	const read = jest.fn(async (file: TFile) => {
+		if (file === files[149]) return new Promise<string>(resolve => { release = resolve; });
+		return file === files[0] ? '- [!] Urgent\n- [🚀] Custom' : 'Paragraph';
+	});
+	Object.assign(app.vault, {
+		getMarkdownFiles: () => files,
+		getAbstractFileByPath: (path: string) => files.find(file => file.path === path),
+		read,
+	});
+	Object.assign(app.metadataCache, {
+		getFileCache: (file: TFile) => file === files[0] ? { listItems: [{ task: '!' }] } : null,
+	});
+	for (const round of [0, 1]) {
+		files[149].stat.mtime++;
+		const store = new TaskStore(app);
+		read.mockClear();
+		const scan = store.initialize('');
+		await new Promise(resolve => setImmediate(resolve));
+		expect(store.getStatus()).toMatchObject({ phase: 'partial', initialized: false, taskCount: 0 });
+		expect(store.getPreview()).toMatchObject([{ checkboxSymbol: '!' }, { checkboxSymbol: '🚀' }]);
+		expect(read).toHaveBeenCalledTimes(round ? 1 : 150);
+		release('Paragraph');
+		await scan;
+		expect(store.getStatus()).toMatchObject({ phase: 'complete', taskCount: 2 });
+		store.clear();
+	}
+});

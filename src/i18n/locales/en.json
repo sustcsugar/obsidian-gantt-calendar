@@ -781,6 +781,8 @@
     },
     "sync": {
       "groupTitle": "Feishu Task Sync",
+      "masterName": "Enable task sync",
+      "masterDescription": "Allow manual and scheduled sync and show sync details in the status bar. Turning this off keeps accounts and settings and leaves local tasks and Obsidian Sync unchanged.",
       "syncConfigGroupTitle": "Sync Configuration",
       "taskList": {
         "name": "Task List",

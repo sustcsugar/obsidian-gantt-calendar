@@ -43,6 +43,8 @@ section[data-memo] {
 }
 [data-memo] [data-memo-input-box] [data-memo-tools] {
  margin-top:4px;
+ flex-wrap:nowrap;
+ gap:2px;
 }
 [data-memo] [data-memo-input-box] {
  padding:8px;

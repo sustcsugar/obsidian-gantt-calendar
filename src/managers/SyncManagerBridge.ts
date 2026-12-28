@@ -1,3 +1,4 @@
+import { hasSyncService, taskSyncEnabled } from '../settings/taskSync';
 /**
  * 同步管理器桥接层
  *
@@ -27,16 +28,8 @@ export class SyncManagerBridge {
 	 * 初始化同步管理器
 	 */
 	initialize(config?: SyncConfiguration): void {
-		if (!config) {
-			return;
-		}
-
-		// 同步源可用性判断：基于实际认证配置而非 enabledSources 开关
-		// （enabledSources 开关在 380bf8c 重构中被移除，但检查逻辑未同步更新）
-		const hasSyncCapability = this.hasSyncCapability(config);
-		if (!hasSyncCapability) {
-			return;
-		}
+		this.destroy();
+		if (!config || !taskSyncEnabled(this.plugin.settings) || !hasSyncService(config)) return;
 
 		try {
 			this.syncManager = createSyncManager(config, this.plugin.app, this.plugin.taskCache.getMarkdownDataSource());
@@ -57,31 +50,9 @@ export class SyncManagerBridge {
 	 * 更新配置（当设置变化时调用）
 	 */
 	async updateConfiguration(config?: SyncConfiguration): Promise<void> {
-		this.stopAutoSync();
-
-		if (!config) {
-			this.destroySyncManager();
-			return;
-		}
-
-		const hasSyncCapability = this.hasSyncCapability(config);
-
-		this.destroySyncManager();
-		if (hasSyncCapability) {
-			try {
-				this.syncManager = createSyncManager(config, this.plugin.app, this.plugin.taskCache.getMarkdownDataSource());
-			} catch (error) {
-				Logger.error('SyncManagerBridge', 'Failed to re-initialize sync manager', error);
-			}
-		}
-		if (config.syncInterval > 0 && hasSyncCapability) {
-			this.startAutoSync(config.syncInterval);
-		}
+		this.initialize(config);
 	}
 
-	/**
-	 * 启动自动同步
-	 */
 	private startAutoSync(intervalMinutes: number): void {
 		this.stopAutoSync();
 
@@ -91,7 +62,9 @@ export class SyncManagerBridge {
 			Logger.info('SyncManagerBridge', 'Running auto sync...');
 			void (async () => {
 				try {
-					if (this.plugin.settings.syncConfiguration?.api?.provider === 'feishu') {
+					const config = this.plugin.settings.syncConfiguration;
+					if (!taskSyncEnabled(this.plugin.settings)) return;
+					if (config?.api?.provider === 'feishu' && config.enabledSources?.api !== false) {
 						await syncFeishuTasks(this.plugin, { isAutoSync: true });
 					} else if (this.syncManager) {
 						await this.syncManager.sync();
@@ -114,24 +87,6 @@ export class SyncManagerBridge {
 			this.autoSyncTimer = undefined;
 			Logger.info('SyncManagerBridge', 'Auto sync stopped');
 		}
-	}
-
-	/**
-	 * 判断是否具备同步能力
-	 *
-	 * 兼容旧版 enabledSources 开关（data.json 中可能仍保存了 { api: true }），
-	 * 同时支持新版无开关模式：只要配置了 API 认证信息即视为可同步。
-	 */
-	private hasSyncCapability(config: SyncConfiguration): boolean {
-		// 旧版兼容：用户曾通过开关启用过
-		if (config.enabledSources?.api || config.enabledSources?.caldav) {
-			return true;
-		}
-		// 新版：有飞书认证配置即视为可同步
-		if (config.api?.accessToken && (config.api.clientId || config.api.appId)) {
-			return true;
-		}
-		return false;
 	}
 
 	/**

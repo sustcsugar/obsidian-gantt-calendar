@@ -46,6 +46,14 @@ export class SyncSettingsBuilder extends BaseBuilder {
 	}
 
 	render(): void {
+		addSettingSwitch(this.containerEl,
+			this.createSetting(i18n.t('settings.sync.masterName'), i18n.t('settings.sync.masterDescription')),
+			!!this.plugin.settings.taskSyncEnabled, enabled => {
+				this.runAsync(() => this.plugin.setTaskSyncEnabled(enabled));
+				this.onRefreshSettings?.();
+			});
+		if (!this.plugin.settings.taskSyncEnabled) return;
+
 		const syncConfig = this.getSyncConfiguration();
 
 		// ===== Disclaimer Banner =====
@@ -1042,6 +1050,8 @@ export class SyncSettingsBuilder extends BaseBuilder {
 	}
 
 	private async runTestSync(): Promise<void> {
+		const lifetime = this.plugin.taskSyncSignal;
+		if (!this.plugin.settings.taskSyncEnabled || this.plugin.settings.syncConfiguration?.enabledSources?.api === false || lifetime.aborted) return;
 		try {
 			const syncConfig = this.getSyncConfiguration();
 			const apiConfig = syncConfig.api;
@@ -1064,8 +1074,6 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				notifyTask(i18n.t('settings.sync.notices.selectTaskList'));
 				return;
 			}
-
-			const controller = new AbortController();
 
 			const provider = new FeishuProvider({
 				enabled: true,
@@ -1103,9 +1111,11 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				return;
 			}
 
-			const syncEngine = createFeishuSyncService(this.plugin.app, provider, this.plugin.settings, syncConfig, controller.signal);
+			if (lifetime.aborted) return;
+			const syncEngine = createFeishuSyncService(this.plugin.app, provider, this.plugin.settings, syncConfig, lifetime);
 
 			const result = await syncEngine.testSync(TEST_SYNC_LIMIT);
+			if (lifetime.aborted) return;
 
 			const parts: string[] = [];
 			if (result.pushed > 0) parts.push(result.pushed + ' ' + i18n.t('modals.syncResult.pushed'));
@@ -1185,6 +1195,8 @@ export class SyncSettingsBuilder extends BaseBuilder {
 	}
 
 	private async testSyncToTasklist(tasklistGuid: string, tasklistName: string): Promise<void> {
+		const lifetime = this.plugin.taskSyncSignal;
+		if (!this.plugin.settings.taskSyncEnabled || this.plugin.settings.syncConfiguration?.enabledSources?.api === false || lifetime.aborted) return;
 		const syncConfig = this.getSyncConfiguration();
 		const apiConfig = syncConfig?.api;
 
@@ -1259,6 +1271,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 						payload.assignee = { id: apiConfig.userOpenId, type: 'open_id' };
 					}
 
+					if (lifetime.aborted) return;
 					await provider.createFeishuTask(payload, tasklistGuid);
 					created++;
 
@@ -1283,6 +1296,8 @@ export class SyncSettingsBuilder extends BaseBuilder {
 	}
 
 	private async clearFeishuTasklistTasks(tasklistGuid: string, tasklistName: string): Promise<void> {
+		const lifetime = this.plugin.taskSyncSignal;
+		if (!this.plugin.settings.taskSyncEnabled || this.plugin.settings.syncConfiguration?.enabledSources?.api === false || lifetime.aborted) return;
 		const syncConfig = this.getSyncConfiguration();
 		const apiConfig = syncConfig?.api;
 
@@ -1351,6 +1366,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 
 			for (const task of tasks) {
 				try {
+					if (lifetime.aborted) return;
 					await provider.deleteFeishuTask(task.task_guid);
 					deleted++;
 					if (deleted % 10 === 0) {

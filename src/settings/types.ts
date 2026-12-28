@@ -145,6 +145,7 @@ export interface GanttCalendarSettings {
 	ganttEndField: DateFieldType;    // 甘特图结束时间字段
 
 	// ========== 同步设置 ==========
+	taskSyncEnabled?: boolean;
 	syncConfiguration?: SyncConfiguration;
 
 	// ========== 视图筛选/排序持久化 ==========

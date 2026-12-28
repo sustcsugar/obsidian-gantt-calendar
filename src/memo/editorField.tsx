@@ -4,7 +4,7 @@ import { Button, TextArea, TextInput } from '../ui/components/Controls';
 import { Icon } from '../ui/components/Icon';
 import { usePlugin } from '../ui/pluginContext';
 import { tr, type MemoSettings } from './model';
-import { drawRich, formatSelection, readRich, restoreVisual, tokenAt, visualSelection } from './editorText';
+import { formatSelection, tokenAt } from './editorText';
 
 interface Props {
  children?:ReactNode;
@@ -17,21 +17,17 @@ interface Props {
  change:(text:string)=>void;
  save:()=>Promise<void>;
  attach:(files:File[],insert:(link:string)=>void)=>Promise<void>;
- error:(message:string)=>void;
 }
 type Snapshot={text:string;start:number;end:number};
 
-export function EditorField({text,tags,config,busy,focus,dialog,change,save,attach,error,children}:Props){
+export function EditorField({text,tags,config,busy,focus,dialog,change,save,attach,children}:Props){
  const plugin=usePlugin();
  const [imeText,showComposition]=useState<string>();
- const [visual,showVisual]=useState(config.visualEditor);
  const [expanded,expand]=useState(false);
- const [tools,showTools]=useState(config.editorToolbar);
  const [drag,highlight]=useState(false);
  const [caret,setCaret]=useState(-1);
  const [active,select]=useState(0);
  const plain=useRef<HTMLTextAreaElement>(null);
- const rich=useRef<HTMLDivElement>(null);
  const file=useRef<HTMLInputElement>(null);
  const selection=useRef({start:text.length,end:text.length});
  const composing=useRef(false);
@@ -48,22 +44,19 @@ export function EditorField({text,tags,config,busy,focus,dialog,change,save,atta
    redo.current=[];
    setCaret(-1);
   }
-  if(rich.current&&!composing.current&&(pending.current||readRich(rich.current)!==text))drawRich(rich.current,text);
   if(!pending.current)return;
   pending.current=false;
   const {start,end}=selection.current;
-  (rich.current??plain.current)?.focus({preventScroll:true});
-  if(rich.current)restoreVisual(rich.current,start,end);
-  else plain.current?.setSelectionRange(start,end);
+  plain.current?.focus({preventScroll:true});
+  plain.current?.setSelectionRange(start,end);
  });
  useLayoutEffect(()=>{
-  if(focus)(rich.current??plain.current)?.focus({preventScroll:true});
+  if(focus)plain.current?.focus({preventScroll:true});
  },[focus]);
 
  function remember(){
-  const pos=plain.current?{start:plain.current.selectionStart,end:plain.current.selectionEnd}:
-   rich.current?visualSelection(rich.current):undefined;
-  if(!pos)return;
+  if(!plain.current)return;
+  const pos={start:plain.current.selectionStart,end:plain.current.selectionEnd};
   selection.current=pos;
   select(0);
   setCaret(!composing.current&&pos.start===pos.end?pos.start:-1);
@@ -152,7 +145,6 @@ export function EditorField({text,tags,config,busy,focus,dialog,change,save,atta
   else if(choices.length&&(key==='ArrowDown'||key==='ArrowUp'))
    select((active+(key==='ArrowDown'?1:-1)+choices.length)%choices.length);
   else if(choices.length&&key==='Tab'&&!event.shiftKey)choose(active);
-  else if(visual&&key==='Enter')insert('\n');
   else return;
   event.preventDefault();
   event.stopPropagation();
@@ -167,11 +159,11 @@ export function EditorField({text,tags,config,busy,focus,dialog,change,save,atta
   onCompositionEnd:()=>{
    composing.current=false;
    showComposition(undefined);
-   input(plain.current?.value??(rich.current?readRich(rich.current):text));
+   input(plain.current?.value??text);
   }
  };
  const action=(icon:string,name:string,run:()=>void,pressed?:boolean)=>(
-  <Button key={icon} title={name} aria-label={name} disabled={busy} aria-pressed={pressed}
+  <Button key={icon} aria-label={name} disabled={busy} aria-pressed={pressed}
    onMouseDown={e=>e.preventDefault()} onClick={()=>{remember();run();}}><Icon icon={icon}/></Button>
  );
  function receiveFiles(files:File[]){
@@ -186,43 +178,24 @@ export function EditorField({text,tags,config,busy,focus,dialog,change,save,atta
   }}
   onPaste={e=>{
    if(e.clipboardData.files.length){e.preventDefault();receiveFiles(Array.from(e.clipboardData.files));}
-   else if(visual){e.preventDefault();insert(e.clipboardData.getData('text/plain'));}
   }}>
   <div data-memo-input-box>
-   {visual?<div {...field} ref={rich} role="textbox" aria-multiline="true" data-rich data-placeholder={placeholder}
-    contentEditable={busy?false:'plaintext-only'} onInput={e=>input(readRich(e.currentTarget))}
-    onMouseUp={remember} onTouchEnd={remember}/>:
     <TextArea {...field} ref={plain} rows={expanded?12:dialog?6:3} disabled={busy} value={imeText??text}
-     placeholder={placeholder} onSelect={remember} onChange={e=>input(e.target.value)}/>}
-   {children&&<div data-memo-tools>{children}</div>}
+     placeholder={placeholder} onSelect={remember} onChange={e=>input(e.target.value)}/>
+   <div data-memo-tools>
+    {action('hash',tr('插入标签','Insert tag'),()=>insert(selection.current.start&&text[selection.current.start-1]?.trim()?' #':'#'))}
+    {action('paperclip',tr('添加附件','Add attachment'),()=>file.current?.click())}
+    <TextInput hidden multiple type="file" ref={file} onChange={e=>{receiveFiles(Array.from(e.target.files??[]));e.target.value='';}}/>
+    {action(expanded?'minimize-2':'maximize-2',expanded?tr('收起编辑器','Collapse editor'):tr('展开编辑器','Expand editor'),()=>{
+     pending.current=true;
+     expand(!expanded);
+    },expanded)}
+    {children}
+   </div>
   </div>
   {!!choices.length&&<div data-editor-options data-memo-tools>
    {choices.map((item,i)=><Button key={item.name} aria-pressed={active===i}
     onMouseDown={e=>e.preventDefault()} onClick={()=>choose(i)}>{item.name}</Button>)}
   </div>}
-  <div data-memo-tools data-editor-formats>
-   {action('type',tr('格式工具','Formatting'),()=>showTools(!tools),tools)}
-   {tools&&<>
-    {action('bold',tr('加粗','Bold'),()=>format('**'))}
-    {action('italic',tr('斜体','Italic'),()=>format('*'))}
-    {action('strikethrough',tr('删除线','Strikethrough'),()=>format('~~'))}
-    {action('highlighter',tr('高亮','Highlight'),()=>format('=='))}
-    {action('code',tr('行内代码','Inline code'),()=>format('`'))}
-   </>}
-   {action('hash',tr('插入标签','Insert tag'),()=>insert(selection.current.start&&text[selection.current.start-1]?.trim()?' #':'#'))}
-   {action('link',tr('笔记链接','Note link'),()=>{
-    const {start,end}=selection.current;
-    commit({text:text.slice(0,start)+'[['+text.slice(start,end)+']]'+text.slice(end),start:start+2,end:end+2});
-   })}
-   {action('at-sign',tr('插入日期','Insert date'),()=>insert(selection.current.start&&text[selection.current.start-1]?.trim()?' @':'@'))}
-   {action('paperclip',tr('附件','Attach'),()=>file.current?.click())}
-   <TextInput hidden multiple type="file" ref={file} onChange={e=>{receiveFiles(Array.from(e.target.files??[]));e.target.value='';}}/>
-   {config.pasteShortcut&&action('clipboard-paste',tr('粘贴','Paste'),()=>{
-    void navigator.clipboard.readText().then(value=>{if(value)insert(value);}).catch(()=>error(tr('无法读取剪贴板','Cannot read clipboard')));
-   })}
-   <span data-space/>
-   {action('remove-formatting',tr('可视化编辑','Visual editor'),()=>{pending.current=true;showVisual(!visual);},visual)}
-   {action(expanded?'minimize-2':'maximize-2',tr('展开编辑器','Expand editor'),()=>expand(!expanded),expanded)}
-  </div>
  </div>;
 }

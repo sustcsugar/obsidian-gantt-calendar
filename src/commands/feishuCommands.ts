@@ -1,3 +1,4 @@
+import { taskSyncEnabled } from '../settings/taskSync';
 /**
  * 飞书相关命令
  */
@@ -31,6 +32,8 @@ export function registerFeishuCommands(plugin: GanttCalendarPlugin): void {
  * 与设置面板"立即同步"按钮共用此函数，确保行为一致。
  */
 export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { isAutoSync?: boolean }): Promise<void> {
+	const lifetime = plugin.taskSyncSignal;
+	if (!taskSyncEnabled(plugin.settings) || lifetime?.aborted || plugin.settings.syncConfiguration?.enabledSources?.api === false) return;
 	const isAutoSync = options?.isAutoSync ?? false;
 	try {
 		// 读取同步配置（与 SyncSettingsBuilder.getSyncConfiguration 逻辑一致）
@@ -97,7 +100,9 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 
 		try {
 			await provider.validateAuth();
+			if (lifetime?.aborted) return;
 		} catch {
+			if (lifetime?.aborted) return;
 			notifyTask(i18n.t('commands.sync.authExpired'), 8000);
 			return;
 		}
@@ -106,15 +111,19 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 		plugin.setSyncStatus(i18n.t('commands.sync.syncing'));
 		const controller = new AbortController();
 		const progress = showSyncProgress(controller);
+		const cancel = () => controller.abort();
+		lifetime?.addEventListener('abort', cancel, { once: true });
 		const run = async () => {
 			try {
 				const engine = createFeishuSyncService(plugin.app, provider, plugin.settings, syncConfig, controller.signal, message => progress.update(message));
 				return await engine.sync();
 			} finally {
+				lifetime?.removeEventListener('abort', cancel);
 				progress.hide();
 			}
 		};
 		const result = await run();
+		if (lifetime?.aborted) return;
 
 		// 状态栏显示同步结果，10 秒后恢复就绪
 		if (result.errors.length > 0) {
@@ -126,7 +135,7 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 			if (result.skipped > 0) parts_status.push(result.skipped + ' ' + i18n.t('commands.sync.skipped'));
 			plugin.setSyncStatus(i18n.t('commands.sync.syncSuccess') + (parts_status.length > 0 ? ' ' + parts_status.join(' ') : ''));
 		}
-		window.setTimeout(() => plugin.clearSyncStatus(), 10000);
+		window.setTimeout(() => { if (!lifetime?.aborted) plugin.clearSyncStatus(); }, 10000);
 
 		const parts: string[] = [];
 		if (result.pushed > 0) parts.push(i18n.t('commands.sync.pushed') + ' ' + result.pushed);
@@ -159,9 +168,10 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 			notifyTask(i18n.t('commands.sync.syncComplete', { summary }));
 		}
 	} catch (error) {
+		if (lifetime?.aborted) return;
 		const errorMsg = error instanceof Error ? error.message : String(error);
 		notifyTask(i18n.t('commands.sync.syncError', { error: errorMsg }));
 		plugin.setSyncStatus(i18n.t('commands.sync.syncFailed'));
-		window.setTimeout(() => plugin.clearSyncStatus(), 10000);
+		window.setTimeout(() => { if (!lifetime?.aborted) plugin.clearSyncStatus(); }, 10000);
 	}
 }

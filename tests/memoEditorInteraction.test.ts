@@ -8,17 +8,20 @@ import type { IPluginContext } from '../src/types';
 import { defaults } from '../src/memo/model';
 import { EditorField } from '../src/memo/editorField';
 
-test('format selection, switch to visual mode, undo, select tag and avoid submitting IME',async()=>{
+test.each([
+ ['en','Insert tag','Add attachment','Expand editor','Collapse editor'],
+ ['zh','插入标签','添加附件','展开编辑器','收起编辑器'],
+])('%s editor actions use only accessible labels for host tooltips and preserve Markdown, undo, tags and IME',async(lang,tag,attach,expand,collapse)=>{
  installObsidianDom();
  Object.assign(window,{IS_REACT_ACT_ENVIRONMENT:true});
- await initializeI18n('en');
+ await initializeI18n(lang);
  const host=document.body.createDiv();
  const root=createRoot(host);
  const plugin={} as IPluginContext;
  const save=jest.fn();
  function Harness(){
   const [text,change]=useState('abc def');
-  return h(EditorField,{config:defaults,text,change,tags:['#hi'],save,dialog:false,focus:false,busy:false,attach:jest.fn(),error:jest.fn()});
+  return h(EditorField,{config:defaults,text,change,tags:['#hi'],save,dialog:false,focus:false,busy:false,attach:jest.fn()});
  }
  const click=async(label:string)=>act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="'+label+'"]')!.click());
  const area=()=>host.querySelector('textarea')!;
@@ -29,15 +32,19 @@ test('format selection, switch to visual mode, undo, select tag and avoid submit
    area().setSelectionRange(0,3);
    area().dispatchEvent(new Event('select',{bubbles:true}));
   });
-  await click('Bold');
+  await act(async()=>{area().dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'b',ctrlKey:true}));});
   expect(area().value).toBe('**abc** def');
-  await click('Visual editor');
-  expect(host.querySelector('strong')?.textContent).toBe('abc');
-  await click('Visual editor');
+  expect(Array.from(host.querySelectorAll('[data-editor-field] button'),b=>b.getAttribute('aria-label'))).toEqual([tag,attach,expand]);
+  expect(host.querySelector('[data-memo-input-box] button[title], [data-memo-input-box] button [title]')).toBeNull();
+  await click(expand);
+  expect(host.querySelector('[data-memo-input-box] button[aria-pressed=true]')?.hasAttribute('title')).toBe(false);
+  expect(area().rows).toBe(12);
+  await click(collapse);
+  expect(area().value).toBe('**abc** def');
   await act(async()=>{area().dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'z',ctrlKey:true}));});
   expect(area().value).toBe('abc def');
   await act(async()=>{area().setSelectionRange(7,7);area().dispatchEvent(new Event('select',{bubbles:true}));});
-  await click('Insert tag');
+  await click(tag);
   await act(async()=>host.querySelector<HTMLButtonElement>('[data-editor-options] button')!.click());
   expect(area().value).toBe('abc def #hi ');
   await act(async()=>{area().dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'Enter',ctrlKey:true,isComposing:true}));});

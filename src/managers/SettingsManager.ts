@@ -1,3 +1,4 @@
+import { taskSyncEnabled } from '../settings/taskSync';
 /**
  * 设置管理器
  *
@@ -33,6 +34,7 @@ export class SettingsManager {
 			await this.plugin.loadData()
 		) as GanttCalendarSettings;
 
+		settings.taskSyncEnabled = taskSyncEnabled(settings);
 		settings.ganttCollapsedTids = normalizeCollapsedTids(settings.ganttCollapsedTids);
 
 		// 迁移旧的颜色格式到新的主题分离格式

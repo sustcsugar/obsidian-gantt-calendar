@@ -1,3 +1,5 @@
+import type { GCTask } from '../../types';
+import { IndexingTasks } from '../components/IndexingTasks';
 import { MemoView } from '../../memo';
 import { usePlugin } from '../pluginContext';
 import { availableViews } from '../../settings/views';
@@ -21,12 +23,12 @@ type SidebarTab = 'memo' | 'taskList' | 'dailyTimeline';
  */
 export function SidebarApp(): JSX.Element {
 	const { taskCache } = usePlugin();
-	const failed = useSyncExternalStore(taskCache?.subscribePreview ?? (() => () => {}), () => taskCache?.getPreview?.() === 'failed');
-	if (failed) return <div role="alert">{isChineseLanguage() ? '任务索引失败，数据不完整' : 'Task indexing failed. Data is incomplete.'}</div>;
-	return isMobileWorkspace() ? <MobileWorkspace sidebar /> : <DesktopSidebar />;
+	const preview = useSyncExternalStore(taskCache?.subscribePreview ?? (() => () => {}), taskCache?.getPreview ?? (() => null));
+	if (preview === 'failed') return <div role="alert">{isChineseLanguage() ? '任务索引失败，数据不完整' : 'Task indexing failed. Data is incomplete.'}</div>;
+	return isMobileWorkspace() ? <MobileWorkspace sidebar /> : <DesktopSidebar preview={preview} />;
 }
 
-function DesktopSidebar(): JSX.Element {
+function DesktopSidebar({ preview }: { preview: GCTask[] | null }): JSX.Element {
 	const {settings} = usePlugin();
 	useCalendarStore(s=>s.settingsVersion);
 	const memoEnabled = availableViews(settings).includes('memo');
@@ -89,6 +91,8 @@ function DesktopSidebar(): JSX.Element {
 							</div>
 						)}
 					</>
+				) : tab === 'dailyTimeline' && preview ? (
+					<div data-sidebar-panel="dailyTimeline"><IndexingTasks tasks={preview} todayOnly /></div>
 				) : (
 					<CalendarSkeleton />
 				)}

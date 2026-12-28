@@ -3,18 +3,15 @@ import { addSettingSwitch } from '../settings/settingChoice';
 import { tr, type MemoSettings } from './model';
 
 export const editorDefaults = {
- visualEditor:false, editorToolbar:true, editorSuggestions:true, enableWordCount:true,
- maxWordCount:0, pasteShortcut:false, vaultSuggestions:false,
+ editorSuggestions:true, enableWordCount:true,
+ maxWordCount:0, vaultSuggestions:false,
 };
 export type EditorSettings=typeof editorDefaults;
 
 export function renderEditorSettings(el:HTMLElement,draft:MemoSettings){
  for(const [key,name] of [
-  ['visualEditor',tr('默认可视化编辑','Start in visual editing mode')],
-  ['editorToolbar',tr('显示格式工具栏','Formatting toolbar')],
   ['editorSuggestions',tr('标签、链接和日期候选','Suggest tags, links and dates')],
   ['vaultSuggestions',tr('使用全库标签候选','Suggest tags from the vault')],
-  ['pasteShortcut',tr('显示粘贴按钮（仅点击时读取）','Paste button (reads only on click)')],
   ['enableWordCount',tr('显示字数','Show word count')],
  ] as const)addSettingSwitch(el,new Setting(el).setName(name),draft[key],value=>{draft[key]=value;});
  new Setting(el).setName(tr('字数上限（0 表示不限）','Word limit (0 for unlimited)')).addText(input=>
