@@ -40,15 +40,15 @@
 }
 /* MEM-203 quiet focus: the shared control ring is suppressed on Memo text
    fields, then restored as one thin marker only after a keyboard event. */
-[data-memo] :is(input[data-memo-search],[data-memo-compose] input[type=text],[data-rich],textarea[data-gc-control]):focus-visible {
+[data-memo] :is(input[data-memo-search],[data-rich],textarea[data-gc-control]):focus-visible {
 	outline:none;
 }
-[data-memo]:is([data-memo-input=keyboard],:not([data-memo-input])) :is(input[data-memo-search],[data-memo-compose] input[type=text],[data-rich],textarea[data-gc-control]):focus-visible {
+[data-memo]:is([data-memo-input=keyboard],:not([data-memo-input])) :is(input[data-memo-search],[data-rich],textarea[data-gc-control]):focus-visible {
 	outline:1px solid var(--text-muted);
 	outline-offset:-1px;
 }
-[data-memo][data-memo-input=pointer] :is(input[data-memo-search],[data-memo-compose] input[type=text],[data-rich],textarea[data-gc-control]):focus-visible,
-[data-memo][data-memo-input=touch] :is(input[data-memo-search],[data-memo-compose] input[type=text],[data-rich],textarea[data-gc-control]):focus-visible {
+[data-memo][data-memo-input=pointer] :is(input[data-memo-search],[data-rich],textarea[data-gc-control]):focus-visible,
+[data-memo][data-memo-input=touch] :is(input[data-memo-search],[data-rich],textarea[data-gc-control]):focus-visible {
 	outline:none;
 }
 [data-memo-rail] :is([data-memo-rail-head],[data-memo-caption],[data-memo-modes]) button[data-gc-control] {
@@ -232,20 +232,10 @@
 [data-memo-heading] {margin-bottom:6px}
 [data-memo-heading] strong {margin:0;font-size:20px}
 [data-memo-heading] small {align-self:center;margin-inline-start:3px}
-[data-memo-top] [data-memo-compose] {
+[data-memo-top] [data-memo-input-box] {
 	border-radius:16px;
-	padding:14px 16px;
+	padding:10px 12px;
 	box-shadow:0 3px 12px color-mix(in srgb,var(--text-normal) 5%,transparent);
-}
-/* The time field blends into the tool row; it carries no ring of its own. */
-[data-memo-compose] [data-memo-tools] input[type=text] {
-	background:var(--background-secondary);
-	color:var(--text-normal);
-	font-size:var(--font-ui-small);
-	border:none;
-	box-shadow:none;
-	border-radius:7px;
-	padding:5px 8px;
 }
 [data-memo-feed] article > header > div:last-child {margin-inline-start:auto}
 [data-memo-feed] article > div > footer {margin-top:6px}
@@ -281,14 +271,13 @@
 	border-radius:10px;
 }
 @container (width < 520px) {
-	[data-memo-top] [data-memo-compose] {padding:9px}
+	[data-memo-top] [data-memo-input-box] {padding:9px}
 	[data-memo-rail]:not([hidden]) {--rail-pad:12px}
 }
 @media (pointer:coarse) {
 	[data-memo-rail] :is([data-memo-rail-head],[data-memo-caption],[data-memo-nav]) button[data-gc-control] {min-height:40px}
 	[data-memo-find] input[data-memo-search] {font-size:16px}
 	[data-memo] [data-memo-feed] article > div > footer button[data-gc-control] {min-height:40px}
-	[data-memo-compose] [data-memo-tools] input[type=text] {font-size:16px}
 	[data-memo-rail] [data-memo-activity] header button {min-height:40px}
 }
 @media (prefers-reduced-motion:reduce) {

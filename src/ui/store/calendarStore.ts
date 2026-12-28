@@ -236,7 +236,7 @@ export const createCalendarStore = () => create<CalendarStoreState>((set) => ({
 		}),
 	setTasks: (tasks) => {
 		tasks = applyConfirmedWrites(tasks);
-		set((s) => ({
+		set((s) => s.tasksReady && sameTaskList(tasks, s.tasks) ? s : ({
 			tasks,
 			hierarchy: buildTaskHierarchy(tasks),
 			tasksReady: true,

@@ -68,6 +68,14 @@ test('main and sidebar share the daily index, live draft, filters and markdown e
   expect(enter.defaultPrevented).toBe(true);
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(document.activeElement).toBe(toggle);
+  for(const view of [main,dock]){
+   const compose=view.querySelector('[data-memo-compose]')!;
+   expect(compose.querySelector('[data-memo-task],[aria-label="Preview"],[aria-label="Time"]')).toBeNull();
+   const submit=compose.querySelector<HTMLButtonElement>('[data-memo-input-box] [data-memo-submit]')!;
+   expect(submit.textContent?.trim()).toBeTruthy();
+   expect(submit.disabled).toBe(true);
+   expect(submit.closest('[data-memo-input-box]')?.querySelector('textarea')).toBeTruthy();
+  }
   const store=storeFor(plugin);
   await act(async()=>store.local({draft:'Shared text'}));
   expect(Array.from(host.querySelectorAll('textarea')).map(x=>x.value)).toEqual(['Shared text','Shared text']);
@@ -346,12 +354,10 @@ test('A06: the feed follows the tail only while the reader is at the end and off
 });
 
 test('A07: timeline groups by local day with counts, folds days independently and keeps pinned records in their day',async()=>{
-  const sources={
-    ...twoDays,
-    'Daily/2026-12-20.md':twoDays['Daily/2026-12-20.md'].replace('- 23:00 A late','- 23:00 A late [pinned:: true]'),
-  };
-  const h=await memoHost(sources);
+  const h=await memoHost(twoDays);
   try{
+    const store=storeFor(h.plugin);
+    await act(async()=>store.mark(store.snapshot().items.filter(row=>row.body==='A late'),{pin:true}));
     await h.click('[data-memo-mode="timeline"]');
     const days=Array.from(h.host.querySelectorAll('[data-memo-day]'));
     expect(days.map(d=>d.getAttribute('data-memo-day'))).toEqual(['2026-12-21','2026-12-20']);

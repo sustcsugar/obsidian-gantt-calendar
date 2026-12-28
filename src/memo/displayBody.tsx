@@ -4,7 +4,15 @@ import { Modal } from '../ui/components/Modal';
 import { Button } from '../ui/components/Controls';
 import { tr,type Entry,type MemoSettings } from './model';
 
-export function DisplayBody({row,config,action}:{row:Entry;config:MemoSettings;action:()=>void}){
+// Delegate from the stable wrapper because MarkdownRenderer adds links asynchronously.
+function inlineTag(target:EventTarget,row:Entry){
+ const anchor=(target as Element).closest('a.tag');
+ if(!anchor||anchor.closest('pre,code'))return;
+ const tag=anchor.textContent?.trim();
+ return tag&&row.tags.includes(tag)?tag:undefined;
+}
+
+export function DisplayBody({row,config,action,chooseTag}:{row:Entry;chooseTag?:(tag:string)=>void;config:MemoSettings;action:()=>void}){
  const ref=useRef<HTMLDivElement>(null);
  const [long,measure]=useState(false);
  const [open,expand]=useState(false);
@@ -24,7 +32,20 @@ export function DisplayBody({row,config,action}:{row:Entry;config:MemoSettings;a
   <div data-memo-fold={folded} style={folded?{maxHeight:Math.min(config.maxHeight,config.collapsedHeight)}:undefined}>
    <div ref={ref} data-callouts={config.callouts} data-zoom={config.zoomImage}
     onDoubleClick={e=>{if(!(e.target as Element).closest('a,img,input,button,summary'))action();}}
+    onKeyDownCapture={e=>{
+     if(e.nativeEvent.isComposing||(e.key!=='Enter'&&e.key!==' '))return;
+     const tag=inlineTag(e.target,row);
+     if(!tag)return;
+     e.preventDefault();e.stopPropagation();
+     if(!e.repeat)chooseTag?.(tag);
+    }}
     onClickCapture={e=>{
+     const tag=inlineTag(e.target,row);
+     if(tag){
+      e.preventDefault();e.stopPropagation();
+      if(e.detail<2)chooseTag?.(tag);
+      return;
+     }
      const img=(e.target as Element).closest('img');
      if(img&&config.zoomImage){
       e.preventDefault();e.stopPropagation();view(img.currentSrc||img.src);

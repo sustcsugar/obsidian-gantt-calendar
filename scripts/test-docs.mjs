@@ -596,3 +596,44 @@ test('设计决策目录纳入文档审计', (t) => {
 	assert.equal(status, 0);
 	assert.doesNotMatch(out, /unclassified.*docs[\/]adr/);
 });
+test('digest-v1 moves authenticate every edit against Git without copying removed prose', (t) => {
+	const { cwd, git, write, save, run } = repo(t);
+	const source = 'docs/old.md', target = 'docs/new.md';
+	const file = 'docs/moves/review.json';
+	const base = git('rev-parse', 'HEAD');
+	write(source, 'removed prose\nkeep\nobsolete\n');
+	save();
+	unlinkSync(join(cwd, source));
+	write(target, 'new heading\nkeep\nnew guidance\n');
+	const preview = run('check-moves', '--format', 'digest-v1', '--preview', source, target);
+	assert.equal(preview.status, 0, preview.out);
+	assert.doesNotMatch(preview.out, /removed prose|obsolete/);
+	assert.match(preview.out, /new guidance/);
+	const review = JSON.parse(preview.out);
+	assert.equal(review.format, 'digest-v1');
+	assert.equal(review.moves[0].edits.filter(e => e.removeSha256).length, 2);
+	write(file, preview.out);
+	assert.equal(run('check-moves').status, 0);
+	assert.equal(run('check-moves', '--base', base, '--manifest', file).status, 1);
+	for (const mutate of [
+		r => { r.format = 'unknown'; },
+		r => { delete r.format; },
+		r => { r.moves[0].original = '0'.repeat(64); },
+		r => { r.moves[0].expected = '0'.repeat(64); },
+		r => { r.moves[0].edits.splice(2, 1); },
+		r => { r.moves[0].edits[0].removeSha256 = '0'.repeat(64); },
+		r => { r.moves[0].edits[0].line++; },
+		r => { r.moves[0].edits[0].removeLines++; },
+		r => { r.moves[0].edits[1].add = 'different'; },
+	]) {
+		const invalid = structuredClone(review);
+		mutate(invalid);
+		write(file, JSON.stringify(invalid));
+		assert.equal(run('check-moves').status, 1, String(mutate));
+	}
+	write(file, preview.out);
+	write(target, 'changed after review\n');
+	assert.equal(run('check-moves').status, 1);
+	unlinkSync(join(cwd, target));
+	assert.equal(run('check-moves').status, 1);
+});

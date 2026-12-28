@@ -98,3 +98,35 @@ it('TSK-115 切换全局筛选首次读取失败，按同配置重试要重建�
 	await store.initialize('#tag');
 	expect(store.getAllTasks()).toMatchObject([{ description: 'A' }]);
 });
+
+it('keeps the preview outside the complete index and limits concurrent reads', async () => {
+	const app = makeApp();
+	const files = Array.from({ length: 150 }, (_, i) => Object.assign(new TFile(), {
+		path: i + '.md', extension: 'md', stat: { mtime: 1, ctime: 1, size: 64 },
+	}));
+	let active = 0;
+	let peak = 0;
+	let release!: () => void;
+	const blocked = new Promise<void>(resolve => { release = resolve; });
+	Object.assign(app.vault, {
+		getMarkdownFiles: () => files,
+		getAbstractFileByPath: (path: string) => files.find(file => file.path === path),
+		read: async (file: TFile) => {
+			peak = Math.max(peak, ++active);
+			if (file === files[149]) await blocked;
+			await Promise.resolve();
+			active--;
+			return '- [ ] A\n- [ ] B\n- [ ] C';
+		},
+	});
+	const store = new TaskStore(app);
+	const scan = store.initialize('');
+	await new Promise(resolve => setImmediate(resolve));
+	expect(store.getStatus()).toMatchObject({ phase: 'partial', initialized: false, taskCount: 0 });
+	expect(store.getPreview()).toHaveLength(282);
+	expect(peak).toBeLessThanOrEqual(24);
+	release();
+	await scan;
+	expect(store.getPreview()).toBeNull();
+	expect(store.getStatus()).toMatchObject({ phase: 'complete', initialized: true, taskCount: 450 });
+});

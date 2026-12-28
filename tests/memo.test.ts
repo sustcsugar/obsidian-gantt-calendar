@@ -1,4 +1,4 @@
-import { memoLink,copyMemos,defaults,appendEntry, entries, replaceEntry, removeEntry, restoreEntry, purgeEntry, matches, migrate, parseCanvas, editCanvas } from '../src/memo/model';
+import { layouts,validLayout,memoLink,copyMemos,defaults,appendEntry, entries, replaceEntry, removeEntry, restoreEntry, purgeEntry, matches, parseCanvas, editCanvas } from '../src/memo/model';
 
 const file='2026-01-01.md';
 const day='2026-01-01';
@@ -34,12 +34,6 @@ test('soft deletion is reversible in place without exposing fake list items',()=
  expect(deleted.deleted).toBe(true);
  expect(restoreEntry(removed,deleted)).toBe(text);
 });
-test('migration is allowlisted, reports target conflicts, preserves explicit false and empty',()=>{
- const preview=migrate({InsertAfter:'## memos',ProcessEntriesBelow:'',ShowSourcePath:false,MemoSaveLocation:'DAILY',saveThinoType:'FILE',password:'sensitive'});
- expect(preview.settings).toMatchObject({readHeading:'',sourcePath:false,heading:'## memos'});
- expect(preview.conflict).toBe(true);
- expect(JSON.stringify(preview)).not.toContain('sensitive');
-});
 test('canvas captures preserve unrelated nodes, edges and fields',()=>{
  const text=JSON.stringify({nodes:[{id:'a',type:'text',text:'- 2026-01-01 12:30 Subject',color:'1'},{id:'b',type:'file'}],edges:[{fromNode:'a',toNode:'b'}]});
  const row=parseCanvas(text,'Example.canvas',day)[0];
@@ -48,20 +42,6 @@ test('canvas captures preserve unrelated nodes, edges and fields',()=>{
  expect(JSON.parse(changed)).toEqual(JSON.parse(text.replace('Subject','Next')));
  expect(()=>editCanvas(changed,row,'Another')).toThrow();
 });
-test('v1 trash records preserve the original time, unknown lines are not entries',()=>{
- const raw='- 202612231200003 今日阅读 deletedAt: 202612231300001\nUnrecognized';
- const past=entries(raw,'delete.md',day,'',true);
- expect(past).toHaveLength(1);
- expect(past[0]).toMatchObject({body:'今日阅读',day:'2026-12-23',time:'12:00:00',deleted:true});
- expect(()=>restoreEntry(raw,past[0])).toThrow();
-});
-test('historical queries map safe tag expressions and reject opaque conditions',async()=>{
- const {legacyQuery}=await import('../src/memo/model');
- const old='202612230900001 阅读 [ {"type":"TAG","value":{"operator":"CONTAIN","value":"reading"},"relation":"AND"} ] pinnedAt: 202612230930001';
- expect(legacyQuery(old)).toEqual({name:'阅读',query:'#reading',pinned:true});
- expect(legacyQuery(old.replace('TAG','INVALID'))).toBeUndefined();
-});
-
 test('memo queries combine dates, content type, source and exact properties',()=>{
  const row={...rows[0],source:'daily' as const,body:'[topic:: books] #books/dev'};
  expect(matches(row,'from:2026-01-01 to:2026-01-01 type:note source:daily prop:topic=books')).toBe(true);
@@ -70,11 +50,9 @@ test('memo queries combine dates, content type, source and exact properties',()=
  expect(matches(rows[1],'type:task -type:done')).toBe(true);
 });
 test('memo links and sharing preserve canvas names, Markdown anchors and custom date preferences',()=>{
- const prefs=migrate({ShowTime:false,ShowDate:true,AddBlankLineWhenDate:true,DifferentInsertTarget:true,InsertAfterForTask:'### Inbox'});
- expect(prefs.settings.taskHeading).toBe('### Inbox');
  expect(memoLink(rows[0])).toBe('[[2026-01-01#^ok]]');
  expect(memoLink({...rows[0],node:'one',path:'Sketch.canvas'})).toBe('[[Sketch.canvas]]');
- const text=copyMemos(rows,{...defaults,...prefs.settings,signature:'Me'});
+ const text=copyMemos(rows,{...defaults,showTime:false,blankLine:true,signature:'Me'});
  expect(text).toContain('2026-01-01\n\nFirst');
  expect(text).not.toContain('09:00');
  expect(text.endsWith('Task\nMe')).toBe(true);
@@ -89,4 +67,16 @@ test('permanent deletion targets only the selected marker and refuses attached t
  const extra=text.replace(marker,marker+'\n  unrelated detail');
  expect(()=>purgeEntry(extra,entries(extra,file,day,section)[0])).toThrow();
  expect(()=>purgeEntry(restoreEntry(text,first),first)).toThrow();
+});
+
+test('inline metadata stays ordinary Markdown and does not override local marks',()=>{
+ const [row]=entries('- 08:00 Note [pinned:: true] #book',file,day,'');
+ expect(row.body).toBe('Note [pinned:: true] #book');
+ expect(matches(row,'#book')).toBe(true);
+ expect(row).not.toHaveProperty('historicalPin');
+});
+test('only list, chat and timeline are layouts; retired, unknown and empty values fall back to list',()=>{
+  expect(layouts).toEqual(['list','chat','timeline']);
+  for(const value of layouts)expect(validLayout(value)).toBe(value);
+  for(const value of ['gallery','calendar','table','',null,undefined,'LIST',' list ','<script>'])expect(validLayout(value)).toBe('list');
 });

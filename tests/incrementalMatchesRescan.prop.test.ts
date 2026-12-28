@@ -58,9 +58,9 @@ function makeApp(files: Record<string, string>, indices?: number[]) {
 			ready: () => publish(entries[0]),
 			on: (_event: string, handler: (file: TFile) => void) => { publish = handler; return {}; },
 			offref: jest.fn(),
-			getFileCache: (file: TFile) => ({
+			getFileCache: (file: TFile) => indices?.length === 0 ? null : ({
 				listItems: (indices ?? files[file.path].split('\n').map((_, i) => i))
-					.map(line => ({ position: { start: { line } } })),
+					.map(line => ({ task: files[file.path].split('\n')[line]?.match(/\[(.)\]/u)?.[1], position: { start: { line } } })),
 			}),
 		},
 	};
@@ -110,9 +110,9 @@ it('TSK-115 迟到索引、重复重扫及删除后，每轮只发布一次加�
 	const loaded = jest.fn();
 	p.bus.on('tasks:loaded', loaded);
 	const file = p.app.vault.getMarkdownFiles()[0];
-	const rounds = [[], ['A', 'B'], ['A', 'B'], ['A'], []];
+	const rounds = [['A', 'B'], ['A', 'B'], ['A', 'B'], ['A'], []];
 	for (const [round, expected] of rounds.entries()) {
-		indices.splice(0, indices.length, ...expected.map((_, i) => i));
+		if (round) indices.splice(0, indices.length, ...expected.map((_, i) => i));
 		if (round >= 3) {
 			files['p.md'] = expected.map(name => '- [ ] ' + name).join('\n');
 			file.stat.mtime++;
@@ -127,13 +127,13 @@ it('TSK-115 迟到的列表索引在无再次编辑时也可补齐首次扫描',
 	const indices: number[] = [];
 	const p = buildPipeline({ 'a.md': '- [ ] Late' }, indices);
 	await p.initialize();
-	expect(p.getAll()).toEqual([]);
+	expect(p.getAll()).toMatchObject([{ description: 'Late', lineNumber: 1 }]);
 	const created = jest.fn();
 	p.bus.on('task:created', created);
 	indices.push(0);
 	p.app.metadataCache.ready();
 	await new Promise(resolve => setImmediate(resolve));
-	expect(created).toHaveBeenCalledTimes(1);
+	expect(created).not.toHaveBeenCalled();
 	expect(p.getAll()).toMatchObject([{ description: 'Late', lineNumber: 1 }]);
 });
 

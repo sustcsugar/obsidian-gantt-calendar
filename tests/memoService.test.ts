@@ -113,8 +113,8 @@ test('preview scans 1047 synthetic journals with separate read and write scopes 
   ...(i<87?['- 09:15 First #work']:[]),...(i<39?['- 09:15 Second #ideas']:[]),
   '## Tasks','- [ ] unrelated','- 11:00 Other'
  ].join('\n')});
- const {defaults,migrate}=await import('../src/memo/model');
- for(const config of [defaults,{...defaults,...migrate({InsertAfter:'## memos',ProcessEntriesBelow:''}).settings}]){
+ const {defaults}=await import('../src/memo/model');
+ for(const config of [defaults,{...defaults,readHeading:''}]){
   plugin.settings.memo=config;
   const {items,errors}=await new MemoStore(plugin).preview();
   expect(items).toHaveLength(config.readHeading?126:1173);
@@ -184,7 +184,7 @@ test('purge rechecks the trash marker at write time and preserves neighboring te
   await store.modify(live,t=>removeEntry(t,live));
   const trash=store.snapshot().items.find(r=>r.deleted)!;
   const saved=text();
-  for(const guard of [{readOnly:true},{legacy:true},{deleted:false}]){
+  for(const guard of [{readOnly:true},{deleted:false}]){
    expect(()=>purgeEntry(saved,{...trash,...guard})).toThrow();
   }
   overwrite(original);

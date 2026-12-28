@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent } from 'react';
 import { getAllTags } from 'obsidian';
 import { Button, TextArea, TextInput } from '../ui/components/Controls';
 import { Icon } from '../ui/components/Icon';
@@ -7,6 +7,7 @@ import { tr, type MemoSettings } from './model';
 import { drawRich, formatSelection, readRich, restoreVisual, tokenAt, visualSelection } from './editorText';
 
 interface Props {
+ children?:ReactNode;
  text:string;
  tags:string[];
  config:MemoSettings;
@@ -20,7 +21,7 @@ interface Props {
 }
 type Snapshot={text:string;start:number;end:number};
 
-export function EditorField({text,tags,config,busy,focus,dialog,change,save,attach,error}:Props){
+export function EditorField({text,tags,config,busy,focus,dialog,change,save,attach,error,children}:Props){
  const plugin=usePlugin();
  const [imeText,showComposition]=useState<string>();
  const [visual,showVisual]=useState(config.visualEditor);
@@ -187,11 +188,14 @@ export function EditorField({text,tags,config,busy,focus,dialog,change,save,atta
    if(e.clipboardData.files.length){e.preventDefault();receiveFiles(Array.from(e.clipboardData.files));}
    else if(visual){e.preventDefault();insert(e.clipboardData.getData('text/plain'));}
   }}>
-  {visual?<div {...field} ref={rich} role="textbox" aria-multiline="true" data-rich data-placeholder={placeholder}
-   contentEditable={busy?false:'plaintext-only'} onInput={e=>input(readRich(e.currentTarget))}
-   onMouseUp={remember} onTouchEnd={remember}/>:
-   <TextArea {...field} ref={plain} rows={expanded?12:dialog?6:3} disabled={busy} value={imeText??text}
-    placeholder={placeholder} onSelect={remember} onChange={e=>input(e.target.value)}/>}
+  <div data-memo-input-box>
+   {visual?<div {...field} ref={rich} role="textbox" aria-multiline="true" data-rich data-placeholder={placeholder}
+    contentEditable={busy?false:'plaintext-only'} onInput={e=>input(readRich(e.currentTarget))}
+    onMouseUp={remember} onTouchEnd={remember}/>:
+    <TextArea {...field} ref={plain} rows={expanded?12:dialog?6:3} disabled={busy} value={imeText??text}
+     placeholder={placeholder} onSelect={remember} onChange={e=>input(e.target.value)}/>}
+   {children&&<div data-memo-tools>{children}</div>}
+  </div>
   {!!choices.length&&<div data-editor-options data-memo-tools>
    {choices.map((item,i)=><Button key={item.name} aria-pressed={active===i}
     onMouseDown={e=>e.preventDefault()} onClick={()=>choose(i)}>{item.name}</Button>)}

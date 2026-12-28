@@ -2,9 +2,9 @@ import { MemoView } from '../../memo';
 import { usePlugin } from '../pluginContext';
 import { availableViews } from '../../settings/views';
 import { Button } from '../components/Controls';
-import { useState, type JSX } from 'react';
+import { useState, useSyncExternalStore, type JSX } from 'react';
 import { SidebarClasses, withModifiers } from '../../utils/bem';
-import { i18n } from '../../i18n/i18n';
+import { i18n, isChineseLanguage } from '../../i18n/i18n';
 import { Icon } from '../components/Icon';
 import { TaskListPanel } from './TaskListPanel';
 import { DailyTimelinePanel } from './DailyTimelinePanel';
@@ -20,6 +20,9 @@ type SidebarTab = 'memo' | 'taskList' | 'dailyTimeline';
  * 面板懒挂载（首次进入后保活），通过 display 显隐切换（保留各面板内部状态）
  */
 export function SidebarApp(): JSX.Element {
+	const { taskCache } = usePlugin();
+	const failed = useSyncExternalStore(taskCache?.subscribePreview ?? (() => () => {}), () => taskCache?.getPreview?.() === 'failed');
+	if (failed) return <div role="alert">{isChineseLanguage() ? '任务索引失败，数据不完整' : 'Task indexing failed. Data is incomplete.'}</div>;
 	return isMobileWorkspace() ? <MobileWorkspace sidebar /> : <DesktopSidebar />;
 }
 

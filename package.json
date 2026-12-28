@@ -23,6 +23,7 @@
 		"check:rules": "node scripts/check-rules.mjs",
 		"check:tools": "node scripts/check-tools.mjs",
 		"check:artifact": "node scripts/check-artifact.mjs",
+		"sync:vault": "node scripts/sync-vault.mjs",
 		"test:visual": "node scripts/browser.mjs",
 		"bench:browser": "node scripts/browser.mjs --perf",
 		"vault": "node scripts/vault.mjs",

@@ -38,7 +38,7 @@ test('the seeded dataset is deterministic, counts 150 main records over 72 activ
 		expect(files(first.vault)).toEqual(files(second.vault));
 		for (const file of files(first.vault)) expect(first.read(file)).toBe(second.read(file));
 		const all = files(first.vault).flatMap(file => parse(first.read(file), file));
-		const main = all.filter(row => !row.deleted && !row.commentTo);
+		const main = all.filter(row => !row.deleted);
 		expect(main).toHaveLength(150);
 		expect(new Set(main.map(row => row.day)).size).toBe(72);
 		expect(main.filter(row => row.day === '2026-12-24')).toHaveLength(3);
@@ -193,7 +193,7 @@ test('an applied seed fills the real example vault with 150 records; a clean che
 	if (!existsSync(manifest)) return;
 	const files = readdirSync(join(root, 'DailyNotes')).sort();
 	const all = files.flatMap(file => parse(readFileSync(join(root, 'DailyNotes', file), 'utf8'), file));
-	const main = all.filter(row => !row.deleted && !row.commentTo);
+	const main = all.filter(row => !row.deleted);
 	expect(main).toHaveLength(150);
 	expect(new Set(main.map(row => row.day)).size).toBe(72);
 	// Every applied manifest line is present verbatim, whatever the anchor is.

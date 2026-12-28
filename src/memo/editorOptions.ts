@@ -8,20 +8,6 @@ export const editorDefaults = {
 };
 export type EditorSettings=typeof editorDefaults;
 
-export function migrateEditor(raw:Record<string,unknown>):Partial<EditorSettings>{
- const result:Partial<EditorSettings>={};
- if(typeof raw.EditorType==='string'){
-  const type=raw.EditorType.toLowerCase();
-  if(type==='wysiwyg'||type==='markdown')result.visualEditor=type==='wysiwyg';
- }
- for(const [key,old] of [['enableWordCount','enableWordCount'],['pasteShortcut','ShowClipboardOnFocus'],['vaultSuggestions','UseVaultTags']] as const){
-  if(typeof raw[old]==='boolean')result[key]=raw[old];
- }
- const limit=raw.maxWordCount;
- if(typeof limit==='number'&&Number.isSafeInteger(limit)&&limit>=0)result.maxWordCount=limit;
- return result;
-}
-
 export function renderEditorSettings(el:HTMLElement,draft:MemoSettings){
  for(const [key,name] of [
   ['visualEditor',tr('默认可视化编辑','Start in visual editing mode')],

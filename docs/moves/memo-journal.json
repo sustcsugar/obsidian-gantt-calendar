@@ -1,0 +1,72 @@
+{
+  "format": "digest-v1",
+  "moves": [
+    {
+      "source": "docs/plans/2026-12-23-thino-research.md",
+      "target": "docs/agents/memo-journal.md",
+      "original": "82cc1ed2e8b3cdcacf82d7b5f573353eac2514e4365fa64b2b7f3bc0887317ab",
+      "expected": "94cbf84a2791f384fa9a5975b6e969fc8329fba7037ea3f328a253cca869ffc0",
+      "edits": [
+        {
+          "line": 1,
+          "removeLines": 13,
+          "removeSha256": "50342e8b0ed88dd31c37fa74ca75e79a8a9068b5f3838a57a671e63f59587c61"
+        },
+        {
+          "line": 14,
+          "add": "# 日记中的随想与任务如何共存\n"
+        },
+        {
+          "line": 15,
+          "removeLines": 1,
+          "removeSha256": "206d8ee1e4eae826f1be25db8e0369fa785782a2fdc73467aba0f3d65514e946"
+        },
+        {
+          "line": 16,
+          "add": "排查随想漏读、任务重复出现或编辑写错位置时，先用下面的合成日记区分读取范围、显示筛选和写回冲突。在隔离验收库中选一个空日期，按[日记设置桥接](../../src/utils/dailyNoteSettingsBridge.ts)解析出的路径创建笔记。将随想的读取和写入标题都设为 `## memos`，暂时清空任务筛选和随想搜索。\n"
+        },
+        {
+          "line": 17,
+          "removeLines": 53,
+          "removeSha256": "3b898336928fc8eae1ca3a14d40a075c689f1eb21123082a99c1cd2f3fba6d36"
+        },
+        {
+          "line": 81,
+          "removeLines": 1,
+          "removeSha256": "8b100a54a3fd467a882b8acbe86ff21efd737c03f10f516300ff9529b629aef5"
+        },
+        {
+          "line": 82,
+          "add": "## 按症状核对\n"
+        },
+        {
+          "line": 83,
+          "removeLines": 1,
+          "removeSha256": "b650a295a4f9ad29cbf380144b0139097fd74ad49880d3110f96e1f856e199d8"
+        },
+        {
+          "line": 84,
+          "add": "| 操作 | 应观察到的结果 | 排查入口 |\n|---|---|---|\n| 打开当天随想，再搜索 `#心情` | 初始有三条带时间记录。缩进项保留在读书笔记下，普通日历任务不进入随想。筛选后只显示第一条 | [标题边界与条目解析](../../src/memo/model.ts) |\n| 在 `## Tasks` 下追加 `- 19:00 范围检查`，再清空读取标题 | 指定标题时看不到这条记录，读整篇时可以看到。恢复读取标题后再次隐藏，文件内容不变 | [按来源建立索引](../../src/memo/service.ts) |\n| 保持写入标题不变，新增一条普通随想 | 插入位置在下一同级标题之前。带复选框的原记录仍可由任务视图按任务规则处理，不能通过普通随想编辑器替换 | [日记写入用例](../../tests/memoService.test.ts) |\n| 修改读书笔记的首行，保留链接 | 缩进子项、相邻记录和换行符保留。若保存前从另一编辑器改了原行，应阻止过期写入，重读后再编辑 | [原文校验用例](../../tests/memo.test.ts) |\n| 在末尾再加一个同名同级的随想标题，然后尝试追加 | 目标有歧义时停止写入。去掉重复标题后再试 | [标题定位与追加](../../src/memo/model.ts) |\n"
+        },
+        {
+          "line": 85,
+          "removeLines": 5,
+          "removeSha256": "40b4c77dddf65efbfd79137513d40d275a4dba5aa36f4f5c2f573d170750c0f4"
+        },
+        {
+          "line": 90,
+          "add": "跨视图比对时，先核对日期解析出的完整路径，再核对行号和原文。两条随想可以有相同的时分，不能仅凭时刻确定要改哪一条。回归时同时检查主视图和侧栏，手机上再核对日期切换、标签筛选及输入法收起后的保存结果。\n"
+        },
+        {
+          "line": 91,
+          "removeLines": 4,
+          "removeSha256": "a7e58c96cc14345873ce89e5e9976be988e140291665b8a8099dd18fa05503cf"
+        },
+        {
+          "line": 95,
+          "add": "自动化入口为 `npm test -- --runInBand tests/memo.test.ts tests/memoService.test.ts tests/memoView.test.ts`。桌面与触屏结果按[验收清单](validation.md)分别记录。\n"
+        }
+      ]
+    }
+  ]
+}

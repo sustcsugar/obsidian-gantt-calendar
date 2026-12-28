@@ -313,6 +313,8 @@ export interface IPluginContext {
 	taskCache: {
 		getAllTasks(caller?: string): GCTask[];
 		whenReady?(): Promise<void>;
+		getPreview?: () => GCTask[] | 'failed' | null;
+		subscribePreview?: (listener: () => void) => () => void;
 		onUpdate(handler: (filePath?: string) => void): void;
 		offUpdate(handler: (filePath?: string) => void): void;
 		refreshFile(filePath: string): Promise<void>;

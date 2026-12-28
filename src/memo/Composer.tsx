@@ -5,7 +5,7 @@ import { MarkdownRenderer, Component } from 'obsidian';
 import { useState,useEffect,useRef,useMemo,useSyncExternalStore } from 'react';
 import type { IPluginContext } from '../types';
 import { usePlugin,PluginContext } from '../ui/pluginContext';
-import { Button,TextInput } from '../ui/components/Controls';
+import { Button } from '../ui/components/Controls';
 import { DayPicker } from '../ui/components/DateTimePicker';
 import { Icon } from '../ui/components/Icon';
 import { Modal } from '../ui/components/Modal';
@@ -48,9 +48,7 @@ export function Composer({day,initial,finish,tags=[],onEdit,focusRequest=0}:{foc
  useEffect(()=>{if(initial===undefined)setText(localDraft);},[initial,localDraft]);
  const [task,setTask]=useState(config.checkbox&&config.destination!=='canvas');
  const [date,setDate]=useState(day||'');
- const [time,setTime]=useState('');
  const [source,setSource]=useState(config.destination);
- const [preview,setPreview]=useState(false);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const count=countWords(text);
@@ -60,7 +58,7 @@ export function Composer({day,initial,finish,tags=[],onEdit,focusRequest=0}:{foc
  const heading=task&&config.taskHeading?config.taskHeading:config.heading;
 
  const target=date||today();
- const timestamp=time||stamp.current.slice(0,config.seconds?8:5);
+ const timestamp=stamp.current.slice(0,config.seconds?8:5);
  const result=useMemo(()=>{
   try{return {path:destination(plugin,source,target,timestamp)};}
   catch(e){return {error:message(e)};}
@@ -75,11 +73,9 @@ export function Composer({day,initial,finish,tags=[],onEdit,focusRequest=0}:{foc
   setBusy(true);
   setError('');
   try{
-   await store.capture(text,target,source==='notes'?timestamp:time||now().slice(0,config.seconds?8:5),source,task,result.path);
+   await store.capture(text,target,source==='notes'?timestamp:now().slice(0,config.seconds?8:5),source,task,result.path);
    if(initial!==undefined||store.readDraft()===text)change('');
-   setTime('');
    stamp.current=now();
-   setPreview(false);
    finish?.();
    notifyTask(tr('随想已保存','Memo saved'));
   }catch(e){setError(message(e));}
@@ -110,18 +106,16 @@ export function Composer({day,initial,finish,tags=[],onEdit,focusRequest=0}:{foc
  useEffect(()=>{if(focusRequest)collapse(false);},[focusRequest]);
  if(collapsed)return <Button onClick={()=>collapse(false)}><Icon icon="pen-line"/>{tr('写随想','Write memo')}</Button>;
  return <div data-memo-compose>
-  {preview?<Markdown key={text} text={text} path={result.path??''}/>:<EditorField text={text} busy={busy}
+  <EditorField text={text} busy={busy}
    tags={tags} dialog={!!finish} focus={focusRequest||(!finish&&config.autoFocus)} config={config}
-   save={save} attach={attach} change={change} error={setError}/>}
+   save={save} attach={attach} change={change} error={setError}>
+   <Button data-memo-submit intent="primary" disabled={busy||!text.trim()||!result.path||over} title={!text.trim()?tr('请输入正文','Enter memo text'):undefined} onClick={()=>void save()}>{config.saveIcon&&<Icon icon={config.saveIcon}/>}{config.saveLabel||tr('保存','Save')}</Button>
+  </EditorField>
   <div data-memo-tools>
    {!finish&&config.collapsedEditor&&<Button aria-label={tr('收起','Collapse')} onClick={()=>collapse(true)}><Icon icon="chevron-up"/></Button>}
-   <Button data-memo-task aria-label={tr('任务','Task')} aria-pressed={task} disabled={source==='canvas'} onClick={()=>setTask(!task)}><Icon icon="square-check"/></Button>
-   <Button aria-label={tr('预览','Preview')} aria-pressed={preview} onClick={()=>setPreview(!preview)}><Icon icon={preview?'pencil':'eye'}/></Button>
    <DayPicker value={date?new Date(date+'T00:00:00'):null} label={tr('今天','Today')} onPick={d=>setDate(window.moment(d).format('YYYY-MM-DD'))}/>
-   <TextInput aria-label={tr('记录时间','Time')} placeholder={tr('现在','Now')} value={time} onChange={e=>setTime(e.target.value)}/>
    {config.enabled.length>1&&<MobileChoice compact={!isMobileWorkspace()} kind="memo-destination" label={tr('保存位置','Destination')} value={source}
     options={config.enabled.map(value=>({value,label:labels[value]}))} onSelect={v=>{setSource(v as Source);if(v==='canvas')setTask(false);}}/>}
-   <Button data-memo-submit intent="primary" disabled={busy||!text.trim()||!result.path||over} title={!text.trim()?tr('请输入正文','Enter memo text'):undefined} onClick={()=>void save()}>{config.saveIcon&&<Icon icon={config.saveIcon}/>}{config.saveLabel||tr('保存','Save')}</Button>
   </div>
   <small>{(config.enableWordCount||over)&&<span data-editor-count data-over={over}>{count}{config.maxWordCount>0?' / '+config.maxWordCount:''} {tr('字','words')} · </span>}{result.path}{source!=='canvas'&&heading?' · '+heading:''}</small>
   {over&&<div role="alert">{tr('字数超过上限，请缩短正文。','Above word limit. Shorten the memo.')}</div>}

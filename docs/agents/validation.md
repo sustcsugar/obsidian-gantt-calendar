@@ -43,6 +43,14 @@ npm run check:artifact -- --target "<库内插件目录>" --against .
 
 CI 只在公开仓库运行 verify，无私人库访问权限，不做交付核验。主分支合并与装库按[项目协作指引](../../AGENTS.md#主分支合并与装库交付)把上面两条列为必检步骤。
 
+### 本地同步已安装的插件
+
+```sh
+npm run sync:vault -- --target "<库的绝对路径>/.obsidian/plugins/<插件目录名>" --backup "<库外备份根目录的绝对路径>"
+```
+
+目标必须是已有的 `gantt-calendar` 插件目录，两个路径都使用真实路径。命令从当前工作区（含未提交修改）执行生产构建和 `check:artifact`，构建照常更新体验库插件。三件套无差异时跳过备份和写入。有差异时先备份并验证三件套，再逐件原子替换变化文件，最后按目标模式核对 SHA-256。失败时尝试回滚，遇到并发修改则保留他人版本并报告，请按输出的备份路径人工核对。成功后在 Obsidian 第三方插件设置中关闭再开启 Gantt Calendar。
+
 ## CI 证据
 
 README 上的[桌面测试](../../.github/workflows/desktop.yml)和[移动测试](../../.github/workflows/mobile.yml)分别运行对应界面单元测试和 Chrome 交互检查。构建后可分别运行 `npm run test:visual -- --desktop` 和 `npm run test:visual -- --mobile`。移动端使用触摸模拟，真机验收另行记录。无参数运行覆盖两端。

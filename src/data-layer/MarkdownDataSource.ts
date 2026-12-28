@@ -1,3 +1,4 @@
+import { TaskSnapshot, revision } from './TaskSnapshot';
 /**
  * MarkdownDataSource - Markdown 数据源
  *
@@ -20,7 +21,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { processTaskFile, updateTaskProperties } from '../tasks/taskUpdater';
 import { serializeTask, type TaskUpdates } from '../tasks/taskSerializer';
 import { parseSingleTaskLine } from '../tasks/taskParser/main';
-import { taskBodyLines } from '../tasks/taskParser/step1';
+import { parseTaskLine, taskBodyLines } from '../tasks/taskParser/step1';
 import { setMetadataField } from '../tasks/taskMetadata';
 import { configuredStatuses } from '../tasks/taskStatus';
 import { parseTasksFromListItems } from '../tasks/taskParser/main';
@@ -51,6 +52,8 @@ function generateTaskId(task: GCTask): string {
  * 完整的 GCTask 由 TaskRepository 统一管理
  */
 interface MarkdownFileCache {
+	revision: string;
+	rows: [number, string][];
 	taskIds: string[];      // 任务ID列表
 	lastModified: number;   // 文件修改时间
 	taskCount: number;      // 任务数量（用于快速判断）
@@ -91,13 +94,15 @@ export class MarkdownDataSource implements IDataSource {
 	// 显式写后重读与后台文件事件共用同一队列，避免迟到结果冲掉更新的状态。
 	private readonly refreshes = new Map<string, Promise<void>>();
 	// 防止重复注册事件监听器
+	readonly snapshot: TaskSnapshot;
+	onPreview?: (tasks: GCTask[]) => void;
 	private forceRescan = false;
 	private statusKey = '';
 	private fileWatchersRegistered: boolean = false;
 	// 保存事件监听器引用，用于清理
 	private vaultEventRefs: EventRef[] = [];
 	private metadataRef?: EventRef;
-	private scanning?: { changed: Set<string>; indexed: Set<string> };
+	private scanning?: { changed: Set<string>; pending: Set<string>; negative: Map<string, string> };
 	/**
 	 * 生命周期代际（TSK-153）：destroy 时递增，使所有在途的读取、扫描与 rename 解析失效。
 	 * 旧代的结果返回后不得写缓存、发布变更或通知订阅；重建后的新一代只含新数据。
@@ -106,6 +111,7 @@ export class MarkdownDataSource implements IDataSource {
 
 	constructor(app: App, eventBus: EventBus, config: DataSourceConfig) {
 		this.app = app;
+		this.snapshot = new TaskSnapshot(app);
 		this.eventBus = eventBus;
 		this.config = config;
 	}
@@ -142,11 +148,22 @@ export class MarkdownDataSource implements IDataSource {
 			this.fileWatchersRegistered = true;
 		}
 
-		const scan = { changed: new Set<string>(), indexed: new Set<string>() };
+		const scan = { changed: new Set<string>(), pending: new Set<string>(), negative: new Map<string, string>() };
 		this.scanning = scan;
+		this.snapshot.start(JSON.stringify([statusKey, config.globalFilter, config.enabledFormats]));
 		try {
 			const staged = await this.scanAllFiles(configChanged);
 			if (this.scanning !== scan) return;
+			while (scan.pending.size) {
+				const paths = [...scan.pending];
+				scan.pending.clear();
+				await this.pool(paths, async path => {
+					scan.changed.delete(path);
+					const parsed = await this.parseFileFromContent(path);
+					staged.set(path, parsed?.cache ?? null);
+				});
+				if (this.scanning !== scan) return;
+			}
 			const deleted: GCTask[] = [];
 			const allTasks: GCTask[] = [];
 			// 读取整轮成功后才发布。期间发生的显式刷新、删除和移动优先。
@@ -165,17 +182,26 @@ export class MarkdownDataSource implements IDataSource {
 			if (this.scanning !== scan) return;
 			for (const [path, next] of staged) {
 				if (scan.changed.has(path)) continue;
+				this.snapshot.update(path, next ? [next.revision, next.rows] : undefined);
 				if (next) this.cache.set(path, next);
 				else this.cache.delete(path);
 			}
+			this.snapshot.prune(new Set(this.cache.keys()));
 			this.statusKey = statusKey;
 			this.forceRescan = false;
+		} catch (error) {
+			if (this.scanning === scan) {
+				this.forceRescan = true;
+				for (const path of scan.pending) {
+					const file = this.app.vault.getAbstractFileByPath(path);
+					if (file instanceof TFile) this.scheduleBackgroundRead(file);
+				}
+			}
+			throw error;
 		} finally {
 			if (this.scanning === scan) this.scanning = undefined;
 		}
-		for (const path of scan.indexed) {
-			if (!scan.changed.has(path)) await this.processFileModification(path);
-		}
+		await this.pool([...scan.pending], path => this.processFileModification(path));
 
 		const scanElapsed = performance.now() - scanStartTime;
 		Logger.stats('MarkdownDataSource', `initialize() completed in ${scanElapsed.toFixed(2)}ms`);
@@ -206,7 +232,7 @@ export class MarkdownDataSource implements IDataSource {
 
 		// 需要重新解析文件获取完整任务
 		for (const [filePath] of this.cache) {
-			if (filePath === this.config.syncTargetFile) continue;
+			if (filePath === this.config.syncTargetFile || !this.cache.get(filePath)?.taskCount) continue;
 			const fileTasks = await this.parseFile(filePath);
 			if (fileTasks) {
 				tasks.push(...fileTasks);
@@ -362,11 +388,14 @@ export class MarkdownDataSource implements IDataSource {
 		if (generation !== this.generation) return;
 		const oldCache = this.cache.get(filePath);
 		this.scanning?.changed.add(filePath);
+		this.scanning?.pending.delete(filePath);
 		if (this.changeHandler) {
 			const changes = this.detectChangesByIds(oldCache, parsed?.tasks ?? []);
 			if (changes) await this.changeHandler(changes);
 		}
 		// 读取或发布失败时保留上一版基线，重试才能重新发出变更。
+		if (generation !== this.generation || oldCache !== this.cache.get(filePath)) return;
+		this.snapshot.update(filePath, parsed ? [parsed.cache.revision, parsed.cache.rows] : undefined);
 		if (parsed) this.cache.set(filePath, parsed.cache);
 		else this.cache.delete(filePath);
 	}
@@ -385,6 +414,7 @@ export class MarkdownDataSource implements IDataSource {
 	destroy(): void {
 		// 先使在途读取失效，再摘监听、清缓存；顺序保证迟到的回调拿不到旧代结果可写的时机。
 		this.generation++;
+		this.snapshot.stop();
 		// 移除所有 vault 事件监听器
 		this.vaultEventRefs.forEach((eventRef) => {
 			this.app.vault.offref(eventRef);
@@ -400,66 +430,98 @@ export class MarkdownDataSource implements IDataSource {
 		this.debounceFirstAt.clear();
 		this.refreshes.clear();
 		this.cache.clear();
+		this.statusKey = '';
 	}
 
-	/**
-	 * 扫描所有 Markdown 文件
-	 * 【性能优化】返回所有任务，避免 notifyInitialTasks 时重复解析
-	 */
+	// Obsidian 1.16.2 omits item.task for astral characters that taskRegex
+	// accepts. A missing marker alone can only lower priority, never veto a file.
+	private taskHint(file: TFile): boolean {
+		const items = this.app.metadataCache.getFileCache?.(file)?.listItems;
+		return items?.some(item => item.task !== undefined) ?? false;
+	}
+
 	private async scanAllFiles(force: boolean) {
 		const markdownFiles = this.app.vault.getMarkdownFiles();
 		Logger.stats('MarkdownDataSource', `Scanning ${markdownFiles.length} markdown files`);
 
-		const BATCH_SIZE = 50;
-		const batches: TFile[][] = [];
-
-		for (let i = 0; i < markdownFiles.length; i += BATCH_SIZE) {
-			batches.push(markdownFiles.slice(i, i + BATCH_SIZE));
-		}
-
-		Logger.debug('MarkdownDataSource', `Processing in ${batches.length} batches of ${BATCH_SIZE} files`);
-
+		const scan = this.scanning;
+		const paths = markdownFiles.filter(file => file.extension === 'md').map(file => file.path);
+		const present = new Set(paths);
 		const staged = new Map<string, MarkdownFileCache | null>();
-		let skippedCount = 0;
-		const vaultPaths = new Set(markdownFiles.map(f => f.path));
-
-		// 已移除文件与单行删除合并发布，使用旧路径和行号清除仓库索引。
-		for (const cachedPath of Array.from(this.cache.keys())) {
-			if (!vaultPaths.has(cachedPath)) {
-				staged.set(cachedPath, null);
+		for (const path of this.cache.keys()) if (!present.has(path)) staged.set(path, null);
+		const preview: GCTask[] = [];
+		let shown = false;
+		const unresolved: string[] = [];
+		const visit = async (path: string, retry: boolean) => {
+			if (scan !== this.scanning) return;
+			const file = this.app.vault.getAbstractFileByPath(path);
+			if (!(file instanceof TFile)) return;
+			const cached = this.cache.get(path);
+			if (!force && !scan?.pending.has(path) && cached?.revision === revision(file)) return;
+			const dirty = scan?.pending.has(path);
+			const rows = !this.statusKey && !dirty && this.snapshot.get(file);
+			if (!rows && !dirty && !cached && !retry && typeof this.app.metadataCache.getFileCache === 'function'
+				&& !this.taskHint(file)) {
+				unresolved.push(path);
+				return;
 			}
-		}
-
-		for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
-			const batch = batches[batchIndex];
-
-			// 并行处理批次内的文件；mtime 未变的文件跳过重解析
-			//（其任务已在 repository 中，无需重发 created）
-			const batchResults = await Promise.all(
-				batch.map(file => {
-					const cached = this.cache.get(file.path);
-					if (!force && cached && cached.lastModified === file.stat.mtime) {
-						skippedCount++;
-						return Promise.resolve(undefined);
-					}
-					return this.parseFileForScan(file.path);
-				})
-			);
-
-			for (const [index, result] of batchResults.entries()) {
-				if (result !== undefined) staged.set(batch[index].path, result?.cache ?? null);
+			if (!dirty && !rows && (file.stat.size === 0 || scan?.negative.get(path) === revision(file))) {
+				staged.set(path, this.restore(file, []) ?? null);
+				return;
 			}
-
-			if (batchIndex < batches.length - 1) {
-				await new Promise(resolve => window.setTimeout(resolve, 0));
+			scan?.pending.delete(path);
+			const next = rows ? this.restore(file, rows) : undefined;
+			const entry = next ?? (await this.parseFileFromContent(path))?.cache ?? null;
+			if (scan !== this.scanning || scan?.changed.has(path)) return;
+			staged.set(path, entry);
+			if (!shown && !this.statusKey && !next && entry && paths.length > 128) {
+				preview.push(...entry.tasks);
+				if (preview.length >= 280) {
+					shown = true;
+					this.onPreview?.(preview);
+				}
 			}
-		}
+		};
+		await this.pool(paths, path => visit(path, false));
+		// Known task files get the first read slots. During that pass the host
+		// may confirm negative results via changed(file, data, cache).
+		if (unresolved.length) await this.pool(unresolved, path => visit(path, true));
+		// Keep vault order independent of read completion order.
+		const ordered = new Map<string, MarkdownFileCache | null>();
+		for (const path of paths) if (staged.has(path)) ordered.set(path, staged.get(path) ?? null);
+		for (const path of staged.keys()) if (!present.has(path)) ordered.set(path, null);
+		return ordered;
+	}
 
-		if (skippedCount > 0) {
-			Logger.stats('MarkdownDataSource', `Incremental scan: skipped ${skippedCount} unchanged files (mtime match)`);
+	private async pool(paths: string[], visit: (path: string) => Promise<void>): Promise<void> {
+		let cursor = 0;
+		const worker = async () => {
+			while (cursor < paths.length) {
+				const path = paths[cursor++];
+				try {
+					await visit(path);
+				} catch (error) {
+					cursor = paths.length;
+					throw error;
+				}
+			}
+		};
+		await Promise.all(Array.from({ length: Math.min(24, paths.length) }, worker));
+	}
+
+	private restore(file: TFile, rows: [number, string][]): MarkdownFileCache | undefined {
+		const tasks: GCTask[] = [];
+		for (const [line, text] of rows) {
+			const task = parseSingleTaskLine(text, file.path, file.basename, line,
+				this.config.enabledFormats as TaskFormatType[] || ['tasks', 'dataview'],
+				this.config.globalFilter, configuredStatuses(this.app));
+			if (!task) return;
+			tasks.push(task);
 		}
-		Logger.debug('MarkdownDataSource', 'All files scanned');
-		return staged;
+		assignStableIds([], tasks);
+		return { revision: revision(file), rows, tasks, lastModified: file.stat.mtime,
+			taskIds: tasks.map(generateTaskId), taskFingerprints: tasks.map(fingerprintTask), taskCount: tasks.length };
+
 	}
 
 	/**
@@ -471,28 +533,33 @@ export class MarkdownDataSource implements IDataSource {
 		tasks: GCTask[];
 		cache: MarkdownFileCache;
 	} | null> {
+		if (!filePath.toLowerCase().endsWith('.md')) return null;
 		const file = this.app.vault.getAbstractFileByPath(filePath);
-		if (!(file instanceof TFile)) return null;
+		if (!(file instanceof TFile) || file.extension !== 'md') return null;
 
 		const lastModified = file.stat.mtime;
+		const stamp = revision(file);
 		const content = await this.app.vault.read(file);
-		if (file.path !== filePath) return null;
-		if (file.stat.mtime !== lastModified) {
+		if (file.path !== filePath || !(this.app.vault.getAbstractFileByPath(filePath) instanceof TFile)) return null;
+		if (revision(file) !== stamp) {
 			if (!retries) throw new Error('File changed during read: ' + filePath);
 			return this.parseFileFromContent(filePath, retries - 1);
 		}
-		const tasks = parseTasksFromListItems(file, content.split('\n'), undefined, {
+		const lines = content.split('\n');
+		const tasks = parseTasksFromListItems(file, lines, undefined, {
 			enabledFormats: this.config.enabledFormats as TaskFormatType[] || ['tasks', 'dataview'],
 			globalTaskFilter: this.config.globalFilter,
 			statuses: configuredStatuses(this.app),
 		});
-		if (!tasks.length) return null;
+
 		assignStableIds(this.cache.get(filePath)?.tasks ?? [], tasks);
 
 		return {
 			filePath,
 			tasks,
 			cache: {
+				revision: stamp,
+				rows: tasks.map(task => [task.lineNumber, lines[task.lineNumber - 1]]),
 				taskIds: tasks.map(t => generateTaskId(t)),
 				taskFingerprints: tasks.map(t => fingerprintTask(t)),
 				lastModified,
@@ -515,14 +582,6 @@ export class MarkdownDataSource implements IDataSource {
 			return null;
 		}
 
-		const fileCache = this.app.metadataCache.getFileCache(file);
-		const listItems = fileCache?.listItems;
-
-		if (!listItems || listItems.length === 0) {
-			return null;
-		}
-
-		// A nonempty host index may still point to the previous revision.
 		return this.parseFileFromContent(filePath);
 	}
 
@@ -536,7 +595,8 @@ export class MarkdownDataSource implements IDataSource {
 			if (file instanceof TFile && file.extension === 'md') {
 				Logger.debug('MarkdownDataSource', `File modify event received: ${file.path}`);
 
-				this.scheduleBackgroundRead(file);
+				if (this.scanning) this.scanning.pending.add(file.path);
+				else this.scheduleBackgroundRead(file);
 			}
 		});
 		this.vaultEventRefs.push(modifyRef);
@@ -547,7 +607,8 @@ export class MarkdownDataSource implements IDataSource {
 			if (file instanceof TFile && file.extension === 'md') {
 				Logger.debug('MarkdownDataSource', `File create event: ${file.path}`);
 
-				this.scheduleBackgroundRead(file);
+				if (this.scanning) this.scanning.pending.add(file.path);
+				else this.scheduleBackgroundRead(file);
 			}
 		});
 		this.vaultEventRefs.push(createRef);
@@ -557,6 +618,7 @@ export class MarkdownDataSource implements IDataSource {
 			if (file instanceof TFile && file.extension === 'md') {
 				this.scanning?.changed.add(file.path);
 				const oldCache = this.cache.get(file.path);
+				this.snapshot.update(file.path);
 				this.cache.delete(file.path);
 
 				if (this.changeHandler && oldCache) {
@@ -579,22 +641,27 @@ export class MarkdownDataSource implements IDataSource {
 		// 2) 用新路径重新解析产出 created（携带新路径 ID）
 		// 仅换 cache key 会让 L2 缓存永久指向旧路径（P0 缓存脏数据）
 		const renameRef = this.app.vault.on('rename', (file, oldPath) => {
-			if (file instanceof TFile && file.extension === 'md') {
-				this.scanning?.changed.add(oldPath);
-				const oldCache = this.cache.get(oldPath);
-				if (!oldCache) {
-					if (this.scanning) this.scanning.indexed.add(file.path);
-					else this.scheduleBackgroundRead(file);
+			if (file instanceof TFile && (file.extension === 'md' || oldPath.toLowerCase().endsWith('.md'))) {
+				this.snapshot.update(oldPath);
+				if (this.scanning) {
+					this.scanning.pending.add(oldPath);
+					if (file.extension === 'md') this.scanning.pending.add(file.path);
 					return;
 				}
-				this.scanning?.changed.add(file.path);
+				const oldCache = this.cache.get(oldPath);
+				if (!oldCache) {
+					if (file.extension === 'md') this.scheduleBackgroundRead(file);
+					return;
+				}
 				this.cache.delete(oldPath);
 				const generation = this.generation;
 				void (async () => {
-					const parsed = await this.parseFileForScan(file.path).catch(() => null);
+					const path = file.path;
+					const parsed = file.extension === 'md' ? await this.parseFileForScan(path).catch(() => null) : null;
 					// 解析期间已销毁或重建：不再写缓存或发布旧路径的删除。
 					if (generation !== this.generation) return;
-					if (parsed) {
+					if (parsed && file.path === path && this.app.vault.getAbstractFileByPath(path) === file) {
+						this.snapshot.update(file.path, [parsed.cache.revision, parsed.cache.rows]);
 						this.cache.set(file.path, parsed.cache);
 						await this.changeHandler?.({
 							sourceId: this.sourceId,
@@ -606,7 +673,6 @@ export class MarkdownDataSource implements IDataSource {
 					} else {
 						// 解析失败（如 metadataCache 未就绪）退化为仅清缓存，
 						// 文件下次被编辑时会走正常 modify 路径补齐
-						this.cache.delete(file.path);
 						await this.changeHandler?.({
 							sourceId: this.sourceId,
 							created: [],
@@ -623,18 +689,25 @@ export class MarkdownDataSource implements IDataSource {
 		// 首扫可能早于宿主的列表索引。仅补未缓存、无刷新排队的文件。
 		const appWithPlugins = this.app as App & { plugins?: { plugins?: Record<string, Record<string, unknown>> } };
 		const isDev = appWithPlugins.plugins?.plugins?.['gantt-calendar']?.['__dev_mode__'] === true;
-		this.metadataRef = this.app.metadataCache.on?.('changed', file => {
+		this.metadataRef = this.app.metadataCache.on?.('changed', (file, data) => {
 			if (!(file instanceof TFile) || file.extension !== 'md') return;
 			if (isDev) {
 				this.scheduleBackgroundRead(file);
 				return;
 			}
 			if (this.scanning) {
-				this.scanning.indexed.add(file.path);
+				// Keep only the revision, never the host-supplied document text.
+				if (typeof data === 'string') {
+					if (!data.includes('[') || !data.split('\n').some(line => parseTaskLine(line))) {
+						this.scanning.negative.set(file.path, revision(file));
+					} else {
+						this.scanning.negative.delete(file.path);
+					}
+				}
 				return;
 			}
 			if (this.cache.has(file.path) || this.debounceTimers.has(file.path) || this.refreshes.has(file.path)) return;
-			if (!this.app.metadataCache.getFileCache(file)?.listItems?.length) return;
+			if (!this.taskHint(file) && typeof data === 'string' && !data.split('\n').some(line => parseTaskLine(line))) return;
 			void this.processFileModification(file.path).catch(error => {
 				Logger.error('MarkdownDataSource', 'Late index refresh failed: ' + file.path, error);
 			});
@@ -650,34 +723,6 @@ export class MarkdownDataSource implements IDataSource {
 
 	/**
 	 * 更新单个文件的缓存
-	 */
-	private async updateFileCache(filePath: string): Promise<void> {
-		const tasks = await this.parseFile(filePath);
-
-		if (tasks && tasks.length > 0) {
-			const file = this.app.vault.getAbstractFileByPath(filePath);
-			if (file instanceof TFile) {
-				assignStableIds(this.cache.get(filePath)?.tasks ?? [], tasks);
-				this.cache.set(filePath, {
-					taskIds: tasks.map(t => generateTaskId(t)),
-					taskFingerprints: tasks.map(t => fingerprintTask(t)),
-					lastModified: file.stat.mtime,
-					taskCount: tasks.length,
-					tasks
-				});
-			}
-		} else {
-			this.cache.delete(filePath);
-		}
-	}
-
-	/**
-	 * 通过任务ID + 指纹检测变化（字段级 diff）
-	 *
-	 * 旧实现把文件中所有 ID 交集任务一律标记为 updated——
-	 * 编辑含 500 个任务的大文件时，一个字符的修改会触发 500 次
-	 * task:updated 事件与缓存失效（事件风暴）。现在用缓存中的
-	 * 轻量指纹逐任务比对，只有内容/状态/日期真正变化的才进 updated。
 	 */
 	private detectChangesByIds(oldCache: MarkdownFileCache | undefined, newTasks: GCTask[]): DataSourceChanges | null {
 		const oldTaskIds = oldCache?.taskIds || [];

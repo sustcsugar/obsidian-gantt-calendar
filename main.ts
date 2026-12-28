@@ -162,6 +162,16 @@ export default class GanttCalendarPlugin extends Plugin {
 		this.registerUIElements();
 
 		registerAllCommands(this);
+		this.addCommand({
+			id: 'disable-task-snapshot',
+			name: 'Disable and clear local task snapshot',
+			callback: () => this.taskCache.setSnapshotEnabled(false),
+		});
+		this.addCommand({
+			id: 'enable-task-snapshot',
+			name: 'Enable local task snapshot on next scan',
+			callback: () => this.taskCache.setSnapshotEnabled(true),
+		});
 
 		this.addSettingTab(new GanttCalendarSettingTab(this.app, this));
 
@@ -386,11 +396,12 @@ export default class GanttCalendarPlugin extends Plugin {
 				() => ({ lastSync: this.formatLastSync(), syncStatus: this.syncStatusText || i18n.t('common.ready') }),
 			);
 			this.taskCache.onUpdate(() => this.statusBarPresenter?.scheduleUpdate());
-			this.statusBarPresenter.renderNow();
+			this.renderStatusBar();
 		}
 	}
 
 	private renderStatusBar(): void {
-		this.statusBarPresenter?.renderNow();
+		if (this.taskCache?.getStatus().initialized) this.statusBarPresenter?.renderNow();
+		else this.statusBarText?.setText('...');
 	}
 }

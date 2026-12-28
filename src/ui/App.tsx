@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
+import { isChineseLanguage } from '../i18n/i18n';
 import { ToolbarTarget } from './components/ToolbarSlot';
 import { usePlugin } from './pluginContext';
 import { resolveView } from '../settings/views';
@@ -54,7 +55,8 @@ export function App(): JSX.Element {
 		return () => document.body.classList.remove('gc-is-phone');
 	}, []);
 
-	const {settings} = usePlugin();
+	const {settings, taskCache} = usePlugin();
+	const preview = useSyncExternalStore(taskCache?.subscribePreview ?? (() => () => {}), taskCache?.getPreview ?? (() => null));
 	const [target, setTarget] = useState<HTMLDivElement | null>(null);
 	const viewTypeRaw = useCalendarStore((s) => s.viewType);
 	const settingsVersion = useCalendarStore((s) => s.settingsVersion);
@@ -64,6 +66,8 @@ export function App(): JSX.Element {
 	useEffect(() => {
 		if (viewType !== viewTypeRaw) useCalendarStore.getState().setViewType(viewType);
 	}, [viewType, viewTypeRaw]);
+
+	if (preview === 'failed') return <div role="alert">{isChineseLanguage() ? '任务索引失败，数据不完整' : 'Task indexing failed. Data is incomplete.'}</div>;
 
 	if (isMobileWorkspace()) return <ModalProvider><TooltipProvider>
 		<div data-calendar-host className="gantt-calendar-app" style={{ height: '100%' }}>
@@ -103,7 +107,10 @@ export function App(): JSX.Element {
 								exit={{ opacity: 0 }}
 								transition={easeOutTransition(MOTION.dur.normal)}
 							>
-								{tasksReady ? renderView(viewType) : <CalendarSkeleton />}
+								{tasksReady ? renderView(viewType) : preview && viewType === 'month' ? <>
+									<div role="status">{isChineseLanguage() ? '正在索引，仅显示部分任务' : 'Indexing… Showing partial results'}</div>
+									<MonthView preview={preview} />
+								</> : <CalendarSkeleton />}
 							</motion.div>
 						) : (
 							<div

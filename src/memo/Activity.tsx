@@ -9,7 +9,7 @@ import { defaults, tr, type Entry } from './model';
 export function memoYear(items: readonly Entry[], year: number, goal: number) {
 	const counts = new Map<string, number>();
 	for (const item of items) {
-		if (!item.deleted && !item.commentTo && item.day.startsWith(year + '-')) {
+		if (!item.deleted && item.day.startsWith(year + '-')) {
 			counts.set(item.day, (counts.get(item.day) ?? 0) + 1);
 		}
 	}
@@ -55,7 +55,7 @@ function RecentActivity({items, day, goal, onSelect, monday}: Props & {monday:bo
 	const cells = useMemo(() => {
 		const counts = new Map<string, number>();
 		for (const row of items) {
-			if (!row.deleted && !row.commentTo) counts.set(row.day, (counts.get(row.day) ?? 0) + 1);
+			if (!row.deleted) counts.set(row.day, (counts.get(row.day) ?? 0) + 1);
 		}
 		const date = new Date(today + 'T00:00:00');
 		const offset = (date.getDay() + (monday ? 6 : 0)) % 7;

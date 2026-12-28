@@ -1,3 +1,4 @@
+import { useViewProjects } from '../../projects/Scope';
 import { Button } from '../components/Controls';
 import { Fragment, useMemo, useCallback, useEffect, useRef, useState, useLayoutEffect, type JSX } from 'react';
 import { AnimatePresence, motion, type Variants } from 'motion/react';
@@ -50,12 +51,12 @@ function findTaskById(tasks: GCTask[], taskId: string): GCTask | null {
  * 按周连续占位），单日任务填充剩余空行；
  * 拖放语义与周/日/侧栏画布对齐。
  */
-export function MonthView(): JSX.Element {
+export function MonthView({ preview }: { preview?: GCTask[] } = {}): JSX.Element {
 	const plugin = usePlugin();
 	const app = useApp();
 	const settingsVersion = useCalendarStore((s) => s.settingsVersion);
 	const currentDate = useCalendarStore((s) => s.currentDate);
-	const tasks = useCalendarStore((s) => s.tasks);
+	const tasks = useCalendarStore((s) => preview ?? s.tasks);
 	const filter = useCalendarStore((s) => selectViewFilter(s, 'month'));
 	const setCurrentDate = useCalendarStore((s) => s.setCurrentDate);
 	const setViewType = useCalendarStore((s) => s.setViewType);
@@ -128,9 +129,10 @@ export function MonthView(): JSX.Element {
 	}, [currentDate, startOnMonday]);
 
 	// 全局筛选（先不排序：只有与月网格相交的候选才参与排序与建模）
+	const {visible, control} = useViewProjects(plugin, tasks);
 	const scoped = useMemo(() => (
-		applyTagFilter(applyStatusFilter(tasks, filter.status), filter.tag)
-	), [tasks, filter]);
+		applyTagFilter(applyStatusFilter(visible, filter.status), filter.tag)
+	), [visible, filter]);
 
 	// 预生成整月虚拟周期实例（锚定回退链解析）
 	const virtualInstances = useMemo(() => {
@@ -150,7 +152,7 @@ export function MonthView(): JSX.Element {
 	}, [scoped, monthData, plugin.settings.recurringTaskDisplayLimit]);
 
 	// 月视图时间线模型：跨日横跨条 + 格内任务（锚日语义）；横跨条行数受 taskLimit 上限
-	const monthModel = useMemo(() => {
+	const sortedCandidates = useMemo(() => {
 		if (!monthData) return [];
 		const firstDay = new Date(monthData.days[0].date);
 		firstDay.setHours(0, 0, 0, 0);
@@ -160,8 +162,11 @@ export function MonthView(): JSX.Element {
 		rangeEnd.setDate(rangeEnd.getDate() + 1);
 		const candidates = [...scoped, ...virtualInstances]
 			.filter((t) => !t.cancelled && taskTouchesRange(t, firstDay, rangeEnd, startField, endField));
-		return buildMonthTimelineModel(sortTasks(candidates, filter.sort), monthData.weeks, startField, endField, taskLimit);
-	}, [scoped, virtualInstances, monthData, filter.sort, startField, endField, taskLimit]);
+		return sortTasks(candidates, filter.sort);
+	}, [scoped, virtualInstances, monthData, filter.sort, startField, endField]);
+	const monthModel = useMemo(() => monthData
+		? buildMonthTimelineModel(sortedCandidates, monthData.weeks, startField, endField, taskLimit)
+		: [], [sortedCandidates, monthData, startField, endField, taskLimit]);
 
 	// 任务全集（拖放源查找）
 	const dragLookupTasks = useMemo(() => tasks.filter((t) => !t.cancelled), [tasks]);
@@ -241,6 +246,7 @@ export function MonthView(): JSX.Element {
 
 	return (
 		<div className="gc-month-anim">
+			{control}
 			{panel && detail && <MonthPanel key={panel.date.getTime()} {...panel} day={detail} close={closePanel} config={config} refresh={handleCardRefresh} />}
 			<AnimatePresence initial={false} custom={slideDir} mode="popLayout">
 				<motion.div

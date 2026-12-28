@@ -28,7 +28,7 @@ it('G15 · 首扫挂起时保留偏好，扫描完成才清理失效项，拒写
 	jest.useFakeTimers();
 	Object.assign(window, { activeDocument: document });
 	const disk = { ...DEFAULT_SETTINGS, globalTaskFilter: '', enableTaskHierarchy: true, ganttCollapsedTids: ['A', '失效'] };
-	const file = Object.assign(new TFile(), { path: 'tasks.md', basename: 'tasks', stat: { mtime: 1 } });
+	const file = Object.assign(new TFile(), { path: 'tasks.md', basename: 'tasks', extension: 'md', stat: { mtime: 1 } });
 	let finishScan!: (content: string) => void;
 	const pending = new Promise<string>(resolve => { finishScan = resolve; });
 	const host = {
@@ -44,7 +44,7 @@ it('G15 · 首扫挂起时保留偏好，扫描完成才清理失效项，拒写
 	const plugin = new GanttCalendarPlugin(host as never, {} as never);
 	const save = jest.fn(async (data: typeof disk) => { disk.ganttCollapsedTids = [...data.ganttCollapsedTids]; disk.ganttColumnWidth = data.ganttColumnWidth; });
 	Object.assign(plugin, {
-		loadData: async () => disk, saveData: save, registerView: jest.fn(), addSettingTab: jest.fn(),
+		loadData: async () => disk, saveData: save, registerView: jest.fn(), addCommand: jest.fn(), addSettingTab: jest.fn(),
 		addRibbonIcon: () => ({ addClass: jest.fn() }),
 	});
 	const state = useCalendarStore.getState;

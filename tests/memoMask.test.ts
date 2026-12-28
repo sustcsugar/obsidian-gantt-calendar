@@ -18,22 +18,72 @@ jest.mock('obsidian',()=>({
  MarkdownRenderer:{render:async(_app:unknown,text:string,el:HTMLElement)=>{el.textContent=text;}}
 }));
 
-async function memoHost(memo:object){
+async function memoHost(memo:object,sidebar=false){
  installObsidianDom();
  Object.assign(window,{moment,IS_REACT_ACT_ENVIRONMENT:true,matchMedia:()=>({matches:false,addListener(){},removeListener(){}})});
  await initializeI18n('en');
  const day=moment().format('YYYY-MM-DD');
  const file=Object.assign(new TFile(),{path:'Daily/'+day+'.md',extension:'md',basename:day,name:day+'.md'});
- const source='## memos\n- 09:00 Mixed 中英文 body **bold** #tag\n- 10:00 Second record with a link [[Note]]\n## Tasks\n- [ ] Ordinary';
+ const source='## memos\n- 09:00 Mixed 中英文 body **bold** #tag #恋爱/日常 #恋爱/日常\n- 10:00 Second record with a link [[Note]]\n## Tasks\n- [ ] Ordinary';
  const vault={getFiles:()=>[file],getMarkdownFiles:()=>[file],getFileByPath:()=>file,on:jest.fn(),offref:jest.fn(),cachedRead:async()=>source};
  const app={vault,loadLocalStorage:jest.fn(),saveLocalStorage:jest.fn()};
  const plugin={app,settings:{dailyNotePath:'Daily',globalTaskFilter:'🎯 ',dailyNoteNameFormat:'yyyy-MM-DD',memo}} as unknown as IPluginContext;
  const host=document.body.createDiv(),root=createRoot(host);
- await act(async()=>root.render(h(PluginContext.Provider,{value:plugin},h(MemoView))));
+ await act(async()=>root.render(h(PluginContext.Provider,{value:plugin},h(MemoView,{sidebar}))));
  const click=async(selector:string)=>act(async()=>host.querySelector<HTMLButtonElement>(selector)!.click());
  const close=async()=>{await act(async()=>root.unmount());host.remove();};
  return {host,click,close,vault};
 }
+
+test.each([true,false])('late inline tags filter once and respect masking (sidebar=%s)',async sidebar=>{
+ const {host,click,close}=await memoHost({},sidebar);
+ try{
+  const cards=()=>host.querySelectorAll('[data-memo-feed] article');
+  const body=Array.from(host.querySelectorAll('[data-memo-markdown]')).find(el=>el.textContent?.includes('#恋爱'))!;
+  expect(body.closest('article')!.querySelector('footer')).toBeNull();
+  const globalSearch=jest.fn();
+  // Simulate links inserted after MarkdownRenderer resolves.
+  function link(className:string){
+   const a=document.createElement('a');
+   a.className=className;
+   a.href='#恋爱/日常';
+   const span=document.createElement('span');
+   span.textContent='#恋爱/日常';
+   a.append(span);
+   a.addEventListener('click',globalSearch);
+   body.append(a);
+   return a;
+  }
+  const first=link('tag'),second=link('tag');
+  const code=document.createElement('code');
+  code.append(link('tag'));
+  body.append(code);
+  link('internal-link').click();
+  code.querySelector('a')!.click();
+  expect(globalSearch).toHaveBeenCalledTimes(2);
+  globalSearch.mockClear();
+  expect(cards()).toHaveLength(2);
+  await act(async()=>second.querySelector('span')!.click());
+  expect(cards()).toHaveLength(1);
+  const search=host.querySelector<HTMLInputElement>('[data-memo-search]')!;
+  expect(search.value).toBe('#恋爱/日常');
+  await click('[aria-label="Mask text"]');
+  expect(search.value).toBe('');
+  await click('[data-memo-reset]');
+  await act(async()=>first.click());
+  expect(cards()).toHaveLength(2);
+  await click('[aria-label="Mask text"]');
+  for(const key of ['Enter',' ']){
+   const event=new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true});
+   await act(async()=>{first.dispatchEvent(event);});
+   expect(event.defaultPrevented).toBe(true);
+   expect(cards()).toHaveLength(1);
+   await click('[data-memo-reset]');
+   expect(cards()).toHaveLength(2);
+  }
+  expect(globalSearch).not.toHaveBeenCalled();
+ }finally{await close();}
+});
 
 const firstCard=(host:HTMLElement)=>host.querySelector<HTMLElement>('[data-memo-feed] article')!;
 

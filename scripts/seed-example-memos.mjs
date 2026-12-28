@@ -133,7 +133,7 @@ export function generate(anchorDay) {
 		'Compare against the library baseline before trusting any speed-up.',
 		'p95 moved from 8.2 ms to 6.9 ms; the minimum did not move at all.',
 		'The library baseline beat the naive kernel by 1.8x; the tiled version by 3.1x.',
-		'Pinned for the lesson: a baseline is a measurement, not an opinion. [pinned:: true]',
+		'A baseline is a measurement, not an opinion.',
 	];
 	const reading = [
 		'Read 30 pages of "The Design of Everyday Things". Affordances beat labels.',

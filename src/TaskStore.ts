@@ -43,6 +43,25 @@ export class TaskStore {
 	private enabledFormats: string[] = ['tasks', 'dataview'];
 	private isInitialized: boolean = false;
 	private isInitializing: boolean = false;
+	private generation = 0;
+	private readonly previewListeners = new Set<() => void>();
+	private preview: GCTask[] | 'failed' | null = null;
+	getPreview = () => this.preview;
+	subscribePreview = (listener: () => void) => {
+		this.previewListeners.add(listener);
+		return () => { this.previewListeners.delete(listener); };
+	};
+
+	private publishPreview(value: GCTask[] | 'failed' | null): void {
+		if (this.preview === value) return;
+		this.preview = value;
+		for (const listener of this.previewListeners) listener();
+	}
+
+	setSnapshotEnabled(enabled: boolean): void {
+		this.markdownSource.snapshot.setEnabled(enabled);
+	}
+
 	/** 初始化完成门闩：whenReady() 等待此 Promise（initPromise 实现） */
 	private initResolve: (() => void) | null = null;
 	/** 失败兜底：初始化抛错时 reject 同一门闩，避免 whenReady() 永久挂起（P0''） */
@@ -85,6 +104,7 @@ export class TaskStore {
 
 		// 注册数据源
 		this.repository.registerDataSource(this.markdownSource);
+		this.markdownSource.onPreview = tasks => this.publishPreview(tasks);
 
 		// 监听数据层事件
 		this.setupEventForwarding();
@@ -99,7 +119,7 @@ export class TaskStore {
 			const loadedData = data as { sourceId?: string } | undefined;
 			Logger.debug('TaskStore', `Event: tasks:loaded from ${loadedData?.sourceId || 'unknown'}`);
 			this.invalidateCache();
-			this.notifyListenersDebounced();
+			if (!this.isInitializing) this.notifyListenersDebounced();
 		});
 		this.eventBus.on('task:created', (data) => {
 			const taskData = data as { task?: { filePath?: string } } | undefined;
@@ -141,6 +161,7 @@ export class TaskStore {
 			this.initResolve = resolve;
 			this.initReject = reject;
 		});
+		void this.initPromise.catch(() => undefined);
 	}
 
 	/**
@@ -156,17 +177,22 @@ export class TaskStore {
 			// 保证调用方 await 后数据已就绪
 			return this.whenReady();
 		}
+		if (!this.initResolve) this.createInitGate();
+		this.publishPreview(null);
 		this.isInitializing = true;
+		const generation = this.generation;
 		try {
 			await this.initializeInternal(globalTaskFilter, enabledFormats, retryCount);
 		} catch (error) {
 			// 失败也必须结算门闩：否则 whenReady() 的等待者（视图骨架）永久挂起
+			if (generation !== this.generation) return;
+			this.publishPreview('failed');
 			this.initResolve = null;
 			this.initReject?.(error);
 			this.initReject = null;
 			throw error;
 		} finally {
-			this.isInitializing = false;
+			if (generation === this.generation) this.isInitializing = false;
 		}
 	}
 
@@ -182,6 +208,7 @@ export class TaskStore {
 			retryCount
 		});
 
+		const generation = this.generation;
 		const newFilter = (globalTaskFilter || '').trim();
 		const newFormats = (enabledFormats || ['tasks', 'dataview']).join(',');
 		// 配置未变时保留仓库缓存：数据源会按 mtime 跳过未变更文件，
@@ -214,16 +241,20 @@ export class TaskStore {
 			await new Promise(resolve => window.setTimeout(resolve, 500));
 			// 重试保持内部递归：外层 initialize 的 isInitializing 标志持续生效，
 			// 期间任何并发 initialize() 都会被防护挡下
+			if (generation !== this.generation) return;
 			return this.initializeInternal(globalTaskFilter, enabledFormats, retryCount + 1);
 		}
 
 		const scanStartTime = performance.now();
 
 		await this.markdownSource.initialize(config);
+		if (generation !== this.generation) return;
 
 		Logger.debug('TaskStore', 'MarkdownDataSource initialized');
 
 		this.isInitialized = true;
+		this.isInitializing = false;
+		this.publishPreview(null);
 		// 结算门闩：唤醒所有 whenReady 等待者
 		this.initResolve?.();
 		this.initResolve = null;
@@ -298,10 +329,12 @@ export class TaskStore {
 	/**
 	 * 获取存储状态
 	 */
-	getStatus(): { initialized: boolean; fileCount: number; taskCount: number } {
+	getStatus(): { phase: 'loading' | 'partial' | 'complete' | 'failed'; initialized: boolean; fileCount: number; taskCount: number } {
 		const stats = this.repository.getStats();
 		return {
-			initialized: this.isInitialized,
+			phase: this.preview === 'failed' ? 'failed' : this.preview ? 'partial' :
+				this.isInitialized && !this.isInitializing ? 'complete' : 'loading',
+			initialized: this.isInitialized && !this.isInitializing && this.preview !== 'failed',
 			fileCount: stats.totalFiles,
 			taskCount: stats.totalTasks
 		};
@@ -311,6 +344,11 @@ export class TaskStore {
 	 * 清空存储
 	 */
 	clear(): void {
+		this.generation++;
+		this.isInitializing = false;
+		this.initReject?.(new Error('Task store cleared'));
+		this.publishPreview(null);
+		this.invalidateCache();
 		if (this.updateDebounceTimer !== null) {
 			window.clearTimeout(this.updateDebounceTimer);
 			this.updateDebounceTimer = null;
@@ -405,6 +443,7 @@ export class TaskStore {
 	 * @param filePath - 变更的文件路径（可选），用于增量更新
 	 */
 	private notifyListeners(filePath?: string): void {
+		if (this.isInitializing || this.preview === 'failed') return;
 		this.updateListeners.forEach(listener => {
 			try {
 				listener(filePath);

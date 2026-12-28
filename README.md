@@ -26,11 +26,13 @@ Select any image to open it at full size.
 
 Right-click a task card and choose **Schedule**. Postponing adds days to the existing due date, or to today if there’s no due date. Setting a due date always counts from today. Use ↑ and ↓ within a menu and Esc to go back one level. On a touchscreen, press and hold a task card, then lift your finger and tap a menu item.
 
+In Week, Month and Gantt, choose **Project** to filter the current view. Choose **All projects** to keep your other filters and clear only the project selection. Switching views resets the project selection.
+
 In card display settings, you can hide project names separately for each view and the sidebar. The open **+N** list in Month view updates in place. Task details still show the project when the card hides it.
 
 ### Capture a thought and find it again
 
-In List view, each memo gets its own bubble. Switch to Compact to see more at once while keeping entries easy to tell apart.
+In List view, each memo gets its own bubble. Click a tag in a memo or focus it and press Enter or Space to filter by that tag and its subtags. Choose **Reset** to clear the filter. Switch to Compact to see more at once while keeping entries easy to tell apart.
 
 Moved a memo to Trash by mistake? Open **Trash** and choose **Restore**. Only there can you **Delete permanently**, one memo at a time, after confirmation.
 
@@ -109,11 +111,15 @@ On desktop, click the [purple calendar with three colored bars](brand/compact.sv
 
 **Can’t see the task?** By default, Gantt Calendar looks for `🎯 ` at the start of the task, including the space after the emoji. Change or clear that prefix in the plugin’s **Tasks** settings. The Tasks and Dataview plugins are optional.
 
+### Local task snapshot
+
+On this device, each vault caches matching Markdown task lines, line numbers, paths and file revision information by default. The snapshot stays in Obsidian?s local storage. It excludes surrounding paragraphs and is never uploaded by the plugin. Use **Disable and clear local task snapshot** in the command palette to remove it, or **Enable local task snapshot on next scan** to turn it back on. The desktop month view labels partial results while indexing. Wait for indexing to finish before using totals.
+
 ## Make it your own
 
 | I want to… | Start here |
 | --- | --- |
-| Choose where memos go or bring settings over from Thino | [Memo settings and import](docs/README-advanced.md#workspace-and-memo) |
+| Choose where memos go | [Memo settings](docs/README-advanced.md#workspace-and-memo) |
 | Review my week or change my focus timer | [Home and focus sessions](docs/README-advanced.md#home) |
 | Put a progress chart in a project note | [Project notes](docs/README-advanced.md#project-notes-and-embedded-views) · [Embed examples](docs/README-advanced.md#code-block-reference) |
 | Repeat a task or break it into subtasks | [Task formats](docs/README-advanced.md#task-syntax) · [Sample note](example-vault/Projects/Task%20Workbench.md) |

@@ -1,3 +1,4 @@
+import { useViewProjects } from '../../projects/Scope';
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 import { getWeekOfDate } from '../../dateUtils/dateUtilsIndex';
 import { WeekViewConfig } from '../../components/TaskCard';
@@ -20,7 +21,8 @@ export function WeekView(): JSX.Element {
 	const plugin = usePlugin();
 	const currentDate = useCalendarStore((s) => s.currentDate);
 	const setCurrentDate = useCalendarStore((s) => s.setCurrentDate);
-	const tasks = useCalendarStore((s) => s.tasks);
+	const pool = useCalendarStore((s) => s.tasks);
+	const {visible: tasks, control} = useViewProjects(plugin, pool);
 	const filter = useCalendarStore((s) => selectViewFilter(s, 'week'));
 	const updateSeq = useCalendarStore((s) => s.updateSeq);
 	const refreshTasks = useCalendarStore((s) => s.refreshTasks);
@@ -128,6 +130,7 @@ export function WeekView(): JSX.Element {
 
 	return (
 		<div className="gc-view gc-view--week">
+			{control}
 			<div className={WeekViewClasses.elements.grid}>
 				<WeekTimelineGrid
 					days={weekData.days}

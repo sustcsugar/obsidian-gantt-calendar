@@ -7,7 +7,7 @@ import { useCalendarStore } from '../src/ui/store/calendarStore';
 import type { IPluginContext } from '../src/types';
 
 it.each(['17:30', '00:00', ''])('拖动截止日保留编辑器最新时刻和精度 %s', async time => {
-	const file = Object.assign(new TFile(), { path: 'a.md', stat: { mtime: 1000 } });
+	const file = Object.assign(new TFile(), { path: 'a.md', extension: 'md', stat: { mtime: 1000 } });
 	let text = '- [ ] 复核 🛫 2026-12-14 📅 2026-12-16 13:00';
 	const app = { vault: {
 		getAbstractFileByPath: () => file,
@@ -62,7 +62,7 @@ it('完成后一次读取失败仍能回流最新状态，只提交一次，拒�
 });
 
 it('A 写入后持续刷新失败，B 刷新成功不会回滚 A 的确认值', async () => {
-	const files = ['a.md', 'b.md'].map(path => Object.assign(new TFile(), { path, stat: { mtime: 1000 } }));
+	const files = ['a.md', 'b.md'].map(path => Object.assign(new TFile(), { path, extension: 'md', stat: { mtime: 1000 } }));
 	const content = new Map(files.map(file => [file, '- [ ] task 🛫 2026-12-14 📅 2026-12-16']));
 	let offline = false;
 	const app = { vault: {
@@ -92,7 +92,7 @@ it('A 写入后持续刷新失败，B 刷新成功不会回滚 A 的确认值', 
 });
 
 it('持续刷新失败时保留已写入完成状态，避免同一任务重复提交', async () => {
-	const file = Object.assign(new TFile(), { path: 'a.md', stat: { mtime: 1000 } });
+	const file = Object.assign(new TFile(), { path: 'a.md', extension: 'md', stat: { mtime: 1000 } });
 	let text = '- [ ] task 🛫 2026-12-14 📅 2026-12-16';
 	let offline = false;
 	const app = { vault: {
