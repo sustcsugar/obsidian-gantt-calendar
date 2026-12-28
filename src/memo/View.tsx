@@ -144,7 +144,7 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
  const avatar=layout==='timeline'&&!masked?localImage(plugin.app,config.momentIcon):'';
  const tags=useMemo(()=>Array.from(new Set(items.filter(row=>!row.deleted).flatMap(row=>row.tags))).sort(),[items]);
  const selected=masked?[]:results.filter(r=>selection.has(keyOf(r)));
- const count=items.filter(row=>row.day===day&&!row.deleted&&!row.commentTo).length;
+ const count=items.filter(row=>row.day===day&&!row.deleted).length;
  const compactMenu=!isMobileWorkspace();
  function selectDay(value:string){start(value);end(value);pick('');}
  function button(icon:string,label:string,click:()=>void,pressed?:boolean){
@@ -277,7 +277,7 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
       {button('pin',tr('置顶筛选','Pin filter')+' · '+item.name,()=>store.local({filters:filters.map(f=>f===item?{...item,pinned:!item.pinned}:f)}),item.pinned)}
       {button('x',tr('删除筛选','Delete filter')+' · '+item.name,()=>store.local({filters:filters.filter(f=>f!==item)}))}
      </span>)}
-     {local.queries.map(q=><Button key={'query'+q} onClick={()=>{setQuery(q);pick('');}}><Icon icon="bookmark"/>{q.startsWith('v1:')?q.slice(3).split(' · ')[0]:q}</Button>)}
+     {local.queries.map(q=><Button key={'query'+q} onClick={()=>{setQuery(q);pick('');}}><Icon icon="bookmark"/>{q}</Button>)}
     </div>}
     </section>}
     <MemoActivity rail items={scoped} day={since===until?since:''} goal={config.goal} onSelect={chooseDay}/>
@@ -346,7 +346,7 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
       options={[['quote',tr('引用','Quote')],['list',tr('列表','List')],['text',tr('文本','Text')],['callout','Callout']].map(([value,label])=>({value,label}))}
       onSelect={v=>setFormat(v as typeof format)}/>
      {button('file-output',tr('发送到笔记','Send to note'),()=>void exportNote().catch(report))}
-     {page!=='trash'&&selected.every(row=>!row.node&&!row.block&&!row.legacy&&!row.readOnly&&!row.commentTo&&row.checkbox===undefined)&&
+     {page!=='trash'&&selected.every(row=>!row.node&&!row.block&&!row.readOnly&&row.checkbox===undefined)&&
       button('file-symlink',tr('移动到笔记','Move to note'),()=>void exportNote(true).catch(report))}
      {page!=='trash'&&!selected.some(row=>row.readOnly)&&button('tags',tr('批量修改标签','Rename tag'),()=>void rename().catch(report))}
      {page!=='trash'&&<Button onClick={()=>{store.mark(selected,{archive:page!=='archive'});select(new Set());}}>

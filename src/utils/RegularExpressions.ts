@@ -5,26 +5,16 @@
 export class RegularExpressions {
     static readonly memoExternalSource = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
     static readonly memoWebResource = /^(?:https?:|\/\/)/i;
-    static readonly memoDaysAgo = /^(\d{1,4})\s*(?:days? ago|天前)$/i;
     static readonly memoDate = /^\d{4}-\d{2}-\d{2}$/;
-    static readonly memoConnected = /\[@[^\]]+\]\([^)]+\)/;
-    static readonly memoLinked = /(?:https?|ftp):\/\/[^\s]+/i;
-    static readonly memoImage = /\.(?:png|gif|jpe?g|webp|svg)\b/i;
     static readonly memoList = /^[-*+] +(?:\[[^\]]\] +)?(?:\d{4}-\d{2}-\d{2} +)?/;
     static readonly memoClock = /^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?/;
-    static readonly memoComment = /comment:\s*\[\[([^\]]*?)#(\^[\w-]+)\]\]/;
-    static readonly memoPinned = /\[(?:pinnedAt|pinned)::\s*(?:true|\d+)\]/i;
-    static readonly memoArchived = /\[(?:archivedAt|archived)::\s*(?:true|\d+)\]/i;
     static readonly memoProtectedChild = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[[^\]]\](?:\s|$)/;
-    static readonly memoLine = /^([-*+] +(?:\[([^\]])\] +)?(?:(\d{4}-\d\d-\d\d) +)?(?:<time>)?((?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)(?:<\/time>)? +)(.+)$/;
+    static readonly memoLine = /^([-*+] +(?:\[([^\]])\] +)?(?:(\d{4}-\d\d-\d\d) +)?((?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?) +)(.+)$/;
     static readonly memoHeading = /^(#{1,6})[ \t]+\S/;
     static readonly memoBlock = / +(\^[\w-]+)$/;
     static readonly memoWords = /\s+/;
     static readonly memoBreaks = /\r?\n/g;
     static readonly memoTrash = /^<!--gc-memo-trash:([^\s]+)-->$/;
-    static readonly memoLegacyTrash = /\s+(?:%%)?\[?deletedAt::?\s*([^\]]+)\]?(?:%%)?$/i;
-    static readonly memoTrashID = /^- (\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\d* (.+) deletedAt: (\d{14,})$/;
-    static readonly memoQueryID = /^(?:- )?\d{14,} (.+?) (\[.*\])(?: pinnedAt: (\d+))?$/;
     static readonly memoTask = /^\s*[-+*] +\[[^\]]\] /;
     static readonly memoMedia = /!\[|https?:\/\/\S+\.(?:png|gif|jpe?g|webp)/i;
     static readonly memoTag = /(?:^|\s)#[\p{L}\p{N}_/-]+/gu;

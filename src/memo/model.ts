@@ -1,8 +1,7 @@
-import { editorDefaults,migrateEditor,type EditorSettings } from './editorOptions';
-import { displayDefaults,migrateDisplay,type DisplaySettings } from './displayOptions';
-import { legacyMatches,legacyPrefix,migrateStorage,validMemoDay } from './legacy';
-export {legacyQuery} from './legacy';
-import { localDefaults,localPreferences,type LocalPreferences } from './preferences';
+import { editorDefaults,type EditorSettings } from './editorOptions';
+import { displayDefaults,type DisplaySettings } from './displayOptions';
+import { compositionPrefix,validMemoDay } from './format';
+import { localDefaults,type LocalPreferences } from './preferences';
 import type {ReviewOptions} from './review';
 import { isChineseLanguage } from '../i18n/i18n';
 import { taskBodyLines } from '../tasks/taskParser/step1';
@@ -47,55 +46,14 @@ export interface MemoSettings extends Omit<ReviewOptions,keyof LocalPreferences>
  signature:string;
  tag:string;
  mask:boolean;
- legacyTrash:string;
- legacyQuery:string;
 }
 export const defaults:MemoSettings={
  ...localDefaults,...editorDefaults,...displayDefaults,composition:'{TIME} {CONTENT}',customFolder:'',customTag:'',
  taskHeading:'',fixedPrefix:'',fixedSuffix:'',saveLabel:'',showDate:true,showTime:true,blankLine:false,collapsedEditor:false,autoFocus:false,
  heading:'## memos',readHeading:'## memos',goal:5,destination:'daily',enabled:['daily'],
  folder:'Memos',single:'Memos.md',canvas:'Memos.canvas',sourcePath:false,hideDone:false,seconds:false,
- checkbox:false,bottom:false,layout:'list',signature:'',tag:'',mask:false,legacyTrash:'',legacyQuery:''
+ checkbox:false,bottom:false,layout:'list',signature:'',tag:'',mask:false
 };
-export function migrate(raw:Record<string,unknown>){
- const settings:Partial<MemoSettings>={...localPreferences(raw),...migrateEditor(raw),...migrateDisplay(raw),...migrateStorage(raw)};
- if(raw.DifferentInsertTarget===true&&typeof raw.InsertAfterForTask==='string')settings.taskHeading=raw.InsertAfterForTask;
- if(raw.UseMemoFixedStrings===true){
-  if(typeof raw.MemoFixedPrefix==='string')settings.fixedPrefix=raw.MemoFixedPrefix;
-  if(typeof raw.MemoFixedSuffix==='string')settings.fixedSuffix=raw.MemoFixedSuffix;
- }
- if(typeof raw.SaveMemoButtonLabel==='string')settings.saveLabel=raw.SaveMemoButtonLabel;
- if(typeof raw.ShowDate==='boolean')settings.showDate=raw.ShowDate;
- if(typeof raw.ShowTime==='boolean')settings.showTime=raw.ShowTime;
- if(typeof raw.AddBlankLineWhenDate==='boolean')settings.blankLine=raw.AddBlankLineWhenDate;
- if(typeof raw.FocusOnEditor==='boolean')settings.autoFocus=raw.FocusOnEditor;
- if(typeof raw.UseButtonToShowEditor==='boolean')settings.collapsedEditor=raw.UseButtonToShowEditor;
- const location=raw.MemoSaveLocation;
- const conflict=!!(location && raw.saveThinoType && location!==raw.saveThinoType);
- if(typeof raw.fsrsDailyLimit==='number'&&raw.fsrsDailyLimit>0&&raw.fsrsDailyLimit<=500)settings.fsrsDailyLimit=raw.fsrsDailyLimit;
- if(typeof raw.fsrsMaximumInterval==='number'&&raw.fsrsMaximumInterval>=1&&raw.fsrsMaximumInterval<=36500)settings.fsrsMaximumInterval=raw.fsrsMaximumInterval;
- if(typeof raw.fsrsRequestRetention==='number'&&raw.fsrsRequestRetention>=0.7&&raw.fsrsRequestRetention<=0.97)settings.fsrsRequestRetention=raw.fsrsRequestRetention;
- if(typeof raw.fsrsEnableFuzz==='boolean')settings.fsrsEnableFuzz=raw.fsrsEnableFuzz;
- if(typeof raw.InsertAfter==='string')settings.heading=raw.InsertAfter;
- if(typeof raw.ProcessEntriesBelow==='string')settings.readHeading=raw.ProcessEntriesBelow;
- if(typeof raw.MemoDailyTarget==='number' && raw.MemoDailyTarget>0)settings.goal=raw.MemoDailyTarget;
- if(typeof raw.ShowSourcePath==='boolean')settings.sourcePath=raw.ShowSourcePath;
- if(typeof raw.HideDoneTasks==='boolean')settings.hideDone=raw.HideDoneTasks;
- if(typeof raw.DefaultTimePrefix==='string')settings.seconds=raw.DefaultTimePrefix.includes('ss');
- if(typeof raw.DefaultPrefix==='string')settings.checkbox=raw.DefaultPrefix.toLowerCase().includes('task');
- if(typeof raw.DefaultEditorLocation==='string')settings.bottom=raw.DefaultEditorLocation.toLowerCase()==='bottom';
- if(typeof raw.DeleteFileName==='string')settings.legacyTrash=raw.DeleteFileName;
- if(typeof raw.QueryFileName==='string')settings.legacyQuery=raw.QueryFileName;
-  // A retired or unknown Thino value is dropped so the merged default (list)
-  // applies and the import preview never lists a spurious layout change.
-  const layout=layouts.find(key=>key===raw.MemoListView||key===String(raw.MemoListView).toLowerCase());
-  if(layout)settings.layout=layout;
- const destination=location==='FILE'?'single':location==='MULTI'?'notes':sources.find(key=>key.toUpperCase()===location);
- if(!conflict && destination)settings.destination=destination;
- if(conflict)delete settings.destination;
- return {settings,conflict};
-}
-
 export interface Entry {
  path:string;
  line:number;
@@ -107,14 +65,9 @@ export interface Entry {
  block?:string;
  raw:string;
  deleted:boolean;
- deletedAt?:string;
- legacy?:boolean;
  node?:string;
  occurrence?:number;
  readOnly?:boolean;
- commentTo?:{path:string;block:string};
- historicalPin?:boolean;
- historicalArchive?:boolean;
  source?:Source;
  children:string;
  tags:string[];
@@ -151,7 +104,7 @@ function boundaries(lines:string[],heading:string){
  return [start,end];
 }
 function newline(text:string){return text.includes('\r\n')?'\r\n':'\n';}
-export function entries(text:string,path:string,day:string,heading:string,legacy=false,taskFilter='',composition='{TIME} {CONTENT}'):Entry[]{
+export function entries(text:string,path:string,day:string,heading:string,taskFilter='',composition='{TIME} {CONTENT}'):Entry[]{
  const eol=newline(text), lines=text.split(eol);
  const [start,end]=boundaries(lines,heading);
  if(start<0)return [];
@@ -169,38 +122,22 @@ export function entries(text:string,path:string,day:string,heading:string,legacy
    try{content=decodeURIComponent(deleted[1]);}catch{continue;}
   }
   const [head,...children]=content.split(R.memoBreaks);
-  let clean=legacy?head.replace(R.memoLegacyTrash,''):head;
-  const old=legacy?head.match(R.memoTrashID):null;
-  let deletedAt:string|undefined;
-  if(legacy&&!old&&clean===head)continue;
-  if(old){
-   const [,year,month,date,hour,minute,second,body]=old;
-   const key=year+'-'+month+'-'+date;
-   const d=old[8];
-   const deletionDay=d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8);
-   const deletionTime=d.slice(8,10)+':'+d.slice(10,12)+':'+d.slice(12,14);
-   if(!validMemoDay(key)||!validMemoDay(deletionDay)||deletionTime.match(R.memoClock)?.[0]!==deletionTime)continue;
-   deletedAt=deletionDay+' '+deletionTime;
-   clean='- '+key+' '+hour+':'+minute+':'+second+' '+body;
-  }
+  let clean=head;
   if(taskFilter && R.memoTask.test(clean)){
    const offset=clean.indexOf('] ')+2;
    if(clean.slice(offset).startsWith(taskFilter.trim()+' '))clean=clean.slice(0,offset)+clean.slice(offset+taskFilter.trim().length+1);
   }
-  const matched=(composition!=='{TIME} {CONTENT}'?legacyPrefix(clean,composition):undefined)??clean.match(R.memoLine);
+  const matched=(composition!=='{TIME} {CONTENT}'?compositionPrefix(clean,composition):undefined)??clean.match(R.memoLine);
   if(!matched)continue;
   const [,prefix,checkbox,date,clock,rest]=matched;
-  if(!validMemoDay(date||day)||prefix.includes('<time>')!==prefix.includes('</time>')||!rest.trim())continue;
+  if(!validMemoDay(date||day)||!rest.trim())continue;
   const time=clock.indexOf(':')===1?'0'+clock:clock;
   const block=rest.match(R.memoBlock)?.[1];
   const body=rest.replace(R.memoBlock,'').split('<br>').join('\n');
   const id=block||[date||day,time].join(' ');
   const occurrence=counts.get(id)??0;
   counts.set(id,occurrence+1);
-  const comment=body.match(R.memoComment);
-  result.push({path,line,day:date||day,time,deletedAt,occurrence,body,prefix,checkbox,block,raw,deleted:!!deleted||legacy,legacy,
-   commentTo:comment?{path:comment[1],block:comment[2]}:undefined,
-   historicalPin:R.memoPinned.test(body),historicalArchive:R.memoArchived.test(body),
+  result.push({path,line,day:date||day,time,occurrence,body,prefix,checkbox,block,raw,deleted:!!deleted,
    children:children.join('\n'),tags:tagsOf(body)});
  }
  return result;
@@ -219,7 +156,7 @@ export function appendEntry(text:string,heading:string,line:string){
  return lines.join(eol);
 }
 function change(text:string,row:Entry,replace:string|null){
- if(row.legacy||row.readOnly)conflict();
+ if(row.readOnly)conflict();
  const eol=newline(text),lines=text.split(eol);
  const count=row.raw.split(eol).length;
  if(lines.slice(row.line,row.line+count).join(eol)!==row.raw || !Array.from(taskBodyLines(lines)).includes(row.line))conflict();
@@ -251,7 +188,7 @@ export function removeEntry(text:string,row:Entry){
 }
 function trashContent(row:Entry){
  const payload=row.raw.match(R.memoTrash)?.[1];
- if(!row.deleted||row.legacy||row.readOnly||!payload||payload.includes('-->'))conflict();
+ if(!row.deleted||row.readOnly||!payload||payload.includes('-->'))conflict();
  const restored=decodeURIComponent(payload);
  if(!restored.startsWith(row.prefix)||restored.split(R.memoBreaks).slice(1).some(line=>line===line.trimStart()||R.memoProtectedChild.test(line)))conflict();
  return restored;
@@ -270,7 +207,6 @@ export function commentEntry(text:string,row:Entry,body:string){
  return change(text,row,row.raw+newline(text)+'  - '+body.trim().replace(R.memoBreaks,'<br>'));
 }
 export function matches(row:Entry,query:string){
- if(query.startsWith('v1:'))return legacyMatches(row,query);
  const text=(row.body+' '+row.children+' '+row.path).toLowerCase();
  return query.toLowerCase().split('|').some(group=>group.trim().split(R.memoWords).every(term=>{
   const negative=term.startsWith('-'),word=negative?term.slice(1):term;
@@ -286,7 +222,7 @@ export function matches(row:Entry,query:string){
    });
   }else if(word.startsWith('type:')){
    const types:Record<string,boolean>={task:row.checkbox!==undefined,note:row.checkbox===undefined,
-    untagged:!row.tags.length,reply:!!row.commentTo,reference:row.body.includes('[[')&&row.body.includes('#^'),
+    untagged:!row.tags.length,reference:row.body.includes('[[')&&row.body.includes('#^'),
     done:row.checkbox?.toLowerCase()==='x',media:R.memoMedia.test(row.body),link:row.body.includes('[[')||row.body.includes('://')};
    hit=types[word.slice(5)]===true;
   }else hit=word.startsWith('#')?row.tags.some(t=>t.toLowerCase()===word||t.toLowerCase().startsWith(word+'/')):text.includes(word);
@@ -302,7 +238,7 @@ function canvas(text:string){
 }
 export function parseCanvas(text:string,path:string,day:string,composition?:string){
  return canvas(text).nodes.flatMap(n=>n.type==='text'&&typeof n.text==='string'?
-  entries(n.text,path,day,'',false,'',composition).map(r=>({...r,node:n.id})):[]);
+  entries(n.text,path,day,'','',composition).map(r=>({...r,node:n.id})):[]);
 }
 export function editCanvas(text:string,row:Entry,body:string){
  return updateCanvas(text,row,original=>replaceEntry(original,row,body));

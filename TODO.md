@@ -58,7 +58,7 @@
 - [TSK-016 复核父子关系访问器与写入契约](docs/tasks/TSK-016-hierarchy-audit.md) · unknown · partial · needs-regression
 - [TSK-017 树形列表、键盘与移动端真机验收](docs/tasks/TSK-017-tree-qa.md) · unknown · partial · needs-regression
 - [TSK-053 快捷键体系](docs/tasks/TSK-053-shortcuts.md) · unknown · partial · needs-regression
-- [TSK-213 支持随想速记与 Thino 历史记录及配置迁移](docs/tasks/TSK-213-memo-capture.md) · unknown · partial · needs-regression
+- [TSK-213 支持随想速记](docs/tasks/TSK-213-memo-capture.md) · unknown · partial · needs-regression
 
 ## 待办
 

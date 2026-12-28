@@ -79,7 +79,7 @@ export function MemoCard({row,selected,toggle,chooseTag,reviewing,masked}:{
  const link=memoLink(row);
  add('link',tr('复制引用链接','Copy reference'),'link',()=>navigator.clipboard.writeText(link));
  if(row.deleted){
-  if(!row.legacy&&!row.readOnly){
+  if(!row.readOnly){
    add('restore',tr('恢复','Restore'),'undo-2',()=>store.modify(row,t=>restoreEntry(t,row)));
    if(!task&&!row.block){
     const title=tr('永久删除','Delete permanently');
@@ -98,7 +98,7 @@ export function MemoCard({row,selected,toggle,chooseTag,reviewing,masked}:{
   add('review',mark.due?tr('停止复习','Stop review'):tr('加入复习','Add to review'),'book-open',()=>store.mark([row],{due:mark.due?undefined:today(),dueAt:undefined}));
   add('quote',tr('引用到新随想','Quote in new memo'),'quote',()=>quickMemo(plugin,undefined,link+'\n> '+row.body));
   if(!task&&!row.readOnly){
-   if(!row.node&&!row.block&&!row.legacy)add('block',tr('创建并复制块引用','Create and copy block reference'),'link-2',async()=>{
+   if(!row.node&&!row.block)add('block',tr('创建并复制块引用','Create and copy block reference'),'link-2',async()=>{
     const id='gc-'+crypto.randomUUID();
     if(!await showConfirmDialog(app,tr('为原文添加块 ID','Add block ID to source'),memoLink({...row,block:'^'+id})))return;
     const ref=await store.createReference(row,id);

@@ -69,7 +69,8 @@ function ignored(files) {
 	return new Set(lines(result.stdout));
 }
 
-export function moveRecord(before, tree, source, target) {
+export function moveRecord(before, tree, source, target, format) {
+	if (format !== undefined && format !== 'digest-v1') throw Error('unknown move format');
 	if (!before.files.has(source) || !related(source)) throw Error('missing source ' + source);
 	if (before.files.has(target)) throw Error('target already exists ' + target);
 	if (!tree.files.has(target) || !related(target)) throw Error('missing target ' + target);
@@ -86,7 +87,9 @@ export function moveRecord(before, tree, source, target) {
 		if (!registry && !reviewedText) throw Error('changed attachment ' + target);
 		let line = 1;
 		for (const { value, count, added, removed } of diffLines(original.toString(), result.toString())) {
-			if (added || removed) edits.push({ line, [added ? 'add' : 'remove']: value });
+			if (removed && format === 'digest-v1')
+				edits.push({ line, removeLines: count, removeSha256: digest(value) });
+			else if (added || removed) edits.push({ line, [added ? 'add' : 'remove']: value });
 			if (!added) line += count;
 		}
 	}
@@ -122,7 +125,7 @@ export function checkMoves(before, tree, { staged = false, manifest } = {}) {
 		targets = new Set();
 	for (const file of manifests) {
 		if (!tree.files.has(file) || !manifestPath(file)) throw Error('missing manifest ' + file);
-		const { moves } = JSON.parse(tree.read(file));
+		const { moves, format } = JSON.parse(tree.read(file));
 		if (!Array.isArray(moves) || !moves.length) throw Error('empty manifest ' + file);
 		for (const move of moves) {
 			const { source, target } = move;
@@ -130,7 +133,7 @@ export function checkMoves(before, tree, { staged = false, manifest } = {}) {
 				throw Error('duplicate source or target ' + target);
 			sources.add(source);
 			targets.add(target);
-			const expected = moveRecord(before, tree, source, target);
+			const expected = moveRecord(before, tree, source, target, format);
 			if (!isDeepStrictEqual(move, expected))
 				errors.push('unapproved changes ' + source + ' → ' + target);
 			if (!missing.has(source) && before.read(source).equals(tree.read(source)))
@@ -219,6 +222,7 @@ function run() {
 			staged: { type: 'boolean' },
 			manifest: { type: 'string' },
 			preview: { type: 'string', multiple: true },
+			format: { type: 'string' },
 		},
 	});
 	const base = git(['rev-parse', '--verify', '--end-of-options', values.base + '^{tree}'])
@@ -228,10 +232,11 @@ function run() {
 		tree = values.staged ? gitTree() : worktree();
 	if (positionals.length !== (values.preview?.length ?? 0)) throw Error('Expected --preview SOURCE TARGET');
 	if (values.preview) {
-		const moves = values.preview.map((source, i) => moveRecord(before, tree, source, positionals[i]));
-		console.log(JSON.stringify({ moves }, null, 2));
+		const moves = values.preview.map((source, i) => moveRecord(before, tree, source, positionals[i], values.format));
+		console.log(JSON.stringify({ format: values.format, moves }, null, 2));
 		return;
 	}
+	if (values.format !== undefined) throw Error('--format requires --preview');
 	const revision = spawnSync('git', ['rev-parse', '--verify', '--quiet', '--end-of-options',
 		values.base + '^{commit}'], { encoding: 'utf8' });
 	const history = revision.status === 0 && !values.manifest

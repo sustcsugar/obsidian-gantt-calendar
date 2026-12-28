@@ -113,7 +113,7 @@ On desktop, click the [purple calendar with three colored bars](brand/compact.sv
 
 | I want to… | Start here |
 | --- | --- |
-| Choose where memos go or bring settings over from Thino | [Memo settings and import](docs/README-advanced.md#workspace-and-memo) |
+| Choose where memos go | [Memo settings](docs/README-advanced.md#workspace-and-memo) |
 | Review my week or change my focus timer | [Home and focus sessions](docs/README-advanced.md#home) |
 | Put a progress chart in a project note | [Project notes](docs/README-advanced.md#project-notes-and-embedded-views) · [Embed examples](docs/README-advanced.md#code-block-reference) |
 | Repeat a task or break it into subtasks | [Task formats](docs/README-advanced.md#task-syntax) · [Sample note](example-vault/Projects/Task%20Workbench.md) |

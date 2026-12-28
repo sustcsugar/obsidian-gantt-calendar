@@ -1,6 +1,5 @@
 /** @jest-environment jsdom */
 import { formatSelection, tokenAt, drawRich, readRich, countWords } from '../src/memo/editorText';
-import { migrateEditor } from '../src/memo/editorOptions';
 
 test('markdown actions preserve selection and toggle off without losing adjacent text',()=>{
  const bold=formatSelection('a中文b',1,3,'**');
@@ -21,9 +20,7 @@ test('visual editing never interprets HTML, preserves source and reads styled te
  el.querySelector('strong')!.textContent='bold!';
  expect(readRich(el)).toBe('**bold!** and ==highlight==\n<img>');
 });
-test('legacy options preserve false and reject invalid limits',()=>{
- expect(migrateEditor({EditorType:'WYSIWYG',enableWordCount:false,maxWordCount:20})).toEqual({visualEditor:true,enableWordCount:false,maxWordCount:20});
- expect(migrateEditor({maxWordCount:-2})).toEqual({});
+test('counts words in mixed scripts',()=>{
  expect(countWords('中文 two words')).toBe(4);
 });
 test('a saved or shortened draft cannot supply a stale caret to completion',()=>{

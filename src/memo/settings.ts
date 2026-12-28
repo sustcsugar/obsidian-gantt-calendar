@@ -1,7 +1,5 @@
 import {openHistory} from "./HistoryDialog";
-import { chooseImport } from './ImportDialog';
-import { importPlan,rollback,hotkeyPlan } from './importPlan';
-import { validComposition } from './legacy';
+import { validComposition } from './format';
 import { openMemos } from './routes';
 import { captureText,validWeights } from './preferences';
 import { renderDisplaySettings } from './displayOptions';
@@ -12,10 +10,8 @@ import type GanttCalendarPlugin from '../../main';
 import { addSettingChoice, addSettingSwitch, groupSwitchRows, releaseSettingChoices } from '../settings/settingChoice';
 import { bindSettingControls } from '../settings/bindSettingControls';
 import { notifyTask } from '../ui/mobile/feedback';
-import { showConfirmDialog } from '../ui/modals/ConfirmDialog';
 import { message, quickMemo, sourceNames } from './Composer';
-import { appendEntry, layouts, legacyQuery, sources, tr, validLayout, type MemoSettings, type Layout, type Source } from './model';
-import { RegularExpressions as R } from '../utils/RegularExpressions';
+import { appendEntry, layouts, sources, tr, validLayout, type MemoSettings, type Layout, type Source } from './model';
 import { getResolvedDailyNoteSettings } from '../utils/dailyNoteSettingsBridge';
 import { destination, now, settings, storeFor, today } from './service';
 
@@ -118,70 +114,6 @@ export function renderMemoSettings(el:HTMLElement,plugin:GanttCalendarPlugin){
   refresh();
   notifyTask(tr('已保存随想设置','Memo settings saved'));
  }
- async function preview(){
-  const dir=plugin.app.vault.configDir+'/plugins/obsidian-memos/';
-  const adapter=plugin.app.vault.adapter;
-  const manifest=JSON.parse(await adapter.read(dir+'manifest.json')) as {id:string;version:string};
-  if(manifest.id!=='obsidian-memos')throw Error(tr('插件 ID 不匹配','Unexpected plugin ID'));
-  const raw=await adapter.read(dir+'data.json');
-  const plan=importPlan(JSON.parse(raw));
-  const before=JSON.stringify(plugin.settings.memo);
-  let keys:unknown;
-  try{
-   const path=plugin.app.vault.configDir+'/hotkeys.json';
-   if(await adapter.exists(path))keys=JSON.parse(await adapter.read(path));
-  }catch{notifyTask(tr('无法读取自定义快捷键','Could not read custom shortcuts'));}
-  const next=await chooseImport({plugin,plan,shortcuts:hotkeyPlan(keys),current:draft,version:manifest.version,ownerDocument});
-  if(!next)return;
-  const changes:string[]=[];
-  const folder=getResolvedDailyNoteSettings(plugin.settings).folder;
-  const name=next.legacyQuery;
-  const path=name.endsWith('.md')?name:name+'.md';
-  const queryFile=name&&(plugin.app.vault.getFileByPath(path)??plugin.app.vault.getFileByPath(folder+'/'+path));
-  const queries:string[]=[];
-  const text=queryFile?await plugin.app.vault.read(queryFile):'';
-  if(queryFile){
-   let skipped=0;
-   for(const line of text.split(R.memoBreaks).filter(row=>row.trim())){
-    const parsed=legacyQuery(line);
-    if(!parsed)skipped++;
-    else if(parsed.pinned)queries.unshift(parsed.query);
-    else queries.push(parsed.query);
-   }
-   changes.push(tr('兼容查询 / 跳过','Compatible queries / skipped')+' · '+queries.length+' / '+skipped);
-  }
-  changes.push(tr('保存到 ','Save to ')+labels[next.destination]);
-  if(await showConfirmDialog(plugin.app,'Memos / Thino '+manifest.version,changes.join('\n'),{ownerDocument})){
-   if(before!==JSON.stringify(plugin.settings.memo)||raw!==await adapter.read(dir+'data.json')||(queryFile&&text!==await plugin.app.vault.read(queryFile)))throw Error(tr('配置变化，请重试','Settings changed. Retry.'));
-   const store=storeFor(plugin);
-   const existing=store.snapshot().local.queries;
-   const key='gantt-calendar:memo:before-import';
-   const previousBackup:unknown=plugin.app.loadLocalStorage(key);
-   plugin.app.saveLocalStorage(key,{previous:settings(plugin),applied:next,added:queries.filter(q=>!existing.includes(q))});
-   try{await apply(next);}
-   catch(error){
-    if(plugin.settings.memo!==next)plugin.app.saveLocalStorage(key,previousBackup??null);
-    throw error;
-   }
-   if(queries.length){
-    store.local({queries:Array.from(new Set([...queries,...store.snapshot().local.queries]))});
-   }
-  }
- }
- field(tr('兼容设置','Compatibility')).setDesc(tr('预览并导入本地 Thino 的兼容字段。原笔记和旧插件设置保留。','Preview compatible settings from local Thino. Original notes and settings are preserved.'))
-  .addButton(b=>b.setButtonText(tr('预览导入','Preview import')).onClick(()=>void preview().catch(e=>notifyTask(message(e)))));
- const backup=plugin.app.loadLocalStorage('gantt-calendar:memo:before-import') as {previous:MemoSettings;applied:MemoSettings;added:string[]}|null;
- if(backup?.previous&&backup.applied)field(tr('恢复上次导入前的设置','Restore pre-import settings')).addButton(b=>b.setButtonText(tr('恢复','Restore')).onClick(async()=>{
-  const {restored,conflicts}=rollback(settings(plugin),backup.previous,backup.applied);
-  if(!await showConfirmDialog(plugin.app,tr('恢复随想设置','Restore Memo settings'),tr('仅恢复未再修改的设置，移除上次导入的查询。保留后续更改项','Restore unchanged fields and remove imported queries. Preserved edits')+' · '+(conflicts.join(', ')||'—'),{ownerDocument}))return;
-  try{
-   await apply(restored);
-   const store=storeFor(plugin);
-   store.local({queries:store.snapshot().local.queries.filter(q=>!backup.added.includes(q))});
-   plugin.app.saveLocalStorage('gantt-calendar:memo:before-import',null);
-   refresh();
-  }catch(e){notifyTask(message(e));}
- }));
  field(tr('来源与写入','Sources and destinations')).setHeading();
  addSettingChoice(el,field(tr('默认保存位置','Default destination')),choice=>choice.addOptions(labels).setValue(draft.destination)
   .onChange(value=>{draft.destination=value as Source;}));
@@ -203,7 +135,6 @@ export function renderMemoSettings(el:HTMLElement,plugin:GanttCalendarPlugin){
   folder:tr('周期与独立笔记文件夹','Periodic and individual notes folder'),
   single:tr('单文件路径 (.md)','Single file path (.md)'),
   canvas:tr('白板路径 (.canvas)','Canvas path (.canvas)'),
-  legacyTrash:tr('旧回收站文件（只读）','Legacy trash file (read only)'),
   tag:tr('自动追加标签','Append tag'),
   sharePrefix:tr('选区及 URI 前缀','Selection and URI prefix'),
   shareSuffix:tr('选区及 URI 后缀','Selection and URI suffix'),
@@ -244,7 +175,6 @@ export function renderMemoSettings(el:HTMLElement,plugin:GanttCalendarPlugin){
   shareNewLine:tr('选区前后缀独占一行','Separate selection affixes with newlines'),
   serverNewLine:tr('本机接收前后缀独占一行','Separate local affixes with newlines'),
   comments:tr('允许新增评论','Enable comments'),
-  showReplies:tr('在原记录显示关联评论','Show linked comments on originals'),
   tagFirst:tr('自动标签放在开头','Prepend automatic tag'),
   tagNewLine:tr('自动标签单独一行','Automatic tag on separate line'),
   showDate:tr('复制与分享日期','Include dates when sharing'),

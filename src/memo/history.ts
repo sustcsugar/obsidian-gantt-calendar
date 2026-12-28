@@ -1,4 +1,4 @@
-import {validMemoDay} from './legacy';
+import {validMemoDay} from './format';
 import {keyOf,tr,type Entry} from './model';
 import type {ReviewState} from './review';
 

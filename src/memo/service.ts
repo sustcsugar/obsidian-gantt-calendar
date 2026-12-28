@@ -1,5 +1,5 @@
 import { reservedJournal } from '../tasks/focusJournal';
-import { validComposition,validMemoDay } from './legacy';
+import { validComposition,validMemoDay } from './format';
 import type {ReviewState} from './review';
 import { TFile, type TAbstractFile } from 'obsidian';
 import { createDailyNote } from 'obsidian-daily-notes-interface';
@@ -51,10 +51,9 @@ export function destination(p:MemoContext,source:Source,day:string,time:string){
  return verifyPath(base+(source==='notes'?day+' '+time.split(':').join('-'):when.format(independent?.format||journal[source]))+'.md','md');
 }
 
-export function scanSource(file:TFile,d:ReturnType<typeof paths>,s:MemoSettings):{source:Source;day:string;legacy?:boolean;custom?:boolean}|undefined{
+export function scanSource(file:TFile,d:ReturnType<typeof paths>,s:MemoSettings):{source:Source;day:string;custom?:boolean}|undefined{
  const fallback=()=>window.moment(file.stat.ctime).format('YYYY-MM-DD');
  const {path,basename}=file;
- if(s.legacyTrash && file.extension==='md' && (path===s.legacyTrash||path===s.legacyTrash+'.md'||path===d.base+s.legacyTrash+'.md'||path===d.base+s.legacyTrash))return {source:'daily',day:fallback(),legacy:true};
  if(s.enabled.includes('canvas')&&path===s.canvas&&file.extension==='canvas')return {source:'canvas',day:fallback()};
  if(file.extension!=='md')return;
  if(s.enabled.includes('single')&&path===s.single)return {source:'single',day:fallback()};
@@ -85,7 +84,6 @@ interface State { filters?:SavedFilter[]; pinnedTags?:string[]; marks:Record<str
 const storageKey='gantt-calendar:memo:local:v1';
 export class MemoStore {
  private files=new Map<string,{rows:Entry[];text:string;file:TFile}>();
- private childText=new WeakMap<Entry,string>();
  private changes=new Map<string,number>();
  private listeners=new Set<()=>void>();
  private revision=0;
@@ -147,33 +145,8 @@ export class MemoStore {
  }
  private build(){
   const items=Array.from(this.files.values()).flatMap(item=>item.rows);
-  const marks={...this.state.local.marks};
-  const owners=new Map<string,Entry[]>();
-  for(const item of items){
-   const key=keyOf(item);
-   if(item.historicalPin||item.historicalArchive){
-    marks[key]={pin:item.historicalPin,archive:item.historicalArchive,...marks[key]};
-   }
-   if(!item.block||item.deleted)continue;
-   if(!this.childText.has(item))this.childText.set(item,item.children);
-   item.children=this.childText.get(item)!;
-   const group=owners.get(item.block)??[];
-   group.push(item);
-   owners.set(item.block,group);
-  }
-  const showReplies=settings(this.plugin).showReplies;
-  for(const reply of items){
-   if(reply.deleted||!reply.commentTo||!showReplies)continue;
-   const {path,block}=reply.commentTo;
-   const targets=owners.get(block)?.filter(r=>r.path===(path?path.endsWith('.md')?path:path+'.md':reply.path)||
-    (!!path&&!path.includes('/')&&r.path.endsWith('/'+path+'.md')));
-   if(targets?.length===1&&targets[0]!==reply){
-    const parent=targets[0];
-    parent.children+=(parent.children?'\n':'')+'  - '+reply.day+' '+reply.time+' '+reply.body;
-   }
-  }
   items.sort((a,b)=>b.day.localeCompare(a.day)||b.time.localeCompare(a.time)||b.line-a.line);
-  this.publish({items,local:{...this.state.local,marks},loading:false,errors:Array.from(this.errors)});
+  this.publish({items,loading:false,errors:Array.from(this.errors)});
  }
  async preview(){
   const noop=()=>undefined;
@@ -207,16 +180,16 @@ export class MemoStore {
   try{
    const text=await this.plugin.app.vault.cachedRead(file);
    if(stale())return;
-   const read=(heading:string)=>entries(text,path,source.day,heading,source.legacy,this.plugin.settings.globalTaskFilter,s.composition);
+   const read=(heading:string)=>entries(text,path,source.day,heading,this.plugin.settings.globalTaskFilter,s.composition);
    if(source.custom&&s.customTag&&!tagsOf(text).includes(s.customTag)){
     this.errors.delete(path);
     this.files.delete(path);
     this.schedule();
     return;
    }
-   const rows=source.source==='canvas'?parseCanvas(text,path,source.day,s.composition):read(source.legacy||source.custom?'':s.readHeading);
+   const rows=source.source==='canvas'?parseCanvas(text,path,source.day,s.composition):read(source.custom?'':s.readHeading);
    for(const heading of new Set([s.heading,s.taskHeading])){
-    if(!heading||source.custom||source.legacy||source.source==='canvas'||!s.readHeading||s.readHeading===heading)continue;
+    if(!heading||source.custom||source.source==='canvas'||!s.readHeading||s.readHeading===heading)continue;
     const seen=new Set(rows.map(r=>r.line));
     rows.push(...read(heading).filter(r=>!seen.has(r.line)));
    }
@@ -229,7 +202,6 @@ export class MemoStore {
     if(source.custom)row.readOnly=true;
    }
    this.errors.delete(path);
-   if(source.legacy&&rows.length<text.split(R.memoBreaks).filter(l=>l.trim()).length)this.errors.add(path);
    if(rows.length)this.files.set(path,{rows:rows.map(item=>({...item,source:source.source})),text,file});
    else this.files.delete(path);
   }catch{
@@ -283,7 +255,7 @@ export class MemoStore {
   const plans=new Map<string,{file:TFile;before:string;after:string}>();
   for(const row of [...rows].sort((a,b)=>b.line-a.line)){
    const record=this.files.get(row.path);
-   if(!record?.rows.includes(row)||row.node||row.commentTo||row.readOnly||row.legacy)
+   if(!record?.rows.includes(row)||row.node||row.readOnly)
     throw Error(tr('只支持移动普通 Markdown 随想','Only plain Markdown memos can be moved'));
    const plan=plans.get(row.path)??{file:record.file,before:record.text,after:record.text};
    plan.after=removeEntry(plan.after,row);
@@ -324,7 +296,7 @@ export class MemoStore {
   const files=new Map<string,Entry[]>();
   for(const row of rows){
    if(!row.tags.includes(from))continue;
-   if(row.node||row.deleted||row.legacy||row.checkbox!==undefined||row.body.includes('`'))
+   if(row.node||row.deleted||row.checkbox!==undefined||row.body.includes('`'))
     throw Error(tr('请只选择普通 Markdown 随想，排除代码和任务','Select plain Markdown memos without code or tasks'));
    const list=files.get(row.path)??[];
    list.push(row);
@@ -380,7 +352,7 @@ export class MemoStore {
  }
  async modify(row:Entry,change:(text:string)=>string){
   const {vault}=this.plugin.app,record=this.files.get(row.path);
-  if(!record?.rows.includes(row)||record.file!==vault.getFileByPath(row.path)||row.readOnly||row.legacy||this.config!==JSON.stringify(settings(this.plugin)))
+  if(!record?.rows.includes(row)||record.file!==vault.getFileByPath(row.path)||row.readOnly||this.config!==JSON.stringify(settings(this.plugin)))
    throw Error(tr('记录已变更，请刷新','Entry changed. Refresh.'));
   await vault.process(record.file,current=>{
    if(current!==record.text||record.file.path!==row.path)throw Error(tr('笔记已变更','Note changed'));
@@ -393,14 +365,6 @@ export class MemoStore {
   const p=this.plugin,v=p.app.vault,s=settings(p);
   const path=destination(p,source,day,time);
   if(reservedJournal(path,p.settings))throw Error(tr('目标是专注历史文件','Reserved focus journal'));
-  if(s.legacyTrash||s.legacyQuery){
-   const d=paths(p);
-   for(const name of [s.legacyTrash,s.legacyQuery]){
-    if(!name)continue;
-    const legacy=name.endsWith('.md')?name:name+'.md';
-    if(path===legacy||path===d.base+legacy)throw Error(tr('目标是旧版辅助文件','Destination is a protected legacy file'));
-   }
-  }
   if(expected!==path||!s.enabled.includes(source)||this.pending.has(path)||!body.trim())throw Error(tr('保存目标变化或内容为空','Destination changed or empty entry'));
   const filter=p.settings.globalTaskFilter?.trim();
   const prefix=task?'- [ ] '+(filter?filter+' ':''):'- ';
@@ -409,7 +373,7 @@ export class MemoStore {
   const pattern=s.composition;
   if(!validComposition(pattern)||!R.memoClock.test(time)||time.match(R.memoClock)?.[0]!==time)throw Error(tr('时间或组合格式无效','Invalid time or composition'));
   const line=prefix+(source==='daily'?'':day+' ')+pattern.slice(0,-9).split('{TIME}').join(time)+content;
-  if((task&&source==='canvas')||line.includes('\n')||line.includes('\r')||!entries(line,path,day,'',false,filter,s.composition).length)
+  if((task&&source==='canvas')||line.includes('\n')||line.includes('\r')||!entries(line,path,day,'',filter,s.composition).length)
    throw Error(tr('请检查时间、保存位置与文本格式','Check time, destination and text format'));
   this.pending.add(path);
   try{

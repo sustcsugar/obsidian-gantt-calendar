@@ -346,12 +346,10 @@ test('A06: the feed follows the tail only while the reader is at the end and off
 });
 
 test('A07: timeline groups by local day with counts, folds days independently and keeps pinned records in their day',async()=>{
-  const sources={
-    ...twoDays,
-    'Daily/2026-12-20.md':twoDays['Daily/2026-12-20.md'].replace('- 23:00 A late','- 23:00 A late [pinned:: true]'),
-  };
-  const h=await memoHost(sources);
+  const h=await memoHost(twoDays);
   try{
+    const store=storeFor(h.plugin);
+    await act(async()=>store.mark(store.snapshot().items.filter(row=>row.body==='A late'),{pin:true}));
     await h.click('[data-memo-mode="timeline"]');
     const days=Array.from(h.host.querySelectorAll('[data-memo-day]'));
     expect(days.map(d=>d.getAttribute('data-memo-day'))).toEqual(['2026-12-21','2026-12-20']);

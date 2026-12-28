@@ -113,7 +113,7 @@
 
 | 你想做什么 | 从这里开始 |
 | --- | --- |
-| 换个位置保存随想，或从 Thino 迁移 | [随想设置与导入](docs/README-advanced_zh.md#工作区与随想) |
+| 换个位置保存随想 | [随想设置](docs/README-advanced_zh.md#工作区与随想) |
 | 回顾这一周，调整专注时长 | [首页和番茄时钟](docs/README-advanced_zh.md#首页) |
 | 把进度表放进项目笔记 | [项目笔记](docs/README-advanced_zh.md#项目笔记和嵌入视图) · [嵌入示例](docs/README-advanced_zh.md#代码块速查) |
 | 设置重复任务，整理父子任务 | [任务写法](docs/README-advanced_zh.md#任务语法) · [示例笔记](example-vault/Projects/Task%20Workbench.md) |

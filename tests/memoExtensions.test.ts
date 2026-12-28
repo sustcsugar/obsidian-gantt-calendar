@@ -1,6 +1,6 @@
 import { parseBlock } from '../src/projects/model';
 import { review,isDue } from '../src/memo/review';
-import { captureText,localPreferences } from '../src/memo/preferences';
+import { captureText } from '../src/memo/preferences';
 
 test('embedded memos validate date, source, tag and limit independently of task filters',()=>{
  expect(parseBlock('view: memo\ndate: today\nsource: daily\ntag: "#work"\nlimit: 5')).toMatchObject({view:'memo',limit:5});
@@ -16,12 +16,10 @@ test('minute review preserves serialized state and prevents retries until due',(
  expect(isDue(first,'2026-12-24',+later)).toBe(true);
  expect(review(first,'good','2026-12-24',options,later).history).toHaveLength(2);
 });
-test('capture text preserves input and excludes credentials and remote switches',()=>{
- const config=localPreferences({ShareToThinoWithText:true,ShareToThinoWithTextPrepend:'a',ShareToThinoWithTextAppend:'b',ShareToThinoWithTextNewline:true,password:'secret',startSync:true});
+test('capture applies local affixes only to interactive input',()=>{
+ const config={sharePrefix:'a',shareSuffix:'b',shareNewLine:true};
  expect(captureText('text',config)).toBe('a\ntext\nb');
  expect(captureText('text',config,true)).toBe('text');
- expect(JSON.stringify(config)).not.toContain('secret');
- expect(config).not.toHaveProperty('startSync');
 });
 
 import { historyBackup,restoreHistory } from '../src/memo/history';
@@ -74,8 +72,8 @@ test('review limit counts distinct cards graded today and keeps learning repeats
  expect(reviewQueue(rows,[first],day,2,m=>m)).toEqual([rows[0],first]);
  expect(reviewQueue(rows,[first],'2026-12-24',1,m=>m)).toEqual([rows[0]]);
 });
-test('type filters distinguish replies, untagged and block references',()=>{
+test('type filters distinguish untagged and block references',()=>{
  const row={body:'[[Books#^a]]',tags:[]} as unknown as Entry;
- expect(matches(row,'type:untagged type:reference -type:reply')).toBe(true);
+ expect(matches(row,'type:untagged type:reference')).toBe(true);
  expect(matches({...row,tags:['#work']},'type:untagged')).toBe(false);
 });
