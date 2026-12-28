@@ -266,12 +266,13 @@ export function MobileRow({
 }
 
 export function AgendaList({tasks,date,today,compact=false}:{tasks:GCTask[];date:Date;today:Date;compact?:boolean}){
+ const completion=useMobileCompletion();
  const [hideLate,setHideLate]=useState(false),[showDone,setShowDone]=useState(false);
  const [collapsedDay,setCollapsedDay]=useState<string|null>(null);
  const day=dateId(date), expanded=collapsedDay!==day;
  const {late,open,done}=useMemo(()=>daily(tasks,date,today),[tasks,date,today]);
  const rows=(items:GCTask[],selected?:Date)=><div className={mobile('group')}>{items.map(t=>
-  <div key={rowKey(t)} className={mobile('row-shell')}><MobileRow task={t} date={selected} compact={compact}/></div>
+  <div key={rowKey(t)} className={mobile('row-shell')} data-leaving={completion?.isLeaving(t)?'true':undefined}><MobileRow task={t} date={selected} compact={compact}/></div>
  )}</div>;
  return <>
   {!!late.length&&<><Button type="button" data-agenda-group="late" className={mobile('late')} aria-expanded={!hideLate} onClick={()=>setHideLate(!hideLate)}>

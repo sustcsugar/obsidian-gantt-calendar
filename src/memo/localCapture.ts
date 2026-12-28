@@ -1,5 +1,4 @@
 import { captureText } from './preferences';
-import type { IncomingMessage, Server, ServerResponse } from 'http';
 import { Platform, Setting, type ButtonComponent } from 'obsidian';
 import type GanttCalendarPlugin from '../../main';
 import { tr } from './model';
@@ -8,12 +7,66 @@ import { destination, now, settings, storeFor, today } from './service';
 const host = '127.0.0.1';
 const limit = 32768;
 type Plugin = GanttCalendarPlugin;
+
+/**
+ * Structural view of the Node `http` pieces this module uses. Declared locally so the plugin's
+ * type-check never depends on `@types/node` (Obsidian's review environment has none), while the
+ * runtime module stays external and is loaded only on desktop.
+ */
+type LocalAddress = { port: number };
+type LocalServer = {
+	listen(port: number, host: string, onListening: () => void): void;
+	close(): void;
+	closeAllConnections?(): void;
+	on(event: 'error', listener: (error: unknown) => void): void;
+	address(): LocalAddress | string | null;
+	requestTimeout?: number;
+	maxConnections?: number;
+};
+/** Mirrors Node's `IncomingHttpHeaders`: well-known single-value headers are strings, others may be repeated. */
+type LocalHeaders = Record<string, string | string[] | undefined> & {
+	host?: string;
+	origin?: string;
+	authorization?: string;
+	'content-type'?: string;
+	'content-length'?: string;
+};
+type LocalRequest = {
+	method?: string;
+	url?: string;
+	headers: LocalHeaders;
+	[Symbol.asyncIterator](): AsyncIterableIterator<Uint8Array>;
+};
+type LocalResponse = {
+	writeHead(code: number, headers: Record<string, string>): void;
+	end(): void;
+};
+type LocalHttp = { createServer(handler: (request: LocalRequest, response: LocalResponse) => void): LocalServer };
+
 type Session = {
-	server?: Server;
+	server?: LocalServer;
 	token?: string;
 	requests: Map<string, { text: string; result: Promise<number> }>;
 };
 const sessions = new WeakMap<Plugin, Session>();
+
+/** Only the desktop app runs under Electron with Node available; mobile and browser have no `require`. */
+const isDesktop = () => Platform.isDesktopApp && !Platform.isMobile;
+
+/**
+ * Resolve Node's `http` module at runtime behind a desktop guard. It is never bundled (Node builtins
+ * stay external) and never requested on mobile, so mobile startup has no Node dependency. The loaded
+ * value is narrowed from `unknown` by a runtime shape check before use.
+ */
+function loadHttp(): LocalHttp | undefined {
+	if (!isDesktop()) return undefined;
+	const loader = (window as { require?: unknown }).require;
+	if (typeof loader !== 'function') return undefined;
+	const loaded: unknown = loader.call(window, 'http');
+	if (!loaded || typeof loaded !== 'object') return undefined;
+	const { createServer } = loaded as Partial<LocalHttp>;
+	return typeof createServer === 'function' ? { createServer } : undefined;
+}
 
 async function write(plugin: Plugin, text: string) {
 	try {
@@ -50,7 +103,7 @@ function stop(session: Session) {
 }
 
 export function registerLocalCapture(plugin: Plugin) {
-	if (!Platform.isDesktopApp || Platform.isMobile || sessions.has(plugin)) return;
+	if (!isDesktop() || sessions.has(plugin)) return;
 	const session: Session = { requests: new Map() };
 	sessions.set(plugin, session);
 	plugin.register(() => {
@@ -72,7 +125,7 @@ function endpoint(session: Session) {
 	return address && typeof address !== 'string' ? host + ':' + address.port : '';
 }
 
-async function receive(plugin: Plugin, session: Session, request: IncomingMessage, response: ServerResponse) {
+async function receive(plugin: Plugin, session: Session, request: LocalRequest, response: LocalResponse) {
 	const finish = (code: number) => {
 		response.writeHead(code, { Connection: 'close', 'Cache-Control': 'no-store' });
 		response.end();
@@ -85,22 +138,35 @@ async function receive(plugin: Plugin, session: Session, request: IncomingMessag
 	if (h['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') return finish(415);
 	if (Number(h['content-length']) > limit) return finish(413);
 	try {
-		const chunks: Buffer[] = [];
+		const chunks: Uint8Array[] = [];
 		let size = 0;
-		for await (const chunk of request as AsyncIterable<Buffer>) {
-			size += chunk.length;
+		for await (const chunk of request) {
+			size += chunk.byteLength;
 			if (size > limit) return finish(413);
 			chunks.push(chunk);
 		}
 		if (token !== session.token) return finish(403);
-		const data = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { text?: unknown; id?: unknown };
+		const data = JSON.parse(chunkBytes(chunks)) as { text?: unknown; id?: unknown };
 		finish(await capture(plugin, session, data.text, data.id));
 	} catch {
 		finish(400);
 	}
 }
 
+/**
+ * `Buffer` is a real global in Electron's renderer and in the test runtime, but its type lives in
+ * `@types/node`, which Obsidian's review environment lacks. Read it from the global object and narrow
+ * to just the slice we use so this file type-checks anywhere; mobile never reaches here.
+ */
+type BufferLike = { concat(list: readonly Uint8Array[]): { toString(encoding: string): string } };
+function chunkBytes(chunks: Uint8Array[]): string {
+	const buffer = (window as { Buffer?: unknown }).Buffer;
+	if (!buffer || typeof (buffer as Partial<BufferLike>).concat !== 'function') throw new Error('Buffer unavailable');
+	return (buffer as BufferLike).concat(chunks).toString('utf8');
+}
+
 export function renderLocalCapture(el: HTMLElement, plugin: Plugin) {
+	if (!isDesktop()) return;
 	const session = sessions.get(plugin);
 	if (!session) return;
 	const row = new Setting(el).setName(tr('本机速记接口', 'Local memo capture'));
@@ -121,7 +187,7 @@ export function renderLocalCapture(el: HTMLElement, plugin: Plugin) {
 			return;
 		}
 		try {
-			const http = (window as Window & { require?: (name: string) => typeof import('http') }).require?.('http');
+			const http = loadHttp();
 			if (!http || sessions.get(plugin) !== session) return refresh(true);
 			session.token = crypto.randomUUID();
 			const server = http.createServer((req, res) => void receive(plugin, session, req, res));

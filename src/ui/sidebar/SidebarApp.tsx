@@ -71,16 +71,17 @@ function DesktopSidebar(): JSX.Element {
 				</Button>}
 			</div>
 			<div className={SidebarClasses.elements.content}>
-				{mountedTabs.has('memo') && memoEnabled && <div hidden={tab!=='memo'}><MemoView sidebar /></div>}
+				{/* data-sidebar-panel lets the stylesheet size each wrapper without :has() on its children. */}
+				{mountedTabs.has('memo') && memoEnabled && <div data-sidebar-panel="memo" hidden={tab!=='memo'}><MemoView sidebar /></div>}
 				{tasksReady ? (
 					<>
 						{mountedTabs.has('taskList') && (
-							<div style={{ display: tab === 'taskList' ? undefined : 'none' }}>
+							<div data-sidebar-panel="taskList" style={{ display: tab === 'taskList' ? undefined : 'none' }}>
 								<TaskListPanel active={tab === 'taskList'} />
 							</div>
 						)}
 						{mountedTabs.has('dailyTimeline') && (
-							<div style={{ display: tab === 'dailyTimeline' ? undefined : 'none' }}>
+							<div data-sidebar-panel="dailyTimeline" style={{ display: tab === 'dailyTimeline' ? undefined : 'none' }}>
 								<DailyTimelinePanel />
 							</div>
 						)}

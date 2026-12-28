@@ -276,8 +276,8 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 					ref={popoverRef}
 					style={{
 						position: 'fixed',
-						top: pos?.top ?? -9999,
-						left: pos?.left ?? -9999,
+						/* Mobile sheet mode is anchored by CSS (inset:0 0 auto); inline top/left would win and force !important. */
+						...(mobile ? {} : { top: pos?.top ?? -9999, left: pos?.left ?? -9999 }),
 						visibility: pos ? 'visible' : 'hidden',
 						zIndex: mobile ? 1101 : 1000,
 					}}

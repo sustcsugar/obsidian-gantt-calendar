@@ -1651,6 +1651,8 @@ test('phone calendar shows the check immediately, holds, then collapses the comp
   expect(alpha.dataset.leaving).toBeUndefined();
   await act(async () => { jest.advanceTimersByTime(1); });
   expect(alpha.dataset.leaving).toBe('true');
+  // Phone calendar renders AgendaList rows: CSS collapses .gc-mobile__row-shell[data-leaving=true] (was :has()); AgendaList must write it in lockstep.
+  expect(alpha.closest<HTMLElement>('.gc-mobile__row-shell')?.dataset.leaving).toBe('true');
   expect(alpha.isConnected).toBe(true);
   await act(async () => { jest.advanceTimersByTime(219); });
   expect(alpha.isConnected).toBe(true);
@@ -1693,6 +1695,8 @@ test('mobile sidebar shows the check, holds, then collapses and removes the comp
   expect(alpha.dataset.leaving).toBeUndefined();
   await act(async () => { jest.advanceTimersByTime(1); });
   expect(alpha.dataset.leaving).toBe('true');
+  // Sidebar: CSS collapses .gc-mobile__row-shell[data-leaving=true] (was :has()); AgendaList must write it in lockstep.
+  expect(alpha.closest<HTMLElement>('.gc-mobile__row-shell')?.dataset.leaving).toBe('true');
   expect(alpha.isConnected).toBe(true);
   await act(async () => { jest.advanceTimersByTime(219); });
   expect(alpha.isConnected).toBe(true);
@@ -2095,7 +2099,7 @@ test('phone calendar opts out of Obsidian host edge swipes while keeping plugin 
 test('completion motion CSS collapses compact rows and tree entries only under reduced-motion-safe transitions', () => {
  const css = readFileSync('src/styles/components/mobile.css', 'utf8');
  expect(css).toMatch(/\.gc-mobile__root\[data-compact-rows=true\] \.gc-mobile__row\[data-leaving=true\] \{[^}]*height:0;[^}]*min-height:0;[^}]*overflow:hidden/s);
- expect(css).toMatch(/\.gc-mobile__root\[data-compact-rows=true\] \.gc-tree-mobile--compact \.gc-tree-entry:has\(\.gc-mobile__row\[data-leaving=true\]\) \{[^}]*height:0;[^}]*min-height:0;[^}]*overflow:hidden/s);
+ expect(css).toMatch(/\.gc-mobile__root\[data-compact-rows=true\] \.gc-tree-mobile--compact \.gc-tree-entry\[data-leaving=true\] \{[^}]*height:0;[^}]*min-height:0;[^}]*overflow:hidden/s);
  const media = css.match(/@media\(prefers-reduced-motion:no-preference\)\{(?:[^{}]|\{[^{}]*\})*\}/g) ?? [];
  expect(media.some(block => block.includes('.gc-mobile__row') && block.includes('transition:height 220ms'))).toBe(true);
  expect(media.some(block => block.includes('.gc-tree-entry') && block.includes('transition:height 220ms'))).toBe(true);
@@ -2106,8 +2110,8 @@ test('sidebar completion motion collapses variable-height rows with a grid track
  const css = readFileSync('src/styles/components/mobile.css', 'utf8');
  expect(css).toMatch(/\.gc-mobile__row-shell\s*\{[^}]*display:\s*contents/s);
  expect(css).toMatch(/\.gc-mobile__root\[data-sidebar=true\] \.gc-mobile__row-shell \{[^}]*display:\s*grid;[^}]*grid-template-rows:\s*1fr;/s);
- expect(css).toMatch(/\.gc-mobile__root\[data-sidebar=true\] \.gc-mobile__row-shell:has\(\.gc-mobile__row\[data-leaving=true\]\) \{[^}]*grid-template-rows:\s*0fr;/s);
- expect(css).toMatch(/\.gc-mobile__root\[data-sidebar=true\] \.gc-mobile__row-shell:has\(\.gc-mobile__row\[data-leaving=true\]\) \.gc-mobile__row \{[^}]*overflow:\s*hidden;[^}]*pointer-events:\s*none/s);
+ expect(css).toMatch(/\.gc-mobile__root\[data-sidebar=true\] \.gc-mobile__row-shell\[data-leaving=true\] \{[^}]*grid-template-rows:\s*0fr;/s);
+ expect(css).toMatch(/\.gc-mobile__root\[data-sidebar=true\] \.gc-mobile__row-shell\[data-leaving=true\] \.gc-mobile__row \{[^}]*overflow:\s*hidden;[^}]*pointer-events:\s*none/s);
  const media = css.match(/@media\(prefers-reduced-motion:no-preference\)\{(?:[^{}]|\{[^{}]*\})*\}/g) ?? [];
  const sidebarShellMedia = media.filter(block => block.includes('[data-sidebar=true] .gc-mobile__row-shell'));
  expect(sidebarShellMedia.some(block => /transition:[^;]*grid-template-rows 220ms/.test(block))).toBe(true);

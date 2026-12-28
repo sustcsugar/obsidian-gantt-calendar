@@ -1,29 +1,31 @@
 /* 分享工作室 · MEM-205
  * 预览在左约六成，参数在右；窄窗与手机上下堆叠，主操作固定在底部安全区之上。
  * 画布内的纸张与墨色由渲染器决定，这里的色值只用于宿主界面与主题缩略卡片。 */
-.gc-modal__overlay:has([data-memo-studio]) {
+/* 变体类由 Studio 传给 Modal（ModalClasses.studio），替代 :has([data-memo-studio]) 以兼容不支持 :has 的宿主。 */
+.gc-modal__overlay--studio {
   --studio-gap: 14px;
   --studio-rule: var(--memo-rule, var(--background-modifier-border));
   --studio-surface: color-mix(in srgb, var(--background-secondary) 70%, var(--background-primary));
   /* 工作室 portal 到 body，不在 [data-memo] 内；自身声明容器供下方 @container 断点使用。 */
   container-type: inline-size;
 }
-.gc-modal__overlay:has([data-memo-studio]) > .gc-modal__panel {
+/* 与 mobile.css 的 sheet 面板规则 (0,2,0) 同级时须稳赢，故叠加拿到 (0,3,0)，与原 :has 选择器一致。 */
+.gc-modal__overlay.gc-modal__overlay--studio > .gc-modal__panel {
   width: min(1120px, 94vw);
   max-width: 94vw;
   height: min(820px, 90dvh);
   max-height: 90dvh;
 }
-.gc-modal__overlay:has([data-memo-studio]) .gc-modal__header {
+.gc-modal__overlay--studio .gc-modal__header {
   flex: none;
 }
-.gc-modal__overlay:has([data-memo-studio]) .gc-modal__header small[data-memo-studio-progress] {
+.gc-modal__overlay--studio .gc-modal__header small[data-memo-studio-progress] {
   margin-inline-end: auto;
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
-.gc-modal__overlay:has([data-memo-studio]) .gc-modal__content {
+.gc-modal__overlay.gc-modal__overlay--studio .gc-modal__content {
   display: flex;
   flex: 1;
   min-height: 0;
@@ -395,7 +397,7 @@ div[data-memo-preview-fit] {
   }
   [data-memo-themes] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__content:has(> [data-memo-studio]) {
+.gc-modal__overlay--studio[data-mobile-sheet=true] .gc-modal__content {
   padding: 8px 10px 0;
   display: flex;
   flex-direction: column;

@@ -291,6 +291,7 @@ export function Studio({entries,config,app,ownerDocument,renderPages:render=rend
   const panel=(id:Tab)=>mobile?{hidden:tab!==id}:{};
 
   return <Modal ownerDocument={ownerDocument} open mobileSheet={mobile} width={mobile?undefined:1120}
+    className={ModalClasses.studio}
     title={tr('分享工作室','Share studio')} onClose={onClose}
     headerActions={<>
       {progress&&<small data-memo-studio-progress role="status">{progress}</small>}

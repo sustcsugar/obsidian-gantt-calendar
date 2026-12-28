@@ -40,6 +40,27 @@ test('review backup restores schedules only on exact unique matches without over
  expect(restoreHistory(data,[row],{}).updates).toEqual({});
 });
 
+test('review backup restores cards with or without the deprecated elapsed_days field',()=>{
+ const row={day:'2026-12-23',time:'10:00',path:'Daily.md',body:'Example'} as Entry;
+ const key=keyOf(row), mark=review({},'good',row.day);
+ const build=()=>JSON.parse(JSON.stringify(historyBackup([row],{[key]:mark}))) as ReturnType<typeof historyBackup>;
+ // ts-fsrs 5 writes elapsed_days; keep restoring it unchanged.
+ const legacy=build();
+ expect(legacy.records[0].card).toHaveProperty('elapsed_days');
+ expect(restoreHistory(legacy,[row],{}).updates[key].history).toEqual(mark.history);
+ expect(restoreHistory(legacy,[row],{}).updates[key].card).toHaveProperty('elapsed_days',legacy.records[0].card!.elapsed_days);
+ // ts-fsrs 6 drops the field; such a card must still restore rather than be skipped.
+ const modern=build();
+ delete (modern.records[0].card! as Partial<NonNullable<typeof modern.records[0]['card']>>).elapsed_days;
+ const restored=restoreHistory(modern,[row],{}).updates[key];
+ expect(restored.history).toEqual(mark.history);
+ expect(restored.card!.scheduled_days).toBe(legacy.records[0].card!.scheduled_days);
+ // A malformed value is still rejected.
+ const broken=build();
+ broken.records[0].card!.elapsed_days=Number.NaN;
+ expect(restoreHistory(broken,[row],{}).updates).toEqual({});
+});
+
 import { matches } from '../src/memo/model';
 import { reviewQueue } from '../src/memo/review';
 test('review limit counts distinct cards graded today and keeps learning repeats available',()=>{

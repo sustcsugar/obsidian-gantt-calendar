@@ -48,7 +48,8 @@
 	padding:18px;border:1px solid var(--home-border);border-radius:16px;
 	background:var(--background-primary);box-shadow:0 2px 8px var(--background-modifier-hover);
 }
-.gc-home__grid:not(:has(> [data-timer])) > [data-review],
+/* 无专注计时卡时复习卡跨满列；data-has-timer 由 HomeView 按渲染 FocusCard 的同一条件写出。 */
+.gc-home__grid:not([data-has-timer]) > [data-review],
 .gc-home__grid > .gc-home__history,
 .gc-home [data-project-board] {grid-column:1/-1}
 .gc-home__card[data-review] {align-self:stretch}

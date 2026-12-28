@@ -50,7 +50,7 @@
 		"mdast-util-from-markdown": "^2.1.0",
 		"mdast-util-to-string": "^4.0.0",
 		"micromark": "^4.0.3",
-		"obsidian": "^1.13.1",
+		"obsidian": "1.14.4",
 		"playwright-core": "^1.66.0",
 		"pngjs": "^7.0.0",
 		"ts-jest": "^29.4.9",

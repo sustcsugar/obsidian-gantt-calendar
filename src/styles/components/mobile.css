@@ -153,8 +153,9 @@
  box-sizing:border-box;align-items:flex-end;background:transparent;
  padding:var(--gc-sheet-top) 0 0;
 }
+/* 面板宽度由本规则接管：Modal 在 sheet 模式下不再输出内联 width（见 Modal.tsx），故无需 !important。 */
 .gc-modal__overlay[data-mobile-sheet=true] > .gc-modal__panel {
- box-sizing:border-box;width:min(100%,540px)!important;max-width:100%!important;
+ box-sizing:border-box;width:min(100%,540px);max-width:100%;
  min-height:0;max-height:min(94dvh,calc(100% - var(--gc-sheet-inset)),var(--gc-kb-vvh,100%));
  translate:0 calc(0px - var(--gc-sheet-inset));transition:none;
  border-radius:20px 20px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.12);
@@ -261,7 +262,8 @@
 .gc-edit-task-modal[data-mobile=true] dialog[open] .gc-edit-task-modal__scroll-container:has(>button[aria-pressed]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .gc-edit-task-modal[data-mobile=true] dialog[open] .gc-edit-task-modal__scroll-container > button[aria-pressed]{min-height:60px;justify-content:center;padding:5px}
 .gc-date-time-picker .gc-date-time-picker__popover[data-mobile=true]{
- inset:auto 0 0!important;margin-inline:auto;width:min(100%,500px);max-width:100%;height:auto;max-height:94dvh;
+ /* 移动端由本规则钉底：DateTimePicker 在 mobile 下不再输出内联 top/left。 */
+ inset:auto 0 0;margin-inline:auto;width:min(100%,500px);max-width:100%;height:auto;max-height:94dvh;
  overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;border-radius:20px 20px 0 0;
  padding:12px 12px max(16px,env(safe-area-inset-bottom));box-shadow:0 0 0 100vmax var(--background-modifier-cover)
 }
@@ -391,7 +393,8 @@
  border-bottom-width:0;
  border-bottom-color:transparent;
 }
-.gc-mobile__root[data-compact-rows=true] .gc-tree-mobile--compact .gc-tree-entry:has(.gc-mobile__row[data-leaving=true]) {
+/* 退场状态由 TreeList/AgendaList 直接写到父元素 data-leaving，替代 :has() 父选择。 */
+.gc-mobile__root[data-compact-rows=true] .gc-tree-mobile--compact .gc-tree-entry[data-leaving=true] {
  height:0;
  min-height:0;
  overflow:hidden;
@@ -407,11 +410,11 @@
 .gc-mobile__root[data-sidebar=true] .gc-mobile__row-shell .gc-mobile__row {
  min-height:0;
 }
-.gc-mobile__root[data-sidebar=true] .gc-mobile__row-shell:has(.gc-mobile__row[data-leaving=true]) {
+.gc-mobile__root[data-sidebar=true] .gc-mobile__row-shell[data-leaving=true] {
  grid-template-rows:0fr;
  min-height:0;
 }
-.gc-mobile__root[data-sidebar=true] .gc-mobile__row-shell:has(.gc-mobile__row[data-leaving=true]) .gc-mobile__row {
+.gc-mobile__root[data-sidebar=true] .gc-mobile__row-shell[data-leaving=true] .gc-mobile__row {
  overflow:hidden;
  pointer-events:none;
  border-bottom-width:0;

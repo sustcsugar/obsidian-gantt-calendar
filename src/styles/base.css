@@ -291,7 +291,8 @@
 }
 .gc-tree-controls small { margin-inline-start:auto; }
 .gc-tree-scroll.gc-tree-scroll { flex:1 1 auto; min-height:0; overflow:auto; gap:0; container-type:inline-size; }
-.gc-sidebar__content > div:has(.gc-tree-scroll) { display:flex; flex-direction:column; height:100%; }
+/* 任务列表面板（内含 TreeList 的 .gc-tree-scroll）需要撑满高度；显式属性替代 :has(.gc-tree-scroll)。 */
+.gc-sidebar__content > div[data-sidebar-panel=taskList] { display:flex; flex-direction:column; height:100%; }
 /* 行 = [行首固定列] + [缩进内容]。缩进放在内容容器上，序号列因此不受层级影响。
    缩进、卡片左缘和树线共用同一组变量，避免两条位置公式各自漂移。
    每级缩进为树线留出箭头槽位；步长按最深层压缩，使深度 × 步长 + 槽位不超过容器 30%。 */

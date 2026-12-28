@@ -1,6 +1,7 @@
 import { ToolbarSlot } from './ToolbarSlot';
 import { Button } from './Controls';
 import { MobileChoice } from '../mobile/MobileChoice';
+import { useMobileCompletion } from '../mobile/MobileCompletion';
 import { ProjectScope, useProjectIndex } from '../../projects/Scope';
 import { membership, projectName } from '../../projects/model';
 import { TreeClasses, BLOCKS, bem } from '../../utils/bem';
@@ -138,6 +139,8 @@ export function TreeList({
 		hold.current = null;
 	}
 	const plugin = usePlugin();
+	// Null outside the mobile provider; only compact mobile rows carry a leaving state.
+	const completion = useMobileCompletion();
 	const { enabled, flat: regularFlat, tree, prefs, setPrefs, toggle: toggleMode, label: modeLabel } = useListMode(view);
 	const projects=useProjectIndex(plugin.projects);
 	const [scope,setScope]=useState('');
@@ -383,6 +386,7 @@ export function TreeList({
 				data-parent={row.branch || undefined}
 				data-preview={row.preview || undefined}
 				data-compact-tree={compactTree ? 'true' : undefined}
+				data-leaving={compactTree && !row.context && completion?.isLeaving(row.task) ? 'true' : undefined}
 				data-enter={(entering && row.parent?.id === entering && rows.length <= 100) || undefined}
 				style={
 					{

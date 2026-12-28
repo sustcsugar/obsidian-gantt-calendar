@@ -18,7 +18,8 @@
     "downlevelIteration": true,
     "lib": [
       "DOM",
-      "ES2019"
+      "ES2022",
+      "DOM.Iterable"
     ]
   },
   "include": [

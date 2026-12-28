@@ -290,6 +290,8 @@ export const ModalClasses = {
 	title: bem(BLOCKS.MODAL, 'title'),
 	closeBtn: bem(BLOCKS.MODAL, 'close-btn'),
 	content: bem(BLOCKS.MODAL, 'content'),
+	/** Overlay variant for the memo share studio; replaces `:has([data-memo-studio])` selectors. */
+	studio: bem(BLOCKS.MODAL, 'overlay', 'studio'),
 };
 
 /**

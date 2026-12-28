@@ -1,3 +1,4 @@
+import type {Card} from 'ts-fsrs';
 import {validMemoDay} from './legacy';
 import {keyOf,tr,type Entry} from './model';
 import type {ReviewState} from './review';
@@ -26,15 +27,20 @@ function schedule(record:RecordItem):ReviewState|undefined{
   history.some((event,i)=>!event||!validMemoDay(event.day)||!validMemoDay(event.due)||
    !['again','hard','good','easy'].includes(event.rating)||(i>0&&history[i-1].day>event.day)||
    (event.at!==undefined&&!Number.isSafeInteger(event.at))))return;
- const {state,reps,lapses,learning_steps,elapsed_days,scheduled_days,difficulty,stability}=card;
- if(![state,reps,lapses,learning_steps,elapsed_days,scheduled_days].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)||
+ const {state,reps,lapses,learning_steps,scheduled_days,difficulty,stability}=card;
+ // `elapsed_days` is deprecated in ts-fsrs 5 and removed in 6. Read it through a Partial view so this
+ // restore path neither triggers the deprecation nor rejects a card written without the field.
+ const legacy:Partial<Card>=card;
+ const elapsedDays=legacy.elapsed_days;
+ if(![state,reps,lapses,learning_steps,scheduled_days].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)||
+  (elapsedDays!==undefined&&!Number.isSafeInteger(elapsedDays))||
   Number(state)>3||interval!==scheduled_days||!Number.isFinite(stability)||stability<=0||stability>100000||
   !Number.isFinite(difficulty)||difficulty<1||difficulty>10)return;
  if(typeof card.due!=='string'||typeof card.last_review!=='string')return;
  const next=new Date(card.due),last=new Date(card.last_review);
  if(!Number.isFinite(+last)||!Number.isFinite(+next)||+next<+last||(dueAt!==undefined&&dueAt!==+next))return;
  return {due,dueAt,interval,history:history.map(({day,rating,due,at})=>({day,rating,due,at})),
-  card:{state,reps,lapses,learning_steps,elapsed_days,scheduled_days,difficulty,stability,due:next,last_review:last}};
+  card:{state,reps,lapses,learning_steps,elapsed_days:elapsedDays??0,scheduled_days,difficulty,stability,due:next,last_review:last}};
 }
 
 export function restoreHistory(input:unknown,items:Entry[],marks:Record<string,ReviewState>){

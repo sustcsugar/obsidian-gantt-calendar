@@ -186,7 +186,7 @@ export function Modal({
 						data-gc-dialog role="dialog" aria-modal="true" aria-labelledby={title!==undefined?titleId:undefined}
 						tabIndex={-1}
 						className={ModalClasses.panel}
-						style={width ? { width: `${width}px`, maxWidth: '90vw' } : undefined}
+						style={width && !mobileSheet ? { width: `${width}px`, maxWidth: '90vw' } : undefined}
 						variants={modalVariants}
 						transition={easeOutTransition(MOTION.dur.normal)}
 					>

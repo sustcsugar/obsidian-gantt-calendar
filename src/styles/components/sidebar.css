@@ -77,8 +77,8 @@
 	padding: 10px 8px;
 }
 
-/* 随想列表独立滚动，标签页必须把侧栏的可用高度传给它。 */
-.gc-sidebar__content > div:has(> [data-memo][data-sidebar=true]) {
+/* 随想列表独立滚动，标签页必须把侧栏的可用高度传给它；显式属性替代 :has(> [data-memo])。 */
+.gc-sidebar__content > div[data-sidebar-panel=memo] {
 	height: 100%;
 }
 
