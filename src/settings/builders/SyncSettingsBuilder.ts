@@ -62,7 +62,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			this.renderFeishuSettings(group, syncConfig);
 
 			// Fetch task lists button
-			addSetting(setting =>
+			addSetting(setting => {
 				setting.setName(i18n.t('settings.sync.taskList.name'))
 					.setDesc(i18n.t('settings.sync.taskList.description'))
 					.addButton(button => button
@@ -72,7 +72,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 								await this.fetchFeishuTaskLists();
 							});
 						}))
-			);
+			});
 
 			// Task list hints and cards
 			this.renderTasklistCards(container, syncConfig);
@@ -88,7 +88,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			};
 
 			// Feishu sync target file
-			addSetting(setting =>
+			addSetting(setting => {
 				setting.setName(i18n.t('settings.sync.targetFile.name'))
 					.setDesc(i18n.t('settings.sync.targetFile.description'))
 					.addSearch(cb => {
@@ -104,7 +104,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 								});
 							});
 					})
-			);
+			});
 
 			// Sync direction
 			addSetting(setting =>
@@ -155,7 +155,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			);
 
 			// Action buttons
-			addSetting(setting =>
+			addSetting(setting => {
 				setting.setName(i18n.t('settings.sync.manualSync.name'))
 					.setDesc(i18n.t('settings.sync.manualSync.description'))
 					.addButton(button => button
@@ -190,7 +190,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 								await this.runTestSync();
 							});
 						}))
-			);
+			});
 		});
 	}
 
@@ -361,7 +361,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		const isConnected = !!(syncConfig.api?.accessToken);
 
 		// Connection status + authorize button
-		addSetting(setting =>
+		addSetting(setting => {
 			setting.setName(i18n.t('settings.sync.account.name'))
 				.setDesc(isConnected ? i18n.t('settings.sync.account.connected') : i18n.t('settings.sync.account.disconnected'))
 				.addButton(button => button
@@ -370,10 +370,10 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					.onClick(() => {
 						this.initiateFeishuOAuth(syncConfig);
 					}))
-		);
+		});
 
 		// App ID
-		addSetting(setting =>
+		addSetting(setting => {
 			setting.setName('App ID')
 				.setDesc(i18n.t('settings.sync.oauth.appId.description'))
 			.addText(text => text
@@ -387,10 +387,10 @@ export class SyncSettingsBuilder extends BaseBuilder {
 							await this.saveAndRefreshViews();
 						});
 					}))
-		);
+		});
 
 		// App Secret
-		addSetting(setting =>
+		addSetting(setting => {
 			setting.setName('App secret')
 				.setDesc(i18n.t('settings.sync.oauth.appSecret.description'))
 			.addText(text => text
@@ -410,10 +410,10 @@ export class SyncSettingsBuilder extends BaseBuilder {
 						inputEl.type = 'password';
 					}
 				})
-		);
+		});
 
 		// Redirect URL
-		addSetting(setting =>
+		addSetting(setting => {
 			setting.setName(i18n.t('settings.sync.oauth.redirectUri.label'))
 				.setDesc(i18n.t('settings.sync.oauth.redirectUri.description'))
 			.addText(text => text
@@ -427,10 +427,10 @@ export class SyncSettingsBuilder extends BaseBuilder {
 							await this.saveAndRefreshViews();
 						});
 					}))
-		);
+		});
 
 		// Authorization code input
-		addSetting(setting =>
+		addSetting(setting => {
 			setting.setName(i18n.t('settings.sync.oauth.authCode.label'))
 				.setDesc(i18n.t('settings.sync.oauth.authCode.description'))
 				.addText(text => text
@@ -456,23 +456,23 @@ export class SyncSettingsBuilder extends BaseBuilder {
 							}
 						});
 					}))
-		);
+		});
 
 		// Authorized info
 		if (isConnected && syncConfig.api?.accessToken) {
 			if (syncConfig.api?.userName || syncConfig.api?.userId) {
-				addSetting(setting =>
+				addSetting(setting => {
 					setting.setName(i18n.t('settings.sync.oauth.authorizedUser.label'))
 						.setDesc(syncConfig.api?.userName ? `${syncConfig.api?.userName} (${syncConfig.api?.userId || 'Unknown'})` : syncConfig.api?.userId || 'Unknown')
 						.addExtraButton(button => button
 							.setIcon('user')
 							.setTooltip(i18n.t('settings.sync.oauth.testConnectionTooltip'))
 							.onClick(() => this.runAsync(() => this.testFeishuConnection(syncConfig))))
-				);
+				});
 			}
 
 			// Access Token (partially hidden)
-			addSetting(setting =>
+			addSetting(setting => {
 				setting.setName('Access token')
 					.setDesc(i18n.t('settings.sync.oauth.accessToken.description'))
 					.addText(text => text
@@ -485,7 +485,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 							this.runAsync(() => navigator.clipboard.writeText(syncConfig.api?.accessToken ?? ''));
 							notifyTask(i18n.t('settings.sync.oauth.copiedNotice'));
 						}))
-			);
+			});
 
 			// Token expiration
 			if (syncConfig.api?.tokenExpireAt) {
@@ -493,7 +493,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				const isExpired = Date.now() > (syncConfig.api?.tokenExpireAt ?? 0);
 				const remainingText = FeishuOAuth.formatExpireTime(syncConfig.api?.tokenExpireAt ?? 0);
 
-				addSetting(setting =>
+				addSetting(setting => {
 					setting.setName(i18n.t('settings.sync.oauth.tokenStatus.label'))
 						.setDesc(isExpired ? i18n.t('settings.sync.oauth.tokenStatus.expired') : i18n.t('settings.sync.oauth.tokenStatus.expiresAt', { time: expireTime.toLocaleString(), remaining: remainingText }))
 						.addExtraButton(button => button
@@ -509,7 +509,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 									this.runAsync(() => this.refreshFeishuToken(syncConfig));
 								}
 							}))
-				);
+				});
 			}
 		}
 
@@ -533,7 +533,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			}
 			// Revoke authorization
 		if (isConnected) {
-			addSetting(setting =>
+			addSetting(setting => {
 				setting.setName(i18n.t('settings.sync.oauth.resetAuth.label'))
 					.setDesc(i18n.t('settings.sync.oauth.resetAuth.description'))
 					.addButton(button => button
@@ -556,7 +556,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 								notifyTask(i18n.t('settings.sync.oauth.resetAuth.notice'));
 							});
 						}))
-			);
+			});
 		}
 	}
 
@@ -969,7 +969,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				}
 			});
 // Path filter
-			addSetting(setting =>
+			addSetting(setting => {
 				setting.setName(i18n.t('settings.sync.pushFilter.pathFilter.name'))
 					.setDesc(i18n.t('settings.sync.pushFilter.pathFilter.description'))
 					.addTextArea(text => {
@@ -986,7 +986,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 							});
 						});
 					})
-			);
+			});
 		});
 	}
 

@@ -40,25 +40,28 @@ test('review backup restores schedules only on exact unique matches without over
  expect(restoreHistory(data,[row],{}).updates).toEqual({});
 });
 
-test('review backup restores cards with or without the deprecated elapsed_days field',()=>{
+test('review backup restores ts-fsrs 5 and ts-fsrs 6 card shapes verbatim',()=>{
  const row={day:'2026-12-23',time:'10:00',path:'Daily.md',body:'Example'} as Entry;
- const key=keyOf(row), mark=review({},'good',row.day);
- const build=()=>JSON.parse(JSON.stringify(historyBackup([row],{[key]:mark}))) as ReturnType<typeof historyBackup>;
- // ts-fsrs 5 writes elapsed_days; keep restoring it unchanged.
- const legacy=build();
- expect(legacy.records[0].card).toHaveProperty('elapsed_days');
- expect(restoreHistory(legacy,[row],{}).updates[key].history).toEqual(mark.history);
- expect(restoreHistory(legacy,[row],{}).updates[key].card).toHaveProperty('elapsed_days',legacy.records[0].card!.elapsed_days);
- // ts-fsrs 6 drops the field; such a card must still restore rather than be skipped.
- const modern=build();
- delete (modern.records[0].card! as Partial<NonNullable<typeof modern.records[0]['card']>>).elapsed_days;
- const restored=restoreHistory(modern,[row],{}).updates[key];
- expect(restored.history).toEqual(mark.history);
- expect(restored.card!.scheduled_days).toBe(legacy.records[0].card!.scheduled_days);
- // A malformed value is still rejected.
- const broken=build();
- broken.records[0].card!.elapsed_days=Number.NaN;
- expect(restoreHistory(broken,[row],{}).updates).toEqual({});
+ const key=keyOf(row);
+ // Explicit persisted fixtures (version gantt-memo/fsrs-5/v1). The 5.x card carries the deprecated
+ // elapsed_days; the 6.x card omits it. restoreHistory must accept both and change nothing but the
+ // serialized Date strings it revives.
+ const card5={due:'2026-12-30T12:00:00.000Z',stability:12.5,difficulty:5.5,elapsed_days:4,scheduled_days:7,learning_steps:0,reps:3,lapses:0,state:2,last_review:'2026-12-23T12:00:00.000Z'};
+ const card6={due:'2026-12-30T12:00:00.000Z',stability:12.5,difficulty:5.5,scheduled_days:7,learning_steps:0,reps:3,lapses:0,state:2,last_review:'2026-12-23T12:00:00.000Z'};
+ const history=[{day:'2026-12-21',rating:'again',due:'2026-12-21'},{day:'2026-12-22',rating:'good',due:'2026-12-22'},{day:'2026-12-23',rating:'good',due:'2026-12-30'}];
+ const backup=(card:Record<string,unknown>)=>({version:'gantt-memo/fsrs-5/v1',records:[{key,body:row.body,card,history,due:'2026-12-30',interval:7}]});
+ for(const card of [card5,card6]){
+  const restored=restoreHistory(JSON.parse(JSON.stringify(backup(card))),[row],{}).updates[key];
+  expect(restored.history).toEqual(history);
+  expect(Object.keys(restored.card!).sort()).toEqual(Object.keys(card).sort());
+  expect(restored.card!.scheduled_days).toBe(7);
+  expect(restored.card!.due).toEqual(new Date('2026-12-30T12:00:00.000Z'));
+ }
+ // The 5.x card keeps its deprecated value untouched rather than being normalised away.
+ const legacy=restoreHistory(JSON.parse(JSON.stringify(backup(card5))),[row],{}).updates[key].card;
+ expect(legacy).toHaveProperty('elapsed_days',4);
+ // A card missing a required (non-deprecated) field is still rejected.
+ expect(restoreHistory(JSON.parse(JSON.stringify(backup({...card6,stability:-1}))),[row],{}).updates).toEqual({});
 });
 
 import { matches } from '../src/memo/model';
