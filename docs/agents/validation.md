@@ -20,7 +20,7 @@ Windows Git Bash 使用 Windows 版 Node.js、Git 和 Chrome，直接执行上�
 - docs 执行 `npm run check:tasks`、`npm run check:docs` 和 `npm run check:moves`。
 - tracker 含 docs，另构建验收库所需产物并执行 `npm run check:tools`，覆盖生命周期、并发和中断恢复。
 - gantt 构建后先执行 `npm run check:artifact`，再运行全部常规 Jest 行为测试、甘特结构、视觉及浏览器基准。
-- full 执行以上并集，另加 lint、规则反例和 `npm run check:verify`。
+- full 执行以上并集，另加 lint、规则反例、[社区扫描](development.md#obsidian-社区扫描)和 `npm run check:verify`。
 
 `npm run context` 只读输出项目概况。可加 `-- gantt`、`-- sync` 或 `-- tracker`，查看相关任务总数、按优先级排列的前十项和导航。git 为 null 表示没有可用的提交信息。freshness 为 unknown 时不能认定证据仍适用。
 

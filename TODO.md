@@ -53,6 +53,7 @@
 - [TSK-232 子菜单动态三角保护含间隙与方向并有界退出](docs/tasks/TSK-232-context-submenu-triangle.md) · P1 · partial · needs-regression
 - [TSK-233 子菜单键盘 Esc 逐层焦点与外点分窗移动兼容](docs/tasks/TSK-233-context-submenu-keyboard.md) · P1 · partial · needs-regression
 - [TSK-236 限制 CalDAV 认证请求到配置源并复核官方评分卡](docs/tasks/TSK-236-caldav-origin.md) · P1 · partial · needs-regression
+- [TSK-237 接入 Obsidian 官方扫描和 PR 校验](docs/tasks/TSK-237-obsidian-scanner.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-151 增加任务同步总开关，关闭时隐藏状态栏同步信息](docs/tasks/TSK-151-sync-toggle.md) · P2 · partial · needs-regression
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression

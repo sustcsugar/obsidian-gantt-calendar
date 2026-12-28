@@ -234,3 +234,4 @@ TSK-233-context-submenu-keyboard.md
 TSK-234-reveal-icon.md
 TSK-235-artifact-delivery-check.md
 TSK-236-caldav-origin.md
+TSK-237-obsidian-scanner.md
