@@ -157,7 +157,7 @@ export async function saveFiles(files:PageFile[],doc:Document=activeDocument):Pr
   try{
     for(const file of files){
       const url=URL.createObjectURL(file.blob);urls.push(url);
-      const link=doc.createElement('a');
+      const link=(doc.defaultView ?? window).createEl('a');
       link.href=url;link.download=file.name;
       doc.body.appendChild(link);
       link.click();

@@ -12,7 +12,6 @@ import { bindSettingControls } from '../settings/bindSettingControls';
 import { notifyTask } from '../ui/mobile/feedback';
 import { message, quickMemo, sourceNames } from './Composer';
 import { appendEntry, layouts, sources, tr, validLayout, type MemoSettings, type Layout, type Source } from './model';
-import { getResolvedDailyNoteSettings } from '../utils/dailyNoteSettingsBridge';
 import { destination, now, settings, storeFor, today } from './service';
 
 import { renderReviewSettings } from './reviewSettings';

@@ -241,7 +241,7 @@
 .gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__popup-bar button:focus-visible {
  box-shadow:0 0 0 2px color-mix(in srgb,var(--interactive-accent) 45%,transparent);
 }
-.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] h2:has(+ [data-action=expand]) {
+.gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions][data-expandable] h2 {
  margin-right:0;
 }
 .gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] button[data-action=expand] {
@@ -252,15 +252,13 @@
 .gc-modal__header [data-action=expand] span {display:flex}
 .gc-modal__header [data-action=expand] svg {width:15px;height:15px}
 @media(max-width:360px){
- .gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions]:has([data-action=expand]) {
+ .gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions][data-expandable] {
   gap:5px;padding-inline:10px;
  }
  .gc-modal__overlay[data-mobile-sheet=true] .gc-modal__header[data-actions] button:is([data-action=cancel],[data-action=save]) {
   padding-inline:8px;
  }
 }
-.gc-edit-task-modal[data-mobile=true] dialog[open] .gc-edit-task-modal__scroll-container:has(>button[aria-pressed]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.gc-edit-task-modal[data-mobile=true] dialog[open] .gc-edit-task-modal__scroll-container > button[aria-pressed]{min-height:60px;justify-content:center;padding:5px}
 .gc-date-time-picker .gc-date-time-picker__popover[data-mobile=true]{
  /* 移动端由本规则钉底：DateTimePicker 在 mobile 下不再输出内联 top/left。 */
  inset:auto 0 0;margin-inline:auto;width:min(100%,500px);max-width:100%;height:auto;max-height:94dvh;
@@ -277,7 +275,7 @@
 .gc-mobile__root .gc-mobile__row,.gc-mobile__root .gc-mobile__text {touch-action:inherit}
 .gc-date-time-picker [data-date-mask]{position:fixed;inset:0;z-index:1100;touch-action:none}
 .gc-edit-task-modal[data-mobile=true] .gc-edit-task-modal__schedule[hidden]{display:none}
-.gc-edit-task-modal[data-mobile=true][data-expanded=false] .gc-edit-task-modal__attributes:has([data-action=mobile-date]) {
+.gc-edit-task-modal[data-mobile=true][data-expanded=false] .gc-edit-task-modal__attributes[data-mobile-dates] {
  display:grid;grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr));gap:5px
 }
 .gc-edit-task-modal[data-mobile=true][data-expanded=false] button.gc-edit-task-modal__attribute {
@@ -383,7 +381,7 @@
  margin:0;
 }
 /* 完成退场：对号先停留，然后行收起由下一行接管空间；减少动态效果时由协调器直接采用最终态。 */
-.gc-mobile__row-shell {display:contents}
+.gc-mobile__row-shell {display:block;min-width:0}
 .gc-mobile__root[data-compact-rows=true] .gc-mobile__row[data-leaving=true] {
  height:0;
  min-height:0;
@@ -540,7 +538,7 @@
 .gc-mobile__sort-direction,.gc-mobile__sort-delete {flex:0 0 44px;width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--background-secondary);display:flex;align-items:center;justify-content:center;padding:0}
 .gc-mobile__sort-add {width:100%;min-height:44px;margin-top:6px;border:1px dashed var(--line);border-radius:8px;background:var(--background-secondary);display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px}
 .gc-mobile__sort-add:disabled {opacity:.5}
-.gc-mobile__sort-live {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.gc-mobile__sort-live {position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip:rect(0,0,0,0)}
 .gc-mobile__sort-field-menu {width:224px;z-index:calc(var(--layer-modal, 50) + 1);padding:4px;border-radius:12px}
 .gc-mobile__sort-field-menu button.gc-dropdown-menu__item {min-height:44px;padding:8px 12px;font-size:14px;border-radius:8px}
 .gc-mobile__sort-used {margin-left:auto;font-size:11px;color:var(--text-muted)}
@@ -554,12 +552,12 @@
 }
 .gc-mobile__top[data-main-top] button:disabled {opacity:.45}
 @keyframes gc-mobile-search-expand {
- from {opacity:.35;clip-path:inset(0 0 0 92%);transform:scaleX(.14)}
- to {opacity:1;clip-path:inset(0);transform:scaleX(1)}
+ from {opacity:.35;transform:scaleX(.14)}
+ to {opacity:1;transform:scaleX(1)}
 }
 @keyframes gc-mobile-search-collapse {
- from {opacity:1;clip-path:inset(0);transform:scaleX(1)}
- to {opacity:.35;clip-path:inset(0 0 0 92%);transform:scaleX(.14)}
+ from {opacity:1;transform:scaleX(1)}
+ to {opacity:.35;transform:scaleX(.14)}
 }
 @media (prefers-reduced-motion:no-preference) {
  .gc-mobile__search-bar {animation:gc-mobile-search-expand .18s ease-out both}

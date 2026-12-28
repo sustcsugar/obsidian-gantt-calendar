@@ -41,8 +41,8 @@ export function countWords(text:string){
 
 const marks=[['**','strong'],['~~','s'],['==','mark'],['*','em'],['`','code']] as const;
 export function drawRich(el:HTMLElement,text:string){
- const doc=el.ownerDocument;
- const fragment=doc.createDocumentFragment();
+ const win=el.ownerDocument.defaultView ?? window;
+ const fragment=win.createFragment();
  let start=0;
  for(let i=0;i<text.length;i++){
   if(text[i-1]==='\\')continue;
@@ -50,7 +50,7 @@ export function drawRich(el:HTMLElement,text:string){
    if(!text.startsWith(marker,i))continue;
    const end=text.indexOf(marker,i+marker.length);
    if(end<=i+marker.length||text.slice(i,end).includes('\n'))break;
-   const node=doc.createElement(tag);
+   const node=win.createEl(tag);
    node.dataset.marker=marker;
    node.textContent=text.slice(i+marker.length,end);
    fragment.append(text.slice(start,i),node);

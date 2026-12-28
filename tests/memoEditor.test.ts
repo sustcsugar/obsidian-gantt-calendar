@@ -1,5 +1,9 @@
 /** @jest-environment jsdom */
+import { installObsidianDom } from './harness/obsidianDom';
+import { browserSurface } from '../src/memo/share/renderer';
 import { formatSelection, tokenAt, drawRich, readRich, countWords } from '../src/memo/editorText';
+
+beforeEach(installObsidianDom);
 
 test('markdown actions preserve selection and toggle off without losing adjacent text',()=>{
  const bold=formatSelection('a中文b',1,3,'**');
@@ -27,4 +31,19 @@ test('a saved or shortened draft cannot supply a stale caret to completion',()=>
  expect(tokenAt('',12)).toBeNull();
  expect(tokenAt('[[a',8)).toBeNull();
  expect(tokenAt('@明天',-1)).toBeNull();
+});
+
+test('rich text and export canvas use the popout document even when the main window is active',()=>{
+ const frame=document.body.appendChild(document.createElement('iframe'));
+ try{
+  const doc=frame.contentDocument!;
+  const make=jest.fn((tag:string)=>doc.createElement(tag));
+  Object.defineProperty(frame.contentWindow!, 'createEl', { value:make });
+  Object.defineProperty(frame.contentWindow!, 'createFragment', { value:()=>doc.createDocumentFragment() });
+  const el=doc.createElement('div');
+  drawRich(el,'**test**');
+  expect(el.firstChild?.ownerDocument).toBe(doc);
+  expect((browserSurface(doc).create(10,20) as HTMLCanvasElement).ownerDocument).toBe(doc);
+  expect(make.mock.calls).toEqual([['strong'],['canvas']]);
+ }finally{frame.remove();}
 });

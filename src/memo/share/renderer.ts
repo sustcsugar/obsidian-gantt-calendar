@@ -107,14 +107,14 @@ function fontSpec(size:number,weight:number,chain:string[]){
 export function browserSurface(doc:Document):Surface{
 	return {
 		create:(width,height)=>{
-			const canvas=doc.createElement('canvas');
+			const canvas=(doc.defaultView ?? window).createEl('canvas');
 			canvas.width=width;
 			canvas.height=height;
 			return canvas;
 		},
 		fontsReady:async()=>{ await doc.fonts?.ready; },
 		loadImage:async(src)=>{
-			const img=doc.createElement('img');
+			const img=(doc.defaultView ?? window).createEl('img');
 			img.src=src;
 			try{ await img.decode(); }catch{ return null; }
 			return img;

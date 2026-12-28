@@ -127,7 +127,6 @@ section[data-memo] {
  border-radius:14px;
  background:var(--background-primary);
  overflow-wrap:anywhere;
- break-inside:avoid;
  transition:border-color .15s;
 }
 [data-memo-feed] article:is([data-selected=true],[data-pinned=true]) {

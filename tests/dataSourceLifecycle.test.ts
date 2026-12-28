@@ -1,3 +1,6 @@
+/** @jest-environment jsdom */
+import { setImmediate } from 'node:timers';
+
 /**
  * TSK-153 · 数据源销毁后迟到的读取不得发布
  *

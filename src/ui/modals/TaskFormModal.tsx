@@ -778,6 +778,7 @@ export function TaskFormModal({
 	return (
 		<Modal open={open} closeOnEsc={!choosing&&!busy} onClose={handleClose} onExited={onClose} width={expanded ? 540 : 480} mobileSheet={mobile}
 			title={mobile && discard ? <span role="alert">{i18n.t('taskForm.unsaved')}</span> : title}
+			expandableHeader={mobile && !discard}
 			headerActions={mobile ? (discard ? discardActions : <>{expandButton}{cancelButton}{saveButton}</>) : undefined}>
 			<div className={EditTaskModalClasses.block} data-expanded={expanded} data-mobile={mobile} aria-busy={busy}>
 				{mobile && <Button data-sheet-grip onClick={e=>{if(e.detail===0)setExpanded(!expanded);}} aria-label={i18n.t('mobile.menu')} onPointerDown={e=>{
@@ -861,7 +862,7 @@ export function TaskFormModal({
 					<div className={ui.schedule} hidden={mobile&&!expanded}>
 						{dateFields.filter(f => f.key === 'dueDate' || (f.key === 'startDate' || f.key === 'scheduledDate') && (expanded || dates[f.key])).map(dateControl)}
 					</div>
-					<div className={ui.attributes}>
+					<div className={ui.attributes} data-mobile-dates={mobile && !expanded || undefined}>
 						{mobile&&!expanded&&<Button type="button" className={ui.attribute} data-action="mobile-date" onClick={()=>openDates.current?.()}><Icon icon="calendar"/><strong>{mobileDates||i18n.t('mobile.dates')}</strong></Button>}
 						{attribute('priority', selectedPriority?.label ?? priority, 'flag')}
 						{attribute('tags', displayTags.map(t => '#' + t).join(' '), 'tag')}

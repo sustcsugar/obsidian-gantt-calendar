@@ -1,3 +1,6 @@
+/** @jest-environment jsdom */
+import { setImmediate } from 'node:timers';
+
 /**
  * TaskStore.whenReady 初始化门闩行为：
  * - 初始化前 await 阻塞，initialize 完成后唤醒

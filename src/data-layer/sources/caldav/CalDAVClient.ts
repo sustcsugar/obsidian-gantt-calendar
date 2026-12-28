@@ -84,8 +84,14 @@ export class CalDAVClient {
         body?: string
     ): Promise<CalDAVResponse<string>> {
         try {
+            // Event hrefs come from DAV responses. Keep credentials and ICS on the configured origin.
+            const target = new URL(url, this.config.url);
+            if ((target.protocol !== 'https:' && target.protocol !== 'http:') ||
+                target.origin !== new URL(this.config.url).origin || target.username || target.password) {
+                return { success: false, error: 'Untrusted CalDAV request target' };
+            }
             const response = await requestUrl({
-                url,
+                url: target.href,
                 method,
                 headers: {
                     ...this.getAuthHeaders(),

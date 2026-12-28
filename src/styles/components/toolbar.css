@@ -785,7 +785,7 @@
 	box-shadow: var(--shadow-s);
 }
 
-.gc-toolbar:has([data-view-project]) {container-type:inline-size}
+.gc-toolbar[data-project-tools] {container-type:inline-size}
 .gc-toolbar [data-view-project=true] button[data-choice] {
 	background:color-mix(in srgb,var(--interactive-accent) 16%,var(--background-primary));
 	color:var(--text-accent);

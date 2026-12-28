@@ -20,7 +20,8 @@ function checksum(text: string): number {
 export class TaskSnapshot {
 	private entries = new Map<string, Entry>();
 	private key = '';
-	private timer?: ReturnType<typeof globalThis.setTimeout>;
+	// The vault snapshot outlives popouts. Schedule and cancel on the main window.
+	private timer?: number;
 	private enabled = false;
 
 	constructor(private app: App) {}
@@ -56,7 +57,7 @@ export class TaskSnapshot {
 		if (entry && this.entries.get(path)?.[1] === entry[1]) return;
 		if (entry) this.entries.set(path, entry);
 		else if (!this.entries.delete(path)) return;
-		if (this.timer === undefined) this.timer = globalThis.setTimeout(() => this.flush(), 250);
+		if (this.timer === undefined) this.timer = window.setTimeout(() => this.flush(), 250);
 	}
 
 	prune(paths: Set<string>): void {
@@ -65,7 +66,7 @@ export class TaskSnapshot {
 
 	private flush(): void {
 		if (this.timer === undefined) return;
-		globalThis.clearTimeout(this.timer);
+		window.clearTimeout(this.timer);
 		this.timer = undefined;
 		try {
 			const data = JSON.stringify([this.key, [...this.entries]]);
@@ -82,7 +83,7 @@ export class TaskSnapshot {
 		this.app.saveLocalStorage(OFF, !enabled);
 		this.enabled = enabled;
 		if (!enabled) {
-			if (this.timer !== undefined) globalThis.clearTimeout(this.timer);
+			if (this.timer !== undefined) window.clearTimeout(this.timer);
 			this.timer = undefined;
 			this.entries.clear();
 		}

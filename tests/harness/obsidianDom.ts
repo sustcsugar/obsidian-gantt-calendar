@@ -104,6 +104,7 @@ export function installObsidianDom(): void {
 
 	const g = globalThis as unknown as Record<string, unknown>;
 	g.activeDocument = doc;
+	g.createFragment = () => doc.createDocumentFragment();
 	g.activeWindow = window;
 	g.createDiv = (options?: DomOptions) => {
 		const el = doc.createElement('div');

@@ -831,6 +831,8 @@ test('mobile priority attribute opens a custom dropdown instead of the attribute
   expect(trigger!.textContent).toContain(highLabel);
   const header=document.querySelector('.gc-modal__header')!;
   expect(Array.from(header.querySelectorAll('button'), b=>b.dataset.action)).toEqual(['expand','cancel','save']);
+  expect(header.hasAttribute('data-expandable')).toBe(true);
+  expect(document.querySelector('[data-mobile-dates] [data-action=mobile-date]')).toBeTruthy();
   const toggle=header.querySelector<HTMLButtonElement>('[data-action=expand]')!;
   expect(document.querySelector('.gc-edit-task-modal__buttons')).toBeNull();
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -843,6 +845,7 @@ test('mobile priority attribute opens a custom dropdown instead of the attribute
   expect(document.querySelector('[data-editor-meta]')).toBeNull();
   expect(document.querySelectorAll('[data-action=expand]')).toHaveLength(1);
   await act(async()=>header.querySelector<HTMLButtonElement>('[data-action=cancel]')!.click());
+  expect(document.querySelector('[data-action=resume]')!.closest('[data-expandable]')).toBeNull();
   await act(async()=>document.querySelector<HTMLButtonElement>('[data-action=resume]')!.click());
   expect(trigger!.textContent).toContain(highLabel);
   expect(header.querySelector<HTMLButtonElement>('[data-action=save]')!.disabled).toBe(false);
@@ -2108,7 +2111,7 @@ test('completion motion CSS collapses compact rows and tree entries only under r
 });
 test('sidebar completion motion collapses variable-height rows with a grid track without compacting them', () => {
  const css = readFileSync('src/styles/components/mobile.css', 'utf8');
- expect(css).toMatch(/\.gc-mobile__row-shell\s*\{[^}]*display:\s*contents/s);
+ expect(css).toMatch(/\.gc-mobile__row-shell\s*\{[^}]*display:\s*block/s);
  expect(css).toMatch(/\.gc-mobile__root\[data-sidebar=true\] \.gc-mobile__row-shell \{[^}]*display:\s*grid;[^}]*grid-template-rows:\s*1fr;/s);
  expect(css).toMatch(/\.gc-mobile__root\[data-sidebar=true\] \.gc-mobile__row-shell\[data-leaving=true\] \{[^}]*grid-template-rows:\s*0fr;/s);
  expect(css).toMatch(/\.gc-mobile__root\[data-sidebar=true\] \.gc-mobile__row-shell\[data-leaving=true\] \.gc-mobile__row \{[^}]*overflow:\s*hidden;[^}]*pointer-events:\s*none/s);

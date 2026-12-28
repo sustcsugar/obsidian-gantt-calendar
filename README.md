@@ -130,6 +130,14 @@ On this device, each vault caches matching Markdown task lines, line numbers, pa
 
 When reporting a problem, include your Obsidian and plugin versions, device and a small example that reproduces it. Remove personal notes and account details first.
 
+## Privacy and network access
+
+Task and project indexes, memo search and link suggestions can list vault paths and read matching notes locally. Copy actions can put text, links, images or a selected token on the system clipboard. Paste uses the content you provide. Keep copied tokens private.
+
+Task sync defaults to off for new installs. Depending on configuration, authorization, connection tests and sync can send credentials, account and list identifiers, task fields or calendar events to Feishu, Microsoft, Google, iCloud or your CalDAV server. Use HTTPS. CalDAV event requests must use the configured server’s scheme, host and port. Turning sync off keeps settings and stops new sync runs. An ongoing transaction may finish.
+
+Desktop memo capture works independently of sync. The CLI accepts memo text and an optional retry ID. Starting the local HTTP listener manually allows writes on 127.0.0.1 with a temporary token until stopped or unloaded.
+
 <details>
 <summary>Roadmap and contributor checks</summary>
 

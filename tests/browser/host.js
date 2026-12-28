@@ -1,5 +1,8 @@
 export * from '../__mocks__/obsidian';
 
+window.createEl = tag => document.createElement(tag);
+window.createFragment = () => document.createDocumentFragment();
+
 export class Menu {
 	el = document.createElement('menu');
 	addItem(build) {

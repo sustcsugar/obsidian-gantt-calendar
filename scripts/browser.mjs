@@ -850,6 +850,13 @@ async function mobileWorkspaceCheck() {
 			await touch('touchStart', second, 0);
 			await touch('touchMove', first, 0.2);
 			await panel.locator('[data-sort-live]').filter({ hasText: '已移到第 1 位' }).waitFor({ state: 'attached' });
+			const announcement = panel.getByRole('status').filter({ hasText: '已移到第 1 位' });
+			assert.equal(await announcement.getAttribute('aria-live'), 'polite');
+			assert(await announcement.evaluate(el => {
+				const style = getComputedStyle(el);
+				return style.position === 'absolute' && style.overflow === 'hidden' &&
+					el.offsetWidth <= 1 && el.offsetHeight <= 1 && style.visibility === 'visible';
+			}), 'Sort announcements must remain accessible without consuming row space');
 			assert.equal(await panel.locator('[data-dragging]').evaluate(el => getComputedStyle(el).transform), 'none');
 			await touch('touchEnd', null, 0.4);
 			assert.deepEqual(await rows(), ['Late', 'Early']);
