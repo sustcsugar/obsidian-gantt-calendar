@@ -96,3 +96,18 @@ it('储存速度不同的前后两次保存仍保留最后一次折叠偏好', a
 	await Promise.all([first, second]);
 	expect((await manager.loadSettings()).ganttCollapsedTids).toEqual(['B', 'A']);
 });
+
+it('TSK-151 persists a pause across reload without changing service settings', async () => {
+	Object.assign(window, { activeDocument: document });
+	const config = { enabledSources: { caldav: true }, syncInterval: 15 };
+	let data: unknown = { ...DEFAULT_SETTINGS, syncConfiguration: config };
+	const manager = new SettingsManager({
+		loadData: async () => data,
+		saveData: async (settings: unknown) => { data = JSON.parse(JSON.stringify(settings)); },
+	} as unknown as GanttCalendarPlugin);
+	const settings = await manager.loadSettings();
+	expect(settings.taskSyncEnabled).toBe(true);
+	settings.taskSyncEnabled = false;
+	await manager.saveSettings(settings);
+	expect(await manager.loadSettings()).toMatchObject({ taskSyncEnabled: false, syncConfiguration: config });
+});

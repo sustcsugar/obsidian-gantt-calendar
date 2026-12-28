@@ -975,3 +975,25 @@ it('TSK-211 restart after both writes repairs changed locations without altering
  expect(state.getRecord('r1')).toMatchObject({obsidianTaskId:'A.md:2',lastSyncedContent:'saved'});
  expect(provider.fetchAllFeishuTasks).not.toHaveBeenCalled();
 });
+
+it('TSK-151 blocks manual and automatic sync and ignores authorization after a toggle', async () => {
+	const { app, provider } = fixture('import-only');
+	const lifetime = new AbortController();
+	const settings = { taskSyncEnabled: false, syncConfiguration: {
+		api: { accessToken: 'fixture', clientId: 'fixture', clientSecret: 'fixture' },
+	} };
+	const plugin = { app, settings, taskSyncSignal: lifetime.signal, setSyncStatus: jest.fn() };
+	const validateAuth = jest.fn(async () => {});
+	jest.mocked(FeishuProvider).mockImplementationOnce(() =>
+		({ ...provider, validateAuth, setConfigUpdateCallback: jest.fn() }) as unknown as FeishuProvider);
+	await syncFeishuTasks(plugin as never);
+	await syncFeishuTasks(plugin as never, { isAutoSync: true });
+	expect(validateAuth).not.toHaveBeenCalled();
+	settings.taskSyncEnabled = true;
+	const pending = syncFeishuTasks(plugin as never);
+	lifetime.abort();
+	await pending;
+	expect(validateAuth).toHaveBeenCalledTimes(1);
+	expect(provider.fetchAllFeishuTasks).not.toHaveBeenCalled();
+	expect(plugin.setSyncStatus).not.toHaveBeenCalled();
+});

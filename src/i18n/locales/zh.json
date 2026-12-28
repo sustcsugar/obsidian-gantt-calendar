@@ -781,6 +781,8 @@
     },
     "sync": {
       "groupTitle": "飞书任务同步",
+      "masterName": "启用任务同步",
+      "masterDescription": "允许手动和定时同步，并在状态栏显示同步信息。关闭后保留账号和配置，不影响本地任务或 Obsidian Sync。",
       "syncConfigGroupTitle": "同步配置",
       "taskList": {
         "name": "任务清单",

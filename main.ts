@@ -68,6 +68,20 @@ export default class GanttCalendarPlugin extends Plugin {
 	private themeManager: ThemeManager;
 	private viewManager: ViewManager;
 	private syncManagerBridge: SyncManagerBridge;
+	private syncLifetime = new AbortController();
+
+	get taskSyncSignal(): AbortSignal {
+		return this.syncLifetime.signal;
+	}
+
+	async setTaskSyncEnabled(enabled: boolean): Promise<void> {
+		this.settings.taskSyncEnabled = enabled;
+		this.syncLifetime.abort();
+		this.syncLifetime = new AbortController();
+		this.clearSyncStatus();
+		this.syncManagerBridge.initialize(this.settings.syncConfiguration);
+		await this.settingsManager.saveSettings(this.settings);
+	}
 
 	// 状态栏：独立的图标和文字元素，互不覆盖
 	private statusBarItemEl: HTMLElement;
@@ -217,6 +231,7 @@ export default class GanttCalendarPlugin extends Plugin {
 		}
 		if (this.preferencesDirty) void this.flushPreferences();
 		this.statusBarPresenter?.cancelScheduledUpdate();
+		this.syncLifetime.abort();
 		this.syncManagerBridge?.destroy();
 		this.dailyNoteIndex?.destroy();
 		this.themeManager?.destroy();
@@ -251,7 +266,7 @@ export default class GanttCalendarPlugin extends Plugin {
 				this.settings.enabledTaskFormats
 			);
 		}
-		if (this.syncManagerBridge) {
+		if (this.syncManagerBridge && !this.taskSyncSignal.aborted) {
 			await this.syncManagerBridge.updateConfiguration(this.settings.syncConfiguration);
 		}
 	}
@@ -393,7 +408,7 @@ export default class GanttCalendarPlugin extends Plugin {
 			this.statusBarPresenter = new StatusBarPresenter(
 				this.statusBarText,
 				() => this.taskCache.getAllTasks('StatusBarPresenter'),
-				() => ({ lastSync: this.formatLastSync(), syncStatus: this.syncStatusText || i18n.t('common.ready') }),
+				() => !this.settings.taskSyncEnabled ? null : ({ lastSync: this.formatLastSync(), syncStatus: this.syncStatusText || i18n.t('common.ready') }),
 			);
 			this.taskCache.onUpdate(() => this.statusBarPresenter?.scheduleUpdate());
 			this.renderStatusBar();

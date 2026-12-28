@@ -93,3 +93,20 @@ describe('StatusBarPresenter', () => {
 		expect(element.setText).not.toHaveBeenCalled();
 	});
 });
+
+it('keeps live counts without sync separators after a late render', () => {
+	let enabled = true;
+	let tasks = [createTask(false)];
+	const element = { setText: jest.fn() };
+	const presenter = new StatusBarPresenter(element, () => tasks, () => enabled ? { lastSync: 'never', syncStatus: 'ready' } : null);
+	presenter.renderNow();
+	enabled = false;
+	presenter.renderNow();
+	expect(element.setText).toHaveBeenLastCalledWith(' 1/1');
+	tasks = [createTask(true)];
+	presenter.renderNow();
+	expect(element.setText).toHaveBeenLastCalledWith(' 0/1');
+	enabled = true;
+	presenter.renderNow();
+	expect(element.setText).toHaveBeenLastCalledWith(' 0/1 | never | ready');
+});

@@ -34,7 +34,7 @@ export class StatusBarPresenter {
 	constructor(
 		private readonly element: StatusBarTextElement,
 		private readonly getTasks: () => readonly GCTask[],
-		private readonly getStatusParts: () => StatusBarStatusParts,
+		private readonly getStatusParts: () => StatusBarStatusParts | null,
 		options: StatusBarPresenterOptions = {},
 	) {
 		this.debounceMs = options.debounceMs ?? 300;
@@ -69,8 +69,8 @@ export class StatusBarPresenter {
 			};
 		}
 
-		const { lastSync, syncStatus } = this.getStatusParts();
-		const text = ` ${this.lastCounts.incomplete}/${this.lastCounts.total} | ${lastSync} | ${syncStatus}`;
+		const sync = this.getStatusParts();
+		const text = ` ${this.lastCounts.incomplete}/${this.lastCounts.total}` + (sync ? ` | ${sync.lastSync} | ${sync.syncStatus}` : '');
 		if (text === this.lastText) return;
 
 		this.element.setText(text);

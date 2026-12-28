@@ -199,3 +199,20 @@ it('TSK-057 serializes managers sharing a durable version store', async () => {
     expect((await first).success).toBe(true);
     expect(local.createTask).toHaveBeenCalledTimes(1);
 });
+
+it('TSK-151 lets an active transaction settle before disposing remote sources', async () => {
+    const local = source('markdown', []);
+    const remote = source('api-fixture', [task('r1', 'Remote')]);
+    const manager = new SyncManager(new EventBus(), config('import-only'));
+    manager.registerDataSource(local);
+    manager.registerDataSource(remote);
+    const destroyRemote = jest.spyOn(remote, 'destroy');
+    const destroyLocal = jest.spyOn(local, 'destroy');
+    const pending = manager.sync();
+    manager.destroy();
+    expect(destroyRemote).not.toHaveBeenCalled();
+    await pending;
+    expect(destroyRemote).toHaveBeenCalledTimes(1);
+    expect(destroyLocal).not.toHaveBeenCalled();
+    expect((await manager.sync()).success).toBe(false);
+});

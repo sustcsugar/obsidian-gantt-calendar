@@ -124,7 +124,7 @@
 | 把进度表放进项目笔记 | [项目笔记](docs/README-advanced_zh.md#项目笔记和嵌入视图) · [嵌入示例](docs/README-advanced_zh.md#代码块速查) |
 | 设置重复任务，整理父子任务 | [任务写法](docs/README-advanced_zh.md#任务语法) · [示例笔记](example-vault/Projects/Task%20Workbench.md) |
 | 在手机上筛选和排序 | [手机操作指南](docs/README-advanced_zh.md#手机操作指南) |
-| 连接飞书任务 | [同步说明](docs/README-advanced_zh.md#飞书同步) · 需在桌面授权，测试会写入真实任务，请先备份并用独立账号试用。 |
+| 连接飞书任务 | [同步说明](docs/README-advanced_zh.md#飞书同步) · 新用户默认关闭同步。在同步设置中打开「启用任务同步」后，在桌面授权。关闭后隐藏状态栏同步信息并保留配置。测试会写入真实任务，请先备份并用独立账号试用。 |
 
 [进阶指南](docs/README-advanced_zh.md) · [开发指南](docs/README-advanced_zh.md#开发) · [版本记录](https://github.com/sustcsugar/obsidian-gantt-calendar/releases) · [反馈问题](https://github.com/sustcsugar/obsidian-gantt-calendar/issues) · [MIT 许可](LICENSE)
 
