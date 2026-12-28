@@ -573,6 +573,48 @@ async function memoSidebarCheck() {
 			'Memo records must scroll inside the sidebar tab');
 		for (const dark of [false, true]) {
 			await page.evaluate(value => document.body.classList.toggle('theme-dark', value), dark);
+
+			const field = page.locator('[data-memo-compose] textarea');
+			const inspect = () => field.evaluate(el => {
+				const style = getComputedStyle(el);
+				const box = getComputedStyle(el.closest('[data-memo-input-box]'));
+				return {
+					outline: style.outline, shadow: style.boxShadow,
+					surface: [style.width, style.height, style.backgroundColor, style.border,
+						box.backgroundColor, box.border, box.outline, box.boxShadow],
+				};
+			});
+			const empty = await inspect();
+			assert.match(empty.outline, /none/);
+			assert.equal(empty.shadow, 'none');
+			await field.click();
+			const clicked = await inspect();
+			await page.keyboard.insertText('随想');
+			await page.keyboard.press('1');
+			const typed = await inspect();
+			await page.keyboard.press('Tab');
+			const blurred = await inspect();
+			await page.keyboard.press('Shift+Tab');
+			assert(await field.evaluate(el => el === document.activeElement && el.value === '随想1'));
+			const existing = await inspect();
+			await field.selectText();
+			await page.keyboard.press('Backspace');
+			assert.equal(await field.inputValue(), '');
+			const cleared = await inspect();
+			await page.keyboard.press('Tab');
+			const search = page.locator('input[data-memo-search]');
+			await page.locator('[data-memo-body] button[aria-expanded]').first().click();
+			await search.press('Shift');
+			assert.equal(await search.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
+			await search.press('Escape');
+			assert.deepEqual(clicked, empty);
+			assert.deepEqual(blurred, empty);
+			assert.deepEqual(await inspect(), empty);
+			for (const state of [typed, existing, cleared]) {
+				assert.deepEqual(state.surface, empty.surface);
+				assert.equal(state.outline, empty.outline);
+				assert.match(state.shadow, /2px 0px 0px 0px inset/);
+			}
 			const bubble = await feed.evaluate(el => {
 				const [first, second] = el.querySelectorAll('article');
 				const style = getComputedStyle(first);

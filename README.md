@@ -32,6 +32,8 @@ In card display settings, you can hide project names separately for each view an
 
 ### Capture a thought and find it again
 
+When you type in the memo editor, a vertical line along the left edge indicates keyboard focus.
+
 In List view, each memo gets its own bubble. Click a tag in a memo or focus it and press Enter or Space to filter by that tag and its subtags. Choose **Reset** to clear the filter. Switch to Compact to see more at once while keeping entries easy to tell apart.
 
 Moved a memo to Trash by mistake? Open **Trash** and choose **Restore**. Only there can you **Delete permanently**, one memo at a time, after confirmation.
