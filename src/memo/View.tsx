@@ -204,13 +204,13 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
  const card=({row,label,break:session}:typeof grouped[number])=><>
   {session&&<div data-memo-chat-break={row.day+' '+row.time}><time>{row.day} · {row.time}</time></div>}
   {label&&<h4 data-memo-group>{label}</h4>}
-  <MemoCard key={keyOf(row)+String(masked)} row={row} reviewing={reviewing} masked={masked} selected={selection.has(keyOf(row))}
+  <MemoCard key={keyOf(row)} row={row} reviewing={reviewing} masked={masked} selected={selection.has(keyOf(row))}
   toggle={()=>{
    const next=new Set(selection),id=keyOf(row);
    if(next.has(id))next.delete(id);else next.add(id);
    select(next);
   }} chooseTag={tag=>{setQuery(tag);pick('');}}/></>;
-  return <section ref={nav.root} data-memo data-memo-input={input} data-overlay={nav.overlay} data-chat={config.chatStyle} data-scroll={config.showScrollbar} data-memo-layout={layout} data-compact={compact} data-sidebar={sidebar} data-focus={focus}
+  return <section ref={nav.root} data-memo data-memo-input={input} data-overlay={nav.overlay} data-chat={config.chatStyle} data-scroll={config.showScrollbar} data-memo-layout={layout} data-compact={compact} data-sidebar={sidebar} data-focus={focus} data-masked={masked}
    onKeyDown={()=>{if(input!=='keyboard')setInput('keyboard');}}
    onPointerDown={event=>{
     // Some hosts report an empty pointerType; leave the modality alone then.

@@ -5,8 +5,9 @@ import { parseArgs } from 'node:util';
 import { snapshot, freshness } from './inputs.mjs';
 
 const docs = ['check:tasks', 'check:docs', 'check:moves'];
-const gantt = ['build', 'test', 'bench:gantt', 'test:visual', 'bench:browser'];
-const full = [...docs, 'lint', 'check:rules', 'build', 'check:tools', 'check:verify', ...gantt.slice(1)];
+// check:artifact runs right after build so the bundle is compared with the stylesheet it ships with.
+const gantt = ['build', 'check:artifact', 'test', 'bench:gantt', 'test:visual', 'bench:browser'];
+const full = [...docs, 'lint', 'check:rules', 'build', 'check:artifact', 'check:tools', 'check:verify', ...gantt.slice(2)];
 const suites = { docs, tracker: [...docs, 'build', 'check:tools'], gantt, full };
 
 function impact(file) {

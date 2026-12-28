@@ -2,7 +2,7 @@
 
 从[项目指引](../../AGENTS.md)进入。使用 Node.js 24 或更新版本、npm 和 Chrome。先 `npm ci`，再按需运行 `npm run dev` 或 `npm run build`。构建执行 TypeScript 严格检查和 esbuild 打包，输出 main.js 与 styles.css。查看 [TS 配置](../../tsconfig.json)和[打包脚本](../../esbuild.config.mjs)确认编译目标、依赖与外部模块。Windows Git Bash 丢弃输出用 `2>/dev/null`，避免产生 nul 文件。
 
-用 `npm run context` 查看改动、任务与验证记录，追加 `-- gantt`、`-- sync` 或 `-- tracker` 缩小范围。查[实施规格](../README.md#查任务和实施规格)、[验证范围](validation.md#选择检查范围)、[桌面验收](validation.md#桌面-obsidian)与[移动端验收](validation.md#移动端)。
+用 `npm run context` 查看改动、任务与验证记录，追加 `-- gantt`、`-- sync` 或 `-- tracker` 缩小范围。查[实施规格](../README.md#查任务和实施规格)、[验证范围](validation.md#选择检查范围)、[构建产物与交付核验](validation.md#构建产物与交付核验)、[桌面验收](validation.md#桌面-obsidian)与[移动端验收](validation.md#移动端)。
 
 ## 按症状定位
 
@@ -25,6 +25,7 @@
 | 父条跨度、进度或筛选 | [关系索引](../../src/tasks/hierarchy/taskHierarchy.ts) → [筛选和行转换](../../src/gantt/adapters/taskDataAdapter.ts) → [视图与折叠投影](../../src/ui/views/GanttView.tsx)。汇总排期是展示值，保留父项原计划。查[跨视图测试](../../tests/calendarHierarchy.test.ts) |
 | 分割线、定位、窗口错位 | [SVG 渲染器](../../src/gantt/wrappers/svgGanttRenderer.ts)、[窗口](../../src/gantt/wrappers/viewport.ts)、[日期几何](../../src/gantt/wrappers/dateGeometry.ts)、[指针拖动](../../src/gantt/wrappers/taskDragController.ts) |
 | 横线、竖线、时间条 | [甘特 CSS](../../src/styles/views/gantt.css) 分别平铺一行分隔线和两行底色。日期竖线在[网格](../../src/gantt/wrappers/gridRenderer.ts)，[表头](../../src/gantt/wrappers/headerRenderer.ts)与[条形](../../src/gantt/wrappers/drawBar.ts)共用日期坐标。运行 `npm run test:visual` |
+| 侧栏或视图在库里失效但源码测试通过 | 先核对装库的 main.js 与 styles.css 是否同一次构建，见[构建产物与交付核验](validation.md#构建产物与交付核验)。侧栏包裹层的 [data-sidebar-panel](../../src/ui/sidebar/SidebarApp.tsx)与[侧栏样式](../../src/styles/components/sidebar.css)必须成对出现，`npm run check:artifact` 在构建后自动比对 |
 
 ## 工作区和随想
 

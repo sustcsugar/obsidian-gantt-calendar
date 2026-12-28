@@ -22,6 +22,7 @@
 		"check:docs": "node scripts/check-docs.mjs && node --test scripts/test-docs.mjs",
 		"check:rules": "node scripts/check-rules.mjs",
 		"check:tools": "node scripts/check-tools.mjs",
+		"check:artifact": "node scripts/check-artifact.mjs",
 		"test:visual": "node scripts/browser.mjs",
 		"bench:browser": "node scripts/browser.mjs --perf",
 		"vault": "node scripts/vault.mjs",

@@ -125,7 +125,30 @@ section[data-memo] {
 }
 [data-memo-feed] article > header > button:last-child {margin-inline-start:auto}
 [data-memo-feed] article footer button[data-gc-control] {font-size:12px;color:var(--text-accent);background:var(--memo-tint)}
-[data-memo-markdown] {min-width:0;overflow-wrap:anywhere;line-height:1.6;user-select:text}
+[data-memo-markdown], [data-memo] [data-memo-mask] {min-width:0;overflow-wrap:anywhere;line-height:1.6}
+[data-memo-markdown] {user-select:text}
+/* Keep the original line boxes in flow. The decorative dots never size the card. */
+[data-memo-layer] {position:relative}
+[data-memo] [data-memo-mask] {
+ position:absolute;
+ inset-block-start:0;
+ inset-inline-start:0;
+ max-width:100%;
+ overflow:hidden;
+ font-size:inherit;
+ font-family:inherit;
+ user-select:none;
+ pointer-events:none;
+ white-space:nowrap;
+}
+[data-memo-feed] article > header [data-concealed=true],
+[data-memo-content][data-masked=true] {
+ visibility:hidden;
+ opacity:0;
+ pointer-events:none;
+}
+[data-memo-content][data-masked=true],
+[data-memo-content][data-masked=true] * {user-select:none}
 [data-memo-markdown] img {max-width:100%;height:auto;border-radius:10px}
 [data-memo-markdown] p {margin:6px 0 10px}
 [data-memo-markdown] :is(pre,table) {max-width:100%;overflow:auto}

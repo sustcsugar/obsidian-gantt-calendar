@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
 import { Button,TextArea } from '../ui/components/Controls';
 import { Icon } from '../ui/components/Icon';
 import { usePlugin } from '../ui/pluginContext';
@@ -30,6 +30,8 @@ export function MemoCard({row,selected,toggle,chooseTag,reviewing,masked}:{
  const [edit,setEdit]=useState<string>();
  const [busy,setBusy]=useState(false);
  const [shown,setShown]=useState(false);
+ // Leaving the masked state clears per-card reveals without remounting the card.
+ useEffect(()=>{if(!masked)setShown(false);},[masked]);
  const hidden=masked&&!shown;
  const {app}=plugin;
  const mark=store.snapshot().local.marks[keyOf(row)]??{};
@@ -122,34 +124,39 @@ export function MemoCard({row,selected,toggle,chooseTag,reviewing,masked}:{
    e.dataTransfer.setData('text/plain',dragText(row,config));
   }}>
   <header>
-   {!hidden&&<Button aria-label={tr('选择','Select')} aria-pressed={selected} onClick={toggle}><Icon icon={selected?'square-check':'square'}/></Button>}
+   {masked?<Button aria-label={tr('切换遮蔽','Toggle mask')} onClick={()=>setShown(!shown)}><Icon icon={hidden?'eye':'eye-off'}/></Button>:
+    <Button aria-label={tr('选择','Select')} aria-pressed={selected} onClick={toggle}><Icon icon={selected?'square-check':'square'}/></Button>}
    {mark.pin&&<Icon icon="pin"/>}
-   <Button onClick={()=>void source()}><time>{row.day} · {row.time}</time></Button>
-   {task&&!row.deleted&&!row.readOnly&&!hidden&&<Button aria-label={tr('切换任务状态','Toggle task')} onClick={()=>void run(toggleTask)}>{config.taskLabel&&tr('任务','Task')} [{row.checkbox}]</Button>}
-   {masked&&<Button aria-label={tr('切换遮蔽','Toggle mask')} onClick={()=>setShown(!shown)}><Icon icon={hidden?'eye':'eye-off'}/></Button>}
-   {!hidden&&<DropdownMenu sections={[{items:actions}]}>{trigger=><Button {...trigger} aria-label={tr('更多操作','More actions')}><Icon icon="ellipsis"/></Button>}</DropdownMenu>}
+   <Button disabled={hidden} onClick={()=>void source()}><time>{row.day} · {row.time}</time></Button>
+   {task&&!row.deleted&&!row.readOnly&&<Button inert={hidden} data-concealed={hidden} aria-label={tr('切换任务状态','Toggle task')} onClick={()=>void run(toggleTask)}>{config.taskLabel&&tr('任务','Task')} [{row.checkbox}]</Button>}
+   {hidden?<div inert data-concealed><Button><Icon icon="ellipsis"/></Button></div>:<DropdownMenu sections={[{items:actions}]}>{trigger=><Button {...trigger} aria-label={tr('更多操作','More actions')}><Icon icon="ellipsis"/></Button>}</DropdownMenu>}
   </header>
-  {hidden?<small>••••••••</small>:edit!==undefined?<div>
-   <TextArea rows={4} aria-label={tr('编辑随想','Edit memo')} value={edit} onChange={e=>setEdit(e.target.value)}/>
-   <div data-memo-tools>
-    <Button onClick={()=>setEdit(undefined)}>{tr('取消','Cancel')}</Button>
-    <Button intent="primary" disabled={!edit.trim()||busy} onClick={()=>void run(async()=>{
-     await store.modify(row,t=>replaceEntry(t,row,edit));setEdit(undefined);
-    })}>{tr('保存','Save')}</Button>
+  <div data-memo-layer>
+   {hidden&&<span data-memo-mask aria-hidden="true">••••••••</span>}
+   <div data-memo-content data-masked={hidden} inert={hidden} aria-hidden={hidden}>
+    {edit!==undefined?<div>
+     <TextArea rows={4} aria-label={tr('编辑随想','Edit memo')} value={edit} onChange={e=>setEdit(e.target.value)}/>
+     <div data-memo-tools>
+      <Button onClick={()=>setEdit(undefined)}>{tr('取消','Cancel')}</Button>
+      <Button intent="primary" disabled={!edit.trim()||busy} onClick={()=>void run(async()=>{
+       await store.modify(row,t=>replaceEntry(t,row,edit));setEdit(undefined);
+      })}>{tr('保存','Save')}</Button>
+     </div>
+    </div>:<div>
+     <DisplayBody row={row} config={config} action={()=>{
+      if(config.doubleClick==='source')void run(source);
+      if(config.doubleClick==='copy')void run(()=>navigator.clipboard.writeText(copyMemos([row],config)));
+      if(config.doubleClick==='edit'&&!row.deleted&&!row.readOnly)editNow();
+     }}/>
+     {config.sourcePath&&<small>{row.path}</small>}
+     {!!row.tags.length&&<footer>{row.tags.map(tag=><Button key={tag} onClick={()=>chooseTag(tag)}>{tag}</Button>)}</footer>}
+    </div>}
+    {!!mark.history?.length&&<details>
+     <summary>{tr('复习记录','Review history')} · {mark.history.length} {mark.due&&' → '+mark.due}</summary>
+     {mark.history.slice().reverse().map((item,i)=><div key={item.day+i}>{item.day} · {ratings.find(([key])=>key===item.rating)?.[1]} → {item.due}</div>)}
+    </details>}
+    {reviewing&&<footer>{ratings.map(([key,label])=><Button key={key} onClick={()=>store.mark([row],review(mark,key,today(),config))}>{label}</Button>)}</footer>}
    </div>
-  </div>:<div>
-   <DisplayBody row={row} config={config} action={()=>{
-    if(config.doubleClick==='source')void run(source);
-    if(config.doubleClick==='copy')void run(()=>navigator.clipboard.writeText(copyMemos([row],config)));
-    if(config.doubleClick==='edit'&&!row.deleted&&!row.readOnly)editNow();
-   }}/>
-   {config.sourcePath&&<small>{row.path}</small>}
-   {!!row.tags.length&&<footer>{row.tags.map(tag=><Button key={tag} onClick={()=>chooseTag(tag)}>{tag}</Button>)}</footer>}
-  </div>}
-  {!hidden&&!!mark.history?.length&&<details>
-   <summary>{tr('复习记录','Review history')} · {mark.history.length} {mark.due&&' → '+mark.due}</summary>
-   {mark.history.slice().reverse().map((item,i)=><div key={item.day+i}>{item.day} · {ratings.find(([key])=>key===item.rating)?.[1]} → {item.due}</div>)}
-  </details>}
-  {!hidden&&reviewing&&<footer>{ratings.map(([key,label])=><Button key={key} onClick={()=>store.mark([row],review(mark,key,today(),config))}>{label}</Button>)}</footer>}
+  </div>
  </article>;
 }

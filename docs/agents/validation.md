@@ -19,12 +19,29 @@ Windows Git Bash 使用 Windows 版 Node.js、Git 和 Chrome，直接执行上�
 
 - docs 执行 `npm run check:tasks`、`npm run check:docs` 和 `npm run check:moves`。
 - tracker 含 docs，另构建验收库所需产物并执行 `npm run check:tools`，覆盖生命周期、并发和中断恢复。
-- gantt 构建后运行全部常规 Jest 行为测试、甘特结构、视觉及浏览器基准。
+- gantt 构建后先执行 `npm run check:artifact`，再运行全部常规 Jest 行为测试、甘特结构、视觉及浏览器基准。
 - full 执行以上并集，另加 lint、规则反例和 `npm run check:verify`。
 
 `npm run context` 只读输出项目概况。可加 `-- gantt`、`-- sync` 或 `-- tracker`，查看相关任务总数、按优先级排列的前十项和导航。git 为 null 表示没有可用的提交信息。freshness 为 unknown 时不能认定证据仍适用。
 
 验证开始和结束分别摘要提交、暂存树和工作区文件，忽略构建产物、临时目录、个人数据目录及凭证。只在项目目录工作，个人笔记和密钥保留在仓库外。最新结果在 artifacts/verify.json，最近成功全量另存 artifacts/verify-full.json。stale 时按 rerun 重跑，failed、interrupted、running、pending 和 skipped 均无通过结论。不同次局部结果不能拼接为全量。
+
+## 构建产物与交付核验
+
+源码测试只证明源码正确，不证明装进库里的 main.js 和 styles.css 来自同一次构建。随想侧栏滚轮失效正是旧 main.js 没有 `data-sidebar-panel=memo` 包裹层、新 styles.css 却靠该选择器限定高度造成的。两道检查都在 [check-artifact.mjs](../../scripts/check-artifact.mjs)。
+
+构建后一致性（已接入 verify 的 gantt 与 full 范围，紧跟 build 执行，不需要参数）：读取刚生成的 main.js 与 styles.css，把样式表中每个 `.gc-sidebar__content > div[data-sidebar-panel=…]` 选择器的键与打包产物里实际输出的 `"data-sidebar-panel":"…"` 属性逐一比对。样式表依赖而产物未输出的键直接失败并列出键名；同时核对 example-vault 内的三个副本与构建逐字节一致。该检查只读，不构建、不复制。
+
+交付核验（独立命令，只读，用于合入主分支前后及装库前）：
+
+```sh
+npm run build
+npm run check:artifact -- --target "<库内插件目录>" --against .
+```
+
+以同一目标提交的可信构建目录为 `--against`，以待核验的插件目录为 `--target`，对 main.js、styles.css、manifest.json 逐项计算 SHA-256，输出每项的预期、实际和 match / DIFFERENT。任一文件缺失或哈希不符退出非零并指出具体文件；两目录解析为同一路径时拒绝执行，避免自比通过。命令不写入任一目录，不复制、不同步、不重建，也不硬编码个人路径。预期值只在 `--against` 是本次交付实际构建出的产物时才成立；重新构建后 main.js 可能因源码变化而改变，不要拿旧构建的哈希核验新构建。
+
+CI 只在公开仓库运行 verify，无私人库访问权限，不做交付核验。主分支合并与装库按[项目协作指引](../../AGENTS.md#主分支合并与装库交付)把上面两条列为必检步骤。
 
 ## CI 证据
 

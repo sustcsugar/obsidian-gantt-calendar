@@ -4,6 +4,7 @@
 
 ## 2026-12
 
+- [TSK-235 构建产物一致性与交付 SHA-256 核验](TSK-235-artifact-delivery-check.md) · P1 · done · verified
 - [TSK-218 建立桌面日视图执行布局和日期模式](TSK-218-day-execution-layout.md) · P1 · done · verified
 - [TSK-219 跟随现在并缩放日视图时间线](TSK-219-day-execution-follow.md) · P1 · done · verified
 - [TSK-220 按日期识别当前事项和下一项](TSK-220-day-execution-selection.md) · P1 · done · verified

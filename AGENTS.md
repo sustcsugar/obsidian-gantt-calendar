@@ -22,3 +22,13 @@
 - 任务属性走 [updateTaskProperties](src/tasks/taskUpdater.ts)，关系走[层级写回](src/tasks/taskHierarchyUpdater.ts)。不得绕过保护直接拼改笔记。缓存和同步保留路径与行号，渲染身份仅在内存使用。
 - 改甘特前看[聚合、筛选和绘制入口](docs/agents/development.md#按症状定位)。改 UI、样式或正则先看[静态规则与人工审查](docs/agents/development.md#静态规则与人工审查)。人工核对跨模块一致性、历史取舍与预期行为。
 - 分诊查[标签](docs/agents/triage-labels.md)，术语和决策查[领域文档约定](docs/agents/domain.md)，迁移文档查[归档流程](docs/agents/documentation.md)。
+
+## 主分支合并与装库交付
+
+源码验证通过不等于装进库里的产物正确。合入主分支或把产物装进任何库前后，依次执行并记录结果：
+
+1. `npm run build`，在同一检出产出 main.js、styles.css、manifest.json，记录三者的 SHA-256。
+2. `npm run check:artifact`，确认样式表引用的每个侧栏包裹层都在 main.js 中输出，且 example-vault 副本与构建一致。此步已含在 `npm run verify` 的 gantt 与 full 范围内。
+3. `npm run check:artifact -- --target "<目标插件目录>" --against .`，逐项核对目标目录的三个文件与本次构建一致。任一缺失或不符即停止，先查明差异再交付，不得先覆盖再核验。
+
+不硬编码个人路径，命令由执行者传入目录。CI 只跑公开仓库，交付核验在本地完成。细则与原理见[构建产物与交付核验](docs/agents/validation.md#构建产物与交付核验)。

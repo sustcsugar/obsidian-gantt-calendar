@@ -3,13 +3,13 @@ import { fixtureGit, withForeignGit } from './fixture-git.mjs';
 import assert from 'node:assert/strict';
 import { fork, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const docs = ['check:tasks', 'check:docs', 'check:moves'];
-const gantt = ['build', 'test', 'bench:gantt', 'test:visual', 'bench:browser'];
-const full = [...docs, 'lint', 'check:rules', 'build', 'check:tools', 'check:verify', ...gantt.slice(1)];
+const gantt = ['build', 'check:artifact', 'test', 'bench:gantt', 'test:visual', 'bench:browser'];
+const full = [...docs, 'lint', 'check:rules', 'build', 'check:artifact', 'check:tools', 'check:verify', ...gantt.slice(2)];
 
 function project(t, scripts = {}) {
 	const cwd = mkdtempSync(join(tmpdir(), 'verify-project-'));
@@ -76,9 +76,21 @@ test('staged gantt plus unstaged documentation and tracker work use their union'
 	p.write('docs/agents/validation.md', 'help');
 	p.write('scripts/tasks.mjs', 'export {}');
 	const result = p.verify('docs');
-	assert.deepEqual(p.steps(), [...docs, 'build', 'check:tools', ...gantt.slice(1)]);
+	assert.deepEqual(p.steps(), [...docs, 'build', 'check:artifact', 'check:tools', ...gantt.slice(2)]);
 	assert.deepEqual(result.scopes, ['docs', 'tracker', 'gantt']);
 	assert.equal(result.steps.lint.status, 'skipped');
+});
+
+test('artifact check follows build in every scope that builds and fails the run on a stale pair', (t) => {
+	const p = project(t, { 'check:artifact': 'node -e "process.exit(7)"' });
+	const result = p.verify('gantt', {}, 7);
+	// The failing step exits before stage.cjs can log it; build passing and the rest pending fixes the order.
+	assert.deepEqual(p.steps(), ['build']);
+	assert.equal(result.steps.build.status, 'passed');
+	assert.equal(result.steps['check:artifact'].status, 'failed');
+	assert.equal(result.steps['check:artifact'].exit, 7);
+	assert.equal(result.steps.test.status, 'pending');
+	assert.deepEqual(result.rerun, ['gantt']);
 });
 
 for (const [reason, change, scope, env] of [
@@ -222,4 +234,96 @@ test('Actions checks the staged tree against the supplied base and links the rep
 	assert.equal(report.run, '81-2');
 	assert.equal(report.base, base);
 	assert.deepEqual(JSON.parse(p.read('artifacts/args')), ['--staged', '--base', base]);
+});
+
+// Synthetic plugin directories for check-artifact. The bundle and stylesheet are
+// minimal stand-ins that keep the shapes the real check reads: a JSX attribute
+// object with "data-sidebar-panel" keys, a sidebar selector with the same key,
+// and a plugin id used to locate the example-vault copy.
+const bundleWith = (keys) => '/*banner*/(0,jsx)("div",{' + keys.map((k) => `"data-sidebar-panel":"${k}"`).join(',') + ',hidden:!1});';
+const cssWith = (keys) => '.gc-sidebar__content{flex:1}' + keys.map((k) => `.gc-sidebar__content > div[data-sidebar-panel=${k}]{height:100%}`).join('');
+const manifestText = '{"id":"gantt-calendar","version":"9.9.9"}';
+
+function pluginFixture(t) {
+	const cwd = mkdtempSync(join(tmpdir(), 'artifact-fixture-'));
+	t.after(() => rmSync(cwd, { recursive: true, force: true }));
+	const dir = (name) => join(cwd, name);
+	const write = (root, path, data) => {
+		mkdirSync(resolve(join(root, path), '..'), { recursive: true });
+		writeFileSync(join(root, path), data);
+	};
+	const build = dir('build');
+	const synced = join(build, 'example-vault/.obsidian/plugins/gantt-calendar');
+	const complete = (root, js = bundleWith(['memo', 'taskList']), css = cssWith(['memo', 'taskList'])) => {
+		for (const [name, data] of [['main.js', js], ['styles.css', css], ['manifest.json', manifestText]]) {
+			write(root, name, data);
+		}
+	};
+	complete(build);
+	for (const name of ['main.js', 'styles.css', 'manifest.json']) write(synced, name, readFileSync(join(build, name)));
+	const run = (args = [], cwd = build) => spawnSync(process.execPath, [resolve('scripts/check-artifact.mjs'), ...args], {
+		cwd, encoding: 'utf8',
+	});
+	return { cwd, build, synced, dir, write, complete, run };
+}
+
+test('artifact check passes when the bundle emits every selector key and the example-vault copy matches', (t) => {
+	const f = pluginFixture(t);
+	const result = f.run();
+	assert.equal(result.status, 0, result.stderr);
+	assert.match(result.stdout, /Build consistent: main\.js emits data-sidebar-panel for memo, taskList/);
+});
+
+test('artifact check rejects a stylesheet that targets a wrapper the bundle never emits', (t) => {
+	const f = pluginFixture(t);
+	// Old JavaScript (no memo wrapper) paired with the new stylesheet that sizes it.
+	f.complete(f.build, bundleWith(['taskList']), cssWith(['memo', 'taskList']));
+	for (const name of ['main.js', 'styles.css']) f.write(f.synced, name, readFileSync(join(f.build, name)));
+	const result = f.run();
+	assert.notEqual(result.status, 0);
+	assert.match(result.stderr, /styles\.css targets data-sidebar-panel=memo but main\.js never emits it/);
+});
+
+test('artifact check rejects an example-vault copy that lags the build', (t) => {
+	const f = pluginFixture(t);
+	f.write(f.synced, 'styles.css', 'stale');
+	const result = f.run();
+	assert.notEqual(result.status, 0);
+	assert.match(result.stderr, /example-vault copy differs from build: styles\.css/);
+});
+
+test('delivery comparison passes only for an identical set of three files', (t) => {
+	const f = pluginFixture(t);
+	const vault = f.dir('vault-plugin');
+	f.complete(vault);
+	const ok = f.run(['--target', vault, '--against', f.build]);
+	assert.equal(ok.status, 0, ok.stderr);
+	assert.match(ok.stdout, /All 3 delivered files match the trusted build\./);
+});
+
+test('delivery comparison names each missing or tampered file and exits non-zero', (t) => {
+	const f = pluginFixture(t);
+	const vault = f.dir('vault-plugin');
+	f.complete(vault);
+	f.write(vault, 'main.js', bundleWith(['taskList']));
+	rmSync(join(vault, 'styles.css'));
+	const result = f.run(['--target', vault, '--against', f.build]);
+	assert.equal(result.status, 1);
+	assert.match(result.stdout, /DIFFERENT\s+main\.js\s+expected [a-f0-9]{64}\s+actual [a-f0-9]{64}/);
+	assert.match(result.stdout, /DIFFERENT\s+styles\.css\s+expected [a-f0-9]{64}\s+actual MISSING \(Missing file:/);
+	assert.match(result.stdout, /match\s+manifest\.json/);
+	assert.match(result.stderr, /2 of 3 delivered files are missing or differ/);
+	// The trusted build and the target are untouched by a failed comparison.
+	assert.equal(readFileSync(join(f.build, 'styles.css'), 'utf8'), cssWith(['memo', 'taskList']));
+	assert.equal(lstatSync(join(vault, 'styles.css'), { throwIfNoEntry: false }), undefined);
+});
+
+test('delivery comparison refuses to compare a directory with itself', (t) => {
+	const f = pluginFixture(t);
+	const result = f.run(['--target', f.build, '--against', join(f.build, '.')]);
+	assert.equal(result.status, 1);
+	assert.match(result.stderr, /self-comparison cannot verify anything/);
+	const partial = f.run(['--target', f.build]);
+	assert.equal(partial.status, 1);
+	assert.match(partial.stderr, /Expected --against DIR/);
 });
