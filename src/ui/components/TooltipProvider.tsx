@@ -194,6 +194,7 @@ function TooltipContent({ state, onClose }: { state: TooltipState; onClose: () =
 									<div key={i} className={TooltipClasses.elements.propertyRow}>
 										<div className={TooltipClasses.elements.propertyLabel}>{row.label}</div>
 										<div
+											title={row.title}
 											className={[
 												TooltipClasses.elements.propertyValue,
 												row.valueClass,

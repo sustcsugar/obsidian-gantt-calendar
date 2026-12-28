@@ -1,11 +1,12 @@
 # TSK-222 关联任务专注并在完成后结算
 
-Status: in-progress
+Status: done
 Priority: P1
 Area: 视图
 Depends-On: TSK-220
 Related: TSK-215
-Verification: needs-regression
+Verification: verified
+Closed: 2026-12-27
 
 ## 目标与来源
 
@@ -36,6 +37,8 @@ Verification: needs-regression
 - 2026-12-25 · in-progress → in-progress · 复审 v6 核对与测试补齐（复审报告 `.sugar/outputs/verify/r07-review-F6FFE8CA/REPORT.md`，构建 `F6FFE8CA`，本轮**只改测试与台账，未改生产代码、未重新构建**）。复审结论：G-1 修复正确无阻断（普通 / 周期 / 同时改父任务 / 失败 / 取消五条路径经真实弹窗点击实证；`setTaskStatus('done')` 命令层接线正确且**未新增完成按钮**——真实卡片右键菜单没有「设为已完成」项，`TaskCard.tsx` 仅调用 `'important'` 与 `'question'`，故记为防御性接线，菜单不可达）。唯一发现是**测试覆盖缺口**（非产品缺陷）：`tests/dayExecutionCompletionEntry.test.ts` 的 harness 创建控制器时未传生产 `projectIdForTask`，「弹窗打开后同标题换项目再保存」场景在测试里放行（M2），而生产 `main.ts:141-146` 经 `membership` 解析 `gc-project` 后正确拒绝（M2-prod）。本轮按 M2-prod 对齐：harness 用 `projectIndex([{id:'proj-alpha',…},{id:'proj-beta',…}])` 建真实项目索引，并以与 `main.ts` 逐字同口径的闭包（`membership(task, index)`，`none` / `:missing` / `:conflict` 视为无项目）注入控制器。新增 3 例（真实 `TaskFormModal` + 真实写回，任务行用 TickTick `%%[gc-project:: x]%%`）：① 同标题换项目——写回落在新项目行，从文件重解析的 saved 实际归属为 `proj-beta` ≠ 启动快照 `proj-alpha` → 不误停、计时保留、`linkFor` 不认领；② 仅改期（结束 10:00 → 11:00）对照——归属与标题不变 → 正常结算一次、再次 `already-settled`；③ 缺注入对照——同一换项目场景在未注入解析器的控制器上放行，明确标注这是复审指出的 harness 缺口而非生产行为。**核对负例能红**：临时移除 harness 解析器后①转红（`active` 变 undefined），恢复后转绿，证明该负例确实依赖生产口径注入。定向 4 套件 70 例通过；全量 Jest 135 套件 1663 例通过（较上轮 +3 例）；`tsc`、`eslint .`（0 错误 / 49 警告基线，改动测试文件 0 警告）、`check:tasks` 通过；构建产物 `main.js` SHA-256 前缀仍为 `F6FFE8CA`（mtime 18:39:42 未变）。复审 §2 M5 说明「assignParent 分支的 saved 内容未独立复现」——本轮 harness 已可渲染层级面板，上轮两例（`focusParent` + 真实 `ParentTaskSelector` 点击）即对该分支的真实复现，`relationship.task` 为 `writeRelationship` 返回的写回后原行。G-1 标记「修复，宿主未验」。
 
 - 2026-12-25 · in-progress → in-progress · 真实宿主验收（构建 `F6FFE8CA`，两份报告：`.sugar/outputs/verify/r07-final-F6FFE8CA/REPORT.md` 与 `.sugar/outputs/verify/r07-modal-F6FFE8CA/REPORT.md`，Obsidian IPC 1.16.2 / Electron 宿主 1.15.1）。**A1 / A2 编辑弹窗与卡片入口专项 71/71、0 页面错误**：M1 普通任务弹窗改已完成 → 结算一次保留实际 6.1 s；M2 改标题 + 完成 → 不结算、状态卡显示「关联的事项已无法确认…计时仍在继续，可手动结束」；M3 仅改属性不结算；M4 取消不结算；M5 完成其他任务不误停（M5 会话继续、M6 无专注记录）；M7 周期原行结算一次、插入的下一实例无 tid 不被认领；M8 / M10 弹窗打开后外部换项目 → 写回层拒绝（`Task not found in file or ambiguous`）、弹窗停留显示「任务已变更或无法唯一定位，请刷新后重试」、会话继续；M9 加标签不结算；M11 / M14 合法改期结算一次；M12 卡片复选框结算一次；M13 卡片菜单**无「设为已完成」**（`setTaskStatus('done')` 为防御性接线、菜单不可达，与前轮 jsdom 复审一致）。**A1 甘特与待处理入口 16/16**：甘特行复选框真实鼠标 → 结算一次；待处理「完成」→ 结算一次；专注 B 期间甘特完成 D → B 会话同一 id 继续。**A2 拒结算 / 写回失败 / 连续点击 33/33**：同行改标题 → 状态卡 unverified、共享入口完成不结算、手动结束一条记录；注入 `EACCES` → 磁盘保持 `[ ]`、会话同一 id 继续、重试成功结算一次；真实双击 → `[x]` 一行、记录一条。**提示可达性修正（按实测）**：本票前几轮台账所写「完成入口新增『已完成但未结算』『写回失败，会话已保留』提示」在生产 UI **不可达**——`completed` / `completedPlain` / `completedUnlinked` / `completeFailed` 四条文案属于 `DayExecutionFocusTaskControls`（无活动会话时的「完成事项」按钮），该控件在完成写回后随当前项消失而卸载，且该路径不弹 Obsidian Notice；专注中的完成走弹窗 / 复选框，反馈只经 **StatusCard 的 unverified 文案**与**弹窗自身的冲突文案**（两份宿主报告 `productionFeedback` 段与 `notices: []` 一致证实）。规格 R07-03 / A2 的可观察要求（结算一次、失败保持、其他任务不误停、会话保留）全部满足；四条文案不可达属产品裁定项（是否改为 Notice 或状态卡提示），本轮不扩大范围未改。未验：磁盘级写回失败（只读文件 / 磁盘满，宿主内未制造真实 I/O 失败，已用同字段冲突路径覆盖）；同时改父任务并完成（`assignParent` 分支的 `saved`）宿主未验（合成库未启用层级夹具，jsdom 已覆盖）；A1 自然午夜固定失效（无法等待自然午夜）。
+
+- 2026-12-27 · in-progress → done · 终验关闭（证据汇总 `.sugar/outputs/verify/r08-d5d7-82F04D29/REPORT.md` §6）。通过条件逐条对证据：开始 / 暂停 / 继续 / 结束、暂停优先于固定、完成后结算一次并保留实际时长、写回失败保持会话、连续点击一次、同名 / 其他任务不误停、跨日期 / 面板 / Home / 日记同一会话——真实宿主 `r07-final-F6FFE8CA`（exec W21–W26、probe N1–N3 33/33、a1 16/16、X1–X3、sidebarhome H1–H2）与 `r07-modal-F6FFE8CA` 71/71。按原规格核对：R07-03「完成失败继续保留会话」「完成其他任务不动会话」「关联须能区分同名任务」均已满足；**维持现状、不扩需求**：不静默写 `tid`，不自动结算同步写入的完成（保守方向，符合「完成其他任务不动会话」），面板级结算文案不可达仅作产品裁定项、不改。范围外：磁盘级 I/O 失败（已用 `EACCES` 注入覆盖同路径）。残留未验（非通过条件项）：`assignParent` 同时改父任务并完成的宿主路径（jsdom M5 覆盖，需层级夹具）。
 
 规格 · [R07](../plans/2026-12-25-desktop-day-execution-spec.md) · [ADR-004](../adr/ADR-004.md)
 

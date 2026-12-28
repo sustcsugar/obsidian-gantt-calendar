@@ -146,7 +146,8 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 				},
 				setPriority: (value) => { void setTaskPriority(app, task, value, enabledFormats, refresh); },
 				setStatus: (status) => { void setTaskStatus(app, task, status, enabledFormats, refresh); },
-				postpone: (days, fromDue) => { void postponeTask(app, task, days, enabledFormats, refresh, fromDue); },
+				// 菜单按是否从截止日延期区分，命令最后一参 fromNow 表示从今天起算。
+				postpone: (days, fromDue) => { void postponeTask(app, task, days, enabledFormats, refresh, !fromDue); },
 				cancel: () => { void cancelTask(app, task, enabledFormats, refresh); },
 				restore: () => { void restoreTask(app, task, enabledFormats, refresh); },
 				remove: () => { void deleteTask(app, task, refresh); },

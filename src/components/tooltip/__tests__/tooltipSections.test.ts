@@ -165,6 +165,7 @@ describe('TSK-228 tooltip project row', () => {
 		expect(ctx).toEqual({ name: 'Gantt calendar', path: '200 project/Gantt calendar', warning: false });
 		const sections = buildTooltipSections(task, undefined, ctx);
 		expect(sections.map((s) => s.key)).toEqual(['time', 'project', 'file']);
+		expect(sections[1].rows[0]).toMatchObject({ value: 'Gantt calendar', title: '200 project/Gantt calendar' });
 	});
 
 	it('renders nothing for unassigned and stays identical without context', () => {

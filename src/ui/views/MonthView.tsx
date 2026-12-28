@@ -53,6 +53,7 @@ function findTaskById(tasks: GCTask[], taskId: string): GCTask | null {
 export function MonthView(): JSX.Element {
 	const plugin = usePlugin();
 	const app = useApp();
+	const settingsVersion = useCalendarStore((s) => s.settingsVersion);
 	const currentDate = useCalendarStore((s) => s.currentDate);
 	const tasks = useCalendarStore((s) => s.tasks);
 	const filter = useCalendarStore((s) => selectViewFilter(s, 'month'));
@@ -120,7 +121,7 @@ export function MonthView(): JSX.Element {
 		showPriority: plugin.settings.monthViewShowPriority,
 		showTicktick: plugin.settings.monthViewShowTicktick,
 		showProject: plugin.settings.monthViewShowProject ?? true,
-	}), [plugin.settings]);
+	}), [plugin.settings, settingsVersion]);
 
 	const monthData = useMemo(() => {
 		return generateMonthCalendar(currentDate.getFullYear(), currentDate.getMonth() + 1, startOnMonday);

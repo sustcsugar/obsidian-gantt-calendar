@@ -47,16 +47,6 @@
 - [TSK-210 首页展示项目进度、计划日期和投入统计](docs/tasks/TSK-210-home-projects.md) · P1 · partial · needs-regression
 - [TSK-212 统一桌面及跨端 UI 组件并建立组件清单](docs/tasks/TSK-212-desktop-ui.md) · P1 · partial · needs-regression
 - [TSK-215 整合主页与项目设置、视图开关、工具栏和日视图](docs/tasks/TSK-215-workspace-views.md) · P1 · partial · needs-regression
-- [TSK-218 建立桌面日视图执行布局和日期模式](docs/tasks/TSK-218-day-execution-layout.md) · P1 · in-progress · needs-regression
-- [TSK-219 跟随现在并缩放日视图时间线](docs/tasks/TSK-219-day-execution-follow.md) · P1 · in-progress · needs-regression
-- [TSK-220 按日期识别当前事项和下一项](docs/tasks/TSK-220-day-execution-selection.md) · P1 · in-progress · needs-regression
-- [TSK-221 处理已过时段并保存重排或延长](docs/tasks/TSK-221-day-execution-schedule.md) · P1 · in-progress · needs-regression
-- [TSK-222 关联任务专注并在完成后结算](docs/tasks/TSK-222-day-execution-focus.md) · P1 · in-progress · needs-regression
-- [TSK-223 在执行面板按日速记并按需打开日记](docs/tasks/TSK-223-day-execution-journal.md) · P1 · in-progress · needs-regression
-- [TSK-225 统一项目名展示为路径末段去 .md](docs/tasks/TSK-225-project-short-name.md) · P1 · partial · needs-regression
-- [TSK-226 设置卡片显示新增项目列并默认开启可持久化](docs/tasks/TSK-226-card-project-setting.md) · P1 · partial · needs-regression
-- [TSK-227 项目开关切换后各视图卡片即时独立刷新](docs/tasks/TSK-227-card-project-live-refresh.md) · P1 · partial · needs-regression
-- [TSK-228 两个任务悬浮详情入口显示所属项目](docs/tasks/TSK-228-tooltip-project-row.md) · P1 · partial · needs-regression
 - [TSK-229 桌面右键菜单紧凑样式且不缩小触屏热区](docs/tasks/TSK-229-context-menu-compact.md) · P1 · partial · needs-regression
 - [TSK-230 右键菜单精简分组并移除完成按钮保留命令语义](docs/tasks/TSK-230-context-menu-regroup.md) · P1 · partial · needs-regression
 - [TSK-231 安排日期与设置优先级悬停子面板右开翻转避让](docs/tasks/TSK-231-context-submenu-position.md) · P1 · partial · needs-regression
@@ -69,7 +59,6 @@
 - [TSK-017 树形列表、键盘与移动端真机验收](docs/tasks/TSK-017-tree-qa.md) · unknown · partial · needs-regression
 - [TSK-053 快捷键体系](docs/tasks/TSK-053-shortcuts.md) · unknown · partial · needs-regression
 - [TSK-213 支持随想速记与 Thino 历史记录及配置迁移](docs/tasks/TSK-213-memo-capture.md) · unknown · partial · needs-regression
-- [TSK-224 桌面侧边栏随想按钮在未选中时仍显示黑底](docs/tasks/TSK-224-memo-sidebar-inactive-button.md) · unknown · partial · needs-regression
 
 ## 待办
 

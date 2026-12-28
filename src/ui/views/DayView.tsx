@@ -24,7 +24,7 @@ import { Icon } from '../components/Icon';
 import { useDropTarget } from '../utils/useDragAndDrop';
 import { updateTaskProperties } from '../../tasks/taskUpdater';
 import { sortTasks } from '../../tasks/taskSorter';
-import { generateVirtualInstances } from '../../tasks/virtualTaskGenerator';
+import { generateDayVirtualInstances } from './dayVirtualInstances';
 import { EmbeddedNoteEditor } from '../../views/EmbeddedNoteEditor';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
 import { formatMinutes, buildDayTimelineModel, getTaskInterval, taskTouchesRange } from './week/timelineModel';
@@ -119,7 +119,7 @@ export function DayView(): JSX.Element {
 
 	// ===== 任务数据：视图筛选 + 虚拟周期实例（锚定回退链解析）→ 单日连续画布模型 =====
 	const { model, availability } = useMemo(() => {
-		const instances = generateVirtualInstances(tasks, normalized, normalized, undefined,
+		const instances = generateDayVirtualInstances(tasks, normalized, startField, endField,
 			plugin.settings.recurringTaskDisplayLimit ?? 5);
 		const dayEnd = new Date(normalized);
 		dayEnd.setDate(dayEnd.getDate() + 1);

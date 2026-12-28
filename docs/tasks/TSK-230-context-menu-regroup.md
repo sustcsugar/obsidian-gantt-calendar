@@ -40,3 +40,9 @@ SPEC: SPEC-001 R02 · REQ-02/AC-02、REQ-03/AC-03
 ## 进展
 
 - 2026-12-26 · needs-triage → partial · 2026-12-26 已实现：新增 taskMenuSections.buildTaskMenuSections，首层 编辑｜安排日期›｜设置优先级›｜项目›｜层级›｜建笔记›｜标记›｜取消或恢复｜删除，无完成项；延期/设置截止在同一子面板分组标注，仍调用 postponeTask(fromDue) 只改 dueDate。tests/contextMenuSections.test.ts 4/4。待人工：AC-02 命令去向对照、AC-03 冻结日期核对。
+
+- 2026-12-27 · R10 隔离 Obsidian 1.16.2，构建 72B098C6，CDP 桌面验收。首层 9 项无完成，6 个子菜单可达，复选框可完成。冻结渲染器本地 2026-12-26，右键截止 12-30 的两张任务 → 安排日期，点「延期 1 天」写成 12-27（应 12-31），点「延期到明天」写成 12-31（应 12-27）。无截止两者均为 12-27。每次 1 次 modify，开始日不变，标题后的 #abc 被移至标题前。AC-03 失败。 工作区证据目录 `.sugar/outputs/verify/r10-menu-72B098C6/`，见 groups.json、fixture.md、dates.json、date-after.md。
+
+- 2026-12-27 · R10 修复复测 · 隔离 Obsidian 1.16.2，00B38B6B，桌面 CDP。TaskCard 将菜单 fromDue 取反传入命令 fromNow，不改命令。冻结 12-26，原截止 30 日延期 1 天得 31 日、设明天得 27 日，缺截止均 27 日。开始日与时刻保留，延期保留原截止 17:35。设置截止分支按既有命令用当前 12:00，未保留 17:35，待裁定时刻需求。六次悬停无写入、点击各一次，#abc 仍被既有序列化器移到标题前。首层 9 项无完成、六组可达、勾选完成。3/7 天仅测映射。见 red-date.log、after/groups.json、after/dates.json、after/date-after.md。 插件开发树证据目录 `artifacts/r10-fix/`，汇总见 REPORT.md。
+
+- 2026-12-27 · R10 补验 · 命令时刻已按协调者指示确认沿用 fromNow。首版 00B38B6B 冻结 12-26 12:00，原截止 12-30 17:35，延期为 12-31 17:35，设明天为 12-27 12:00，原开始 12-24 10:45 均保留。见 artifacts/r10-fix/after/dates.json。补包只复验菜单，未重复写日期。

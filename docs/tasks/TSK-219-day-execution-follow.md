@@ -1,9 +1,10 @@
 # TSK-219 跟随现在并缩放日视图时间线
 
-Status: in-progress
+Status: done
 Priority: P1
 Area: 视图
-Verification: needs-regression
+Verification: verified
+Closed: 2026-12-27
 Related: TSK-215
 
 ## 目标与来源
@@ -21,6 +22,8 @@ Related: TSK-215
 - 2026-12-25 登记。
 
 - 2026-12-25 · in-progress → in-progress · 真实宿主验收（构建 `F6FFE8CA`，`.sugar/outputs/verify/r07-final-F6FFE8CA/REPORT.md`）。A5 跟随与缩放 **62 项通过**：默认 96 px/h、现在线像素 = 分钟 × hourPx / 60、跟随跨 30s 刻度保持 35%、真实滚轮 / PageDown / ArrowUp / Home / End / Space 暂停、恢复回 35%、缩放 64–160 上下限禁用、暂停态缩放锚点误差 ≤ 0.14 分钟、过去 / 未来不跟随不抢位、回今天恢复、忙闲条 / 下一项 / 列表跳转定位。宿主恢复 + 分离窗口 **31/32**（唯一非通过项 Q1 `top≈followTop` 定位正确、`following:false` 为前序 P 段遗留标志，非缺陷）；零交互搬运 **11/11**（宽 leaf 搬入 popout 后缩到 480 → 117 ms 内变抽屉）。配置时区跨日专项 **17/17**（UTC+14 → 配置今天 = 12-26、系统今天为 review；UTC−14 → preview；UTC+0 与 UTC+5:45 同日 → execution、现在线与基线同一像素；恢复 null）。前轮台账所列「跨日跟随与现在线宿主未验」已由本轮关闭。记录：TSK-219 跟随 / 键盘 60/62 中 2 项为 21:5x 时点「现在」靠近画布底、跟随位置被钳制在 maxTop，R07-06 明确允许钳制，同一脚本 18:xx 为 62/62，非缺陷。D5 修复后切主题时缩放与暂停跟随保留（见 TSK-218），待宿主复验。未验：真实触控 / 触控板惯性滚动未在真实硬件实测。
+
+- 2026-12-27 · in-progress → done · 终验关闭（证据汇总 `.sugar/outputs/verify/r08-d5d7-82F04D29/REPORT.md` §6）。通过条件逐条对证据：跟随 / 缩放 / 键盘 62 项、宿主恢复 + 分离窗口 31/32（唯一非通过为前序段遗留标志）、零交互搬运 11/11、配置时区跨日 17/17（`r07-final-F6FFE8CA/re219`、`tz`）；D5 修复后缩放 128 与暂停跟随跨明暗主题双向保留（本轮 `82F04D29`，`d5/results-d5.json`）。范围外：真实触控 / 触控板惯性滚动硬件。
 
 规格 · [R07](../plans/2026-12-25-desktop-day-execution-spec.md) · [ADR-004](../adr/ADR-004.md)
 

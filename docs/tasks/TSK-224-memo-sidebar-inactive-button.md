@@ -1,9 +1,10 @@
 # TSK-224 桌面侧边栏随想按钮在未选中时仍显示黑底
 
-Status: partial
+Status: done
 Priority: unknown
 Area: 视图
-Verification: needs-regression
+Verification: verified
+Closed: 2026-12-27
 Related: TSK-215
 
 ## 目标与来源
@@ -32,3 +33,5 @@ Related: TSK-215
 - 2026-12-26 作为 SPEC-002 R05 实施单元复用本票。输入：`SidebarApp.tsx` 三个 `.gc-sidebar__tab-btn`。输出：未选中随想按钮与同组未选中按钮同底色，仅 `--active` 用激活底色。改动文件：`src/styles/components/sidebar.css`、必要时 `src/styles/components/toolbar.css` 第 762 行覆盖段；禁止改 `MemoView` 与按钮结构。前置：无。验收同上节，补浅/深主题桌面截图核对。
 
 - 2026-12-26 · needs-triage → partial · 2026-12-26 R05 已实现：sidebar.css 新增 .gc-sidebar__tab-bar button.gc-sidebar__tab-btn 规则，未选中透明、悬停/激活沿用同组底色。tests/sidebarMemoTabBackground.test.ts 1/1。待人工：浅/深主题桌面截图核对。
+
+- 2026-12-27 · R10 隔离 Obsidian 1.16.2，构建 72B098C6，CDP 桌面验收。浅、深主题轮换任务列表、每日时间线和随想，移出后两项均透明，只有选中项用激活色。三项均抽查悬停，Tab 和 Shift+Tab 到随想时有 2px 轮廓。未复现随想黑底。另两项为 div，Tab 跳过，不据此宣称全组键盘可达。 工作区证据目录 `.sugar/outputs/verify/r10-menu-72B098C6/`，见 theme.json、shots/{moonstone,obsidian}-*.png。

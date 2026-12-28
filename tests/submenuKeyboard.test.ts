@@ -1,6 +1,8 @@
 /** @jest-environment jsdom */
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ContextMenuTrigger } from '../src/ui/components/ContextMenu';
+import { TaskCardClasses } from '../src/utils/bem';
 import { MenuSections } from '../src/ui/components/MenuSections';
 
 const sections = [
@@ -31,6 +33,50 @@ const tick = async (ms: number) => { await act(async () => { await new Promise(r
 describe('TSK-233 submenu keyboard and dismissal', () => {
 	beforeEach(() => { calls.length = 0; closed = 0; document.body.innerHTML = ''; });
 	afterEach(async () => { for (const r of roots.splice(0)) await act(async () => { r.unmount(); }); });
+
+	it.each([false, true])('context menu in its own document (detached=%s), arrows stay local and Esc restores the card', async detached => {
+		const frame = document.body.appendChild(document.createElement('iframe'));
+		const doc = detached ? frame.contentDocument! : document;
+		const host = doc.body.appendChild(doc.createElement('div'));
+		const root = createRoot(host);
+		roots.push(root);
+		await act(async () => {
+			root.render(createElement(ContextMenuTrigger, {
+				sections, children: createElement('div', { className: TaskCardClasses.block }, 'Alpha'),
+			}));
+		});
+		const card = host.firstElementChild!.firstElementChild as HTMLElement;
+		doc.body.appendChild(doc.createElement('input')).focus();
+		await act(async () => { card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })); });
+		const trigger = doc.querySelector('[data-menu-key=schedule]');
+		expect(trigger).toBeTruthy();
+		if (detached) expect(document.querySelector('[data-menu-root]')).toBeNull();
+		await key(doc.activeElement!, 'ArrowDown');
+		expect(doc.activeElement).toBe(trigger);
+		await key(trigger!, 'ArrowRight');
+		expect(doc.activeElement?.textContent).toBe('Postpone 1');
+		for (const [k, label] of [['ArrowDown', 'Postpone 3'], ['ArrowUp', 'Postpone 1'], ['ArrowUp', 'Postpone 3']]) {
+			await key(doc.activeElement!, k);
+			expect(doc.activeElement?.textContent).toBe(label);
+		}
+		await key(doc.activeElement!, 'Escape');
+		expect(doc.querySelector('[data-gc-submenu-popup]')).toBeNull();
+		expect(doc.activeElement).toBe(trigger);
+		await key(trigger!, 'Enter');
+		const popup = doc.querySelector('[data-gc-submenu-popup]')!;
+		await act(async () => { popup.dispatchEvent(new Event('scroll')); });
+		expect(popup.isConnected).toBe(true);
+		if (detached) {
+			await act(async () => { window.dispatchEvent(new Event('resize')); });
+			expect(doc.querySelector('[data-gc-submenu-popup]')).toBeTruthy();
+		}
+		await act(async () => { doc.defaultView!.dispatchEvent(new Event('resize')); });
+		expect(doc.querySelector('[data-gc-submenu-popup]')).toBeNull();
+		await key(doc.activeElement!, 'Escape');
+		expect(doc.activeElement).toBe(card);
+		if (detached) expect(doc.querySelector('[data-menu-root]')).toBeNull();
+		expect(calls).toEqual([]);
+	});
 
 	it('ArrowRight opens the submenu and focuses its first item; clicking a child runs once and closes the menu', async () => {
 		const { host } = await setup();

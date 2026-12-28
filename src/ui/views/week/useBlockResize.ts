@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import type { TimeBlock, TimeBlockSegment } from './timelineModel';
-import { MIN_DURATION_MIN, minutesToPx, pxToMinutes, snapMinutes, formatMinutes } from './timelineModel';
+import { HOUR_PX, MIN_DURATION_MIN, snapMinutes, formatMinutes } from './timelineModel';
 import { WeekViewClasses, setCssProps } from '../../../utils/bem';
 
 /**
@@ -79,7 +79,13 @@ export function clearBlockDragMeta(): void {
 	blockDragMeta = null;
 }
 
-export function useBlockResize(onCommit: BlockResizeCommit) {
+/**
+ * @param hourPx 当前时间线每小时的像素数。周视图为常量 50；桌面日视图可缩放（默认 96），
+ *   必须传入实际渲染比例，否则像素↔分钟换算按 50 px/h 进行，落点会放大 hourPx / 50 倍（R08-c 宿主缺陷）。
+ */
+export function useBlockResize(onCommit: BlockResizeCommit, hourPx: number = HOUR_PX) {
+	const minutesToPx = useCallback((minutes: number): number => (minutes / 60) * hourPx, [hourPx]);
+	const pxToMinutes = useCallback((px: number): number => (px / hourPx) * 60, [hourPx]);
 	const activeRef = useRef<ActiveResize | null>(null);
 	const handlersRef = useRef<DragHandlers | null>(null);
 	const commitRef = useRef(onCommit);
@@ -207,7 +213,7 @@ export function useBlockResize(onCommit: BlockResizeCommit) {
 		document.addEventListener('pointerup', end);
 		document.addEventListener('pointercancel', cancel);
 		return true;
-	}, [detach]);
+	}, [detach, minutesToPx, pxToMinutes]);
 
 	// 组件卸载时强制解绑（甘特控制器的 destroy 模式）
 	useEffect(() => () => detach(), [detach]);

@@ -203,6 +203,7 @@ export class TooltipManager {
 		if (isFileLocation) {
 			valueEl.addClass(TooltipClasses.elements.fileLocation);
 		}
+		if (row.title) valueEl.title = row.title;
 		if (row.valueClass) {
 			valueEl.addClass(row.valueClass);
 		}

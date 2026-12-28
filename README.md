@@ -24,6 +24,10 @@ Select any image to open it at full size.
 | **Project Gantt chart** | **Task list** | **Home** |
 | [![Project Gantt chart](docs/images/desktop/gantt.png)](docs/images/desktop/gantt.png) | [![Task list](docs/images/desktop/tasks.png)](docs/images/desktop/tasks.png) | [![Home](docs/images/desktop/home.png)](docs/images/desktop/home.png) |
 
+Right-click a task card and choose **Schedule**. Postponing adds days to the existing due date, or to today if there’s no due date. Setting a due date always counts from today. Use ↑ and ↓ within a menu and Esc to go back one level. On a touchscreen, press and hold a task card, then lift your finger and tap a menu item.
+
+In card display settings, you can hide project names separately for each view and the sidebar. The open **+N** list in Month view updates in place. Task details still show the project when the card hides it.
+
 ### Capture a thought and find it again
 
 In List view, each memo gets its own bubble. Switch to Compact to see more at once while keeping entries easy to tell apart.
@@ -74,6 +78,8 @@ Home and Memo run in Obsidian 1.16.2 with 150 sample entries from Flow Lab. Othe
 **Monday · Catch the opening line.** On the way to work, a question comes to mind. “If people remember one thing from this talk, what should it be?” Save it in Memo with `#talk`. It lands in today’s daily note. Switch to Chat to jot down examples as they come to you. It’s a running log of your own thoughts.
 
 **Tuesday · Find an hour to write.** Add “Choose three examples” to your meeting notes and give it a time. Day view shows the overlap with your morning call. Drag the task into a free hour after lunch. The revised time sits right beside the discussion that prompted it.
+
+In desktop Day view, recurring previews use your chosen start and end fields, including the creation date. They keep the original times and follow your filters and preview limit. Click a preview or its checkbox to open the original task. Previews are read-only.
 
 **Thursday · Check the rehearsal date.** Group the draft, slides and rehearsal under one project. The Gantt chart shows how much time you’d have to rehearse if the draft slipped a day. If the venue changes your slot while you’re out, find the rehearsal on your phone and move it.
 

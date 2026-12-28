@@ -20,17 +20,18 @@ export function useMenuDismiss(
 	close: () => void,
 	trigger?: HTMLElement | null,
 	customContent = false,
+	returnFocus?: HTMLElement | null,
 ) {
 	useEffect(() => {
 		const el = ref.current;
 		if (!active || !el) return;
 		const doc = el.ownerDocument;
-		const prior = trigger ?? doc.activeElement as HTMLElement | null;
+		const prior = trigger ?? returnFocus ?? doc.activeElement as HTMLElement | null;
 		if (!trigger && !isPhoneNow()) el.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
 		const outside = (e: MouseEvent) => {
-			const target = e.target as Node;
+			const target = e.target as Element;
 			// 子菜单面板通过 portal 挂在 body 下，仍属于本菜单
-			const inSubmenu = target instanceof Element && target.closest('[data-gc-submenu-popup]') !== null;
+			const inSubmenu = target.closest?.('[data-gc-submenu-popup]');
 			if (!el.contains(target) && !trigger?.contains(target) && !inSubmenu) close();
 		};
 		const key = (e: KeyboardEvent) => {
@@ -45,9 +46,14 @@ export function useMenuDismiss(
 				e.stopPropagation();
 				prior?.focus?.({ preventScroll: true });
 				close();
-			} else if (!customContent) navigateMenu(e, el);
+			} else if (!customContent) {
+				// 捕获阶段在子面板处理器之前执行，方向键只在当前层移动。
+				const popup = doc.activeElement?.closest<HTMLElement>('[data-gc-submenu-popup]');
+				navigateMenu(e, popup ?? el);
+			}
 		};
-		const event = trigger ? 'click' : 'mousedown';
+		// 长按松手时 Chromium 会在原卡片补发 mousedown；只有新一轮按下才算外点。
+		const event = trigger ? 'click' : 'pointerdown';
 		doc.addEventListener(event, outside, true);
 		doc.addEventListener('keydown', key, true);
 		return () => {
@@ -55,5 +61,5 @@ export function useMenuDismiss(
 			doc.removeEventListener('keydown', key, true);
 			if (!trigger && (doc.activeElement === doc.body || el.contains(doc.activeElement))) prior?.focus?.({ preventScroll: true });
 		};
-	}, [active, trigger, customContent, close, ref]);
+	}, [active, trigger, customContent, close, ref, returnFocus]);
 }

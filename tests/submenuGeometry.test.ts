@@ -1,3 +1,4 @@
+import { SubmenuIntent } from '../src/ui/components/submenuIntent';
 import { placeSubmenu, buildSafePolygon, pointInPolygon, exitDirection, type RectLike } from '../src/ui/components/submenuGeometry';
 
 const rect = (left:number, top:number, width:number, height:number):RectLike => ({ left, top, width, height, right:left+width, bottom:top+height });
@@ -24,6 +25,16 @@ describe('TSK-231 submenu placement', () => {
 describe('TSK-232 safe polygon', () => {
 	const trigger = rect(100, 100, 160, 28);
 	const panelRight = rect(264, 100, 220, 300);
+	it.each([panelRight, rect(-124, 100, 220, 300)])('switches at 90ms after an unambiguous vertical exit (panel left=$left)', panel => {
+		const intent = new SubmenuIntent();
+		intent.bind(trigger, panel);
+		intent.sample(180, 114, 0, { row: true, panel: false, candidate: null });
+		const move = (ms: number) => intent.sample(180, 145, ms, { row: false, panel: false, candidate: 'priority' });
+		expect(move(10)).toEqual({ action: null, deadline: 100 });
+		expect(move(99).action).toBeNull();
+		expect(move(100).action).toEqual({ type: 'switch', key: 'priority' });
+	});
+
 	it('keeps a diagonal path to a lower target inside (right side)', () => {
 		const poly = buildSafePolygon(trigger, panelRight, 'right', 'down', 200);
 		for (let t = 0; t <= 1; t += 0.05) {

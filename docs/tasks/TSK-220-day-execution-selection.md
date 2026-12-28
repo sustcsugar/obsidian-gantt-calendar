@@ -1,11 +1,12 @@
 # TSK-220 按日期识别当前事项和下一项
 
-Status: in-progress
+Status: done
 Priority: P1
 Area: 视图
 Depends-On: TSK-218
 Related: TSK-215
-Verification: needs-regression
+Verification: verified
+Closed: 2026-12-27
 
 ## 目标与来源
 
@@ -28,6 +29,8 @@ Verification: needs-regression
 - 2026-12-25 · in-progress → in-progress · 修复复审残余 D-R07-2（2b / 2m，复审报告 `.sugar/outputs/verify/r07-review-05F5437F/REPORT.md`，与 TSK-221 同一轮）。上一轮把选择器「现在几点」改成配置时区挂钟，与时间线画布现在线（系统本地时分）分属两套基准，配置时区 ≠ 系统时区时同屏两个「现在」：画布现在线穿过 A、面板却说无当前项。裁定依据：日期解析契约——任务时间由 `createDate` 以 `new Date(y,m,d,h,min)` 解析成**系统本地** Date，画布按该 Date 相对选中日本地午夜落点；设置说明只承诺配置时区「影响今天的判定和日历高亮」，不改变解析基准。因此上一轮是单边改面板，本轮撤回并统一：新增 `dayMinuteOf(day, now)`（相对选中日、系统本地时分、不钳制），选择器 hook、`dayExecutionCurrentTask`、`currentTaskFromContext`、`DayOverview` 的「现在」全部改用它；`minutesOfDay` 恢复为纯本地时分。配置时区仍只决定「今天」（`todayOf` / `resolveDayMode`，保留设置与默认跟随系统）；相对选中日使跨日（配置时区的今天 ≠ 系统日期）得到 ≥ 1440 或负值，当日时段自然全部已过 / 未开始，与画布一致。配置为跟随系统时与原始行为逐分钟一致。画布现在线：`DayTimelineCanvas` 新增可选 `nowMinute` 属性，仅桌面日视图传入（选中日为今天才画，分钟相对选中日，整体过去或未到不画），缺省仍为原共享行为，侧栏每日时间线不变；周 / 月 / 甘特视图未改，Markdown 未迁移，全局语义未变。证据：`src/ui/views/__tests__/DayExecutionTimezone.test.ts` 按契约重写为 14 例（真实解析 + 内存 vault 写回重读）；`tests/dayExecutionWiring221222.test.ts` 新增 4 例生产挂载（真实 DayView 读画布现在线像素位置）：2m 配置 UTC+0 / 系统 09:30 画布与面板同为 A、2b 配置 UTC-5 时 12-25 是配置时区的明天则画布不画线且面板不推导、配置 UTC+7 同日偏移一小时同为 09:30 且进度 30/60、跨日半小时偏移（伦敦今天 12-25、系统 12-26 00:30）面板无当前项且待处理列出全部时段，改前 3 红。遗留：真实宿主下配置时区 ≠ 系统时区的核对仍只有 jsdom 证据。
 
 - 2026-12-25 · in-progress → in-progress · 复审 v3 核对（复审报告 `.sugar/outputs/verify/r07-review-84E37D7C/REPORT.md`），本票代码未改。探针 2t 证实上一轮 D-R07-2 同屏分裂已修复：配置 UTC+0、系统 09:30 时面板 570 = 画布现在线 570 = 跟随 570，当前项同为 A；2q / 2r 跨日场景面板无当前项、现在线 null 一致。D-R07-2 标记「修复，宿主未验」。遗留：跨日时跟随仍按本地绝对时分定位而现在线不画，未在宿主验证（A5）。
+
+- 2026-12-27 · in-progress → done · 终验关闭（证据汇总 `.sugar/outputs/verify/r08-d5d7-82F04D29/REPORT.md` §6）。通过条件逐条对证据：重叠保留有效当前项、最近开始、固定覆盖自动、专注 / 暂停优先于固定、结束回固定、跨日期浏览固定仍有效、下一项与空态——真实宿主 `r07-final-F6FFE8CA/exec` W0–W19 与 `a1` 16/16；「遗留：配置时区 ≠ 系统时区只有 jsdom 证据」已由同轮 `tz` 17/17（UTC±14 跨日、UTC+0 / +5:45 同日、现在线与面板同一像素、待处理正确）关闭；真实专注开始 / 暂停触发由 TSK-222 宿主用例覆盖。范围外：自然午夜固定失效无法等待（按本票约定以模拟时钟用例确认）。
 
 规格 · [R07](../plans/2026-12-25-desktop-day-execution-spec.md) · [ADR-004](../adr/ADR-004.md)
 

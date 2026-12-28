@@ -1,9 +1,10 @@
 # TSK-228 两个任务悬浮详情入口显示所属项目
 
-Status: partial
+Status: done
 Priority: P1
 Area: 视图
-Verification: needs-regression
+Verification: verified
+Closed: 2026-12-27
 Depends-On: TSK-225
 Related: TSK-226
 SPEC: SPEC-002 R06 · REQ-03 / AC-03
@@ -42,3 +43,7 @@ TSK-225。
 ## 进展
 
 - 2026-12-26 · needs-triage → partial · 2026-12-26 已实现：tooltipSections 新增 TooltipProjectContext，React TooltipProvider 与命令式 TooltipManager 两个入口均传入 projectSummary，独立于卡片开关。tooltip 测试 15/15。待人工：关闭卡片项目列后悬停仍显示、两卡片切换。
+
+- 2026-12-27 · R10 隔离 Obsidian 1.16.2，构建 72B098C6，CDP 桌面验收。关闭侧栏和任务项目列，分别在侧栏列表与甘特图左列悬停 Alpha → Beta，两处项目行均随任务从 Gantt calendar 切至 Mercury。两处项目值均缺完整路径 title，无法按票据在详情消歧。侧栏无归属不出行，缺失、冲突有告警。甘特图未测这三种边界。 工作区证据目录 `.sugar/outputs/verify/r10-menu-72B098C6/`，见 sidebar-tooltip.json、tooltip.json、shots/{react,gantt}-{Alpha,Beta}.png。
+
+- 2026-12-27 · R10 修复复测 · 隔离 Obsidian 1.16.2，00B38B6B，桌面 CDP。在共享项目行带出 title，React 和命令式渲染器均写到项目值。关闭侧栏和任务项目列，两个入口切换 Alpha、Beta 均显示 200 project/Gantt calendar 与 200 project/Mercury 路径（沿用去 .md 约定），侧栏同名 Delta 为 201 project/Gantt calendar。侧栏无归属省略、缺失与冲突告警通过，甘特未覆盖三类边界。见前后 sidebar-tooltip.json、tooltip.json。 插件开发树证据目录 `artifacts/r10-fix/`，汇总见 REPORT.md。

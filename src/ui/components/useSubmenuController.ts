@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SubmenuIntent, INTENT_DEFAULTS } from './submenuIntent';
+import { SubmenuIntent } from './submenuIntent';
 import { isPhoneNow } from '../utils/platform';
 
 /** 悬停打开延迟（毫秒） */
@@ -30,6 +30,14 @@ const rectOf = (el: Element) => {
 	const r = el.getBoundingClientRect();
 	return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
 };
+type PendingTimer = { win: Window; id: number };
+
+function cancelTimer(timer: { current: PendingTimer | null }) {
+	if (!timer.current) return;
+	timer.current.win.clearTimeout(timer.current.id);
+	timer.current = null;
+}
+
 const placed = (r: { left: number; top: number }) => r.left > -9000 && r.top > -9000;
 
 /**
@@ -41,13 +49,13 @@ export function useSubmenuController(close: () => void): SubmenuController {
 	const openRef = useRef<string | null>(null);
 	const intentRef = useRef(new SubmenuIntent());
 	const triggers = useRef(new Map<string, HTMLElement>()).current;
-	const openTimer = useRef<number | null>(null);
-	const deadlineTimer = useRef<number | null>(null);
+	const openTimer = useRef<PendingTimer | null>(null);
+	const deadlineTimer = useRef<PendingTimer | null>(null);
 	const lastSample = useRef<{ x: number; y: number } | null>(null);
 	const suppress = useRef(new Set<string>());
 
-	const clearOpenTimer = useCallback(() => { if (openTimer.current !== null) { window.clearTimeout(openTimer.current); openTimer.current = null; } }, []);
-	const clearDeadline = useCallback(() => { if (deadlineTimer.current !== null) { window.clearTimeout(deadlineTimer.current); deadlineTimer.current = null; } }, []);
+	const clearOpenTimer = useCallback(() => cancelTimer(openTimer), []);
+	const clearDeadline = useCallback(() => cancelTimer(deadlineTimer), []);
 	const setOpenKey = useCallback((key: string | null) => {
 		openRef.current = key;
 		intentRef.current.unbind();
@@ -67,8 +75,11 @@ export function useSubmenuController(close: () => void): SubmenuController {
 	const hoverSub = useCallback((key: string) => {
 		clearOpenTimer();
 		if (isPhoneNow() || openRef.current !== null || suppress.current.has(key)) return;
-		openTimer.current = window.setTimeout(() => { openTimer.current = null; open(key); }, SUBMENU_OPEN_DELAY);
-	}, [clearOpenTimer, open]);
+		const win = triggers.get(key)?.ownerDocument.defaultView;
+		if (!win) return;
+		const id = win.setTimeout(() => { openTimer.current = null; open(key); }, SUBMENU_OPEN_DELAY);
+		openTimer.current = { win, id };
+	}, [clearOpenTimer, open, triggers]);
 
 	const hoverPlain = useCallback(() => { clearOpenTimer(); }, [clearOpenTimer]);
 	const hoverOut = useCallback(() => { clearOpenTimer(); }, [clearOpenTimer]);
@@ -93,19 +104,22 @@ export function useSubmenuController(close: () => void): SubmenuController {
 		if (key === null) return;
 		const intent = intentRef.current;
 		const trigger = triggers.get(key);
-		const doc = trigger?.ownerDocument ?? document;
+		if (!trigger) return;
+		const doc = trigger.ownerDocument;
+		const win = doc.defaultView;
+		if (!win) return;
 		const el = doc.elementFromPoint(x, y);
 		const inPanel = !!el?.closest('[data-gc-submenu-popup]');
-		const inRow = !inPanel && !!trigger && !!el && trigger.contains(el);
+		const inRow = !inPanel && !!el && trigger.contains(el);
 		const candidateKey = el?.closest('[data-menu-key]')?.getAttribute('data-menu-key') ?? null;
 		const candidate = candidateKey && candidateKey !== key ? candidateKey : null;
-		if (!intent.bound && trigger) {
+		if (!intent.bound) {
 			const panel = doc.querySelector('[data-gc-submenu-popup]');
 			const pr = panel ? rectOf(panel) : null;
 			if (!panel || (pr && placed(pr))) intent.bind(rectOf(trigger), pr);
 		}
 		lastSample.current = { x, y };
-		const t = performance.now();
+		const t = win.performance.now();
 		const { action, deadline } = intent.sample(x, y, t, { row: inRow, panel: inPanel, candidate });
 		if (action?.type === 'switch') {
 			clearDeadline();
@@ -114,20 +128,25 @@ export function useSubmenuController(close: () => void): SubmenuController {
 		}
 		clearDeadline();
 		if (deadline !== null) {
-			deadlineTimer.current = window.setTimeout(() => {
+			const id = win.setTimeout(() => {
 				deadlineTimer.current = null;
 				const s = lastSample.current;
 				if (s) sample(s.x, s.y);
 			}, Math.max(0, deadline - t));
+			deadlineTimer.current = { win, id };
 		}
-	}, [open, setOpenKey, triggers]);
+	}, [open, setOpenKey, triggers, clearDeadline]);
 
 	useEffect(() => {
 		if (openKey === null || isPhoneNow()) return;
+		const doc = triggers.get(openKey)?.ownerDocument;
+		if (!doc) return;
 		const onMove = (e: PointerEvent) => sample(e.clientX, e.clientY);
-		document.addEventListener('pointermove', onMove, true);
-		return () => { document.removeEventListener('pointermove', onMove, true); clearDeadline(); };
-	}, [openKey, sample, clearDeadline]);
+		doc.addEventListener('pointermove', onMove, true);
+		return () => { doc.removeEventListener('pointermove', onMove, true); clearDeadline(); };
+	}, [openKey, sample, clearDeadline, triggers]);
+
+	useEffect(() => clearOpenTimer, [clearOpenTimer]);
 
 	return { openKey, triggers, registerTrigger, hoverSub, hoverPlain, hoverOut, open, dismiss, unsuppress, focusMoved, close };
 }

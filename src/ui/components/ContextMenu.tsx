@@ -1,6 +1,6 @@
 import { useMenuDismiss } from './useMenuDismiss';
 import { MenuSections } from './MenuSections';
-import { Fragment, useCallback, useLayoutEffect, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ContextMenuClasses, TaskCardClasses } from '../../utils/bem';
@@ -43,44 +43,55 @@ export function ContextMenuTrigger({
 }: ContextMenuTriggerProps): JSX.Element {
 	const [state, setState] = useState<MenuState | null>(null);
 	const menuRef = useRef<HTMLDivElement | null>(null);
-	/** 右键命中的卡片：菜单关闭且焦点落回 body 时归还焦点（TSK-233） */
-	const cardRef = useRef<HTMLElement | null>(null);
-
-	const handleContextMenu = useCallback((e: ReactMouseEvent) => {
-		e.preventDefault();
-		e.stopPropagation();
-		cardRef.current = (e.target as HTMLElement).closest<HTMLElement>(`.${TaskCardClasses.block}`) ?? (e.currentTarget as HTMLElement);
+	// 退场动画期间仍挂在触发卡片所属窗口。
+	const [card, setCard] = useState<HTMLElement | null>(null);
+	const open = useCallback((target: HTMLElement, x: number, y: number) => {
+		if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
+		setCard(target);
 		onOpen?.();
-		setState({ x: e.clientX, y: e.clientY });
+		setState({ x, y });
 	}, [onOpen]);
 
+	const handleContextMenu = useCallback((e: ReactMouseEvent<HTMLElement>) => {
+		e.preventDefault();
+		e.stopPropagation();
+		open((e.target as Element).closest<HTMLElement>(`.${TaskCardClasses.block}`) ?? e.currentTarget, e.clientX, e.clientY);
+	}, [open]);
+
 	// ===== 触屏长按（500ms）唤出菜单；桌面右键不受影响 =====
-	const longPressRef = useRef<{ timer: number; x: number; y: number } | null>(null);
-	/** 长按唤出后抑制紧随的 click（否则抬指会顺带触发卡片点击打开文件） */
+	const longPressRef = useRef<{ win: Window; timer: number; x: number; y: number } | null>(null);
+	// 只抑制本次长按松手补发的 click，不按时间猜测下一次点按。
 	const suppressClickRef = useRef(false);
 
 	const clearLongPress = useCallback(() => {
 		const lp = longPressRef.current;
 		if (lp) {
-			window.clearTimeout(lp.timer);
+			lp.win.clearTimeout(lp.timer);
 			longPressRef.current = null;
 		}
 	}, []);
 
-	const handlePointerDown = useCallback((e: ReactPointerEvent) => {
+	useEffect(() => clearLongPress, [clearLongPress]);
+
+	const handlePointerDown = useCallback((e: ReactPointerEvent<HTMLElement>) => {
+		suppressClickRef.current = false;
+		// 子菜单 portal 也会沿 React 树冒泡，点菜单不能启动卡片的长按手势。
+		if (!e.currentTarget.contains(e.target as Node)) return;
 		if (e.pointerType === 'mouse' || longPressDisabled) return; // 桌面走右键 / 左键点击；容器自管长按
 		const x = e.clientX;
 		const y = e.clientY;
-		const timer = window.setTimeout(() => {
+		const target = (e.target as Element).closest<HTMLElement>(`.${TaskCardClasses.block}`) ?? e.currentTarget;
+		const win = target.ownerDocument.defaultView;
+		if (!win) return;
+		clearLongPress();
+		const timer = win.setTimeout(() => {
 			longPressRef.current = null;
 			suppressClickRef.current = true;
-			window.setTimeout(() => { suppressClickRef.current = false; }, 400);
 			navigator.vibrate?.(10);
-			onOpen?.();
-			setState({ x, y });
+			open(target, x, y);
 		}, 500);
-		longPressRef.current = { timer, x, y };
-	}, [onOpen]);
+		longPressRef.current = { win, timer, x, y };
+	}, [open, longPressDisabled, clearLongPress]);
 
 	const handlePointerMove = useCallback((e: ReactPointerEvent) => {
 		const lp = longPressRef.current;
@@ -90,38 +101,31 @@ export function ContextMenuTrigger({
 	}, [clearLongPress]);
 
 	const handleClickCapture = useCallback((e: ReactMouseEvent) => {
-		if (suppressClickRef.current) {
+		if (suppressClickRef.current && e.detail !== 0) {
+			suppressClickRef.current = false;
 			e.preventDefault();
 			e.stopPropagation();
 		}
 	}, []);
 
-	const close = useCallback(() => {
-		setState(null);
-		const card = cardRef.current;
-		window.requestAnimationFrame(() => {
-			const doc = card?.ownerDocument;
-			if (!card || !doc || !card.isConnected || doc.activeElement !== doc.body) return;
-			if (card.tabIndex < 0) card.tabIndex = -1;
-			card.focus({ preventScroll: true });
-		});
-	}, []);
-
-	useMenuDismiss(!!state, menuRef, close);
+	const close = useCallback(() => setState(null), []);
+	useMenuDismiss(!!state, menuRef, close, null, false, card);
 
 	// Keep the menu inside the viewport: flip above / left of the cursor when
 	// opening near the bottom / right edge would push the panel off-screen.
 	useLayoutEffect(() => {
 		if (!state || !menuRef.current) return;
+		const win = menuRef.current.ownerDocument.defaultView;
+		if (!win) return;
 		const rect = menuRef.current.getBoundingClientRect();
 		const margin = 8;
 		let x = state.x;
 		let y = state.y;
 
-		if (y + rect.height > window.innerHeight - margin) {
+		if (y + rect.height > win.innerHeight - margin) {
 			y = Math.max(margin, state.y - rect.height);
 		}
-		if (x + rect.width > window.innerWidth - margin) {
+		if (x + rect.width > win.innerWidth - margin) {
 			x = Math.max(margin, state.x - rect.width);
 		}
 
@@ -134,6 +138,13 @@ export function ContextMenuTrigger({
 	const renderSections = () => <MenuSections context sections={sections} close={close}/>;
 
 	const openAsSheet = state !== null && isPhoneNow();
+	const floatingProps = {
+		ref: menuRef, role: 'menu',
+		className: ContextMenuClasses.container,
+		style: { position: 'fixed' as const, left: state?.x, top: state?.y },
+	};
+	// Motion 的动画起点取自主窗时间轴。在稍后创建的分窗里可能长时间透明或退场不卸载。
+	const detached = card?.ownerDocument.defaultView !== window;
 
 	return (
 		<div
@@ -147,7 +158,8 @@ export function ContextMenuTrigger({
 			onClickCapture={handleClickCapture}
 		>
 			{children}
-			{createPortal(
+			{card && createPortal(
+				detached && !openAsSheet ? state && <div {...floatingProps}>{renderSections()}</div> :
 				<AnimatePresence>
 					{state ? (
 						openAsSheet ? (
@@ -177,9 +189,7 @@ export function ContextMenuTrigger({
 						) : (
 							<motion.div
 								key="context-menu"
-								ref={menuRef} role="menu"
-								className={ContextMenuClasses.container}
-								style={{ position: 'fixed', left: state.x, top: state.y }}
+								{...floatingProps}
 								variants={panelVariants}
 								initial="initial"
 								animate="animate"
@@ -191,7 +201,7 @@ export function ContextMenuTrigger({
 						)
 					) : null}
 				</AnimatePresence>,
-				document.body
+				card.ownerDocument.body
 			)}
 		</div>
 	);

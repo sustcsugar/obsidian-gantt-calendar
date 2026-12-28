@@ -44,3 +44,7 @@ TSK-231。
 - 2026-12-26 · needs-triage → partial · 2026-12-26 已实现：buildSafePolygon 按实际停靠方向、离开方向与间隙生成安全三角（延伸≤160px），SubmenuItem 以 document pointermove 做保护判定与 300ms 有界退出，相邻项在保护未命中时立即释放。待人工：斜穿、垂直换项、超时释放。
 
 - 2026-12-26 · partial → partial · 2026-12-26 复盘主人反馈（一级行内小幅上下挪动即切换子面板）。复现原因：enter/leave 事件顺序使兄弟行 onMouseEnter 在保护点被清空后直接 80ms 切换；普通项 enter 用进入点判定且零容差导致立即关闭；楔形只从行边缘起算无抖动带；待打开计时返回原行不取消。修复：新增 submenuIntent 纯状态机（容差 8px、容错带 500ms 不续期、候选停留 240ms、明确垂直 90ms、楔形停滞 450ms、水平进展 3px 刷新）与 useSubmenuController 单一轨迹采样；enter/leave 只登记候选，点击与键盘即时，Esc 后抑制悬停重开。真实挂载轨迹回归 tests/submenuHoverTrajectory.test.ts 12 用例（左翻转、贴底上移、上下斜走、越入相邻行 3–8px、跨普通命令、停留、点击、Esc、触屏），全量菜单相关 14 套件 167 用例通过。
+
+- 2026-12-27 · R10 隔离 Obsidian 1.16.2，构建 72B098C6，CDP 桌面验收。主窗 CDP 鼠标左右两向各 6 轨迹。日期与优先级斜穿、越相邻行约 4–6px 上下抖动后入二级均保持，12 条轨迹文件哈希不变、modify 为零。垂直移至相邻中心 120ms 仍在原项，480ms 已换项；停留释放，明确点击 45ms 已切回。日期目标点击各只写一次，日期结果另见 TSK-230。未核实 90ms 快切和实体鼠标手感。 工作区证据目录 `.sugar/outputs/verify/r10-menu-72B098C6/`，见 trajectory.json、switch.json、dates.json。
+
+- 2026-12-27 · R10 修复复测 · 隔离 Obsidian 1.16.2，00B38B6B，桌面 CDP。两向 12 条轨迹斜穿与上下轻微越界保持，无 modify，文件哈希不变。相邻中心超出 14px 恰等于阈值，走普通停留，120ms 原项、480ms 已切，明确点击 45ms 已返回。另移 31px 命中快切，纯状态机 89ms 不切、90ms 切，CDP 实测 99.2 / 114.6ms 含渲染。计时测试并行曾失败两例，原断言串行 12/12，相关 4 套 77/77。未验实体鼠标。见 after/trajectory.json、after/switch.json、after/fast.json、final-targeted.log。 插件开发树证据目录 `artifacts/r10-fix/`，汇总见 REPORT.md。

@@ -43,3 +43,9 @@ TSK-230。
 ## 进展
 
 - 2026-12-26 · needs-triage → partial · 2026-12-26 已实现：submenuGeometry.placeSubmenu 右开→右缘翻转→上下偏移，SubmenuItem 以 portal 渲染子面板，触屏内联展开。tests/submenuGeometry.test.ts 7/7（含 TSK-232）。待人工：右缘翻转、窄窗、缩放、分窗。
+
+- 2026-12-27 · R10 隔离 Obsidian 1.16.2，构建 72B098C6，CDP 桌面验收。主窗默认右开、右缘左开，510×480 窄窗及 125% 缩放可见。将任务视图移到新窗口 → 右键 Alpha，菜单却出现在主窗；主窗悬停安排日期后两层均在主窗，分离窗无菜单。手机返回未验。 工作区证据目录 `.sugar/outputs/verify/r10-menu-72B098C6/`，见 keys.json、trajectory.json、pop.json、shots/pop-open-{main,popup}.png。
+
+- 2026-12-27 · R10 修复复测 · 隔离 Obsidian 1.16.2，00B38B6B，桌面 CDP。先复现分窗右键跑到主窗。两层 portal、定位、指针、定时器与清理改用所属窗口。主窗右开、左翻、窄窗、125% 缩放通过。分窗两层位置正确，但 Motion 时间轴约 −206 秒导致入场透明和退场残留，见 after/keys.json、after/pop.json、after/cleanup.json。分窗桌面改为静态容器，DOM 卸载红转绿，motion.log 14/14。补丁待实载，手机返回未验。 插件开发树证据目录 `artifacts/r10-fix/`，汇总见 REPORT.md。
+
+- 2026-12-27 · R10 补验 · 补构建 A7AB5FE0，独立 userData 实载一致。分窗主层及子层均 opacity=1、可见且各行中心命中，主窗无误挂。点优先级再点最高仅 Alpha 行增加 🔺，移动缩放收子层，外点无残留。主窗另测悬停、点击、键盘与外点正常。见 artifacts/r10-fix/patch 下 preflight.json、pop.json、hit.json、actual-clicks.json、main-menu.json。未验手机。

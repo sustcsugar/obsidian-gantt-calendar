@@ -1,9 +1,10 @@
 # TSK-218 建立桌面日视图执行布局和日期模式
 
-Status: in-progress
+Status: done
 Priority: P1
 Area: 视图
-Verification: needs-regression
+Verification: verified
+Closed: 2026-12-27
 Related: TSK-215
 
 ## 目标与来源
@@ -23,6 +24,10 @@ Related: TSK-215
 - 2026-12-25 · in-progress → in-progress · 真实宿主验收（构建 `F6FFE8CA`，`.sugar/outputs/verify/r07-final-F6FFE8CA/REPORT.md`）与 D5 修复。宿主实测（Obsidian IPC 1.16.2 / Electron 宿主 1.15.1）：布局 / 日期模式 / 投影 / 主题 **44/44**，D1 / D2 / D3 回归 **54/54**，0 页面错误；A8 宽 / 窄 / 主题 / 分离窗口通过（宽 1456 并排折叠扩展、中 leaf 抽屉 + 遮罩、窄窗抽屉贴右缘全高、焦点进入、Esc 在内 / 在外关闭并归还焦点、深浅主题真实变量、popout 宽→窄即时抽屉）。**D5（P3）**：窄 leaf 抽屉打开时切换基础主题，视图子树被整体重挂载——草稿与会话因存于模块级按日状态而不丢（重开抽屉后草稿原文仍在、会话同一 id 继续计时），但抽屉打开态、列表 / 时间线模式、缩放、暂停跟随、焦点（落回 body）全部丢失；宽窗停靠面板切主题不收起但焦点同样丢失；`leaf` / `view` / `contentEl` 全程同一、`onClose` / `onOpen` 未调用，归因为插件侧 `ThemeManager → refreshAllViews → bumpSettings → App.tsx key` 变化。修复（仅桌面日视图，`App.tsx` + `DayView.tsx`）：day 视图容器不再用 `settingsVersion` 作 key，`DayView` 自行订阅该版本重渲染，并把 `settingsVersion` 纳入 `timelineConfig` 的 memo 依赖（设置对象是就地修改的同一引用，重渲染本身不会让该 memo 重算）；其他视图 key 行为不变。先红后绿：新增 `tests/dayViewThemeSwitch.test.ts` 5 例，经**真实 App** 挂载 DayView、对视图根 / 随想槽位 / 草稿输入框打身份标记、直接触发宿主主题切换的下游信号 `bumpSettings()`，断言不重挂载、抽屉保持打开、草稿与焦点保留、列表模式 / 缩放 128 / 暂停跟随保留、会话同一 id 继续计时、真正设置变更（卡片配置）在不重挂载前提下仍生效、周视图容器仍在版本变化时换 key；motion 在 jsdom 无动画帧会掩盖重挂载，按 calendarHierarchy 同一桩透传渲染（改前 4 红）。全量 Jest 136 套件 1668 例通过（+5 例）；`tsc`、`eslint .`（0 错误 / 49 警告基线）、`check:rules`、`check:tasks` 通过；构建 `main.js` SHA-256 `AF15DD05EDEC929CC7AB11828D02AF3EAD1BCB53653064C323070E1FAFB5974B`（由 `F6FFE8CA…` 变化），`styles.css` 不变。未验：修复后的 D5 尚未在真实宿主复验（待原宿主代理以 `AF15DD05…` 重跑 `probe-d5-theme-drawer` / `probe-d5-state`）；A8 移动端 / 真机 / 真实 IME 候选窗（桌面环境无法做，合成 CompositionEvent 已验）；Obsidian 1.15.1 IPC 层（本轮 IPC 1.16.2 + 宿主 1.15.1）。
 
 - 2026-12-25 · in-progress → in-progress · 修复复审 v7 D7（复审报告 `.sugar/outputs/verify/r07-review-AF15DD05/REPORT.md`，D5 修复的附带回归）。D5 取消日视图 `settingsVersion` key 后，`TaskCard.description` 的 `useMemo` 依赖 `plugin.settings` 引用（就地修改的同一对象），`globalTaskFilter` / `showGlobalFilterInTaskText` 变更后 `config.showDescription` / `config.maxLines` 未变、memo 返回旧结果——过滤器显示开关关闭后前缀仍在、过滤器文本从空改非空 / 替换 / 清空都不生效，直到切视图重挂载（复审探针 C1 / C2）。先红后绿：`tests/dayViewThemeSwitch.test.ts` 新增 D7 组 4 例，经真实 App 就地修改 settings + `bumpSettings()`（与设置页写入路径同口径）——空→非空前缀立即出现、替换随之前缀替换、清空前缀消失、关闭再开启前缀消失又出现，四例均断言视图根身份标记保留（不重挂载），改前 4 红。修复：`description` memo 直接依赖实际读取的两个原始值 `globalTaskFilter` / `showGlobalFilterInTaskText`，不再依赖整个 `plugin.settings` 对象（`TaskCard.tsx`）。同时校正复审指出的测试缺口：原「改起止字段 / 卡片显示配置 / 周期上限后仍生效」用例实际只改了卡片显示配置，名称改为与断言一致；新增起止字段用例——任务 A（startDate/dueDate 09:00–11:00）在起点字段改为 `scheduledDate` 后画布跨度由 `09:00 – 11:00` 变为 `10:00 – 11:00`（无起点字段走截止锚点的后向点任务），不重挂载即生效；周期上限在单日视图无实例可观测，按复审意见仅记录不补断言。全量 Jest 136 套件 1673 例通过（+5 例）；`tsc`、`eslint .`（0 错误 / 49 警告基线）、`check:rules`、`check:tasks` 通过。**本轮工作区 `main.js` 保持 `AF15DD05…` 不变（原宿主代理正在验收该构建），新产物只在独立副本构建**：`.sugar/tmp/r07-d7-build/plugin/main.js` SHA-256 `5E7AC1CABF2C4089EBFAA53CECFED22B63C221D3AF2AB5C8D7F47BEA0FF87E12`，`styles.css` `D49BD4E3…` 不变；待宿主验收结束后同步到工作区再复验。
+
+- 2026-12-27 · in-progress → in-progress · D5 / D7 真实宿主复验（构建 `82F04D29…03C1F5` = 工作区 = 库内 = 渲染进程实读，`ac7533b` 源码构建；IPC 1.16.2 / Electron 1.15.1；报告 `.sugar/outputs/verify/r08-d5d7-82F04D29/REPORT.md`，单代理，只写独立证据与本条记录，未改生产代码、未提交）。**D5 25 / 25、0 页面错误**：窄 leaf 抽屉打开、草稿已键入、专注计时中、缩放 128、暂停跟随、焦点在收起按钮时浅→深→浅双向切换，抽屉保持打开，视图根 / 随想槽位 / 草稿框身份标记保留（不重挂载），草稿原文、焦点、缩放、暂停跟随、会话同一 id 全部保留，计时 00:00:02 → 00:00:05 连续；宽窗停靠面板同样保留（R07 轮 S4.2 焦点丢失已消失）；仅切换 `body.theme-dark` 类（ThemeManager 路径）亦无重置。**D7 19 / 19**：同实例按设置页同口径（就地改 settings → `saveSettings` → `refreshCalendarViews`）切换 `globalTaskFilter` `""→🎯→📍→""` 与 `showGlobalFilterInTaskText` 关→开，卡片前缀即时出现 / 替换 / 消失，视图根 / 槽位 / 草稿框标记保留、草稿与键盘焦点保留、抽屉不收起；开关两步卡片节点本身亦保留。限制：D7 未能命中真实设置页控件选择器，五步均为直接写入（与 jsdom 用例同口径），真实控件 `onChange` 接线未单独实测；A8 移动端 / 真机 IME / 1.15.1 IPC 仍为桌面环境范围外。
+
+- 2026-12-27 · in-progress → done · 终验关闭（证据汇总 `.sugar/outputs/verify/r08-d5d7-82F04D29/REPORT.md` §6）。通过条件逐条对证据：布局 / 三日期模式 / 投影 / 主题真实宿主 44/44 + D1–D3 54/54（`r07-final-F6FFE8CA/re218`）；D5 修复后切主题 25/25、D7 设置变更 19/19 + 真实设置控件 23/23（本轮 `82F04D29`）；旧用例继续通过（Jest 136 套件 1673 例，`ac7533b` 前一轮）。范围外（桌面环境无法做，由 TSK-215 A8 另排）：A8 移动端 / 真机、真实 IME 候选窗（合成 CompositionEvent 已验）、Obsidian 1.15.1 IPC 层。
 
 规格 · [R07](../plans/2026-12-25-desktop-day-execution-spec.md) · [ADR-004](../adr/ADR-004.md)
 

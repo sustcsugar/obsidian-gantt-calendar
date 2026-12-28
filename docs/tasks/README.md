@@ -4,6 +4,17 @@
 
 ## 2026-12
 
+- [TSK-218 建立桌面日视图执行布局和日期模式](TSK-218-day-execution-layout.md) · P1 · done · verified
+- [TSK-219 跟随现在并缩放日视图时间线](TSK-219-day-execution-follow.md) · P1 · done · verified
+- [TSK-220 按日期识别当前事项和下一项](TSK-220-day-execution-selection.md) · P1 · done · verified
+- [TSK-221 处理已过时段并保存重排或延长](TSK-221-day-execution-schedule.md) · P1 · done · verified
+- [TSK-222 关联任务专注并在完成后结算](TSK-222-day-execution-focus.md) · P1 · done · verified
+- [TSK-223 在执行面板按日速记并按需打开日记](TSK-223-day-execution-journal.md) · P1 · done · verified
+- [TSK-224 桌面侧边栏随想按钮在未选中时仍显示黑底](TSK-224-memo-sidebar-inactive-button.md) · unknown · done · verified
+- [TSK-225 统一项目名展示为路径末段去 .md](TSK-225-project-short-name.md) · P1 · done · verified
+- [TSK-226 设置卡片显示新增项目列并默认开启可持久化](TSK-226-card-project-setting.md) · P1 · done · verified
+- [TSK-227 项目开关切换后各视图卡片即时独立刷新](TSK-227-card-project-live-refresh.md) · P1 · done · verified
+- [TSK-228 两个任务悬浮详情入口显示所属项目](TSK-228-tooltip-project-row.md) · P1 · done · verified
 - [TSK-234 使用 Reveal 日历标志作为插件入口及视图图标](TSK-234-reveal-icon.md) · P2 · done · verified
 - [TSK-198 在任务缓存日志中标明调用方](TSK-198-cache-caller-log.md) · P2 · done · verified
 - [TSK-217 随想侧边栏吞掉鼠标滚轮，无法上下滚动记录](TSK-217-memo-sidebar-wheel.md) · P1 · done · verified

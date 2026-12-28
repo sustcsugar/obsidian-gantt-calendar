@@ -21,6 +21,7 @@ import { computeNodeStats } from '../../tasks/hierarchy/aggregate';
 export interface TooltipPropRow {
 	label: string;
 	value: string;
+	title?: string;
 	icon?:string;
 	valueClass?: string;
 	isOverdue?: boolean;
@@ -66,6 +67,7 @@ function buildProjectSection(project: TooltipProjectContext): TooltipSection {
 			label: i18n.t('taskCard.project'),
 			icon: 'folder',
 			value: project.name,
+			title: project.path,
 			valueClass: project.warning ? TooltipClasses.modifiers.propertyValueMissing : undefined,
 		}],
 	};

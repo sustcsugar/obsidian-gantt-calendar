@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 
 import { readFileSync } from 'fs';
+import { projectIndex } from '../src/projects/model';
 import { refreshTaskPalette } from "../src/ui/taskPalette";
 import { i18n } from '../src/i18n/i18n';
 import { GanttClasses, SidebarClasses, TaskCardClasses, ToolbarClasses, TreeClasses, TooltipClasses, MonthPanelClasses, MonthViewClasses } from '../src/utils/bem';
@@ -436,6 +437,45 @@ describe('显式清空筛选后逐视图操作', () => {
 		});
 		return document.getElementsByClassName(TooltipClasses.block)[0].textContent;
 	}
+
+	test('TSK-227 月浮层保留节点与滚动位置，项目列双向刷新', async () => {
+		const index = projectIndex([{ id: 'fixture', path: work, status: 'active' }]);
+		plugin.projects = { snapshot: () => index, subscribe: () => () => {} } as unknown as typeof plugin.projects;
+		await switchTo('month');
+		await editWork(host.notes[work] + '\n- [ ] 额外任务 #发布 📅 2026-12-16\n- [ ] 校对 #发布 📅 2026-12-16');
+		const more = day(16).getElementsByClassName(MonthViewClasses.elements.taskMore)[0] as HTMLElement;
+		await click(more);
+		const panel = document.querySelector<HTMLElement>('.' + MonthPanelClasses.block)!;
+		const scroll = panel.getElementsByClassName(MonthPanelClasses.scroll)[0];
+		scroll.scrollTop = 42;
+		expect(panel.querySelector('[data-project-badge]')).toBeTruthy();
+		for (const show of [false, true]) {
+			plugin.settings.monthViewShowProject = show;
+			await act(async () => { useCalendarStore.getState().bumpSettings(); });
+			expect(panel.isConnected).toBe(true);
+			expect(more.getAttribute('aria-expanded')).toBe('true');
+			expect(scroll.scrollTop).toBe(42);
+			expect(!!panel.querySelector('[data-project-badge]')).toBe(show);
+		}
+	});
+
+	test.each([
+		[0, ' 📅 2026-12-30', '2026-12-31'],
+		[3, ' 📅 2026-12-30', '2026-12-27'],
+		[0, ' 📅 2026-12-30 17:35', '2026-12-31 17:35'],
+		[0, '', '2026-12-27'],
+		[3, '', '2026-12-27'],
+	] as const)('TSK-230 日期菜单第 %i 项，原截止%s，写回%s', async (item, due, result) => {
+		jest.setSystemTime(new Date(2026, 11, 26, 12));
+		plugin.settings.taskViewDateRangeMode = 'all';
+		await switchTo('task');
+		const original = '- [ ] #发布 日期测试 🛫 2026-12-24 10:45';
+		await editWork(original + due);
+		await act(async () => { card('日期测试')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })); });
+		await click(document.querySelector<HTMLElement>('[data-menu-key=schedule]')!);
+		await click(document.querySelectorAll<HTMLElement>('[data-gc-submenu-popup] button')[item]);
+		expect(host.notes[work]).toBe(original + ' 📅 ' + result);
+	});
 
 	test('T02 日期右上角 +8 打开全部十二项，清空隐藏数后保持打开，Esc 聚焦日期', async () => {
 		cellHeight = 118;

@@ -321,6 +321,56 @@ describe('D5 对照 · 真正的设置变更仍生效，其他视图 key 行为�
 		expect(blockText()).not.toContain('09:00 – 11:00');
 	});
 
+	test('跨日周期的两段在真实画布同时渲染，修改上限后仅保留前次尾段', async () => {
+		const source = task('夜班', '23:00', '01:00');
+		source.startDate!.setDate(22);
+		source.dueDate!.setDate(23);
+		source.repeat = 'every day';
+		await mountApp([source]);
+		const spans = () => Array.from(container.querySelectorAll('[data-day-scroll] .gc-day-canvas__block-time'), el => el.textContent);
+		expect(spans()).toEqual(['00:00 – 01:00', '23:00 – 24:00']);
+		settings.recurringTaskDisplayLimit = 1;
+		await switchTheme();
+		expect(spans()).toEqual(['00:00 – 01:00']);
+	});
+
+	test('日视图周期预览遵循数量设置、标签和状态筛选', async () => {
+		const source = task('站会', '14:00', '15:00');
+		source.startDate!.setDate(24);
+		source.dueDate!.setDate(24);
+		source.repeat = 'every day';
+		source.tags = ['team/dev'];
+		await mountApp([source]);
+		const preview = () => q('[data-day-scroll] .gc-day-canvas__block');
+		const { setTagFilter, setStatusFilter, viewFilters } = useCalendarStore.getState();
+		try {
+			expect(preview()?.textContent).toContain('14:00 – 15:00');
+			await act(async () => {
+				const down = new MouseEvent('pointerdown', { bubbles: true, clientX: 50, clientY: 80 });
+				preview()!.dispatchEvent(Object.assign(down, { pointerType: 'touch', pointerId: 7, isPrimary: true }));
+				jest.advanceTimersByTime(800);
+			});
+			expect(document.querySelector('.gc-canvas-drag-chip')).toBeNull();
+			await act(async () => setTagFilter('day', { selectedTags: ['other'], operator: 'OR' }));
+			expect(preview()).toBeNull();
+			await act(async () => setTagFilter('day', { selectedTags: ['team'], operator: 'OR' }));
+			expect(preview()?.textContent).toContain('站会');
+			await act(async () => setStatusFilter('day', { selectedStatuses: ['done'] }));
+			expect(preview()).toBeNull();
+			await act(async () => setStatusFilter('day', { selectedStatuses: ['todo'] }));
+			expect(preview()?.textContent).toContain('站会');
+			settings.recurringTaskDisplayLimit = 0;
+			await switchTheme();
+			expect(preview()).toBeNull();
+			settings.recurringTaskDisplayLimit = 5;
+			await switchTheme();
+			expect(preview()?.textContent).toContain('站会');
+			expect(preview()?.querySelector('[draggable="true"], .gc-day-canvas__handle')).toBeNull();
+		} finally {
+			await act(async () => useCalendarStore.setState({ viewFilters }));
+		}
+	});
+
 	test('其他视图容器仍在 settingsVersion 变化时换 key（行为不变）', async () => {
 		await mountApp([task('A', '09:00', '11:00')]);
 		await act(async () => { useCalendarStore.setState({ viewType: 'week' }); });

@@ -12,6 +12,7 @@ import { Icon } from '../../components/Icon';
 import { updateTaskProperties } from '../../../tasks/taskUpdater';
 import type { TaskUpdates } from '../../../tasks/taskSerializer';
 import { isVirtualTask } from '../../../tasks/virtualTaskGenerator';
+import { taskKey } from '../../utils/taskKey';
 import { openCreateTaskModal } from '../../modals/TaskFormModal';
 import { i18n } from '../../../i18n/i18n';
 import { Logger } from '../../../utils/logger';
@@ -132,6 +133,8 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh, hourPx =
 		precisionPatch: Partial<Record<DateFieldType, 'day' | 'time'>>,
 		errorKey: string,
 	): Promise<boolean> => {
+		// 虚拟身份保存在 WeakMap 中，必须在复制任务补日期精度之前检查。
+		if (isVirtualTask(task)) return false;
 		try {
 			const taskToUpdate = { ...task, datePrecision: { ...task.datePrecision, ...precisionPatch } };
 			await updateTaskProperties(app, taskToUpdate, updates, enabledFormats);
@@ -176,7 +179,7 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh, hourPx =
 		return persistTaskUpdate(block.task, updates, precision, 'views.dayView.updateTimeFailed');
 	}, [atMinutes, startField, endField, persistTaskUpdate]);
 
-	const beginResize = useBlockResize(commitResize);
+	const beginResize = useBlockResize(commitResize, hourPx);
 
 	// ===== 整块拖放落点（minutes = 块上边缘吸附时刻） =====
 	const commitBlockMove = useCallback((task: GCTask, minutes: number): void => {
@@ -539,10 +542,10 @@ export function DayTimelineCanvas({ day, model, config, tasks, refresh, hourPx =
 					};
 					return (
 						<div
-							key={`${block.task.filePath}:${block.task.lineNumber}`}
+							key={taskKey(block.task)}
 							className={cls}
 							style={style}
-							onPointerDown={(e) => beginBlockTouchPress(e, block, e.currentTarget)}
+							onPointerDown={resizable ? (e) => beginBlockTouchPress(e, block, e.currentTarget) : undefined}
 							onDragStart={(e) => {
 								const rect = e.currentTarget.getBoundingClientRect();
 								setBlockDragMeta({

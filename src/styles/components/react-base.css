@@ -543,7 +543,7 @@ body:not(.is-mobile) .gc-dropdown-menu button[role^=menuitem] {
     border-radius: 6px;
     font-size: var(--font-ui-small);
 }
-/* TSK-229 / R01：桌面右键菜单紧凑行距与组距；触屏（.is-mobile / pointer: coarse）沿用上面的基础 6px 10px 热区，不缩小。 */
+/* TSK-229 / R01：桌面紧凑，粗指针浮层（含平板）至少 34px。手机面板及其内嵌子菜单保留 46px。 */
 body:not(.is-mobile) .gc-context-menu button[role^=menuitem] {
     min-height: 28px;
     height: 28px;
@@ -557,7 +557,7 @@ body:not(.is-mobile) .gc-context-menu .gc-context-menu__section + .gc-context-me
     padding-top: 2px;
 }
 @media (pointer: coarse) {
-    .gc-context-menu button[role^=menuitem] {
+    body .gc-context-menu button[role^=menuitem]:not(.gc-context-menu__sheet *) {
         min-height: 34px;
         height: auto;
         padding: 6px 10px;

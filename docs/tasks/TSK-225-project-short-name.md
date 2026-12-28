@@ -1,9 +1,10 @@
 # TSK-225 统一项目名展示为路径末段去 .md
 
-Status: partial
+Status: done
 Priority: P1
 Area: 视图
-Verification: needs-regression
+Verification: verified
+Closed: 2026-12-27
 Related: TSK-226, TSK-228
 SPEC: SPEC-002 R03 · REQ-01 / AC-01
 
@@ -41,3 +42,5 @@ SPEC: SPEC-002 R03 · REQ-01 / AC-01
 ## 进展
 
 - 2026-12-26 · needs-triage → partial · 2026-12-26 已实现：projectName 取末段去 .md，新增 projectPath/projectSummary；ProjectBadge title 为完整路径。定向测试 tests/projectName.test.ts 3/3，project*/mobileWorkspace 95/95 通过。待人工：AC-01 视图矩阵核对与重载归属。
+
+- 2026-12-27 · R10 隔离 Obsidian 1.16.2，构建 72B098C6，CDP 桌面验收。在任务、日列表/时间线/全天、周时间线/全天、月日格/跨日条/+N 列表及侧栏两页检查短名。Alpha 显示 Gantt calendar，Delta 同名，徽章 title 分别保留 200 project 与 201 project 目录（省略 .md）。右键 Alpha → 项目 → 打开所属项目，打开 200 project/Gantt calendar.md。重载后文件、gc-a 索引路径和徽章一致。窄卡有省略，核对的是字段内容。 工作区证据目录 `.sugar/outputs/verify/r10-menu-72B098C6/`，见 matrix.json、more.json、project.json、reload.json。
