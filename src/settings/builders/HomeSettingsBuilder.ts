@@ -1,3 +1,5 @@
+import {readLayout,toggleModule} from '../../ui/views/home/layout';
+import {isMobileWorkspace} from '../../ui/utils/platform';
 import { FileSuggest } from '../components/FileSuggest';
 import { journalPath, resolveJournalPath, readJournal } from '../../tasks/focusJournal';
 import { notifyTask } from '../../ui/mobile/feedback';
@@ -10,14 +12,18 @@ export class HomeSettingsBuilder extends BaseBuilder {
 	render(): void {
 		const s = this.plugin.settings;
 		const page = this.containerEl;
+		const mobile=isMobileWorkspace();
+		const layout=readLayout(s,mobile);
+		const active=(kind:string)=>layout.cards.some(c=>c.kind===kind&&!c.off);
 		this.createSettingGroup(i18n.t('settings.compact.modules'), group => {
 			group.listEl.dataset.gcGrid = 'modules';
-			for (const [key, icon] of [
-				['homeHideFocus', 'timer'], ['homeHideProjects', 'folders'], ['homeHideAnnual', 'calendar-range'],
+			for (const [key, icon,kind] of [
+				['homeHideFocus', 'timer','focus'], ['homeHideProjects', 'folders','projects'], ['homeHideAnnual', 'calendar-range','annual'],
 			] as const) {
 				group.addSetting(setting => {
 					setting.setName(i18n.t(`settings.homeSections.${key}`));
-					addSettingTile(page, setting, icon, !s[key], visible => {
+					addSettingTile(page, setting, icon, active(kind), visible => {
+						if(s.homeLayouts!==undefined)s.homeLayouts=toggleModule(s,mobile,kind,visible);
 						s[key] = !visible;
 						if (key === 'homeHideAnnual') void this.saveAndRefreshAll();
 						else void this.saveAndRefreshViews();
@@ -61,7 +67,7 @@ export class HomeSettingsBuilder extends BaseBuilder {
 				}));
 			});
 		});
-		if (s.homeHideAnnual) return;
+		if (!active('annual')) return;
 		this.createSettingGroup(i18n.t('settings.homeSections.homeHideAnnual'), group => {
 			group.listEl.dataset.gcGrid = 'annual';
 			for (const [label, field, description] of [

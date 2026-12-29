@@ -28,6 +28,8 @@ Right-click a task card and choose **Schedule**. Postponing adds days to the exi
 
 In Week, Month and Gantt, choose **Project** to filter the current view. Choose **All projects** to keep your other filters and clear only the project selection. Switching views resets the project selection.
 
+When the desktop sidebar’s daily timeline has more than 200 all-day tasks, scroll inside the all-day section to browse the full list.
+
 In card display settings, you can hide project names separately for each view and the sidebar. The open **+N** list in Month view updates in place. Task details still show the project when the card hides it.
 
 ### Capture a thought and find it again
@@ -116,6 +118,12 @@ On desktop, click the [purple calendar with three colored bars](brand/compact.sv
 On this device, each vault caches matching Markdown task lines, line numbers, paths and file revision information by default. The snapshot stays in Obsidian?s local storage. It excludes surrounding paragraphs and is never uploaded by the plugin. Use **Disable and clear local task snapshot** in the command palette to remove it, or **Enable local task snapshot on next scan** to turn it back on. The desktop month view labels partial results while indexing. Wait for indexing to finish before using totals.
 
 ## Make it your own
+
+In **Home → Edit layout**, add multiple copies of a module, configure each one, and drag the handle to move it. Drag the diagonal handle to resize it on a wide desktop. On a phone, the first layout inherits desktop order and then saves separately. **Done** saves the current device layout. **Cancel** discards changes, including a reset. Disable a module to keep its settings. Deleting a disabled module removes only that configuration.
+
+A subtle outline separates Home modules. Desktop resizing snaps to 48 columns horizontally and 8 pixels vertically. Drop a module into a gap to align it below the cards above it. Increasing the height of a card on the right leaves cards on the left unchanged. Long project names wrap. In completion history, the title, filters and search stay above the list. Resize the module vertically to see more records. Keep scrolling at either end of the list to scroll Home. Task lists show as many whole rows as fit, with page controls only when needed. Choose **Edit layout** in the Home toolbar. Use the same toolbar to toggle the panel, reset the draft, cancel, or choose **Done** to save. Select any module row to add it. Restore disabled modules below the list. Press Escape to close the panel and return focus to its opener. Drag a lower-right corner or focus it and press the arrow keys to resize on desktop.
+
+New installs start Home with today's tasks and a shared focus timer. Existing vaults keep their previous arrangement and startup view. Choose **Follow Home** for cards that should respond to project and date selections. Clear individual filters or reload to clear temporary selections. During indexing, task previews open the source note read-only. Timers continue when their cards are hidden. Memo activity hides text by default and respects masking when opened.
 
 | I want to… | Start here |
 | --- | --- |

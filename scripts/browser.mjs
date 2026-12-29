@@ -618,7 +618,18 @@ async function homeCheck(widths) {
 				await page.locator('[data-title-action=more]').tap();
 				await page.locator('[data-view=home]').tap();
 			}
+			// The annual widget can mount on approach in narrow single-column layouts.
+			await page.locator('[data-widget=annual]').scrollIntoViewIfNeeded();
 			await page.locator('[data-portrait]').waitFor();
+			await page.locator('[data-widget=review]').scrollIntoViewIfNeeded();
+			assert(await page.locator('[data-widget]').evaluateAll(cards=>cards.length>0&&cards.every(card=>{
+				const css=getComputedStyle(card);
+				return css.borderTopWidth==='0px'&&css.overflowY==='visible'
+					&&card.scrollHeight<=card.clientHeight+1&&card.scrollWidth<=card.clientWidth+1;
+			})), 'Home modules must fit without outer scroll containers at '+width);
+			const records=page.locator('[data-history] .gc-home__records').first();
+			assert(await records.evaluate(el=>getComputedStyle(el).overscrollBehaviorY==='auto'
+				&&el.clientHeight>0&&el.scrollHeight>=el.clientHeight));
 			assert(await page.locator('.gc-home').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
 			await page.screenshot({path:`${dir}/home-${width}.png`});
 			const timer=page.locator('[data-timer]').first();
@@ -713,6 +724,8 @@ async function homeCheck(widths) {
 			await page.locator('[data-review]').screenshot({path:`${dir}/home-month-${width}.png`});
 			await page.locator('[data-day="2026-12-23"]').click();
 			assert.equal(await page.locator('[data-record]').count(),3);
+			// Remove the temporary day filter before comparing other months.
+			await page.locator('[data-home-filters] button').last().click();
 			const previousMonth = page.locator('[data-review] .gc-home__pager button').first();
 			await previousMonth.click();
 			await checkMonth(30);

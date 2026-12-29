@@ -92,6 +92,7 @@ export default class GanttCalendarPlugin extends Plugin {
 	private lastSyncTime = '';
 
 	async onload() {
+		useCalendarStore.setState({homeFilters:undefined});
 		await initializeI18n();
 
 		this.settingsManager = new SettingsManager(this);
@@ -252,6 +253,18 @@ export default class GanttCalendarPlugin extends Plugin {
 
 	async saveMemoSettings(): Promise<void> {
 		await this.settingsManager.saveSettings(this.settings);
+	}
+
+	async saveHomeLayouts(value:unknown):Promise<void> {
+		const previous=this.settings.homeLayouts;
+		this.settings.homeLayouts=value;
+		try {
+			await this.settingsManager.saveSettings(this.settings);
+			useCalendarStore.getState().bumpSettings();
+		} catch(error) {
+			if(this.settings.homeLayouts===value)this.settings.homeLayouts=previous;
+			throw error;
+		}
 	}
 
 	async saveSettings(): Promise<void> {

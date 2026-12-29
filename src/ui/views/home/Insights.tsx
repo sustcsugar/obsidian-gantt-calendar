@@ -31,24 +31,24 @@ function RoundLog({trace,minutes}:{trace:Trace;minutes:number}){
 	</details>;
 }
 
-export function FocusHistory({clock,scope,today,projects}:{clock:Pomodoro;scope:string;today:Date;projects:ProjectIndex}){
+export function FocusHistory({clock,scope,today,projects,range,filterDate}:{filterDate?:string;range?:import('./rows').Filters['range'];clock:Pomodoro;scope:string;today:Date;projects:ProjectIndex}){
 	const {settings}=usePlugin();
 	const {sessions,records:history}=useSyncExternalStore(clock.subscribe,clock.snapshot);
-	const [period,setPeriod]=useState<Period>('week');
-	const [anchor,setAnchor]=useState<Date>();
-	const [selected,select]=useState('');
-	const [all,setAll]=useState(false);
+	const [period,setPeriod]=useState<Period>(range?.period??'week');
+	const [anchor,setAnchor]=useState<Date|undefined>(range?.start);
+	const [selected,select]=useState(filterDate?.length===10?filterDate:'');
+	const [all,setAll]=useState(range?.kind==='focus');
 	const [limit,more]=useState(40);
 	const start=periodStart(anchor??today,period,settings.startOnMonday);
 	const end=step(start,period,1);
-	const dates=[];
+	const dates:string[]=[];
 	for(const d=new Date(start);d<end;d.setDate(d.getDate()+1))dates.push(formatDate(d));
-	const pool=useMemo(()=>sessions.filter(s=>!scope||(s.projectId??'none')===scope).slice().sort((a,b)=>b.end-a.end),[sessions,scope]);
+	const pool=useMemo(()=>sessions.filter(s=>(!scope||(s.projectId??'none')===scope)&&(!filterDate||s.day.startsWith(filterDate))).slice().sort((a,b)=>b.end-a.end),[sessions,scope,filterDate]);
 	const days=sessionDays(pool,dates,'');
 	const total=days.reduce((sum,d)=>sum+d.minutes,0);
 	const peak=Math.max(1,...days.map(d=>d.minutes));
-	const records=useMemo(()=>history.filter(s=>(!scope||(s.projectId??'none')===scope)&&(all||s.day===selected))
-		.sort((a,b)=>b.end-a.end),[history,scope,all,selected]);
+	const records=useMemo(()=>history.filter(s=>(!scope||(s.projectId??'none')===scope)&&(!filterDate||s.day.startsWith(filterDate))&&(!range||range.kind!=='focus'||s.day>=dates[0]&&s.day<=dates[dates.length-1])&&(all||s.day===selected))
+		.sort((a,b)=>b.end-a.end),[history,scope,all,selected,filterDate,range,dates]);
 	const reset=()=>{select('');setAll(false);more(40);};
 	const shift=(by:number)=>{reset();setAnchor(by?step(start,period,by):undefined);};
 	return <section data-focus-history>
@@ -74,7 +74,7 @@ export function FocusHistory({clock,scope,today,projects}:{clock:Pomodoro;scope:
 		<div data-focus-body data-split={!!selected||all}>
 		<div data-focus-chart data-monthly={period==='month'}>{days.map(({day,minutes},i)=>{
 			const title=label('forDay',{day,minutes});
-			return <Button key={day} title={title} aria-label={title} data-focus-day={day} aria-pressed={day===selected}
+			return <Button key={day} aria-label={title} data-focus-day={day} aria-pressed={day===selected}
 				onClick={()=>{reset();select(day===selected?'':day);}}>
 				{period==='week'&&<small>{minutes||' '}</small>}
 				<span><i style={{height:(100*minutes/peak)+'%'}}/></span>
@@ -94,7 +94,8 @@ export function FocusHistory({clock,scope,today,projects}:{clock:Pomodoro;scope:
 	</section>;
 }
 
-export function ProjectBoard({tasks, projects, scope, today}: {
+export function ProjectBoard({tasks, projects, scope, today,filter}: {
+	filter?:(id:string)=>void;
 	tasks:GCTask[];
 	projects:ProjectIndex;
 	scope:string;
@@ -134,8 +135,8 @@ export function ProjectBoard({tasks, projects, scope, today}: {
 				const progress = label('progress', {done, total});
 				return <article key={p.id} data-project-row={p.id} aria-label={p.path}>
 					<header>
-						<strong title={p.path}>{name}</strong>
-						{writable(p) && <Button data-project-add title={label('addIn')} aria-label={label('addIn')+' · '+name}
+						{filter?<Button data-project-name title={p.path} onClick={()=>filter(p.id)}><span>{name}</span></Button>:<strong title={p.path}>{name}</strong>}
+						{writable(p) && <Button data-project-add aria-label={label('addIn')+' · '+name}
 							onClick={() => openCreateTaskModal({app:plugin.app, plugin, project:p, onSuccess:()=>{}})}>
 							<Icon icon="plus"/>
 						</Button>}
@@ -143,9 +144,9 @@ export function ProjectBoard({tasks, projects, scope, today}: {
 					<progress aria-label={name} aria-valuetext={progress} title={progress} value={done} max={total || 1}/>
 					<footer>
 						<small>{done} / {total}</small>
-						<Button aria-label={label('editProject')+' · '+name} title={label('editProject')}
+						<Button aria-label={label('editProject')+' · '+name}
 							onClick={() => openPicker(plugin, 'editProject', undefined, p)}><Icon icon="pencil"/></Button>
-						<Button aria-label={label('goProject')+' · '+name} title={label('goProject')}
+						<Button aria-label={label('goProject')+' · '+name}
 							onClick={() => void openFileInExistingLeaf(plugin.app, p.path)}><Icon icon="file-text"/></Button>
 					</footer>
 				</article>;

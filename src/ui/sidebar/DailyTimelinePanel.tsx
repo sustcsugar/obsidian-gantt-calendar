@@ -1,3 +1,5 @@
+import { WindowList } from '../components/WindowList';
+import { taskKey } from '../utils/taskKey';
 import { Button } from '../components/Controls';
 import { notifyTask } from '../mobile/feedback';
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
@@ -183,16 +185,15 @@ export function DailyTimelinePanel(): JSX.Element {
 				<div className={SidebarClasses.elements.timelineAllDayLabel}>
 					{i18n.t('sidebar.dailyTimeline.allDay')}
 				</div>
-				<div className={SidebarClasses.elements.timelineAllDayTasks}>
-					{model.allday.map(({ task, timeLabel }) => (
-						<div key={`${task.filePath}:${task.lineNumber}`} className={SidebarClasses.elements.timelineAllDayItem}>
+				<WindowList className={SidebarClasses.elements.timelineAllDayTasks} items={model.allday}
+					itemKey={({ task }) => taskKey(task)} renderItem={({ task, timeLabel }) => (
+						<div className={SidebarClasses.elements.timelineAllDayItem}>
 							<TaskCard task={task} config={timelineConfig} />
 							{timeLabel ? (
 								<span className={SidebarClasses.elements.timelineAllDayTime}>{timeLabel}</span>
 							) : null}
 						</div>
-					))}
-				</div>
+					)} />
 			</div>
 
 			{/* 连续时间画布（与周视图/日视图同语义的共享组件） */}

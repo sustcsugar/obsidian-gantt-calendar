@@ -54,6 +54,9 @@
 - [TSK-233 子菜单键盘 Esc 逐层焦点与外点分窗移动兼容](docs/tasks/TSK-233-context-submenu-keyboard.md) · P1 · partial · needs-regression
 - [TSK-236 限制 CalDAV 认证请求到配置源并复核官方评分卡](docs/tasks/TSK-236-caldav-origin.md) · P1 · partial · needs-regression
 - [TSK-237 统一出站请求并仅启用飞书同步](docs/tasks/TSK-237-feishu-outbound.md) · P1 · partial · needs-regression
+- [TSK-238 首页布局编辑与分端迁移](docs/tasks/TSK-238-home.md) · P1 · partial · needs-regression
+- [TSK-239 七类卡片与筛选联动](docs/tasks/TSK-239-home.md) · P1 · partial · needs-regression
+- [TSK-240 首页启动预览与集成验收](docs/tasks/TSK-240-home.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-151 增加任务同步总开关，关闭时隐藏状态栏同步信息](docs/tasks/TSK-151-sync-toggle.md) · P2 · partial · needs-regression
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression

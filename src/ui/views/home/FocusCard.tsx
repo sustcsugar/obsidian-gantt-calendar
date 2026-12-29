@@ -1,3 +1,4 @@
+import { tr } from '../../../memo/model';
 import { showConfirmDialog } from '../../modals/ConfirmDialog';
 import { usePlugin } from '../../pluginContext';
 import { Button, TextInput } from '../../components/Controls';
@@ -33,11 +34,11 @@ function Countdown({ clock }: { clock: Pomodoro }) {
 	</div>;
 }
 
-export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:string; projects:ProjectIndex; clock: Pomodoro; today: Date; tasks: GCTask[] }) {
+export function FocusCard({ statsFirst=false,range,filterDate,clock, today, tasks, scope='',projects }: { statsFirst?:boolean;filterDate?:string;range?:import('./rows').Filters['range'];scope?:string; projects:ProjectIndex; clock: Pomodoro; today: Date; tasks: GCTask[] }) {
 	const {app}=usePlugin();
 	const { active, mode, sessions:all } = useSyncExternalStore(clock.subscribe, clock.snapshot);
 	const sessions=scope?all.filter(s=>(s.projectId??'none')===scope):all;
-	const [stats,showStats]=useState(false);
+	const [stats,showStats]=useState(statsFirst);
 	const [selected,select]=useState<GCTask>();
 	const [topic, setTopic] = useState('');
 	const [suggest, setSuggest] = useState(false);
@@ -67,7 +68,7 @@ export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:s
 					}}>{label(value)}</Button>)}
 			<Button data-mode-choice="stats" aria-pressed={stats} onClick={() => showStats(true)}>{label('stats')}</Button>
 		</div>
-		{stats ? <FocusHistory clock={clock} projects={projects} today={today} scope={scope}/> : <div data-clock-panel>
+		{stats ? <FocusHistory filterDate={filterDate} range={range} clock={clock} projects={projects} today={today} scope={scope}/> : <div data-clock-panel>
 		<Countdown clock={clock}/>
 		<label data-clock-length>{projectText('duration')}
 			<TextInput disabled={!!active} type="number" min="1" max="180" step="1" key={mode} defaultValue={clock.minutes(mode)}
@@ -77,7 +78,7 @@ export function FocusCard({ clock, today, tasks, scope='',projects }: { scope?:s
 		{mode === 'focus' ? <div className={home('topic')} onBlur={e => {
 			if (!e.currentTarget.contains(e.relatedTarget)) setSuggest(false);
 		}}>
-			<TextInput aria-label={label('label')} placeholder={label('label')} value={active?.label ?? topic}
+			<TextInput aria-label={label('label')} placeholder={tr('专注内容或任务','Focus or task')} value={active?.label ?? topic}
 				disabled={!!active} maxLength={200} onChange={e => { select(undefined); setTopic(e.target.value); setSuggest(true); }}
 				onKeyDown={e => { if (e.key === 'Escape') setSuggest(false); }}/>
 			{matches.length > 0 && <div className={home('suggest')}>

@@ -13,6 +13,8 @@ import { setTimezoneOffset } from '../dateUtils/timezone';
 import { mergeViewFilters, normalizeCollapsedTids } from '../ui/store/calendarStore';
 import { readLegacyViewFilters } from '../utils/legacyViewFilters';
 
+import { defaults } from '../ui/views/home/layout';
+
 /**
  * 设置管理器
  */
@@ -28,10 +30,11 @@ export class SettingsManager {
 	 * 加载设置（包含迁移逻辑）
 	 */
 	async loadSettings(): Promise<GanttCalendarSettings> {
+		const stored: unknown = await this.plugin.loadData();
 		const settings = Object.assign(
 			{},
 			DEFAULT_SETTINGS,
-			await this.plugin.loadData()
+			stored ?? {homeLayouts:{version:1,desktop:defaults(null)}}
 		) as GanttCalendarSettings;
 
 		settings.taskSyncEnabled = taskSyncEnabled(settings);

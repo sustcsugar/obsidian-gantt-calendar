@@ -1,4 +1,3 @@
-import { IndexingTasks } from './components/IndexingTasks';
 import { useState, useSyncExternalStore } from 'react';
 import { isChineseLanguage } from '../i18n/i18n';
 import { ToolbarTarget } from './components/ToolbarSlot';
@@ -72,7 +71,7 @@ export function App(): JSX.Element {
 
 	if (isMobileWorkspace()) return <ModalProvider><TooltipProvider>
 		<div data-calendar-host className="gantt-calendar-app" style={{ height: '100%' }}>
-			{tasksReady ? <MobileWorkspace /> : <CalendarSkeleton />}
+			{tasksReady || viewType==='home' ? <MobileWorkspace /> : <CalendarSkeleton />}
 		</div>
 	</TooltipProvider></ModalProvider>;
 
@@ -108,8 +107,8 @@ export function App(): JSX.Element {
 								exit={{ opacity: 0 }}
 								transition={easeOutTransition(MOTION.dur.normal)}
 							>
-								{tasksReady ? renderView(viewType) : preview && viewType === 'home'
-								? <IndexingTasks tasks={preview} />
+								{tasksReady || viewType === 'home'
+								? renderView(viewType)
 								: preview && viewType === 'month' ? <>
 									<div role="status">{isChineseLanguage() ? '正在索引，仅显示部分任务' : 'Indexing… Showing partial results'}</div>
 									<MonthView preview={preview} />

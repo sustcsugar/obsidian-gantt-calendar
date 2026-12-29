@@ -14,6 +14,7 @@ export type DateFieldType = 'createdDate' | 'startDate' | 'scheduledDate' | 'due
  * Gantt Calendar Plugin Settings Interface
  */
 export interface GanttCalendarSettings {
+	homeLayouts?: unknown;
 	startOnMonday: boolean;
 	showLunar: boolean;
 	showFestivals: boolean;
