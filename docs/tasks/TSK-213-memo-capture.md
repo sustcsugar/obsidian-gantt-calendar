@@ -85,3 +85,10 @@ Verification: needs-regression
 - 隔离数据覆盖取消、恢复、写入时原文变化、重新载入与同文件其他内容保护。未对真实笔记执行删除，未做真机触控验收。
 
 - 2026-12-25 · e10b372 复核：473988a 后手机日程点按断言有专项修复，主线 [Verify](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/runs/51586826263)、[桌面模拟](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/runs/51586825999) 和 [手机模拟](https://github.com/sustcsugar/obsidian-gantt-calendar/actions/runs/51586825942) 已成功。与缓存日志、任务面板、飞书重放同跑的 Jest 共 27 套 283 项通过，覆盖随想读写、回收站、样例幂等、主题和图片导出。保留 partial：外部服务范围及授权、字体许可、样张评审、触屏键盘和系统分享仍待验。
+
+### 2026-12-29 随想正文输入焦点
+
+- Chrome 侧栏合成笔记复现。点击时无内框，按键使 View 进入 keyboard 模式，memo-navigation.css 的焦点规则给正文添加 1px 实线，浅色为 #61616a，暗色为 #b7b7c0。清空后仍显示，失焦后消失。
+- 仅在随想正文区用左侧 2px 主题色标记键盘焦点。明暗主题下检查空白、点击、中文插入及按键、Tab 离开、Shift+Tab 返回已有内容、清空。测试窗口 280 × 740，输入区保持 228 × 68.42 px，透明背景、外层白色或深色底、边框和阴影不变，搜索框仍有键盘描边。
+- 桌面覆盖浏览器宿主模拟，未测 Obsidian 真机、系统中文输入法候选窗和触屏。
+- 自动化 · 新断言先在旧样式失败，修复后 npm run verify 全部 13 阶段通过（153 套 1,790 项常规测试）。构建及示例库三文件核验通过，SHA-256 按 main.js、styles.css、manifest.json 顺序为 `86ac610b0fa2a31955d8a7a2a443b955230db2aae5327f911ec3ed9e45e68098`、`8ec06b455a9567aee096be313ed4005de67ffb48bd42e7aa6e442cdc9253b11b`、`647c18529b95514fdb960d3e72acd27debc9ad8afef41f05ec08f21364a69572`。

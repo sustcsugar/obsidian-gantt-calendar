@@ -27,3 +27,9 @@
  white-space:nowrap;
  display:block;
 }
+
+/* Mark keyboard focus on one edge without framing the writing area. */
+[data-memo]:is([data-memo-input=keyboard],:not([data-memo-input])) [data-editor-field] textarea[data-gc-control]:focus-visible {
+ outline:none;
+ box-shadow:inset 2px 0 var(--interactive-accent);
+}
