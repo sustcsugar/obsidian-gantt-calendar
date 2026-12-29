@@ -71,7 +71,7 @@ function Columns({fields,table,save}: Props) {
 		</div>
 		<TextInput type="search" placeholder={copy('搜索列','Search columns')} aria-label={copy('搜索列','Search columns')}
 			value={query} onChange={e=>search(e.currentTarget.value)}/>
-		{hidden.length > 0 && <small>{copy('任务视图卡片设置已隐藏','Hidden in task card settings')} · {hidden.join(' / ')}</small>}
+		{hidden.length > 0 && <small>{copy('任务显示设置已隐藏','Hidden in task display settings')} · {hidden.join(' / ')}</small>}
 		{!filter && <div data-panel-field="number"><Icon icon="lock"/>{copy('序号','Number')}<small>44px</small></div>}
 		{match.map((c,i)=>{
 			const field = byId.get(c.id)!;
@@ -146,18 +146,12 @@ function Panel({close,...props}: Props & {close:()=>void}) {
 }
 
 export function TableTools(props: Props) {
-	const {table,save} = props;
-	const tabular = table.mode === 'table';
-	const label = tabular ? copy('切换到卡片','Switch to cards') : copy('切换到表格','Switch to table');
 	const columns = copy('列与布局','Columns and layouts');
 	return <div data-table-tools>
-		<Button data-mode-button title={label} aria-label={label} onClick={()=>save({...table,mode:tabular?'cards':'table'})}>
-			<Icon icon={tabular?'panels-top-left':'table'}/>
-		</Button>
-		{tabular && <DropdownMenu panelStyle={{width:390}} content={close=><Panel {...props} close={close}/>}>
+		<DropdownMenu panelStyle={{width:390}} content={close=><Panel {...props} close={close}/>}>
 			{trigger=><Button data-columns-button {...trigger} title={columns} aria-label={columns} aria-haspopup="dialog">
 				<Icon icon="columns-3"/>
 			</Button>}
-		</DropdownMenu>}
+		</DropdownMenu>
 	</div>;
 }

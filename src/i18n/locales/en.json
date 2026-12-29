@@ -764,7 +764,7 @@
       }
     },
     "cardDisplay": {
-      "groupTitle": "Task Card Display",
+      "groupTitle": "Task Card and Table Display",
       "chips": {
         "checkbox": "Checkbox",
         "tags": "Tags",
@@ -1392,32 +1392,10 @@
         "completionDate": "Done Time"
       }
     },
-    "fieldSelector": {
-      "defaultLabel": "Field Filter",
-      "createdDate": "Created Time",
-      "startDate": "Start Time",
-      "scheduledDate": "Scheduled Time",
-      "dueDate": "Due Time",
-      "completionDate": "Done Time",
-      "cancelledDate": "Cancelled Time",
-      "startTime": "Start Time",
-      "endTime": "End Time"
-    },
     "statusFilter": {
       "ariaLabel": "Status Filter",
       "header": "Filter Status",
       "empty": "No statuses available"
-    },
-    "dateFilter": {
-      "label": "Date",
-      "all": "All",
-      "day": "Day",
-      "week": "Week",
-      "month": "Month",
-      "allTime": "All Time",
-      "byDay": "Filter by Day",
-      "byWeek": "Filter by Week",
-      "byMonth": "Filter by Month"
     },
     "viewSwitcher": {
       "year": "Year",
@@ -1505,10 +1483,6 @@
       "week": "Week",
       "month": "Month"
     },
-    "fieldFilter": {
-      "label": "Field Filter"
-    },
-    "dateFilterLabel": "Date",
     "leftButtons": {
       "home": {
         "label": "Home",

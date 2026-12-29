@@ -4,7 +4,7 @@ import type { App } from 'obsidian';
 /**
  * 视图修饰符类型
  */
-export type ViewModifier = 'task' | 'day' | 'week' | 'month' | 'sidebar';
+export type ViewModifier = 'day' | 'week' | 'month' | 'sidebar';
 
 /**
  * 卡片布局变体

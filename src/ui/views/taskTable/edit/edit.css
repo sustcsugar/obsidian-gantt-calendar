@@ -58,7 +58,7 @@ button[data-gc-table-edit="source"] {
 	color: var(--text-accent);
 }
 
-button[data-gc-table-edit]:hover {
+button[data-gc-table-edit]:not([data-gc-table-edit="description"]):hover {
 	background: var(--background-modifier-hover);
 }
 

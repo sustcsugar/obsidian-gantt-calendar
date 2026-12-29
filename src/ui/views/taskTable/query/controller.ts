@@ -97,7 +97,6 @@ export function useTaskQuery(options: TaskQueryOptions) {
 		...result, ...catalog, preferences, projects, search, setSearch, panel, setPanel, collapsed, setCollapsed,
 		revealed, setRevealed, update, setRules, addCondition, changeFilter,
 		/** Route legacy toolbar sort selections through here to exit a table-only override. */
-		setPrimary: (sort: TaskSortRule) => setRules([sort, ...rules.slice(1)]),
 		clickSort: (field: TaskSortField, shift = false) => setRules(clickTaskSort(rules, field, shift)),
 		removeSort: (field: TaskSortField) => setRules(rules.filter(rule => rule.field !== field)),
 		resetSort: () => setRules([DEFAULT_SORT_STATE], true),

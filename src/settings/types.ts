@@ -92,11 +92,10 @@ export interface GanttCalendarSettings {
 	taskViewTagOperator: TagFilterOperator;
 	taskViewTimeFieldFilter: DateFieldType;
 	taskViewDateRangeMode: 'all' | 'day' | 'week' | 'month' | 'custom';
-	// TaskView 卡片显示控制
+	// TaskView 表格显示控制
 	taskViewShowCheckbox: boolean;
 	taskViewShowTags: boolean;
 	taskViewShowPriority: boolean;
-	taskViewShowTicktick: boolean;
 	taskViewShowProject: boolean;
 
 	// DayView 状态

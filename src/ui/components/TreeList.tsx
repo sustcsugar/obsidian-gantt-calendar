@@ -29,7 +29,7 @@ import { Icon } from './Icon';
 
 export type ListView = 'task' | 'mobile' | 'sidebar';
 
-/** 交给视图卡片的行级提示，全部显示在卡片内部，不再另起任务下方信息行 */
+/** 交给视图的行级提示，显示在名称格或卡片内部 */
 export interface TreeRenderMeta {
 	/** 描述或标签中的搜索命中片段；按文件路径命中时不渲染来源文件名 */
 	searchHit?: string;
@@ -53,7 +53,7 @@ interface Props {
 	filtered: GCTask[];
 	query: string;
 	className: string;
-	/** 第三参为投影行、第四参为行级提示，视图据此把进度与提示渲染进卡片 */
+	/** 第三参为投影行、第四参为行级提示，视图据此渲染进度与提示 */
 	renderTask: (task: GCTask, index: number, row: ListRow, meta: TreeRenderMeta) => ReactNode;
 	/** 行首固定列（如任务视图序号），不随层级缩进 */
 	renderLeading?: (row: ListRow) => ReactNode;
@@ -431,7 +431,7 @@ export function TreeList({
 				<div role={renderTable ? 'cell' : undefined} data-field={renderTable ? 'description' : undefined} className={TreeClasses.content}>
 					{/* 每行固定留出箭头槽位：父项箭头与子项占位同宽，子项内容因此比父项缩进一级 */}
 					{!compactTree && <span className={TreeClasses.slot}>{arrow}</span>}
-					<div className={TreeClasses.body} title={row.depth ? path(row) : undefined}>
+					<div className={TreeClasses.body} title={!renderTable && row.depth ? path(row) : undefined}>
 						{row.context ? (
 							compactTree ? (
 								<div className={bem(BLOCKS.MOBILE, 'row') + ' ' + TreeClasses.compactContext}>

@@ -210,7 +210,7 @@ export function resolveTaskSort(preferences: TaskQueryPreferences, sort: SortSta
 	return preferences.primary === null ? [] : uniqueRules([preferences.primary ?? sort, ...preferences.thenBy]);
 }
 
-/** Apply both parts in one host update. Extended fields leave the legacy card sort intact. */
+/** Apply both parts in one host update. Extended fields leave the legacy sort intact. */
 export function withTaskSort(preferences: TaskQueryPreferences, sort: SortState, rules: readonly TaskSortRule[]) {
 	const [first, ...thenBy] = uniqueRules(rules);
 	const next: TaskQueryPreferences = { ...preferences, thenBy };

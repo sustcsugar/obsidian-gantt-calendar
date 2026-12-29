@@ -37,6 +37,16 @@ export class SettingsManager {
 			stored ?? {homeLayouts:{version:1,desktop:defaults(null)}}
 		) as GanttCalendarSettings;
 
+		// The standalone task list has one presentation. Retire only its old card options
+		// in memory and let the next normal save persist the change.
+		Reflect.deleteProperty(settings, 'taskViewShowTicktick');
+		const task = settings.listPrefs?.task;
+		if (task?.table && typeof task.table === 'object' && 'mode' in task.table) {
+			const table = { ...task.table };
+			Reflect.deleteProperty(table, 'mode');
+			settings.listPrefs = { ...settings.listPrefs, task: { ...task, table } };
+		}
+
 		settings.taskSyncEnabled = taskSyncEnabled(settings);
 		settings.ganttCollapsedTids = normalizeCollapsedTids(settings.ganttCollapsedTids);
 

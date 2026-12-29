@@ -92,63 +92,6 @@
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-/* 旧类名兼容 - toolbar-right-task-field-filter-group */
-.gc-toolbar__field-filter-group {
-	display: inline-flex;
-	align-items: center;
-	gap: 1px;
-	padding: 1px;
-	border-radius: 8px;
-	background-color: color-mix(in srgb, var(--background-secondary) 35%, var(--text-muted, #888888) 5%);
-	box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
-}
-
-/* 旧类名兼容 - toolbar-right-task-date-filter-group */
-.gc-toolbar__date-filter-group {
-	display: inline-flex;
-	align-items: center;
-	gap: 1px;
-	padding: 1px;
-	border-radius: 8px;
-	background-color: color-mix(in srgb, var(--background-secondary) 70%, var(--text-muted, #888888) 10%);
-	box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
-	flex-wrap: wrap;
-}
-
-/* BEM: 日期输入框 */
-.gc-toolbar__date-input {
-	padding: 4px 2px 4px 6px;
-	margin-left: 6px;
-	width: 95px;
-	border: 1px solid var(--input-border-color);
-	border-radius: 4px;
-	background-color: var(--background-secondary);
-	color: var(--text-normal);
-	font-size: var(--gc-font-xs);
-}
-
-/* BEM: 日期模式按钮 */
-.gc-toolbar__date-mode-btn {
-	padding: 4px 8px;
-	border: none;
-	background-color: transparent;
-	cursor: pointer;
-	font-size: var(--gc-font-xs);
-	color: var(--text-muted);
-	transition: all 0.15s ease;
-}
-
-.gc-toolbar__date-mode-btn:hover {
-	background-color: var(--background-modifier-hover);
-	color: var(--text-normal);
-}
-
-.gc-toolbar__date-mode-btn.active {
-	background-color: var(--gc-color-orange, #ff6b4a);
-	border-color: var(--gc-color-orange, #ff6b4a);
-	color: white;
-}
-
 /* BEM: 导航按钮组 - 工具栏凹陷底座效果 */
 .gc-toolbar__nav-buttons {
 	display: flex;

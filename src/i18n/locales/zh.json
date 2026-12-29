@@ -764,7 +764,7 @@
       }
     },
     "cardDisplay": {
-      "groupTitle": "任务卡片显示控制",
+      "groupTitle": "任务卡片与表格显示",
       "chips": {
         "checkbox": "复选框",
         "tags": "标签",
@@ -1392,32 +1392,10 @@
         "completionDate": "完成时间"
       }
     },
-    "fieldSelector": {
-      "defaultLabel": "字段筛选",
-      "createdDate": "创建时间",
-      "startDate": "开始时间",
-      "scheduledDate": "计划时间",
-      "dueDate": "截止时间",
-      "completionDate": "完成时间",
-      "cancelledDate": "取消时间",
-      "startTime": "开始时间",
-      "endTime": "结束时间"
-    },
     "statusFilter": {
       "ariaLabel": "状态筛选",
       "header": "筛选状态",
       "empty": "暂无可用状态"
-    },
-    "dateFilter": {
-      "label": "日期",
-      "all": "全",
-      "day": "日",
-      "week": "周",
-      "month": "月",
-      "allTime": "全部时间",
-      "byDay": "按日筛选",
-      "byWeek": "按周筛选",
-      "byMonth": "按月筛选"
     },
     "viewSwitcher": {
       "year": "年",
@@ -1505,10 +1483,6 @@
       "week": "周",
       "month": "月"
     },
-    "fieldFilter": {
-      "label": "字段筛选"
-    },
-    "dateFilterLabel": "日期",
     "leftButtons": {
       "home": {
         "label": "首页",

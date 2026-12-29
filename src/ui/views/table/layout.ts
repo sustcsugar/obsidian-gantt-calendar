@@ -1,5 +1,4 @@
 import type { GCTask, TaskTableField } from '../../../types';
-import type { TaskCardConfig } from '../../../components/TaskCard/TaskCardConfig';
 import { isChineseLanguage } from '../../../i18n/i18n';
 import { isCustomKey } from '../taskTable/query/preferences';
 
@@ -22,7 +21,6 @@ export interface Layout {
 }
 export interface TablePreferences {
 	version: 1;
-	mode: 'table' | 'cards';
 	layout: Layout;
 	active?: string;
 	saved: { name: string; layout: Layout }[];
@@ -50,10 +48,11 @@ const definitions: [TaskTableField, number, string, string][] = [
 	['warning', 200, '警告', 'Warning'],
 ];
 
-export function fieldsFor(tasks: readonly GCTask[], display?: Pick<TaskCardConfig,'showPriority'|'showTags'>): Field[] {
+export function fieldsFor(tasks: readonly GCTask[], display?: {showPriority?: boolean; showTags?: boolean; showProject?: boolean}): Field[] {
 	const fields: Field[] = definitions.map(([id,width,zh,en]) => ({
 		id, width, label:copy(zh,en),
-		hiddenBySetting:(id === 'priority' && display?.showPriority === false) || (id === 'tags' && display?.showTags === false),
+		hiddenBySetting:(id === 'priority' && display?.showPriority === false) ||
+			(id === 'tags' && display?.showTags === false) || (id === 'project' && display?.showProject === false),
 	}));
 	const keys = new Set<string>();
 	for (const task of tasks) {
@@ -127,7 +126,7 @@ export function readTable(raw: unknown, fields: Field[]): TablePreferences {
 		}
 	}
 	return {
-		version:1, mode:input?.mode === 'cards' ? 'cards' : 'table',
+		version:1,
 		active:saved.some(s=>s.name === input?.active) ? input?.active : undefined,
 		layout:readLayout(input?.layout,fallback), saved,
 	};

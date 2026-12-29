@@ -1,7 +1,9 @@
+import { Scope } from 'obsidian';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { formatDate } from '../../../../dateUtils/dateUtilsIndex';
 import { i18n } from '../../../../i18n/i18n';
-import { ALL_BUILTIN_STATUSES } from '../../../../tasks/taskStatus';
+import { statusOf } from '../query/fields';
+import { ALL_BUILTIN_STATUSES, getStatusByKey } from '../../../../tasks/taskStatus';
 import { getVirtualMetadata } from '../../../../tasks/virtualTaskGenerator';
 import { Button, TextInput } from '../../../components/Controls';
 import { createNoteFromTask } from '../../../../contextMenu/commands/createNoteFromTask';
@@ -36,13 +38,34 @@ function NameCell({row,children}: CellProps) {
 	const ref = useRef<HTMLButtonElement>(null);
 	const input = useRef<HTMLInputElement>(null);
 	const wasEditing = useRef(false);
+	const {app} = usePlugin();
+	const [focused,setFocused] = useState(false);
+	// Obsidian handles F2 before DOM keydown. Only intercept it while this title has focus.
 	useLayoutEffect(() => {
-		if (draft) input.current?.select();
-		else if (wasEditing.current) ref.current?.focus({preventScroll:true});
+		const button = ref.current;
+		if (!focused || !button || !app.keymap) return;
+		const scope = new Scope(app.scope);
+		scope.register([], 'F2', event => {
+			if (button.disabled || event.isComposing || button.ownerDocument.activeElement !== button ||
+				(event.view && event.view.document !== button.ownerDocument)) return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			edit.startTitle(row);
+			return false;
+		});
+		app.keymap.pushScope(scope);
+		return () => app.keymap.popScope(scope);
+	},[app,focused,edit,row]);
+	useLayoutEffect(() => {
+		if (draft) {
+			input.current?.focus({preventScroll:true});
+			input.current?.select();
+		} else if (wasEditing.current) ref.current?.focus({preventScroll:true});
 		wasEditing.current = !!draft;
 	}, [draft]);
 	const label = tr('编辑任务名称','Edit task name');
-	if (!draft) return <Button ref={ref} data-gc-table-edit="description" title={label} disabled={edit.busy}
+	if (!draft) return <Button ref={ref} data-gc-table-edit="description" aria-description={label} aria-keyshortcuts="Enter F2" disabled={edit.busy}
+		onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
 		onClick={e => e.stopPropagation()} onDoubleClick={e => { e.stopPropagation(); edit.startTitle(row); }}
 		onKeyDown={e => {
 			if ((e.key === 'Enter' || e.key === 'F2') && !e.nativeEvent.isComposing) {
@@ -76,15 +99,16 @@ function ChoiceCell({row,field,children}: CellProps) {
 	const [anchor,setAnchor] = useState<{trigger:HTMLButtonElement; row:TableEditRow}>();
 	const priority = field === 'priority';
 	const options = priority ? getPriorityOptions() : statusOptions(plugin);
-	const value = priority ? row.task.priority : row.task.status;
+	const value = priority ? row.task.priority : statusOf(row.task);
 	const current = options.find(o => o.value === value);
+	const name = current?.label ?? (!priority && value ? getStatusByKey(value)?.name : undefined) ?? value;
 	const label = priority ? i18n.t('taskCard.priority') : tr('状态','Status');
 	return <>
-		<Button data-gc-table-edit={field} disabled={busy} aria-label={label + ' · ' + (current?.label ?? value)}
+		<Button data-gc-table-edit={field} disabled={busy} aria-label={label + ' · ' + name}
 			aria-haspopup="menu" aria-expanded={!!anchor} onClick={e => {
 				e.stopPropagation(); setAnchor(anchor ? undefined : { trigger:e.currentTarget,row });
 			}}>
-			{children ?? <>{current?.icon && <Icon icon={current.icon}/>}<span>{current?.label ?? value}</span></>}
+			{children ?? <>{current?.icon && <Icon icon={current.icon}/>}<span>{name}</span></>}
 		</Button>
 		{anchor && <ChoiceMenu kind={'table-' + field} compact trigger={anchor.trigger} label={label} value={value}
 			options={options} onClose={() => setAnchor(undefined)} onSelect={choice => {
@@ -112,9 +136,9 @@ export function TableEditCell(props: CellProps) {
 	const edit = useTableEdit();
 	const {task} = row;
 	const writable = canEditRow(row);
-	if (field === 'source') {
+	if (field === 'source' || (field === 'description' && row.preview)) {
 		const source = getVirtualMetadata(task)?.sourceTask ?? task;
-		return <Button data-gc-table-edit={field} disabled={edit.busy} title={source.filePath + ':' + source.lineNumber}
+		return <Button data-gc-table-edit={field} disabled={edit.busy} title={field === 'source' ? source.filePath + ':' + source.lineNumber : undefined}
 			onClick={e => {e.stopPropagation(); void edit.submit([row],{kind:'open'});}}>
 			{children ?? source.fileName + ':' + source.lineNumber}
 		</Button>;

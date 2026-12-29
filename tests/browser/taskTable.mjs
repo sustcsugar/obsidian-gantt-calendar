@@ -84,11 +84,33 @@ try {
 	assert.equal((await head('description').boundingBox()).width,300);
 	assert.equal((await head('description').boundingBox()).x,(await scroll.boundingBox()).x+44);
 	// A tag pill stays inside a single fixed-height edit button, even when the column is narrow.
-	await fixture(10,'zh',{task:{table:{layout:{density:32,columns:[{id:'tags',visible:true,width:72}]}}}});
+	await fixture(10,'zh',{task:{table:{layout:{density:32,columns:[{id:'tags',visible:true,width:72},{id:'status',visible:true,width:72}]}}}});
 	await page.evaluate(()=>window.state().setTasks(window.state().tasks.map((task,i)=>({
-		...task,tags:i===0 ? ['发布','设计','文档','联调','原型'] : ['项目/春季版本/发布前跨平台回归测试与兼容性核对'],
+		...task,status:i===0?'waiting-for-an-external-review':task.status,tags:i===0 ? ['发布','设计','文档','联调','原型'] : ['项目/春季版本/发布前跨平台回归测试与兼容性核对'],
 	}))));
 	await frame();
+	const name = rows.nth(1).locator('button[data-gc-table-edit=description]');
+	const before = await name.boundingBox();
+	await name.hover();
+	await frame();
+	assert.deepEqual(await name.boundingBox(),before);
+	assert.ok(await name.evaluate(el=>{
+		const style = getComputedStyle(el);
+		return !el.closest('[title]') && style.backgroundColor==='rgba(0, 0, 0, 0)' && style.boxShadow==='none'
+			&& getComputedStyle(el.closest('[data-table-title]')).transform==='none'
+			&& getComputedStyle(el.closest('[data-table-row]')).backgroundColor!==getComputedStyle(document.body).backgroundColor;
+	}));
+	const statusCell = rows.first().locator('[data-field=status]');
+	const statusLabel = statusCell.locator('[data-table-status] > span:last-child');
+	assert.equal(await statusCell.locator('[data-gc-icon]').getAttribute('data-gc-icon'),'bookmark');
+	assert.ok(await statusLabel.evaluate(el=>el.scrollWidth>el.clientWidth && el.clientWidth>=39 && getComputedStyle(el).textOverflow==='ellipsis'));
+	assert.match(await statusCell.locator('button').getAttribute('aria-label'),/waiting-for-an-external-review/);
+	await statusCell.locator('[data-gc-icon]').tap();
+	await page.locator('[data-choice-menu=table-status]').waitFor();
+	await page.keyboard.press('Escape');
+	await head('status').locator('[role=separator]').dblclick();
+	await frame();
+	assert.ok(await statusLabel.evaluate(el=>el.scrollWidth<=el.clientWidth));
 	const tagCell = rows.first().locator('[data-field=tags]');
 	const longLabel = rows.nth(1).locator('[data-field=tags] .gc-tag__label');
 	assert.equal(await tagCell.locator('[data-table-more-tags]').innerText(),'+4');
@@ -255,7 +277,8 @@ try {
 	await page.keyboard.press('Escape');
 	assert.equal(await page.locator('[data-query-hidden-sort]').count(),1);
 	const prefs = await saved();
-	await fixture(10000,'en',prefs,await page.evaluate(()=>window.state().viewFilters.task.sort));
+	const legacy = {...prefs,task:{...prefs.task,table:{...prefs.task.table,mode:'cards'}}};
+	await fixture(10000,'en',legacy,await page.evaluate(()=>window.state().viewFilters.task.sort));
 	const mountMs = await page.evaluate(()=>performance.measure('mount','start-view').duration);
 	assert.equal(await page.locator('[data-query-hidden-sort=priority]').count(),1);
 	assert.equal(await sort('description').locator('[data-query-rank]').textContent(),'2');
@@ -346,16 +369,19 @@ try {
 	await scroll.evaluate(el=>{el.scrollTop=el.scrollHeight;});
 	await page.waitForSelector('[data-window-row="9999"]');
 	await page.locator('[data-columns-button]').tap();
+	const anchor = () => scroll.evaluate(el=>Math.floor(el.scrollTop / el.querySelector('[data-table-row]').getBoundingClientRect().height));
+	const beforeResize = await anchor();
 	await page.locator('[data-density="40"]').tap();
+	await frame();
+	assert.equal(await anchor(),beforeResize);
 	assert.equal((await rows.last().boundingBox()).height,40);
 	await page.locator('[data-density="32"]').tap();
 	await page.locator('[data-table-tabs] button').last().tap();
-	await page.locator('[data-mode-button]').tap();
-	assert.equal(await page.locator('[data-task-query]').count(),0);
-	await page.waitForSelector('.gc-task-card');
-	assert.equal(await scroll.count(),0);
-	await page.locator('[data-mode-button]').tap();
-	await scroll.waitFor();
+	await page.keyboard.press('Escape');
+	assert.equal(await page.locator('[data-mode-button], [data-table-row] .gc-task-card').count(),0);
+	assert.equal(await page.locator('[data-task-query]').count(),1);
+	assert.equal(await scroll.count(),1);
+	assert.ok(!('mode' in (await saved()).task.table));
 	assert.deepEqual((await saved()).task.table.layout,prefs.task.table.layout);
 	assert.deepEqual(errors,[]);
 	console.log(browser.version(),output);

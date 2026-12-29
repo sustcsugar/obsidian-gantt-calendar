@@ -4,7 +4,7 @@
    ======================================== */
 
 /* 7.1 Task Status States (高特指性) */
-/* 修饰符驱动，不依赖视图容器：任务视图/日视图/周视图/月视图/侧边栏行为一致 */
+/* 修饰符驱动，不依赖视图容器：日视图/周视图/月视图/侧边栏行为一致 */
 
 .gc-task-card--completed {
 	opacity: 0.65;
@@ -29,11 +29,6 @@
 .gc-task-card--month:hover {
 	transform: translateY(-1px);
 	box-shadow: var(--gc-elev-2);
-}
-
-.gc-task-card--task:hover {
-	transform: translateX(4px);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 /* 月视图格子 hover 已收编至 views/month-view.css */

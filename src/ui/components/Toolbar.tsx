@@ -18,9 +18,7 @@ import { Icon } from './Icon';
 import { useListMode } from './TreeList';
 import { TagTreeFilter } from './TagTreeFilter';
 import { DropdownMenu, type MenuItemDef, type DropdownMenuSection } from './DropdownMenu';
-import type { DateFieldType, GanttCalendarSettings } from '../../settings/types';
 import { useIsNarrow } from '../utils/platform';
-import { updateSortState } from '../../tasks/taskSorter';
 
 const VIEW_BUTTONS: Array<{ type: CalendarViewType; icon: string }> = [
 	{ type: 'home', icon: 'house' },
@@ -54,7 +52,7 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 	const setTasks = useCalendarStore((s) => s.setTasks);
 	// 任务视图：层级/平铺切换与筛选、排序同属控制条右侧
 	const listMode = useListMode('task');
-	const taskTable = viewType === 'task' && listMode.prefs?.table?.mode !== 'cards';
+	const taskTable = viewType === 'task';
 	const groupBy = taskTable && listMode.prefs?.query?.groupBy;
 	// Grouped tables are flat until the user ungroups them. Preserve their tree preference.
 	const canSwitchHierarchy = listMode.enabled && (!groupBy || groupBy === 'none');
@@ -157,62 +155,12 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 			key: f.key,
 			title: f.label,
 			checked: filter?.sort.field === f.key,
-			icon: viewType === 'task' && filter.sort.field === f.key ? (filter.sort.order === 'asc' ? 'arrow-up' : 'arrow-down') : undefined,
 			onClick: () => {
-				if (viewType === 'task') return setSort('task',updateSortState(filter.sort,f.key));
 				const order = filter?.sort.order === 'desc' ? 'asc' : 'desc';
 				setSort(scope, { field: f.key, order });
 			},
 		}));
 		return [{ items }];
-	};
-
-
-	// ===== 任务视图：时间字段选择 =====
-	const fieldMenuSections = (): DropdownMenuSection[] => {
-		const fields: Array<{ key: DateFieldType; label: string }> = [
-			{ key: 'createdDate', label: i18n.t('toolbar.fieldSelector.createdDate') },
-			{ key: 'startDate', label: i18n.t('toolbar.fieldSelector.startDate') },
-			{ key: 'scheduledDate', label: i18n.t('toolbar.fieldSelector.scheduledDate') },
-			{ key: 'dueDate', label: i18n.t('toolbar.fieldSelector.dueDate') },
-			{ key: 'completionDate', label: i18n.t('toolbar.fieldSelector.completionDate') },
-			{ key: 'cancelledDate', label: i18n.t('toolbar.fieldSelector.cancelledDate') },
-		];
-		const current = plugin.settings.taskViewTimeFieldFilter || 'dueDate';
-		return [{
-			items: fields.map((f) => ({
-				key: f.key,
-				title: f.label,
-				checked: current === f.key,
-				onClick: () => void updateTaskViewSettings({ taskViewTimeFieldFilter: f.key }),
-			})),
-		}];
-	};
-
-	// ===== 任务视图：日期范围筛选 =====
-	const dateRangeMenuSections = (): DropdownMenuSection[] => {
-		const modes: Array<{ key: 'all' | 'day' | 'week' | 'month'; label: string }> = [
-			{ key: 'all', label: i18n.t('toolbar.dateFilter.all') },
-			{ key: 'day', label: i18n.t('toolbar.dateFilter.day') },
-			{ key: 'week', label: i18n.t('toolbar.dateFilter.week') },
-			{ key: 'month', label: i18n.t('toolbar.dateFilter.month') },
-		];
-		const current = plugin.settings.taskViewDateRangeMode || 'week';
-		return [{
-			items: modes.map((m) => ({
-				key: m.key,
-				title: m.label,
-				checked: current === m.key,
-				onClick: () => void updateTaskViewSettings({ taskViewDateRangeMode: m.key }),
-			})),
-		}];
-	};
-
-	// ===== 任务视图：写回设置并触发重挂载 =====
-	const updateTaskViewSettings = async (patch: Partial<GanttCalendarSettings>): Promise<void> => {
-		Object.assign(plugin.settings, patch);
-		await plugin.saveSettings();
-		useCalendarStore.getState().bumpSettings();
 	};
 
 	// ===== 手机端溢出菜单：筛选/排序/视图专属选项/设置/同步/刷新 收纳为"⋯" =====
@@ -222,14 +170,10 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 		if (!taskTable && viewType !== 'home' && viewType !== 'memo') sections.push(...statusMenuSections());
 		// 排序
 		if (!taskTable && viewType !== 'home' && viewType !== 'memo') sections.push(...sortMenuSections());
-		// 任务视图专属：时间字段 + 日期范围 + 层级/平铺
-		if (viewType === 'task') {
-			if (!taskTable) sections.push(...fieldMenuSections(), ...dateRangeMenuSections());
-			if (canSwitchHierarchy) {
-				sections.push({
-					items: [{ key: '__listMode__', icon: listMode.icon, title: listMode.label, checked: listMode.tree, onClick: listMode.toggle }],
-				});
-			}
+		if (taskTable && canSwitchHierarchy) {
+			sections.push({
+				items: [{ key: '__listMode__', icon: listMode.icon, title: listMode.label, checked: listMode.tree, onClick: listMode.toggle }],
+			});
 		}
 		// 动作
 		sections.push({
@@ -282,77 +226,6 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 				{taskTable && canSwitchHierarchy && !isPhone && <div className={ToolbarClasses.components.navButtons.group}>
 					<ToolbarBtn icon={listMode.icon} label={listMode.label} title={listMode.label} ariaPressed={listMode.tree} onClick={listMode.toggle} />
 				</div>}
-				{viewType === 'task' && !taskTable && (
-					<>
-						{!isPhone && (
-							<>
-								<div className={ToolbarClasses.components.navButtons.group}>
-									<DropdownMenu sections={statusMenuSections()}>
-										{({ onClick, 'aria-expanded': expanded }) => (
-											<ToolbarBtn icon="filter" label={i18n.t('toolbar.statusFilter.ariaLabel')} ariaExpanded={expanded} onClick={onClick} />
-										)}
-									</DropdownMenu>
-								</div>
-								<div className={ToolbarClasses.components.navButtons.group}>
-									<DropdownMenu sections={fieldMenuSections()}>
-										{({ onClick, 'aria-expanded': expanded }) => (
-											<ToolbarBtn icon="calendar-clock" label={i18n.t('toolbar.fieldFilter.label')} ariaExpanded={expanded} onClick={onClick} />
-										)}
-									</DropdownMenu>
-								</div>
-								<div className={ToolbarClasses.components.navButtons.group}>
-									<DropdownMenu sections={dateRangeMenuSections()}>
-										{({ onClick, 'aria-expanded': expanded }) => (
-											<ToolbarBtn icon="calendar-range" label={i18n.t('toolbar.dateFilterLabel')} ariaExpanded={expanded} onClick={onClick} />
-										)}
-									</DropdownMenu>
-								</div>
-								<div className={ToolbarClasses.components.navButtons.group}>
-									<DropdownMenu sections={sortMenuSections()}>
-										{({ onClick, 'aria-expanded': expanded }) => (
-											<ToolbarBtn icon="arrow-down-up" label={i18n.t('toolbar.sort.ariaLabel')} ariaExpanded={expanded} onClick={onClick} />
-										)}
-									</DropdownMenu>
-								</div>
-								{canSwitchHierarchy && (
-									<div className={ToolbarClasses.components.navButtons.group}>
-										<ToolbarBtn icon={listMode.icon} label={listMode.label} title={listMode.label} ariaPressed={listMode.tree} onClick={listMode.toggle} />
-									</div>
-								)}
-							</>
-						)}
-						<div className={ToolbarClasses.components.navButtons.group}>
-							<DropdownMenu
-								content={() => (
-									<TagTreeFilter
-										allTags={(() => {
-											const set = new Set<string>();
-											for (const t of plugin.taskCache.getAllTasks('Toolbar.tagFilter.allTags')) {
-												for (const tag of t.tags || []) set.add(tag);
-											}
-											return Array.from(set).sort();
-										})()}
-										selectedTags={filter?.tag.selectedTags || []}
-										onToggle={(fp) => {
-											const selected = filter?.tag.selectedTags || [];
-											const next = selected.includes(fp)
-												? selected.filter(t => t !== fp)
-												: [...selected, fp];
-											setTagFilter(scope, { selectedTags: next, operator: filter?.tag.operator || 'OR' });
-										}}
-										operator={filter?.tag.operator || 'OR'}
-										onOperatorChange={(op) => setTagFilter(scope, { selectedTags: filter?.tag.selectedTags || [], operator: op })}
-									/>
-								)}
-								align="right"
-							>
-								{({ onClick, 'aria-expanded': expanded }) => (
-									<ToolbarBtn icon="tag" label={i18n.t('toolbar.tagFilter.ariaLabel')} ariaExpanded={expanded} onClick={onClick} />
-								)}
-							</DropdownMenu>
-						</div>
-					</>
-				)}
 				{isCalendar && (
 					<>
 						{showStatusSort && !isPhone && (

@@ -193,6 +193,8 @@
 	color: var(--text-accent);
 }
 [data-table-row] .gc-task-view__index {
+	box-sizing: border-box;
+	user-select: none;
 	height: 100%;
 	padding: 0;
 }
@@ -230,26 +232,26 @@
 	border-radius: 6px;
 	padding: 8px;
 }
-[data-task-table] .gc-task-card.gc-task-card--task {
-	flex-wrap: nowrap;
+[data-table-title] {
+	display: flex;
+	align-items: center;
 	min-width: 0;
+	width: 100%;
 	height: var(--table-density);
+	box-sizing: border-box;
 	gap: 6px;
 	padding: 0 6px 0 2px;
-	background: transparent;
-	border: 0;
-	border-radius: 0;
-	box-shadow: none;
-	font-size: inherit;
 }
-[data-task-table] .gc-task-card.task-with-status .gc-task-card__text,
-[data-task-table] .gc-task-card__text {
-	color: var(--text-normal);
-	min-width: 0;
-	white-space: nowrap;
+[data-table-title] .gc-task-card__text { min-width: 0; white-space: nowrap; }
+[data-table-row][data-completed] [data-table-title] button[data-gc-table-edit=description] { text-decoration: line-through; }
+[data-table-row]:is([data-completed],[data-preview]) [data-table-title] { opacity: .7; }
+[data-table-row] :is(button[data-gc-table-edit=description], button.gc-tree-context):hover {
+	background: transparent;
+	box-shadow: none;
+	transform: none;
 }
 [data-task-table] .gc-task-card__heading { gap: 5px; }
-[data-task-table] input[data-gc-table-edit=checkbox], [data-task-table] .gc-task-card__checkbox { margin: 0; flex: none; }
+[data-table-title] input[type=checkbox] { margin: 0; flex: none; }
 [data-task-table] .gc-task-card__progress progress, [data-task-table] .gc-tree-status progress { width: 34px; }
 [data-task-table] .gc-tree-context-row { flex-wrap: nowrap; padding-right: 6px; }
 [data-task-table] button.gc-tree-context {
@@ -262,7 +264,7 @@
 }
 @container (max-width: 215px) {
 	[data-task-table] .gc-task-card__progress progress, [data-task-table] .gc-tree-status progress { display:none; }
-	[data-task-table] .gc-task-card button.gc-task-card__relationships { display:none; }
+	[data-task-table] [data-table-title] button.gc-task-card__relationships { display:none; }
 }
 [data-table-row] > [role=cell] {
 	overflow: hidden;
@@ -284,6 +286,25 @@
 [data-table-row] > [data-field=dueDate] { color: var(--text-normal); }
 [data-table-row] > [data-warning] { color: var(--color-red); }
 [data-table-row] > [data-empty] { color: var(--text-faint); }
+[data-table-row] > [data-field=status] { padding-inline: 6px; container-type: inline-size; }
+[data-table-status] {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	box-sizing: border-box;
+	max-width: 100%;
+	padding: 3px 6px;
+	line-height: 16px;
+	border-radius: var(--radius-s);
+	color: var(--task-text-color, var(--text-normal));
+	background: var(--task-bg-color, var(--background-secondary));
+}
+/* Allow a three-character status and its icon to fit the narrowest column. */
+@container (max-width: 72px) {
+	[data-table-status] { --icon-size: 12px; padding-inline: 3px; gap: 2px; }
+}
+[data-table-status] [data-gc-icon] { display: inline-flex; flex: none; }
+[data-table-status] > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 [data-table-row] [data-gc-table-edit=priority] { justify-content: center; }
 /* Keep the card's paired colors behind the icon, including white-on-green completed tasks. */
 [data-table-row] .gc-task-card__priority {

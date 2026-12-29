@@ -22,7 +22,7 @@ const fields = fieldsFor(tasks);
 
 test('default columns, density, invalid values and new columns after restoration', () => {
 	const table = readTable(undefined, fields);
-	expect(table.mode).toBe('table');
+	expect(table).not.toHaveProperty('mode');
 	expect(visibleColumns(table.layout).map(c => [c.id, c.width])).toEqual([
 		['description', 300], ['priority', 88], ['dueDate', 144], ['project', 128], ['tags', 160],
 	]);
@@ -30,7 +30,7 @@ test('default columns, density, invalid values and new columns after restoration
 		{id: 'tags', width: -3, visible: true}, {id: 'tags', width: 200},
 		{id: 'description', width: 8500, visible: false}, {id: 'content'}, null,
 	]}}, fields);
-	expect(restored.mode).toBe('cards');
+	expect(restored).not.toHaveProperty('mode');
 	expect(restored.version).toBe(1);
 	expect(restored.layout.density).toBe(40);
 	expect(restored.layout.columns).toHaveLength(fields.length);

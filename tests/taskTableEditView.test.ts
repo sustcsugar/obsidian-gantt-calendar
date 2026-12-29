@@ -3,6 +3,8 @@ import { act, createElement as h, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { TFile } from 'obsidian';
 import type { IPluginContext } from '../src/types';
+import { SettingsManager } from '../src/managers/SettingsManager';
+import { DEFAULT_SETTINGS } from '../src/settings/constants';
 import { initializeI18n } from '../src/i18n/i18n';
 import { installObsidianDom } from './harness/obsidianDom';
 import { PluginContext } from '../src/ui/pluginContext';
@@ -11,6 +13,9 @@ import { TooltipProvider } from '../src/ui/components/TooltipProvider';
 import { ModalProvider } from '../src/ui/components/ModalProvider';
 import { useCalendarStore } from '../src/ui/store/calendarStore';
 import { normalizeTaskQuery } from '../src/ui/views/taskTable/query';
+import { ALL_BUILTIN_STATUSES } from '../src/tasks/taskStatus';
+import { statusIcon } from '../src/ui/mobile/choiceIcons';
+import { taskPaletteStyle } from '../src/ui/taskPalette';
 import { TagPill } from '../src/components/tagPill';
 import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 import {
@@ -73,8 +78,9 @@ async function fixture() {
 		root.render(h(PluginContext.Provider,{value:plugin}, h(TableEditProvider,{rows:visible},children)));
 	});
 	await render(rows);
-	const mountView = async () => {
-		const parse = () => Object.keys(files).map(path=>({...parseSingleTaskLine(files[path],path,path,1)!,stableId:path}));
+	const mountView = async (statuses = ALL_BUILTIN_STATUSES) => {
+		plugin.settings.taskStatuses = statuses;
+		const parse = () => Object.keys(files).map(path=>({...parseSingleTaskLine(files[path],path,path,1,undefined,undefined,statuses)!,stableId:path}));
 		const store = useCalendarStore.getState();
 		store.setViewType('task');
 		store.setTasks(parse());
@@ -87,7 +93,7 @@ async function fixture() {
 			h(ModalProvider,null,h(TooltipProvider,null,h(TaskView))))));
 		return plugin.settings;
 	};
-	return {rows,files,render,mountView,failures,writes,open,close:()=>{act(()=>root.unmount());host.remove();}};
+	return {rows,files,render,mountView,failures,writes,open,app,close:()=>{act(()=>root.unmount());host.remove();}};
 }
 
 it('real TaskView selects all tag copies once, edits after reordering, rejects conflicts and retries only failures',async()=>{
@@ -184,10 +190,6 @@ it('keeps the original card priority indicators and tag pills inside a single ed
 		expect(get(row('c') + '[data-field=priority] [data-gc-icon]')).toBeNull();
 		expect(get(row('c') + tags)).toBeNull();
 		expect(get('[data-table-row] button button')).toBeNull();
-		await click('[data-mode-button]');
-		expect(badges('.gc-task-card__priority-badge')).toEqual(indicators);
-		expect(badges('.gc-task-card__tags .gc-tag')).toEqual(pills);
-		await click('[data-mode-button]');
 		await click(row('a')+priority+' [data-gc-icon]');
 		await key('[data-value=highest]','Escape');
 		expect(document.activeElement).toBe(get(row('a')+'[data-gc-table-edit=priority]'));
@@ -203,7 +205,57 @@ it('keeps the original card priority indicators and tag pills inside a single ed
 	} finally {close();}
 });
 
-it('applies task card display switches without changing the saved table layout or active sort',async()=>{
+it('retires only obsolete task card settings on load without modifying the original preferences or forcing a save',async()=>{
+	Object.assign(window,{activeDocument:document});
+	const layout = {density:40,columns:[{id:'status',width:117,visible:true}]};
+	const query = {groupBy:'none',thenBy:[{field:'status',order:'desc'}],expression:{join:'and',children:[]}};
+	const task = {flat:false,collapsed:['parent'],query,table:{version:1,layout,active:'Work',saved:[{name:'Work',layout}]}};
+	const sidebar = {flat:true,collapsed:['other']};
+	const disk = {...DEFAULT_SETTINGS,taskViewShowTicktick:false,taskViewShowTags:false,
+		listPrefs:{task:{...task,table:{...task.table,mode:'cards'}},sidebar}};
+	const saveData = jest.fn();
+	const settings = await new SettingsManager({loadData:async()=>disk,saveData} as never).loadSettings();
+	expect(settings.listPrefs).toEqual({task,sidebar});
+	expect(settings.taskViewShowTags).toBe(false);
+	expect(settings).not.toHaveProperty('taskViewShowTicktick');
+	expect(disk.listPrefs.task.table.mode).toBe('cards');
+	expect(saveData).not.toHaveBeenCalled();
+});
+
+it('renders configured status icons and labels inside a single editor, including a custom checkbox symbol',async()=>{
+	const {files,mountView,close} = await fixture();
+	try {
+		const statuses = [...ALL_BUILTIN_STATUSES, {...ALL_BUILTIN_STATUSES[0],key:'review',name:'Waiting for review',symbol:'~',isDefault:false}];
+		for (const {key,symbol} of statuses) files[key]='- ['+symbol+'] Test '+key;
+		await mountView(statuses);
+		const store = useCalendarStore.getState();
+		const layout = {density:32 as const,columns:[{id:'status' as const,width:138,visible:true}]};
+		const table = {version:1 as const,mode:'cards',layout,active:'Work',saved:[{name:'Work',layout}]};
+		act(()=>store.updateListPrefs('task',{table}));
+		expect(get('[data-mode-button], [data-table-row] .gc-task-card')).toBeNull();
+		expect(get('[data-table-title] [data-gc-table-edit=description]').closest('[title]')).toBeNull();
+		expect(get('[data-table-head] [data-field=status]').style.width).toBe('138px');
+		for (const {key,name} of statuses) {
+			const cell = get('[data-table-row="s:'+key+'"] [data-field=status]');
+			expect(cell.querySelector('button')?.textContent).toBe(name);
+			expect(cell.querySelector('[data-gc-icon]')?.getAttribute('data-gc-icon')).toBe(statusIcon(key));
+			expect(cell.style.getPropertyValue('--task-bg-color')).toBe(Reflect.get(taskPaletteStyle(key)!, '--task-bg-color'));
+			expect(cell.querySelector('button button')).toBeNull();
+		}
+		act(()=>store.setTasks(store.tasks.map(task=>task.filePath==='b' ? {...task,status:undefined,cancelled:true} :
+			task.filePath==='a' ? {...task,status:'unavailable'} : task)));
+		expect(get('[data-table-row="s:b"] [data-field=status] [data-gc-icon]').dataset.gcIcon).toBe(statusIcon('canceled'));
+		expect(get('[data-table-row="s:a"] [data-field=status] [data-gc-icon]').dataset.gcIcon).toBe(statusIcon('unavailable'));
+		expect(get('[data-table-row="s:a"] [data-field=status]').textContent).toBe('unavailable');
+		await click('[data-query-header=status]');
+		expect(get('[data-field=status][aria-sort=ascending]')).toBeTruthy();
+		await click('[data-table-row="s:review"] [data-gc-table-edit=status] [data-gc-icon]');
+		expect(get('[role=menu] [data-value=review]').textContent).toContain('[~]');
+		await key('[role=menu] [data-value=review]','Escape');
+	} finally {close();}
+});
+
+it('applies task display switches without changing the saved table layout or active sort',async()=>{
 	const {mountView,close} = await fixture();
 	try {
 		const settings = await mountView();
@@ -218,13 +270,14 @@ it('applies task card display switches without changing the saved table layout o
 		expect(get('[data-field=priority]')).toBeNull();
 		expect(get('[data-field=tags] .gc-tag')).toBeTruthy();
 		expect(get('[data-query-hidden-sort=priority]')).toBeTruthy();
-		settings.taskViewShowTags = false;
+		settings.taskViewShowProject = settings.taskViewShowTags = false;
 		act(()=>useCalendarStore.getState().bumpSettings());
 		expect(get('[data-field=tags]')).toBeNull();
+		expect(get('[data-field=project]')).toBeNull();
 		await click('[data-columns-button]');
 		expect(get('[data-panel-field=tags] input[type=checkbox]:disabled')).toBeTruthy();
 		await key('[data-table-panel]','Escape');
-		settings.taskViewShowPriority = settings.taskViewShowTags = true;
+		settings.taskViewShowPriority = settings.taskViewShowProject = settings.taskViewShowTags = true;
 		act(()=>useCalendarStore.getState().bumpSettings());
 		expect(get('[data-field=priority][aria-sort=ascending]')).toBeTruthy();
 		expect(get('[data-field=tags] .gc-tag')).toBeTruthy();
@@ -234,6 +287,27 @@ it('applies task card display switches without changing the saved table layout o
 
 const title = '[data-id="s:a"] [data-gc-table-edit=description]';
 const input = title + ' input';
+
+it('intercepts the host rename shortcut only while the editable name has focus',async()=>{
+	const {app,close} = await fixture();
+	const pushScope = jest.fn<void,[{handlers:Map<string,(event:KeyboardEvent)=>void>}]>();
+	const popScope = jest.fn();
+	Object.assign(app,{keymap:{pushScope,popScope}});
+	try {
+		expect(pushScope).not.toHaveBeenCalled();
+		await act(async()=>get(title).focus());
+		const scope = pushScope.mock.calls[0][0];
+		const event = new KeyboardEvent('keydown',{key:'F2',cancelable:true});
+		act(()=>{scope.handlers.get('F2')!(event);});
+		expect(event.defaultPrevented).toBe(true);
+		expect(get(input)).toBe(document.activeElement);
+		expect(popScope).toHaveBeenCalledWith(scope);
+		await key(input,'Escape');
+		expect(get(title)).toBe(document.activeElement);
+		await act(async()=>get(title).blur());
+		expect(popScope.mock.calls.length).toBe(pushScope.mock.calls.length);
+	} finally {close();}
+});
 it('retains rejected drafts through window remount, cancels with focus and commits once on Enter', async () => {
 	const {rows,files,render,failures,writes,close} = await fixture();
 	try {

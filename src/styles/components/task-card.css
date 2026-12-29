@@ -309,7 +309,6 @@ button.gc-task-card__reveal:hover {
 }
 
 /* Task Card Modifiers */
-.gc-task-card--task,
 .gc-task-card--day {
 	padding: 10px;
 	gap: 8px;
@@ -526,7 +525,7 @@ button.gc-task-card__reveal:hover {
 
 
 /* 时间块长按已用于拖动。保留一个独立菜单入口，任务列表和侧栏按键盘焦点显现。 */
-.gc-task-card button.gc-task-card__relationships {
+:is(.gc-task-card, [data-table-title]) button.gc-task-card__relationships {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -538,9 +537,11 @@ button.gc-task-card__reveal:hover {
 	color: var(--text-muted);
 	opacity: 0;
 }
+[data-table-title]:focus-within button.gc-task-card__relationships,
+[data-table-title] button.gc-task-card__relationships:hover,
 .gc-task-card:hover button.gc-task-card__relationships,
 .gc-task-card:focus-within button.gc-task-card__relationships { opacity: 1; }
-.gc-task-card button.gc-task-card__relationships:hover { background: var(--background-modifier-hover); }
+:is(.gc-task-card, [data-table-title]) button.gc-task-card__relationships:hover { background: var(--background-modifier-hover); }
 @media (pointer: coarse) {
-	.gc-task-card button.gc-task-card__relationships { opacity: 1; flex-basis: 32px; height: 32px; }
+	:is(.gc-task-card, [data-table-title]) button.gc-task-card__relationships { opacity: 1; flex-basis: 32px; height: 32px; }
 }

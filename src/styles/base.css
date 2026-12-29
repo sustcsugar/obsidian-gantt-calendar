@@ -210,47 +210,6 @@
 	min-height: 0;
 }
 
-/* ==================== Task View Layout ==================== */
-/* BEM命名: gc-view--task (Modifier) */
-.gc-view--task {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	padding: 12px;
-	height: auto;
-	flex: none;
-	overflow: visible;
-	width: 100%;
-}
-
-/* ==================== Task View 序号列 ==================== */
-/* 序号渲染在层级列表的行首固定列（gc-tree-leading），所有层级共用同一列，不随缩进移动。
-   宽度由 .gc-tree-task 的 --tree-leading 统一提供，树线的偏移也依赖它。 */
-.gc-tree-task { --tree-leading:32px; }
-
-.gc-task-view__index {
-	flex: 0 0 var(--tree-leading, 32px);
-	width: var(--tree-leading, 32px);
-	min-width: var(--tree-leading, 32px);
-	box-sizing: border-box;
-	/* 13px = 卡片 1px 边框 + 10px 内边距 + 与首行文字行盒的半高差，
-	   使序号垂直居中于任务标题首行（卡片首行行高 1.4 倍 font-sm） */
-	padding-top: 13px;
-	font-size: var(--gc-font-xs);
-	font-weight: 500;
-	line-height: 1.2;
-	font-variant-numeric: tabular-nums;
-	color: var(--text-muted);
-	text-align: center;
-	user-select: none;
-}
-
-/* 行悬停时序号提亮，强化"序号 ↔ 卡片"的同一行归属 */
-.gc-tree-entry:hover .gc-task-view__index {
-	color: var(--text-normal);
-}
-
-
 /* ========================================
    触屏设备适配（移动端 / 触控屏）
    加大点击区；触屏无 hover，移除粘滞微动效

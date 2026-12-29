@@ -3,7 +3,7 @@ import { getPriorityOptions, priorityIcons, mobileDateFields } from '../mobile/c
 import { buildTaskMenuSections } from './taskMenuSections';
 import { ProjectBadge, useProjectIndex } from '../../projects/Scope';
 import { projectActions } from '../../projects/actions';
-import { memo, useMemo, type CSSProperties, type JSX } from 'react';
+import { memo, useMemo, type CSSProperties, type JSX, type ReactNode } from 'react';
 import type { GCTask } from '../../types';
 import { resolveAnchorDateField } from '../../types';
 import type { TaskCardConfig } from '../../components/TaskCard/TaskCardConfig';
@@ -13,8 +13,6 @@ import { taskPaletteStyle } from '../taskPalette';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { toISOStringLocal } from '../../dateUtils/timezone';
 import { usePlugin, useApp } from '../pluginContext';
-import type { ListRow } from '../utils/listProjection';
-import { TableEditCell } from '../views/taskTable/edit/cells';
 import { DescriptionWithLinks } from './DescriptionWithLinks';
 import { TagPillSpan } from './TagPillSpan';
 import { ContextMenuTrigger, type ContextMenuSection } from './ContextMenu';
@@ -42,7 +40,6 @@ import { Logger } from '../../utils/logger';
 export interface ReactTaskCardProps {
 	task: GCTask;
 	config: TaskCardConfig;
-	tableRow?: ListRow;
 	targetDate?: Date;
 	onClick?: (task: GCTask) => void;
 	onRefresh?: () => void;
@@ -79,6 +76,72 @@ export function taskPriorityBadge(priority: GCTask['priority']) {
 	);
 }
 
+type HeadingProps = Pick<ReactTaskCardProps, 'progress' | 'relationWarning' | 'searchHit' | 'hiddenCount' | 'onRevealHidden'>;
+
+/** Keep progress, warnings and reveal actions adjacent to the title in both cards and table rows. */
+export function TaskHeading({children, progress, relationWarning, searchHit, hiddenCount, onRevealHidden}: HeadingProps & {children: ReactNode}) {
+	const relationWarningBadge = relationWarning ? (
+		<span
+			className={TaskCardClasses.elements.relationWarning}
+			title={i18n.t('views.listMode.relationWarning')}
+		>
+			<Icon icon="alert-triangle" aria-label={i18n.t('views.listMode.relationWarning')}/>
+		</span>
+	) : null;
+	const searchHitBadge = searchHit ? (
+		<span className={TaskCardClasses.elements.searchHit}>
+			<mark>{searchHit}</mark>
+		</span>
+	) : null;
+	const revealHidden = hiddenCount && hiddenCount > 0 && onRevealHidden ? (
+		<Button
+			type="button"
+			className={TaskCardClasses.elements.reveal}
+			aria-label={i18n.t('views.listMode.showHidden', { count: hiddenCount })}
+			onPointerDown={(e) => e.stopPropagation()}
+			onClick={(e) => {
+				e.stopPropagation();
+				onRevealHidden();
+			}}
+		>
+			+{hiddenCount}
+		</Button>
+	) : null;
+	const hasCardStatus = !!(progress || relationWarningBadge || searchHitBadge || revealHidden);
+
+	return hasCardStatus ? (
+		<div className={TaskCardClasses.elements.heading}>
+			{children}
+			{progress ? (
+				<span className={TaskCardClasses.elements.progress} title={i18n.t('views.listMode.progress', { done: progress.leafDone, total: progress.leafTotal })}>
+					<progress max={progress.leafTotal} value={progress.leafDone} />
+					<span>{progress.leafDone}/{progress.leafTotal}</span>
+				</span>
+			) : null}
+			{relationWarningBadge}
+			{searchHitBadge}
+			{revealHidden}
+		</div>
+	) : children;
+}
+
+export function TaskRelationships({task}: {task: GCTask}) {
+	return (
+		<Button type="button" aria-label={i18n.t('gantt.actions', { name: task.description })}
+			className={TaskCardClasses.elements.relationships} aria-haspopup="menu"
+			onPointerDown={e => e.stopPropagation()}
+			onClick={e => {
+				e.stopPropagation();
+				const rect = e.currentTarget.getBoundingClientRect();
+				e.currentTarget.dispatchEvent(new MouseEvent('contextmenu', {
+					bubbles: true, cancelable: true, clientX: rect.left, clientY: rect.bottom,
+				}));
+			}}>
+			<Icon icon="list-tree" />
+		</Button>
+	);
+}
+
 function formatDateForDisplay(date: Date, precision?: 'day' | 'time'): string {
 	if (precision === 'time') {
 		return formatDate(date, 'yyyy-MM-dd HH:mm');
@@ -93,10 +156,9 @@ function formatDateForDisplay(date: Date, precision?: 'day' | 'time'): string {
 // memo：tasks 数组引用每次刷新都会变化，但未变化的任务卡片
 //（props 中 task/config/回调均稳定）应跳过重渲染——
 // 调用方需用 useCallback 稳定 onRefresh，否则 memo 无效
-export const TaskCard = memo(function TaskCard({ task, config, tableRow, targetDate, onClick, onRefresh, disableLongPressMenu, progress, relationWarning, searchHit, hiddenCount, onRevealHidden }: ReactTaskCardProps): JSX.Element {
+export const TaskCard = memo(function TaskCard({ task, config, targetDate, onClick, onRefresh, disableLongPressMenu, progress, relationWarning, searchHit, hiddenCount, onRevealHidden }: ReactTaskCardProps): JSX.Element {
 	const plugin = usePlugin();
 	const app = useApp();
-	const tableCell = !!tableRow;
 	const virtual = isVirtualTask(task);
 	const tooltip = useTaskTooltip();
 
@@ -138,15 +200,15 @@ export const TaskCard = memo(function TaskCard({ task, config, tableRow, targetD
 		</>;
 		return (
 			<div className={textCls.join(' ')} style={style}>
-				{tableRow ? <TableEditCell row={tableRow} field={virtual ? 'source' : 'description'}>{content}</TableEditCell> : content}
+				{content}
 			</div>
 		);
-	}, [config.showDescription, config.maxLines, globalTaskFilter, showGlobalFilterInTaskText, task.description, app, tableRow, virtual]);
+	}, [config.showDescription, config.maxLines, globalTaskFilter, showGlobalFilterInTaskText, task.description, app]);
 
 	// ===== 右键菜单（声明式 sections，复用 contextMenu 命令模块） =====
 	const projectIndex=useProjectIndex(plugin.projects);
 	const menuSections = useMemo<ContextMenuSection[]>(() => {
-		if (virtual || tableCell) return [];
+		if (virtual) return [];
 		const enabledFormats = plugin.settings.enabledTaskFormats || ['tasks'];
 		const taskNotePath = plugin.settings.taskNotePath || 'Tasks';
 		const refresh = onRefresh || (() => {});
@@ -170,7 +232,7 @@ export const TaskCard = memo(function TaskCard({ task, config, tableRow, targetD
 				remove: () => { void deleteTask(app, task, refresh); },
 			},
 		});
-	}, [task, app, plugin, projectIndex, targetDate, plugin.settings.enableTaskHierarchy, plugin.settings.enabledTaskFormats, plugin.settings.taskNotePath, virtual, tableCell, onRefresh]);
+	}, [task, app, plugin, projectIndex, targetDate, plugin.settings.enableTaskHierarchy, plugin.settings.enabledTaskFormats, plugin.settings.taskNotePath, virtual, onRefresh]);
 
 	// ===== 拖拽（useDragSource 封装） =====
 	const dragProps = useDragSource({
@@ -302,43 +364,12 @@ export const TaskCard = memo(function TaskCard({ task, config, tableRow, targetD
 		</span>
 	) : null;
 
-	// 结构关系异常、搜索命中与隐藏子项提示都渲染在卡片内部，不再另起任务下方信息行
-	const relationWarningBadge = relationWarning ? (
-		<span
-			className={TaskCardClasses.elements.relationWarning}
-			title={i18n.t('views.listMode.relationWarning')}
-		>
-			<Icon icon="alert-triangle" aria-label={i18n.t('views.listMode.relationWarning')}/>
-		</span>
-	) : null;
-	const searchHitBadge = searchHit ? (
-		<span className={TaskCardClasses.elements.searchHit}>
-			<mark>{searchHit}</mark>
-		</span>
-	) : null;
-	const revealHidden = hiddenCount && hiddenCount > 0 && onRevealHidden ? (
-		<Button
-			type="button"
-			className={TaskCardClasses.elements.reveal}
-			aria-label={i18n.t('views.listMode.showHidden', { count: hiddenCount })}
-			onPointerDown={(e) => e.stopPropagation()}
-			onClick={(e) => {
-				e.stopPropagation();
-				onRevealHidden();
-			}}
-		>
-			+{hiddenCount}
-		</Button>
-	) : null;
-	const hasCardStatus = !!(progress || relationWarningBadge || searchHitBadge || revealHidden);
-
 	// ===== 组装 =====
 	// R02 后层级命令位于首层「层级」子面板内，判定需同时看子项
-	const hasQuickActions = (tableCell && !virtual && !!plugin.settings.enableTaskHierarchy) || menuSections[0]?.items.some(item => item.key === 'chooseParent' || item.children?.some(child => child.key === 'chooseParent'));
+	const hasQuickActions = menuSections[0]?.items.some(item => item.key === 'chooseParent' || item.children?.some(child => child.key === 'chooseParent'));
 	const cardContent = (
 		<div
 			className={classes.join(' ')}
-			title={tableCell ? task.description : undefined}
 			style={style}
 			draggable={dragProps.draggable}
 			data-task-id={dragProps['data-task-id']}
@@ -348,7 +379,7 @@ export const TaskCard = memo(function TaskCard({ task, config, tableRow, targetD
 				if ((e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type === 'checkbox') {
 					return;
 				}
-				if (!tableCell) handleClick();
+				handleClick();
 			}}
 			onDragStart={dragProps.onDragStart}
 			onDragEnd={dragProps.onDragEnd}
@@ -360,11 +391,9 @@ export const TaskCard = memo(function TaskCard({ task, config, tableRow, targetD
 			onMouseLeave={() => tooltip.hide()}
 			onContextMenu={() => tooltip.cancel()}
 		>
-			{config.showCheckbox && tableRow && !virtual ? <TableEditCell row={tableRow} field="checkbox"/> : config.showCheckbox ? (
+			{config.showCheckbox ? (
 				<TextInput
 					type="checkbox"
-					disabled={tableCell && virtual}
-					aria-label={tableCell ? task.description : undefined}
 					className={TaskCardClasses.elements.checkbox}
 					checked={task.completed}
 					onChange={(e) => {
@@ -384,53 +413,31 @@ export const TaskCard = memo(function TaskCard({ task, config, tableRow, targetD
 					onClick={(e) => e.stopPropagation()}
 				/>
 			) : null}
-			{hasCardStatus ? (
-				<div className={TaskCardClasses.elements.heading}>
-					{description}
-					{progress ? (
-						<span className={TaskCardClasses.elements.progress} title={i18n.t('views.listMode.progress', { done: progress.leafDone, total: progress.leafTotal })}>
-							<progress max={progress.leafTotal} value={progress.leafDone} />
-							<span>{progress.leafDone}/{progress.leafTotal}</span>
-						</span>
-					) : null}
-					{relationWarningBadge}
-					{searchHitBadge}
-					{revealHidden}
-				</div>
-			) : description}
+			<TaskHeading progress={progress} relationWarning={relationWarning} searchHit={searchHit}
+				hiddenCount={hiddenCount} onRevealHidden={onRevealHidden}>
+				{description}
+			</TaskHeading>
 			{config.showTicktick ? (
 				<>
 					{task.ticktick ? <div className={TaskCardClasses.elements.ticktick}>{task.ticktick}</div> : null}
 					{metadataBlock}
 				</>
 			) : null}
-			{task.repeat && !tableCell ? <span className={TaskCardClasses.elements.repeatIndicator}>🔁</span> : null}
-			{tableCell && (virtual || task.repeat) && <Icon icon={virtual ? 'calendar-clock' : 'repeat'} aria-label={task.repeat}/>}
+			{task.repeat ? <span className={TaskCardClasses.elements.repeatIndicator}>🔁</span> : null}
 			{config.showProject !== false ? <ProjectBadge plugin={plugin} task={task}/> : null}
 			{tags}
 			{priority}
 			{timeBadges}
 			{fileLocation}
 			{warning}
-			{hasQuickActions && (disableLongPressMenu || config.viewModifier === 'task' || config.viewModifier === 'sidebar') ? (
-				<Button type="button" aria-label={i18n.t('gantt.actions', { name: task.description })}
-					className={TaskCardClasses.elements.relationships} aria-haspopup="menu"
-					onPointerDown={e => e.stopPropagation()}
-					onClick={e => {
-						e.stopPropagation();
-						const rect = e.currentTarget.getBoundingClientRect();
-						e.currentTarget.dispatchEvent(new MouseEvent('contextmenu', {
-							bubbles: true, cancelable: true, clientX: rect.left, clientY: rect.bottom,
-						}));
-					}}>
-					<Icon icon="list-tree" />
-				</Button>
+			{hasQuickActions && (disableLongPressMenu || config.viewModifier === 'sidebar') ? (
+				<TaskRelationships task={task}/>
 			) : null}
 		</div>
 	);
 
 	// 虚拟任务无右键菜单，直接渲染
-	if (virtual || tableCell) return cardContent;
+	if (virtual) return cardContent;
 
 	return (
 		<ContextMenuTrigger sections={menuSections} longPressDisabled={disableLongPressMenu}>

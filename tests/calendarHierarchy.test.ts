@@ -266,7 +266,7 @@ describe('显式清空筛选后逐视图操作', () => {
 		return click(document.querySelector<HTMLElement>(
 		'button[aria-label="' + i18n.t('toolbar.leftButtons.' + type + '.ariaLabel') + '"]')!);
 	};
-	const cards = () => Array.from(document.getElementsByClassName(TaskCardClasses.block));
+	const cards = () => Array.from(document.querySelectorAll('.' + TaskCardClasses.block + ', [data-table-title]'));
 	const card = (name: string) => cards().find(el => el.textContent?.includes(name));
 	const review = () => card('复核')!.querySelector<HTMLInputElement>('input')!;
 	const button = (name: string) => Array.from(document.querySelectorAll('button')).find(el => el.textContent === name)!;
@@ -1049,7 +1049,7 @@ describe('显式清空筛选后逐视图操作', () => {
 		expect(host.notes).toEqual(initial);
 	});
 
-	test('树形列表：序号列固定不缩进，仅卡片按级缩进，树线连接父子，分支进度进卡片', async () => {
+	test('树形列表：序号列固定不缩进，名称按级缩进，树线连接父子，分支进度在名称格', async () => {
 		plugin.settings.taskViewDateRangeMode = 'all';
 		await switchTo('task');
 		const entries = Array.from(document.getElementsByClassName(TreeClasses.entry));
@@ -1069,9 +1069,9 @@ describe('显式清空筛选后逐视图操作', () => {
 			for (const line of lines) expect(line.parentElement).toBe(entry);
 			expect(lines.length > 0).toBe(Number((entry as HTMLElement).style.getPropertyValue('--tree-depth')) > 0);
 		}
-		// 分支进度显示在父项卡片内、描述之后；任务下方不再渲染信息行
+		// 分支进度显示在父项名称格内、描述之后
 		const parent = entries.find((e) => e.hasAttribute('data-parent') && e.textContent?.includes('发布 1.7'))!;
-		const progress = parent.querySelector('.' + TaskCardClasses.block + ' .' + TaskCardClasses.elements.progress)!;
+		const progress = parent.querySelector('[data-table-title] .' + TaskCardClasses.elements.progress)!;
 		expect(progress.textContent).toBe('2/3');
 		expect(parent.querySelector('.gc-task-card__text')!.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(document.querySelector('.gc-tree-info')).toBeNull();
@@ -1224,7 +1224,7 @@ describe('显式清空筛选后逐视图操作', () => {
 	});
 
 	test('树形几何规则共用缩进和连接线终点，序号列固定宽度且不再区分叶线宽度', () => {
-		const css = readFileSync('src/styles/base.css', 'utf8');
+		const css = readFileSync('src/styles/base.css', 'utf8') + readFileSync('src/styles/views/task-table.css', 'utf8');
 		const cssWithoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
 		const rules = Array.from(cssWithoutComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)).map((match) => ({
 			selector: match[1].trim(),
@@ -1236,9 +1236,8 @@ describe('显式清空筛选后逐视图操作', () => {
 			return rule!.body;
 		};
 
-		expect(body('.gc-tree-task')).toContain('--tree-leading:32px');
-		expect(body('.gc-task-view__index')).toContain('width:var(--tree-leading, 32px)');
-		expect(body('.gc-task-view__index')).toContain('min-width:var(--tree-leading, 32px)');
+		expect(body('[data-table-frame]')).toContain('--table-number:44px');
+		expect(body('[data-task-table].gc-tree-task')).toContain('--tree-leading:var(--table-number)');
 		expect(body('.gc-tree-leading')).toContain('flex:0 0 var(--tree-leading, 0px)');
 		expect(body('.gc-tree-leading')).toContain('width:var(--tree-leading, 0px)');
 		expect(body('.gc-tree-leading')).toContain('min-width:var(--tree-leading, 0px)');

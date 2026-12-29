@@ -186,7 +186,6 @@ export const TaskCardClasses = {
 		monthView: bem(BLOCKS.TASK_CARD, undefined, 'month'),
 		weekView: bem(BLOCKS.TASK_CARD, undefined, 'week'),
 		dayView: bem(BLOCKS.TASK_CARD, undefined, 'day'),
-		taskView: bem(BLOCKS.TASK_CARD, undefined, 'task'),
 		// 布局变体修饰符（由 config.variant 声明，与视图修饰符正交）
 		timeline: bem(BLOCKS.TASK_CARD, undefined, 'timeline'),
 		// 状态修饰符
@@ -542,7 +541,6 @@ export const ToolbarClasses = {
 	/** Modifiers - 视图修饰符 */
 	modifiers: {
 		gantt: bem(BLOCKS.TOOLBAR, undefined, 'gantt'),
-		task: bem(BLOCKS.TOOLBAR, undefined, 'task'),
 		/** 响应式紧凑模式 - 左侧按钮只显示图标 */
 		compact: bem(BLOCKS.TOOLBAR, undefined, 'compact'),
 	},
@@ -670,18 +668,6 @@ export const ToolbarClasses = {
 			group: bem(BLOCKS.TOOLBAR, 'mode-toggle-group'),
 			icon: bem(BLOCKS.TOOLBAR, 'mode-icon'),
 			label: bem(BLOCKS.TOOLBAR, 'mode-label'),
-		},
-
-		/** 日期范围筛选器 */
-		dateFilter: {
-			group: bem(BLOCKS.TOOLBAR, 'date-filter-group'),
-			input: bem(BLOCKS.TOOLBAR, 'date-input'),
-			modeBtn: bem(BLOCKS.TOOLBAR, 'date-mode-btn'),
-		},
-
-		/** 字段筛选组 */
-		fieldFilter: {
-			group: bem(BLOCKS.TOOLBAR, 'field-filter-group'),
 		},
 	},
 };
@@ -968,8 +954,6 @@ export const TaskViewClasses = {
 
 	elements: {
 		empty: 'gantt-task-empty',
-		/** 任务行（序号 + 卡片） */
-		row: bem(BLOCKS.TASK_VIEW, 'row'),
 		/** 左侧序号 */
 		index: bem(BLOCKS.TASK_VIEW, 'index'),
 	},

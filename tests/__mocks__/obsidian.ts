@@ -5,6 +5,12 @@ export class MarkdownRenderChild {
 	register(fn:()=>void){this.cleanup=fn;}
 }
 export class App {}
+export class Scope {
+	handlers = new Map<string,(event: KeyboardEvent)=>void>();
+	register(_modifiers: string[], key: string, handler: (event: KeyboardEvent)=>void) {
+		this.handlers.set(key,handler);
+	}
+}
 export class TFile {
 	path = "";
 }

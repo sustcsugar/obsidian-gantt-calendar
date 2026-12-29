@@ -10,6 +10,8 @@ import { taskPriorityBadge } from '../../components/TaskCard';
 import { TagPillSpan } from '../../components/TagPillSpan';
 import type { TreeWindow } from '../../components/TreeList';
 import { WindowList } from '../../components/WindowList';
+import { statusIcon } from '../../mobile/choiceIcons';
+import { statusOf } from '../taskTable/query/fields';
 import { taskPaletteStyle } from '../../taskPalette';
 import { TaskCardClasses } from '../../../utils/bem';
 import type { ListRow } from '../../utils/listProjection';
@@ -42,7 +44,7 @@ function estimateWidth(field: Field, rows: ListRow[], context: CellContext, root
 			const width = row.task.tags?.reduce((sum,tag)=>sum + Math.max(tagSpace,measure('#'+tag)+22),tagCellPadding);
 			max = Math.max(max,width ?? 0);
 		} else {
-			const extra = field.id === 'description' ? 86 + row.depth*20 + (row.stats ? 70 : 0) : 24;
+			const extra = field.id === 'description' ? 86 + row.depth*20 + (row.stats ? 70 : 0) : field.id === 'status' ? 52 : 24;
 			max = Math.max(max,measure(cellText(row.task,field.id,context))+extra);
 		}
 		if (max >= 720) break;
@@ -63,12 +65,16 @@ function TagPills({tags,width}: {tags: string[]; width: number}) {
 function Cell({row, id, width, context}: {row: ListRow; id: TaskTableField; width: number; context: CellContext}) {
 	const task = row.task;
 	const project = id === 'project' ? projectSummary(task,context.projects) : undefined;
+	const status = id === 'status' || id === 'priority' ? statusOf(task) : undefined;
 	const text = project?.name ?? cellText(task,id,context);
 	return <div role="cell" data-field={id} data-empty={!text || undefined}
 		data-warning={project?.warning || (id === 'warning' && !!text) || undefined}
-		style={{width,...(id === 'priority' && taskPaletteStyle(task.status))}} title={project?.path ?? (text || undefined)}>
+		style={{width,...taskPaletteStyle(status)}} title={project?.path ?? (text || undefined)}>
 		<TableEditCell row={row} field={id === 'fileName' || id === 'filePath' || id === 'lineNumber' ? 'source' : id}>
 			{id === 'priority' ? <span className={TaskCardClasses.elements.priority}>{taskPriorityBadge(task.priority)}</span>
+				: id === 'status' && status ? <span data-table-status>
+					<Icon icon={statusIcon(status)}/><span>{text}</span>
+				</span>
 				: id === 'tags' && task.tags?.length ? <TagPills tags={task.tags} width={width}/>
 				: <span>{text || '—'}</span>}
 		</TableEditCell>

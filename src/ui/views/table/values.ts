@@ -1,12 +1,11 @@
 import type { GCTask, TaskTableField } from '../../../types';
-import type { TaskStatus } from '../../../tasks/taskStatus';
+import { getStatusByKey, type TaskStatus } from '../../../tasks/taskStatus';
 import type { DateFieldType } from '../../../settings/types';
 import type { TaskHierarchyIndex } from '../../../tasks/hierarchy/taskHierarchy';
-import { taskProgress, parentName, warningText } from '../taskTable/query/fields';
+import { statusOf, taskProgress, parentName, warningText } from '../taskTable/query/fields';
 import { projectSummary, type ProjectIndex } from '../../../projects/model';
 import { i18n } from '../../../i18n/i18n';
 import { formatDate } from '../../../dateUtils/dateUtilsIndex';
-import { inferStatus } from '../../utils/taskFilters';
 
 export interface CellContext {
 	hierarchy: TaskHierarchyIndex | null;
@@ -35,8 +34,8 @@ function value(task: GCTask, id: TaskTableField, ctx: CellContext): string | num
 		case 'project': return projectSummary(task,ctx.projects)?.name;
 		case 'parent': return parentName(task,ctx.hierarchy);
 		case 'status': {
-			const key = task.status || inferStatus(task);
-			return ctx.statuses.find(s=>s.key === key)?.name ?? key;
+			const key = statusOf(task);
+			return (getStatusByKey(key,ctx.statuses) ?? getStatusByKey(key))?.name ?? key;
 		}
 		case 'progress': return taskProgress(task,ctx.hierarchy);
 		case 'warning': return warningText(task,ctx.hierarchy);
