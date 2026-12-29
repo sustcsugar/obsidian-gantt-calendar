@@ -24,7 +24,8 @@
   },
   "include": [
     "**/*.ts",
-    "**/*.tsx"
+    "**/*.tsx",
+    "jest.config.js"
   ],
   "exclude": [
     "node_modules"

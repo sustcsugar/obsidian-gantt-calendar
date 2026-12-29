@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 
 const docs = ['check:tasks', 'check:docs', 'check:moves'];
 const gantt = ['build', 'check:artifact', 'test', 'bench:gantt', 'test:visual', 'bench:browser'];
-const full = [...docs, 'lint', 'check:rules', 'build', 'check:artifact', 'check:tools', 'check:verify', ...gantt.slice(2)];
+const full = [...docs, 'lint', 'check:rules', 'build', 'check:artifact', 'scan', 'check:tools', 'check:verify', ...gantt.slice(2)];
 
 function project(t, scripts = {}) {
 	const cwd = mkdtempSync(join(tmpdir(), 'verify-project-'));
@@ -91,6 +91,15 @@ test('artifact check follows build in every scope that builds and fails the run 
 	assert.equal(result.steps['check:artifact'].exit, 7);
 	assert.equal(result.steps.test.status, 'pending');
 	assert.deepEqual(result.rerun, ['gantt']);
+});
+
+test('full verification propagates scanner failure after artifact validation', (t) => {
+	const p = project(t, { scan: 'node -e "process.exit(2)"' });
+	const result = p.verify('full', {}, 2);
+	assert.deepEqual(p.steps(), full.slice(0, full.indexOf('scan')));
+	assert.equal(result.steps.scan.status, 'failed');
+	assert.equal(result.steps.scan.exit, 2);
+	assert.equal(result.steps['check:tools'].status, 'pending');
 });
 
 for (const [reason, change, scope, env] of [

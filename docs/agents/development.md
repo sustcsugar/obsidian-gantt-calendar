@@ -39,6 +39,17 @@
 
 ## 静态规则与人工审查
 
+### Obsidian 社区扫描
+
+Node 24 下先执行 `npm ci` 和 `npm run build`，再执行 `npm run scan`。全量 Verify 已在构建和产物核对之后调用此命令。独立排查用下列两个入口。警告显示但不阻断，任一工具非零退出使汇总失败，首项失败时请单跑另一项。联网依赖审计另跑 `npm audit`，不纳入静态扫描。
+
+- `npm run scan:eslint` 从根目录运行[独立配置](../../scripts/eslint.scanner.config.mjs)，取自 [0.6.0 Full scanner-equivalent configuration](https://github.com/obsidianmd/eslint-plugin/blob/0.6.0/docs/configuration.md)。保留原推荐严重度、类型服务与排除表。社区服务还会按提交年代调整严重度、处理无 tsconfig 文件、去重安全提示并单查 manifest 和许可。原 `npm run lint` 继续负责项目规则及清单和许可检查。
+- `npm run scan:css` 按 [v1.2.3 lint.ts](https://github.com/obsidianmd/obsidian-workflows/blob/v1.2.3/src/lint.ts) 的插件范围递归扫描源文件及根目录 styles.css，跳过依赖、dist、build、.git 和 .obsidian，再应用[官方排除表和规则](../../scripts/stylelint.scanner.config.mjs)。Stylelint 17.6.0、浏览器插件 8.1.1，按 manifest 的 minAppVersion 动态选 Electron。升级时同步核对上游规则、版本映射、锁文件和工作流 SHA。
+
+[只读工作流](../../.github/workflows/obsidian-scanner.yml) 在 PR、main/master 推送和手动运行时各调用一次 [v1.2.3 Action](https://github.com/obsidianmd/obsidian-workflows/tree/v1.2.3)，使用 pr 模式、scanner-lint 和 strict。Action 自行安装依赖、检测 build、检查产物、注册表和仓库文件，再运行扫描。未传 GITHUB_TOKEN，仓库元数据检查跳过。其隔离 ESLint 9.37.0、obsidianmd 0.4.1、typescript-eslint 8.61.1 会重设严重度、额外启用 unsafe 等规则，与本地 0.6.0 有差异。strict 阻断策略错误。安装、解析等不确定结果仍可能只列为建议，须查阅摘要。保留原 Verify 独立把关。
+
+### 项目规则
+
 参阅[桌面与共享组件清单](ui-components.md)。改 UI 时可用 `node scripts/ui-inventory.mjs HEAD` 生成可检索的前后对照，检查新增的宿主调用、手写控件和语义图标。
 
 [ESLint 配置](../../eslint.config.mjs)以 [eslint-plugin-obsidianmd](https://github.com/obsidianmd/eslint-plugin) 官方 `recommended` 为基线，采用 flat config 的 `defineConfig` 与 `globalIgnores`，再叠加[本地规则](../../scripts/project-rules.mjs)。官方推荐集已包含 ESLint core、typescript-eslint、obsidianmd 以及 import/security/depend/json 规则，无需重复叠加基础推荐集。`npm run lint` 必须从项目根执行 `eslint .`，让规则同时检查插件源码、`package.json`、`manifest.json` 与 `LICENSE`；不要缩窄为只检查 `src`。构建产物、文档、示例库、嵌套 worktree 以及不在 `tsconfig.json` 中的 Node 工具和配置由 `globalIgnores` 排除；测试源码继续参与检查并补齐 Jest 全局。规则覆盖要带 `files`，避免 `@typescript-eslint/*` 规则落到 JSON 或 LICENSE。
