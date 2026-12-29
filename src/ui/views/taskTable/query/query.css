@@ -1,0 +1,143 @@
+/* Imported by the standalone task table only. Menus and day pickers use the shared host styles. */
+[data-task-query] {
+	display: grid;
+	flex: none;
+	min-width: 0;
+	gap: var(--size-4-1);
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+}
+
+[data-task-query] :is([data-query-line], [data-query-rule], [data-query-condition]) {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--size-4-1);
+	min-width: 0;
+}
+
+[data-task-query] [data-query-panel] {
+	display: grid;
+	gap: var(--size-4-1);
+	padding: var(--size-4-2);
+	max-height: 35vh;
+	overflow: auto;
+	background: var(--background-secondary);
+	border-radius: var(--radius-s);
+}
+
+[data-task-query] :is(button, input),
+button[data-query-header],
+button[data-query-group] {
+	max-width: 100%;
+	min-width: 0;
+	font-size: inherit;
+}
+
+[data-task-query] button,
+button[data-query-header],
+button[data-query-group],
+[data-task-query] :is([data-query-bound], [data-query-input]),
+button[data-query-header] [data-query-rank] {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-4-1);
+}
+
+[data-task-query] button,
+button[data-query-header],
+button[data-query-group] {
+	height: auto;
+	min-height: var(--input-height);
+	padding: var(--size-2-1) var(--size-4-2);
+	box-shadow: none;
+	background: transparent;
+	color: var(--text-muted);
+}
+
+[data-task-query] :is(button:hover, button[aria-expanded="true"]),
+button[data-query-header]:hover,
+button[data-query-group]:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+[data-task-query] [aria-pressed="true"],
+button[data-query-header][data-active="true"] [data-query-rank] {
+	color: var(--text-accent);
+}
+
+[data-task-query] [data-query-input] {
+	flex: 1 1 12em;
+	min-width: 0;
+	max-width: 24em;
+	padding-inline-start: var(--size-4-2);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	background: var(--background-primary);
+	color: var(--text-muted);
+}
+
+[data-task-query] [data-query-input]:focus-within {
+	border-color: var(--interactive-accent);
+}
+
+[data-task-query] input[data-query-search] {
+	width: 100%;
+	border: none;
+	box-shadow: none;
+	background: transparent;
+}
+
+[data-task-query] small,
+button[data-query-group] small {
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+[data-task-query] [role="alert"] {
+	color: var(--text-error);
+}
+
+[data-task-query] strong {
+	overflow-wrap: anywhere;
+	max-width: 100%;
+	font-weight: var(--font-medium);
+}
+
+button[data-query-header] {
+	justify-content: flex-start;
+	font-weight: inherit;
+	padding-inline: 0;
+}
+
+button[data-query-header] [data-query-rank] {
+	flex: none;
+	gap: 0;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+button[data-query-group] {
+	width: 100%;
+	justify-content: flex-start;
+	font-weight: var(--font-semibold);
+	color: var(--text-normal);
+	background: var(--background-secondary);
+}
+
+button[data-query-group] span,
+button[data-query-header] span,
+[data-task-query] button > span {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+[data-task-query] [data-gc-icon],
+button[data-query-header] [data-gc-icon],
+button[data-query-group] [data-gc-icon] {
+	--icon-size: var(--icon-s);
+	flex: none;
+	display: inline-flex;
+}
