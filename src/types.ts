@@ -169,11 +169,16 @@ export type SortField =
  */
 export type SortOrder = 'asc' | 'desc';
 
+/** Extended keys are only offered by the standalone task list. */
+export type TaskTableField = SortField | 'cancelledDate' | 'project' | 'status' | 'tags'
+	| 'progress' | 'parent' | 'repeat' | 'fileName' | 'filePath' | 'lineNumber'
+	| 'format' | 'warning' | `meta:${string}`;
+
 /**
  * 任务排序状态
  */
 export interface SortState {
-	field: SortField;
+	field: TaskTableField;
 	order: SortOrder;
 }
 

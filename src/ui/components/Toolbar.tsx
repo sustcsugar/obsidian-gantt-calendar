@@ -20,6 +20,8 @@ import { TagTreeFilter } from './TagTreeFilter';
 import { DropdownMenu, type MenuItemDef, type DropdownMenuSection } from './DropdownMenu';
 import type { DateFieldType, GanttCalendarSettings } from '../../settings/types';
 import { useIsNarrow } from '../utils/platform';
+import { updateSortState } from '../../tasks/taskSorter';
+import { fieldsFor } from '../views/table/layout';
 
 const VIEW_BUTTONS: Array<{ type: CalendarViewType; icon: string }> = [
 	{ type: 'home', icon: 'house' },
@@ -53,11 +55,12 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 	const setTasks = useCalendarStore((s) => s.setTasks);
 	// 任务视图：层级/平铺切换与筛选、排序同属控制条右侧
 	const listMode = useListMode('task');
+	const taskRows = useCalendarStore(s => viewType === 'task' ? s.tasks : undefined);
+	const settingsVersion = useCalendarStore(s=>s.settingsVersion);
+	const tableFields = useMemo(() => taskRows && fieldsFor(taskRows), [taskRows, settingsVersion]);
 
 	const showButtonText = plugin.settings.showViewNavButtonText ?? true;
 	const startOnMonday = !!plugin.settings.startOnMonday;
-	// 订阅设置版本号：设置变更（refreshSettings）时重新读取 plugin.settings
-	useCalendarStore((s) => s.settingsVersion);
 
 	// ===== 标题 =====
 	const titleText = useMemo(() => {
@@ -153,11 +156,23 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 			key: f.key,
 			title: f.label,
 			checked: filter?.sort.field === f.key,
+			icon: tableFields && filter.sort.field === f.key ? (filter.sort.order === 'asc' ? 'arrow-up' : 'arrow-down') : undefined,
 			onClick: () => {
+				if (tableFields) return setSort('task',updateSortState(filter.sort,f.key));
 				const order = filter?.sort.order === 'desc' ? 'asc' : 'desc';
 				setSort(scope, { field: f.key, order });
 			},
 		}));
+		if (tableFields) {
+			for (const {id,label} of tableFields) {
+				if (fields.some(f=>f.key === id)) continue;
+				items.push({
+					key:id, title:label, checked:filter.sort.field === id,
+					icon:filter.sort.field === id ? (filter.sort.order === 'asc' ? 'arrow-up' : 'arrow-down') : undefined,
+					onClick:()=>setSort('task',updateSortState(filter.sort,id)),
+				});
+			}
+		}
 		return [{ items }];
 	};
 

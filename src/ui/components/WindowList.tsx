@@ -26,11 +26,15 @@ interface Props<T> {
 	renderItem: (item: T) => ReactNode;
 	className?: string;
 	scrollRef?: RefObject<HTMLDivElement | null>;
+	/** Known row sizes include any preceding group heading. */
+	fixedHeight?: (item: T) => number;
+	header?: ReactNode;
+	tableLabel?: string;
 }
 
 // Keep measured heights by identity, not by position: sorting or collapsing
 // a branch can move every subsequent row without changing its height.
-export function WindowList<T>({ items, itemKey, renderItem, className, scrollRef }: Props<T>) {
+export function WindowList<T>({ items, itemKey, renderItem, className, scrollRef, fixedHeight, header, tableLabel }: Props<T>) {
 	const own = useRef<HTMLDivElement>(null);
 	const ref = scrollRef ?? own;
 	const bottom = useRef(false);
@@ -42,13 +46,31 @@ export function WindowList<T>({ items, itemKey, renderItem, className, scrollRef
 	const virtual = keys.length > LIMIT;
 	const offsets = useMemo(() => {
 		const result = [0];
-		for (const key of keys) result.push(result[result.length - 1] + (heights.current.get(key) ?? ESTIMATE));
+		for (const [i,key] of keys.entries()) {
+			const height = fixedHeight ? fixedHeight(items[i]) : heights.current.get(key) ?? ESTIMATE;
+			result.push(result[i] + height);
+		}
 		return result;
-	}, [keys, version]);
+	}, [keys, version, fixedHeight, items]);
 	const [first, end] = windowRange(offsets, viewport.top, viewport.height);
 	const indices = Array.from({length: end - first}, (_, i) => first + i);
 	const focused = useMemo(() => pinned ? keys.indexOf(pinned) : -1, [pinned, keys]);
 	if (focused >= 0 && !indices.includes(focused)) indices.push(focused);
+
+	// Keep the first visible identity when folding above it or changing density.
+	// The sticky header occupies the same space in the flow and in the viewport.
+	const previous = useRef<{keys:string[]; offsets:number[]; top:number} | null>(null);
+	useLayoutEffect(() => {
+		const el = ref.current;
+		if (!el || !fixedHeight) return;
+		const old = previous.current;
+		if (old?.top && old.keys.length) {
+			const anchor = locate(old.offsets,old.top);
+			const next = keys.indexOf(old.keys[anchor]);
+			if (next >= 0) el.scrollTop = offsets[next] + Math.min(old.top-old.offsets[anchor], offsets[next+1]-offsets[next]-1);
+		}
+		previous.current = {keys,offsets,top:el.scrollTop};
+	}, [ref, keys, offsets, fixedHeight]);
 
 	useLayoutEffect(() => {
 		const el = ref.current;
@@ -70,7 +92,7 @@ export function WindowList<T>({ items, itemKey, renderItem, className, scrollRef
 
 	useLayoutEffect(() => {
 		const el = ref.current;
-		if (!el || !virtual || typeof ResizeObserver === 'undefined') return;
+		if (!el || !virtual || fixedHeight || typeof ResizeObserver === 'undefined') return;
 		const observer = new ResizeObserver(entries => {
 			let correction = 0;
 			let changed = false;
@@ -93,13 +115,19 @@ export function WindowList<T>({ items, itemKey, renderItem, className, scrollRef
 		});
 		el.querySelectorAll('[data-window-row]').forEach(row => observer.observe(row));
 		return () => observer.disconnect();
-	}, [ref, virtual, keys, first, end, focused, offsets]);
+	}, [ref, virtual, keys, first, end, focused, offsets, fixedHeight]);
 
-	return <div className={className} data-windowed={virtual || undefined} ref={ref} onScroll={virtual ? e => {
+	return <div className={className} data-windowed={virtual || undefined} ref={ref}
+		role={tableLabel ? 'table' : undefined} aria-label={tableLabel} data-task-table={tableLabel ? true : undefined}
+		aria-rowcount={tableLabel ? keys.length + 1 : undefined}
+		onScroll={virtual || fixedHeight ? e => {
 			const { scrollTop, clientHeight } = e.currentTarget;
-			setViewport({top: scrollTop, height: clientHeight || 800});
-		} : undefined} style={{overflowY:'auto',minHeight:0,overflowAnchor:virtual?'none':undefined}}>
-		{virtual ? <div style={{position:'relative', height: offsets[keys.length], flexShrink:0, width:'100%'}}>
+			if (previous.current) previous.current.top = scrollTop;
+			if (virtual) setViewport(old=>old.top === scrollTop && old.height === (clientHeight || 800)
+				? old : {top: scrollTop, height: clientHeight || 800});
+		} : undefined} style={{overflowY:'auto',minHeight:0,overflowAnchor:virtual || fixedHeight?'none':undefined}}>
+		{header}
+		{virtual || fixedHeight ? <div data-window-body style={{position:'relative', height: offsets[keys.length], flexShrink:0, width:'100%'}}>
 			{indices.map(i => <div key={keys[i]} data-window-row={i}
 				onFocus={() => pin(keys[i])} onBlur={() => pin(undefined)}
 				style={{position:'absolute', top: offsets[i], width:'100%', display:'flow-root'}}>

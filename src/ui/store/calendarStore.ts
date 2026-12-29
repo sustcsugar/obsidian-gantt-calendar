@@ -13,7 +13,7 @@ import {
 	DEFAULT_STATUS_FILTER_STATE,
 } from '../../types';
 import { buildTaskHierarchy, type TaskHierarchyIndex } from '../../tasks/hierarchy/taskHierarchy';
-import type { MobileSortRule } from '../mobile/model';
+import type { ListPreferences } from '../../settings/types';
 
 export type ViewScope = 'year' | 'month' | 'week' | 'day' | 'task' | 'gantt' | 'sidebar';
 
@@ -95,8 +95,8 @@ interface CalendarStoreState {
 	ganttCollapsedTids: string[];
 	/** Anonymous Gantt parents are scoped to this store session. */
 	ganttSessionCollapsed: string[];
-	listPrefs: Record<string, { flat?: boolean; collapsed?: string[]; sort?: string; sortRules?: MobileSortRule[] }>;
-	updateListPrefs: (view:string, patch:{flat?:boolean;collapsed?:string[];sort?:string;sortRules?:MobileSortRule[]}) => void;
+	listPrefs: Record<string, ListPreferences>;
+	updateListPrefs: (view:string, patch:ListPreferences) => void;
 	ganttColumnWidth: number;
 	setGanttColumnWidth: (width?: number) => void;
 

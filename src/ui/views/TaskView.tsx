@@ -5,7 +5,14 @@ import { TaskViewConfig } from '../../components/TaskCard';
 import { TaskViewClasses, ViewClasses } from '../../utils/bem';
 import { usePlugin } from '../pluginContext';
 import { useCalendarStore, selectViewFilter } from '../store/calendarStore';
-import { applyStatusFilter, applyTagFilter, applySort } from '../utils/taskFilters';
+import { applyStatusFilter, applyTagFilter } from '../utils/taskFilters';
+import { useProjectIndex } from '../../projects/Scope';
+import { DEFAULT_TASK_STATUSES } from '../../tasks/taskStatus';
+import { fieldsFor, readTable, type TablePreferences } from './table/layout';
+import { tableCompare } from './table/values';
+import { TaskTable } from './table/TaskTable';
+import { TableTools } from './table/TableTools';
+import { ToolbarSlot } from '../components/ToolbarSlot';
 import { TaskCard } from '../components/TaskCard';
 import { i18n } from '../../i18n/i18n';
 import { generateVirtualInstances } from '../../tasks/virtualTaskGenerator';
@@ -19,13 +26,24 @@ export function TaskView(): JSX.Element {
 	const tasks = useCalendarStore((s) => s.tasks);
 	const filter = useCalendarStore((s) => selectViewFilter(s, 'task'));
 	const refreshTasks = useCalendarStore((s) => s.refreshTasks);
+	const projects = useProjectIndex(plugin.projects);
+	const hierarchy = useCalendarStore(s=>s.hierarchy);
+	const statuses = plugin.settings.taskStatuses ?? DEFAULT_TASK_STATUSES;
+	const context = useMemo(()=>({projects,hierarchy,statuses}),[projects,hierarchy,statuses]);
+	const fields = useMemo(()=>fieldsFor(tasks),[tasks]);
+	const raw = useCalendarStore(s=>s.listPrefs.task?.table);
+	const update = useCalendarStore(s=>s.updateListPrefs);
+	const table = useMemo(()=>readTable(raw,fields),[raw,fields]);
+	const save = (next: TablePreferences) => update('task',{table:next});
+	const tabular = table.mode === 'table';
+	const compare = useMemo(()=>tableCompare(filter.sort,context),[filter.sort,context]);
 	// 稳定回调：TaskCard 已 memo，内联箭头函数会使 memo 失效
 	const handleCardRefresh = useCallback(() => refreshTasks(), [refreshTasks]);
 
 	const timeFieldFilter = plugin.settings.taskViewTimeFieldFilter || 'dueDate';
 	const dateRangeMode = plugin.settings.taskViewDateRangeMode || 'week';
 
-	const config = useMemo(
+	const cardConfig = useMemo(
 		() => ({
 			...TaskViewConfig,
 			showCheckbox: plugin.settings.taskViewShowCheckbox ?? true,
@@ -36,6 +54,10 @@ export function TaskView(): JSX.Element {
 		}),
 		[plugin.settings],
 	);
+	const config = useMemo(()=>tabular ? {
+		...cardConfig, showProject:false, showPriority:false, showTags:false,
+		showTicktick:false, showTimes:false, showFileLocation:false,
+	} : cardConfig,[cardConfig,tabular]);
 
 	const viewData = useMemo(() => {
 		try {
@@ -80,12 +102,12 @@ export function TaskView(): JSX.Element {
 				dateField,
 				recurringLimit,
 			);
-			return applySort([...scoped, ...virtuals], filter.sort);
+			return [...scoped, ...virtuals];
 		} catch (error) {
 			Logger.error('TaskView', 'Error rendering task view', error);
 			return null;
 		}
-	}, [tasks, filter, dateRangeMode, timeFieldFilter]);
+	}, [tasks, filter.status, filter.tag, dateRangeMode, timeFieldFilter]);
 
 	if (viewData === null) {
 		return (
@@ -96,23 +118,31 @@ export function TaskView(): JSX.Element {
 	}
 
 	return (
+		<>
+		<ToolbarSlot>
+			<TableTools table={table} fields={fields} save={save} sort={filter.sort}/>
+		</ToolbarSlot>
 		<TreeList
 			view="task"
 			showModeToggle={false}
 			tasks={tasks}
 			filtered={viewData}
 			query=""
+			compare={compare}
+			renderTable={tabular ? window => <TaskTable {...window} fields={fields} context={context}
+				layout={table.layout} change={layout=>save({...table,layout})} sort={filter.sort}/> : undefined}
 			className={VIEW_CLASS}
 			empty={<div className={TaskViewClasses.elements.empty}>{i18n.t('views.taskView.noTasks')}</div>}
 			// 序号列固定在行首、不随层级缩进；分支进度随卡片渲染在描述之后
 			renderLeading={(row) => (
-				<span className={TaskViewClasses.elements.index} aria-hidden="true">
+				<span className={TaskViewClasses.elements.index} aria-hidden={tabular ? undefined : true}>
 					{row.index + 1}
 				</span>
 			)}
 			renderTask={(task, _index, row, meta) => (
 				<TaskCard
 					task={task}
+					tableCell={tabular}
 					config={config}
 					onRefresh={handleCardRefresh}
 					progress={row.stats}
@@ -123,6 +153,7 @@ export function TaskView(): JSX.Element {
 				/>
 			)}
 		/>
+		</>
 	);
 }
 function startOfDay(d: Date): Date {

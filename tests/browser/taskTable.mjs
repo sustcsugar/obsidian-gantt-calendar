@@ -1,0 +1,184 @@
+// Standalone synthetic desktop fixture. Bundling stays in memory and never invokes the vault sync.
+import { build } from 'esbuild';
+import { chromium } from 'playwright-core';
+import { resolve } from 'node:path';
+import { mkdir } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+
+const output = resolve('artifacts/task-table');
+await mkdir(output, {recursive:true});
+const { outputFiles } = await build({
+	entryPoints:['tests/browser/taskTable.jsx','src/styles/main.css'], outdir:output, bundle:true, write:false,
+	alias:{obsidian:resolve('tests/browser/host.js')}, jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},
+});
+const browser = await chromium.launch(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:'chrome'});
+try {
+	const page = await browser.newPage({viewport:{width:1240,height:680},hasTouch:true});
+	page.setDefaultTimeout(4000);
+	const errors = [];
+	page.on('pageerror', e=>errors.push(e.message));
+	async function fixture(n, lang, prefs) {
+		await page.goto('about:blank');
+		await page.setContent('<div id="root"></div>');
+		await page.addStyleTag({content:outputFiles.find(f=>f.path.endsWith('.css')).text});
+		await page.addStyleTag({content:`
+			* {box-sizing:border-box} body {margin:0; font:14px system-ui; background:var(--background-primary); color:var(--text-normal);
+			--font-ui-small:13px; --font-ui-smaller:12px; --text-normal:#243042; --text-muted:#667283; --text-faint:#8290a1; --layer-popover:400;
+			--background-primary:#fff; --background-secondary:#f6f7fa; --background-modifier-border:#dce1e7;
+			--background-modifier-hover:#e9edf4; --interactive-accent:#5c50cf; --text-accent:#5c50cf; --text-on-accent:white;
+			--color-orange:#ce630e; --color-red:#c94035; --color-blue:#357acc; --color-green:#14956b;
+			--font-monospace:Consolas,monospace; --font-interface:system-ui; --icon-size:16px; }
+			body.theme-dark {--background-primary:#212328; --background-secondary:#292d35; --text-normal:#e2e6ef;
+			--background-modifier-border:#404551; --text-muted:#adb7c8; --background-modifier-hover:#393f4b; --text-accent:#b6a1ff;}
+			#root {height:100vh; display:flex; flex-direction:column; padding:12px;}
+			button {font:inherit; color:inherit; background:var(--background-secondary); border:0; cursor:pointer}
+			input {background:var(--background-primary);color:inherit;border:1px solid var(--background-modifier-border);border-radius:5px;padding:4px 6px;}
+			[data-gc-icon] {display:inline-flex;align-items:center;justify-content:center}
+			svg {width:var(--icon-size);height:var(--icon-size)}
+		`});
+		// Optionally supply a local Lucide UMD build in place of the host's no-op setIcon.
+		if (process.env.TABLE_TEST_ICONS) {
+			await page.addScriptTag({path:process.env.TABLE_TEST_ICONS});
+			await page.evaluate(()=>{
+				new MutationObserver(records=>{
+					for(const record of records) if(record.type === 'attributes') record.target.replaceChildren();
+					for(const el of document.querySelectorAll('[data-gc-icon]:empty')) {
+						const name = el.dataset.gcIcon.split('-').map(s=>s[0].toUpperCase()+s.slice(1)).join('');
+						const icon = window.lucide.icons[name];
+						if(icon) el.append(window.lucide.createElement(icon));
+					}
+				}).observe(document.body,{subtree:true,childList:true,attributeFilter:['data-gc-icon']});
+			});
+		}
+		await page.addScriptTag({content:outputFiles.find(f=>f.path.endsWith('.js')).text});
+		await page.evaluate(args=>window.mount(...args),[n,lang,prefs]);
+		await page.waitForSelector('[data-table-row]');
+	}
+	const scroll = page.locator('[data-task-table]');
+	const rows = page.locator('[data-table-row]');
+	const head = id => page.locator('[role=columnheader][data-field="'+id+'"]');
+	const sort = id => head(id).locator('[data-sort]');
+	const numbers = () => page.locator('[data-table-row] [role=rowheader]').allTextContents();
+	const saved = () => page.evaluate(()=>window.state().listPrefs);
+	const frame = ()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+	await fixture(10,'zh');
+	assert.deepEqual(await numbers(),Array.from({length:10},(_,i)=>String(i+1)));
+	await page.screenshot({path:resolve(output,'table.png')});
+	await rows.first().locator('.gc-tree-arrow').click();
+	assert.deepEqual(await numbers(),['1','2','3','4','5','6']);
+	await rows.first().locator('.gc-tree-arrow').click();
+	await head('tags').locator('[aria-haspopup]').click();
+	await page.locator('[data-menu-key=desc]').click();
+	assert.equal(await head('tags').getAttribute('aria-sort'),'descending');
+	await page.locator('.gc-toolbar button:has([data-gc-icon=arrow-down-up])').click();
+	assert.equal(await page.locator('[data-menu-key=tags]').getAttribute('aria-checked'),'true');
+	await page.locator('[data-menu-key=project]').click();
+	assert.equal(await head('project').getAttribute('aria-sort'),'ascending');
+	await head('project').locator('[aria-haspopup]').click();
+	await page.locator('[data-menu-key=reset]').click();
+	assert.equal(await head('dueDate').getAttribute('aria-sort'),'ascending');
+	await sort('priority').click();
+	assert.equal(await head('priority').getAttribute('aria-sort'),'ascending');
+	await sort('priority').click();
+	assert.equal(await head('priority').getAttribute('aria-sort'),'descending');
+	assert.equal(await sort('priority').locator('[data-gc-icon]').getAttribute('data-gc-icon'),'arrow-down');
+	await page.locator('[data-group-project]').click();
+	assert.equal(await page.locator('[data-project-heading]').count(),2);
+	assert.equal((await numbers()).at(-1),'10');
+	await page.screenshot({path:resolve(output,'grouped.png')});
+	await page.locator('[data-group-project]').click();
+	const handle = head('project').locator('[role=separator]');
+	const drag = async (locator, delta, cancel=false) => {
+		const {x,y,width,height} = await locator.boundingBox();
+		await page.mouse.move(x+width/2,y+height/2);
+		await page.mouse.down();
+		await page.mouse.move(x+width/2+delta,y+height/2,{steps:10});
+		if(cancel)await page.keyboard.press('Escape');
+		await page.mouse.up();
+	};
+	await drag(handle,52,true);
+	assert.equal((await head('project').boundingBox()).width,128);
+	await drag(handle,52);
+	assert.equal((await head('project').boundingBox()).width,180);
+	await handle.press('ArrowRight');
+	assert.equal((await head('project').boundingBox()).width,188);
+	await handle.press('Home');
+	assert.equal((await head('project').boundingBox()).width,128);
+	await handle.dblclick();
+	assert.notEqual((await head('project').boundingBox()).width,128);
+	await handle.press('Home');
+	await drag(handle,52);
+	await drag(sort('project'),-200);
+	assert.deepEqual(await page.locator('[role=columnheader]').evaluateAll(nodes=>nodes.map(x=>x.dataset.field)),
+		['number','description','priority','project','dueDate','tags']);
+	assert.equal(await head('priority').getAttribute('aria-sort'),'descending');
+	await page.locator('[data-columns-button]').click();
+	await page.locator('[data-panel-field=tags] [draggable=true]').dragTo(page.locator('[data-panel-field=priority]'));
+	assert.equal((await saved()).task.table.layout.columns[1].id,'tags');
+	await page.locator('[data-panel-field=tags] button').last().click();
+	assert.equal((await saved()).task.table.layout.columns[4].id,'tags');
+	await page.locator('[data-panel-field=priority] input[type=checkbox]').uncheck();
+	await page.locator('[data-density="32"]').click();
+	await page.locator('[data-table-panel] input[type=search]').fill('owner');
+	assert.equal(await page.locator('[data-panel-field]').count(),1);
+	await page.locator('[data-table-panel] input[type=search]').clear();
+	await page.locator('[data-table-tabs] button').nth(1).click();
+	await page.locator('[data-table-layouts] form input').fill('Work');
+	await page.locator('[data-table-layouts] form button').click();
+	await page.locator('[data-preset=review]').click();
+	assert.equal(await head('completionDate').count(),1);
+	await page.locator('[data-saved-layout] button').first().click();
+	assert.equal(await head('completionDate').count(),0);
+	await page.locator('[data-table-tabs] button').first().click();
+	await page.locator('[data-density="48"]').click();
+	await page.locator('[data-table-tabs] button').nth(1).click();
+	assert.equal(await page.locator('[data-table-layouts] form input').inputValue(),'Work');
+	await page.locator('[data-table-layouts] form button').click();
+	assert.equal((await saved()).task.table.saved[0].layout.density,48);
+	await page.screenshot({path:resolve(output,'layouts.png')});
+	await page.locator('[data-saved-layout] button').last().click();
+	assert.equal((await saved()).task.table.saved.length,0);
+	await page.locator('[data-table-tabs] button').first().click();
+	await page.locator('[data-density="32"]').click();
+	await frame();
+	await page.screenshot({path:resolve(output,'columns.png')});
+	await page.keyboard.press('Escape');
+	assert.equal(await page.locator('[data-hidden-sort]').count(),1);
+	const prefs = await saved();
+	await fixture(10000,'en',prefs);
+	assert.equal(await head('priority').count(),0);
+	assert.equal((await head('project').boundingBox()).width,180);
+	assert.equal((await rows.first().boundingBox()).height,32);
+	await rows.first().locator('input[type=checkbox]').focus();
+	await scroll.evaluate(el=>{el.scrollTop=3200;});
+	await frame();
+	assert.equal(await page.evaluate(()=>document.activeElement.closest('[data-table-row]')?.dataset.tableRow),'s:item0');
+	await page.locator('[data-columns-button]').click();
+	await page.locator('[data-density="48"]').click();
+	assert.equal(await scroll.evaluate(el=>el.scrollTop),4800);
+	await page.locator('[data-density="32"]').click();
+	assert.equal(await scroll.evaluate(el=>el.scrollTop),3200);
+	await page.keyboard.press('Escape');
+	await page.setViewportSize({width:375,height:550});
+	await page.evaluate(()=>document.body.classList.add('theme-dark'));
+	await scroll.evaluate(el=>{el.scrollLeft=300;el.scrollTop=el.scrollHeight;});
+	await page.waitForSelector('[data-window-row="9999"]');
+	assert.ok(await rows.count()<60);
+	const last = rows.last();
+	const left = (await scroll.boundingBox()).x;
+	assert.equal((await last.locator('[role=rowheader]').boundingBox()).x,left);
+	assert.equal((await last.locator('.gc-tree-content').boundingBox()).x,left+44);
+	assert.equal((await head('number').boundingBox()).y,(await scroll.boundingBox()).y);
+	assert.equal((await head('tags').boundingBox()).x,(await last.locator('[data-field=tags]').boundingBox()).x);
+	assert.equal((await numbers()).at(-1),'10000');
+	await frame();
+	await page.screenshot({path:resolve(output,'narrow.png')});
+	await page.locator('[data-mode-button]').tap();
+	await page.waitForSelector('.gc-task-card');
+	assert.equal(await scroll.count(),0);
+	await page.locator('[data-mode-button]').tap();
+	await scroll.waitFor();
+	assert.deepEqual((await saved()).task.table.layout,prefs.task.table.layout);
+	assert.deepEqual(errors,[]);
+	console.log(browser.version(),output);
+} finally {await browser.close();}

@@ -40,6 +40,7 @@ import { Logger } from '../../utils/logger';
 export interface ReactTaskCardProps {
 	task: GCTask;
 	config: TaskCardConfig;
+	tableCell?: boolean;
 	targetDate?: Date;
 	onClick?: (task: GCTask) => void;
 	onRefresh?: () => void;
@@ -80,7 +81,7 @@ function formatDateForDisplay(date: Date, precision?: 'day' | 'time'): string {
 // memo：tasks 数组引用每次刷新都会变化，但未变化的任务卡片
 //（props 中 task/config/回调均稳定）应跳过重渲染——
 // 调用方需用 useCallback 稳定 onRefresh，否则 memo 无效
-export const TaskCard = memo(function TaskCard({ task, config, targetDate, onClick, onRefresh, disableLongPressMenu, progress, relationWarning, searchHit, hiddenCount, onRevealHidden }: ReactTaskCardProps): JSX.Element {
+export const TaskCard = memo(function TaskCard({ task, config, tableCell, targetDate, onClick, onRefresh, disableLongPressMenu, progress, relationWarning, searchHit, hiddenCount, onRevealHidden }: ReactTaskCardProps): JSX.Element {
 	const plugin = usePlugin();
 	const app = useApp();
 	const virtual = isVirtualTask(task);
@@ -326,6 +327,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 	const cardContent = (
 		<div
 			className={classes.join(' ')}
+			title={tableCell ? task.description : undefined}
 			style={style}
 			draggable={dragProps.draggable}
 			data-task-id={dragProps['data-task-id']}
@@ -350,6 +352,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 			{config.showCheckbox ? (
 				<TextInput
 					type="checkbox"
+					aria-label={tableCell ? task.description : undefined}
 					className={TaskCardClasses.elements.checkbox}
 					checked={task.completed}
 					onChange={(e) => {
@@ -389,7 +392,8 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 					{metadataBlock}
 				</>
 			) : null}
-			{task.repeat ? <span className={TaskCardClasses.elements.repeatIndicator}>🔁</span> : null}
+			{task.repeat && !tableCell ? <span className={TaskCardClasses.elements.repeatIndicator}>🔁</span> : null}
+			{tableCell && (virtual || task.repeat) && <Icon icon={virtual ? 'calendar-clock' : 'repeat'} aria-label={task.repeat}/>}
 			{config.showProject !== false ? <ProjectBadge plugin={plugin} task={task}/> : null}
 			{tags}
 			{priority}

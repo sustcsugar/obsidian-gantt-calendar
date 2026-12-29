@@ -14,6 +14,7 @@ import {
 	useState,
 	useRef,
 	type ReactNode,
+	type RefObject,
 	type CSSProperties,
 } from 'react';
 import type { GCTask } from '../../types';
@@ -37,6 +38,15 @@ export interface TreeRenderMeta {
 	trailing?: ReactNode;
 }
 
+export interface TreeWindow {
+	rows: ListRow[];
+	headings: Map<ListRow, string>;
+	scrollRef: RefObject<HTMLDivElement | null>;
+	className: string;
+	render: (row: ListRow) => ReactNode;
+	empty?: ReactNode;
+}
+
 interface Props {
 	view: ListView;
 	tasks: GCTask[];
@@ -47,6 +57,8 @@ interface Props {
 	renderTask: (task: GCTask, index: number, row: ListRow, meta: TreeRenderMeta) => ReactNode;
 	/** 行首固定列（如任务视图序号），不随层级缩进 */
 	renderLeading?: (row: ListRow) => ReactNode;
+	renderTable?: (window: TreeWindow) => ReactNode;
+	compare?: (a: GCTask, b: GCTask) => number;
 	onCount?: (n: number) => void;
 	empty?: ReactNode;
 	active?: boolean;
@@ -128,6 +140,8 @@ export function TreeList({
 	showControls = true,
 	onBatch,
 	renderLeading,
+	renderTable,
+	compare,
 }: Props) {
 	const hold = useRef<{ timer: number; x: number; y: number; pointerId: number } | null>(null);
 	const consumed = useRef<{ key: string; pointerId: number } | null>(null);
@@ -201,8 +215,8 @@ export function TreeList({
 			if(!groups.has(id))groups.set(id,[]);
 			groups.get(id)!.push(task);
 		}
-		const ordered=grouped?Array.from(groups.values()).flat():scoped;
-		const result=projectList(index,tasks,ordered,search,collapsed,shown,flat);
+		const ordered=grouped?Array.from(groups.values()).flatMap(group=>compare?group.sort(compare):group):scoped;
+		const result=projectList(index,tasks,ordered,search,collapsed,shown,flat,grouped?undefined:compare);
 		if(grouped){
 			let last='';
 			for(const row of result.rows){
@@ -212,7 +226,7 @@ export function TreeList({
 			}
 		}
 		return {...result,headings};
-	},[index,tasks,filtered,search,collapsed,shown,flat,projects,grouped,scope]);
+	},[index,tasks,filtered,search,collapsed,shown,flat,projects,grouped,scope,compare]);
 	const maxDepth = branches.reduce((m, r) => Math.max(m, r.depth + 1), 0);
 	useEffect(() => {
 		onCount?.(count);
@@ -239,7 +253,7 @@ export function TreeList({
 			else session.top = el.scrollTop;
 		};
 		return remember;
-	}, [session, search]);
+	}, [session, search, !!renderTable]);
 	function save(ids: Set<string>) {
 		if (search) {
 			session.ids = [...ids];
@@ -383,6 +397,7 @@ export function TreeList({
 		return (
 			<div
 				className={TreeClasses.entry}
+				data-branch-menu={menu === row.key || undefined}
 				data-parent={row.branch || undefined}
 				data-preview={row.preview || undefined}
 				data-compact-tree={compactTree ? 'true' : undefined}
@@ -409,8 +424,8 @@ export function TreeList({
 						style={{ '--tree-line-depth': line.depth } as CSSProperties}
 					/>
 				))}
-				{renderLeading && <span className={TreeClasses.leading}>{renderLeading(row)}</span>}
-				<div className={TreeClasses.content}>
+				{renderLeading && <span role={renderTable ? 'rowheader' : undefined} className={TreeClasses.leading}>{renderLeading(row)}</span>}
+				<div role={renderTable ? 'cell' : undefined} data-field={renderTable ? 'description' : undefined} className={TreeClasses.content}>
 					{/* 每行固定留出箭头槽位：父项箭头与子项占位同宽，子项内容因此比父项缩进一级 */}
 					{!compactTree && <span className={TreeClasses.slot}>{arrow}</span>}
 					<div className={TreeClasses.body} title={row.depth ? path(row) : undefined}>
@@ -519,6 +534,7 @@ export function TreeList({
 			</div>
 		);
 	}
+	const scrollClass = [className, TreeClasses.scroll, TreeClasses[view], compactTree ? TreeClasses.mobileCompact : ''].filter(Boolean).join(' ');
 	return (
 		<>
 			<ToolbarSlot inline={view !== 'task'}>
@@ -544,14 +560,16 @@ export function TreeList({
 				</div>
 			)}
 			</ToolbarSlot>
+			{renderTable ? renderTable({rows, headings, render, scrollRef:ref, className:scrollClass, empty}) : <>
 			{rows.length === 0 && empty}
 			<WindowList
 				items={rows}
 				itemKey={rowKey}
 				renderItem={row=>headings.has(row)?<><strong data-project-heading>{headings.get(row)}</strong>{render(row)}</>:render(row)}
-				className={[className, TreeClasses.scroll, TreeClasses[view], compactTree ? TreeClasses.mobileCompact : ''].filter(Boolean).join(' ')}
+				className={scrollClass}
 				scrollRef={ref}
 			/>
+			</>}
 		</>
 	);
 }
