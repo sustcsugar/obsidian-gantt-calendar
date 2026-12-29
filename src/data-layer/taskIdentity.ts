@@ -38,6 +38,15 @@ export function nextStableId(): string {
  * metadataFields 派生，也显式列入，避免派生规则调整后变化被静默吞掉。
  */
 export function fingerprintTask(task: GCTask): string {
+	return fingerprint(task, task.indentParentLine);
+}
+
+// A whole-list shift changes absolute parent lines but preserves each child’s relative position.
+function identityFingerprint(task: GCTask): string {
+	return fingerprint(task, task.indentParentLine ? task.lineNumber - task.indentParentLine : undefined);
+}
+
+function fingerprint(task: GCTask, parentPosition?: number): string {
 	return [
 		task.content,
 		task.checkboxSymbol ?? '',
@@ -50,6 +59,7 @@ export function fingerprintTask(task: GCTask): string {
 		task.tags ? task.tags.join(',') : '',
 		task.tid || '',
 		task.parentTid || '',
+		parentPosition ?? '',
 		task.feishuGuid || '',
 		task.createdDate?.getTime() ?? '',
 		task.startDate?.getTime() ?? '',
@@ -73,6 +83,16 @@ const sameLine = (a: GCTask, b: GCTask): boolean => a.lineNumber === b.lineNumbe
 export function assignStableIds(previous: GCTask[], next: GCTask[]): GCTask[] {
 	if (next.length === 0) return next;
 
+	// Preserve document order when a uniform shift lands on an identical sibling's old line.
+	if (previous.length === next.length) {
+		const shift = next[0].lineNumber - previous[0].lineNumber;
+		if (shift && next.every((task, i) => task.lineNumber === previous[i].lineNumber + shift &&
+			identityFingerprint(task) === identityFingerprint(previous[i]))) {
+			next.forEach((task, i) => { task.stableId = previous[i].stableId ?? nextStableId(); });
+			return next;
+		}
+	}
+
 	const unclaimed = new Set(previous);
 	const claimed = new Set<GCTask>();
 	/** 已配对两代的行号差：用于"整个文件被上下移动过、个别任务又改了内容"的场景 */
@@ -87,9 +107,9 @@ export function assignStableIds(previous: GCTask[], next: GCTask[]): GCTask[] {
 
 	// 1. 行号 + 指纹都相同
 	for (const task of next) {
-		const print = fingerprintTask(task);
+		const print = identityFingerprint(task);
 		for (const old of unclaimed) {
-			if (sameLine(old, task) && fingerprintTask(old) === print) {
+			if (sameLine(old, task) && identityFingerprint(old) === print) {
 				carry(task, old);
 				break;
 			}
@@ -99,9 +119,9 @@ export function assignStableIds(previous: GCTask[], next: GCTask[]): GCTask[] {
 	// 2. 指纹相同、行号不同（上方插/删行）
 	for (const task of next) {
 		if (claimed.has(task)) continue;
-		const print = fingerprintTask(task);
+		const print = identityFingerprint(task);
 		for (const old of unclaimed) {
-			if (fingerprintTask(old) === print) {
+			if (identityFingerprint(old) === print) {
 				carry(task, old);
 				break;
 			}

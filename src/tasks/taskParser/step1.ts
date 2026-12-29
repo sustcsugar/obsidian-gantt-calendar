@@ -20,16 +20,22 @@ export function* taskBodyLines(lines: readonly string[]): Generator<number> {
     let fence = '';
     let fenceDepth = 0;
     let fenceIndent = 0;
+    const containers: number[] = [];
     const listIndents: number[] = [];
     for (let i = start; i < lines.length; i++) {
         let text = lines[i];
+        if (!fence && !text.trim()) {
+            containers.length = 0;
+            listIndents.length = 0;
+            continue;
+        }
         let depth = 0;
         let indent = 0;
         let code = false;
         // Consume containers in document order, including a quote inside a list item.
         while (true) {
             const trimmed = text.trimStart();
-            indent += text.slice(0, text.length - trimmed.length).split('\t').join('    ').length;
+            indent = indentationColumn(text, indent);
             text = trimmed;
             if (!text) break;
             if (fence && depth === fenceDepth) {
@@ -43,6 +49,10 @@ export function* taskBodyLines(lines: readonly string[]): Generator<number> {
                 continue;
             }
             if (depth < fenceDepth) fence = '';
+            if (!depth) {
+                while (containers.length && containers[containers.length - 1] > indent) containers.pop();
+                listIndents[0] = containers[containers.length - 1] ?? 0;
+            }
             if (indent < listIndents[depth]) listIndents[depth] = 0;
             if (indent >= (listIndents[depth] ?? 0) + 4) {
                 code = true;
@@ -51,6 +61,7 @@ export function* taskBodyLines(lines: readonly string[]): Generator<number> {
             const prefix = text.match(RegularExpressions.listPrefix)?.[0];
             if (!prefix) break;
             indent += prefix.length;
+            if (!depth) containers.push(indent);
             listIndents[depth] = indent;
             text = text.slice(prefix.length);
         }
@@ -192,4 +203,13 @@ export function extractTaskLines(lines: string[]): Array<{ lineNumber: number; m
     }
 
     return results;
+}
+
+export function indentationColumn(line: string, column = 0): number {
+    for (const char of line) {
+        if (char === ' ') column++;
+        else if (char === '\t') column += 4 - column % 4;
+        else break;
+    }
+    return column;
 }

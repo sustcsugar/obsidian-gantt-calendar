@@ -1,4 +1,4 @@
-import { TaskSnapshot, revision } from './TaskSnapshot';
+import { TaskSnapshot, revision, type Row } from './TaskSnapshot';
 /**
  * MarkdownDataSource - Markdown 数据源
  *
@@ -53,7 +53,7 @@ function generateTaskId(task: GCTask): string {
  */
 interface MarkdownFileCache {
 	revision: string;
-	rows: [number, string][];
+	rows: Row[];
 	taskIds: string[];      // 任务ID列表
 	lastModified: number;   // 文件修改时间
 	taskCount: number;      // 任务数量（用于快速判断）
@@ -532,13 +532,14 @@ export class MarkdownDataSource implements IDataSource {
 		await Promise.all(Array.from({ length: Math.min(24, paths.length) }, worker));
 	}
 
-	private restore(file: TFile, rows: [number, string][]): MarkdownFileCache | undefined {
+	private restore(file: TFile, rows: Row[]): MarkdownFileCache | undefined {
 		const tasks: GCTask[] = [];
-		for (const [line, text] of rows) {
+		for (const [line, text, parentLine] of rows) {
 			const task = parseSingleTaskLine(text, file.path, file.basename, line,
 				this.config.enabledFormats as TaskFormatType[] || ['tasks', 'dataview'],
 				this.config.globalFilter, configuredStatuses(this.app));
 			if (!task) return;
+			if (parentLine) task.indentParentLine = parentLine;
 			tasks.push(task);
 		}
 		assignStableIds([], tasks);
@@ -582,7 +583,11 @@ export class MarkdownDataSource implements IDataSource {
 			tasks,
 			cache: {
 				revision: stamp,
-				rows: tasks.map(task => [task.lineNumber, lines[task.lineNumber - 1]]),
+				rows: tasks.map(task => {
+					const row: Row = [task.lineNumber, lines[task.lineNumber - 1]];
+					if (task.indentParentLine) row.push(task.indentParentLine);
+					return row;
+				}),
 				taskIds: tasks.map(t => generateTaskId(t)),
 				taskFingerprints: tasks.map(t => fingerprintTask(t)),
 				lastModified,

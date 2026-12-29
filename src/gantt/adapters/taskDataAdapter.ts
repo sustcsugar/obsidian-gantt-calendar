@@ -8,7 +8,7 @@ import { getTaskDateField } from '../../types';
 import { buildIntervalTimeLabel } from '../../ui/views/week/timelineModel';
 import type { GanttChartTask, DateFieldType } from '../types';
 import type { StatusFilterState } from '../../types';
-import { visitHierarchy } from './hierarchyOrder';
+import { ganttCollapseKey, visitHierarchy } from './hierarchyOrder';
 import { getHierarchyNode, getParentNode, getAncestorChain, type TaskHierarchyIndex } from '../../tasks/hierarchy/taskHierarchy';
 import { getVirtualMetadata } from '../../tasks/virtualTaskGenerator';
 import { i18n } from '../../i18n/i18n';
@@ -205,6 +205,7 @@ export class TaskDataAdapter {
 				node.hasChildren ? summary : undefined, keep);
 			if (!gantt) continue;
 			gantt.tid = node.tid ?? undefined;
+			if (node.hasChildren) gantt.collapseKey = ganttCollapseKey(node);
 			const parent = getParentNode(index, node.task);
 			if (parent) {
 				gantt.parentTask = parent.task;
@@ -245,7 +246,7 @@ export class TaskDataAdapter {
 		visitHierarchy(tasks, {
 			parentOf: task => visible.get(task)?.parentTask,
 			isVisible: task => visible.has(task),
-			tidOf: task => visible.get(task)?.tid,
+			keyOf: task => visible.get(task)?.collapseKey,
 		}, opts, row => {
 			const gantt = visible.get(row.task)!;
 			const occurrence = (seenIds.get(gantt.id) ?? 0) + 1;
@@ -270,7 +271,8 @@ export class TaskDataAdapter {
 		for (const row of rows) {
 			const depth = row.level ?? 0;
 			if (depth > hiddenBelow) continue;
-			if (row.hasChildren && row.tid && collapsed.has(row.tid)) {
+			const key = row.collapseKey ?? row.tid;
+			if (row.hasChildren && key && collapsed.has(key)) {
 				result.push({ ...row, collapsed: true });
 				hiddenBelow = depth;
 			} else {

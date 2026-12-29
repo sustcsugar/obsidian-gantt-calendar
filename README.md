@@ -148,7 +148,7 @@ Desktop memo capture works independently of sync. The CLI accepts memo text and 
 ## Roadmap
 
 - [x] Explicit parent and child tasks across notes
-- [ ] Infer subtasks from Markdown indentation
+- [x] Infer subtasks within a continuous Markdown list from spaces or tabs. Explicit `parent` links take priority. Reading adds no IDs or metadata. Gantt remembers nested folds for anonymous parents during the session while their identity and title stay the same. Parents with a `tid` keep their fold state across restarts.
 - [ ] Schedule automatically from dependencies
 
 Further directions include nested tags, multiline tasks, Outlook and Feishu calendar subscriptions, Microsoft To Do and CalDAV. See [current tasks](TODO.md) and the [documentation](docs/README.md).

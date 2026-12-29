@@ -170,7 +170,7 @@ it('restores only matching task rows, skips negative entries and clears the vaul
 		saveLocalStorage: (key: string, value: unknown) => value === null ? storage.delete(key) : storage.set(key, value),
 	};
 	const open = async (config = CONFIG, modify = false) => {
-		const h = harness({ 'p.md': 'private paragraph\n- [ ] A', 'empty.md': 'private paragraph' });
+		const h = harness({ 'p.md': 'private paragraph\n- [ ] A\n  - [ ] B', 'empty.md': 'private paragraph' });
 		Object.assign(h.app, local);
 		if (modify) h.file('p.md').stat.size++;
 		const read = jest.spyOn(h.app.vault, 'read');
@@ -182,7 +182,8 @@ it('restores only matching task rows, skips negative entries and clears the vaul
 	expect(JSON.stringify([...storage])).not.toContain('private paragraph');
 	const warm = await open();
 	expect(warm.read).not.toHaveBeenCalled();
-	expect(descriptions(warm.h)).toEqual(['A']);
+	expect(descriptions(warm.h)).toEqual(['A', 'B']);
+	expect(warm.h.repo.getAllTasks()[1].indentParentLine).toBe(2);
 	expect((await open(CONFIG, true)).read).toHaveBeenCalledTimes(1);
 	expect((await open({ ...CONFIG, globalFilter: 'tag' })).read).toHaveBeenCalledTimes(2);
 	storage.set('gantt-calendar:task-lines', { data: 'broken', sum: 7 });
@@ -273,4 +274,15 @@ it.each([' ', 'x', '!', '?', '/', '*', '界', '🚀', ...Array.from({ length: 12
 	await remapped.h.source.processFileModification(path);
 	remapped.check();
 	remapped.h.source.destroy();
+});
+
+it('publishes indentation-only changes without changing the checkbox content', async () => {
+	const h = harness({ 'p.md': '- [ ] A\n  - [ ] B\n    - [ ] C' });
+	await h.source.initialize(CONFIG);
+	const parent = () => h.repo.getAllTasks().find(t => t.description === 'C')?.indentParentLine;
+	expect(parent()).toBe(2);
+	h.files['p.md'] = '- [ ] A\n  - [ ] B\n  - [ ] C';
+	await h.source.processFileModification('p.md');
+	expect(parent()).toBe(1);
+	h.source.destroy();
 });

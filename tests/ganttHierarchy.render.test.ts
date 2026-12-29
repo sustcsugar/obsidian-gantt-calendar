@@ -1,5 +1,10 @@
 /** @jest-environment jsdom */
 
+import { parseTasksFromListItems } from '../src/tasks/taskParser/main';
+import { assignStableIds } from '../src/data-layer/taskIdentity';
+import { createCalendarStore } from '../src/ui/store/calendarStore';
+import { TaskDataAdapter } from '../src/gantt/adapters/taskDataAdapter';
+import { orderTasksWithHierarchy } from '../src/gantt/adapters/hierarchyOrder';
 import { makeGanttTasks, mountGantt } from './harness/ganttHarness';
 import { GanttClasses } from '../src/utils/bem';
 import { initializeI18n } from '../src/i18n/i18n';
@@ -248,4 +253,93 @@ it('左栏独立横滚不会吞掉时间轴滚动，快速来回滚动两侧行�
 	} finally {
 		mounted.dispose();
 	}
+});
+
+function nested(path: string, prefix: string[] = []) {
+	return parseTasksFromListItems({ path, basename: 'note' }, [
+		...prefix, '- [ ] Same', '  - [ ] Same', '    - [ ] Leaf 🛫 2026-09-01 📅 2026-09-03',
+		'- [ ] Same', '  - [ ] Leaf 🛫 2026-09-01 📅 2026-09-03',
+	], undefined);
+}
+
+it('anonymous Gantt toggles hide rows and bars together and retain nested folds', () => {
+	const tasks = [...nested('a.md'), ...nested('b.md')];
+	const store = createCalendarStore();
+	store.getState().setTasks(tasks);
+	const index = store.getState().hierarchy!;
+	const rows = TaskDataAdapter.toGanttChartTasksHierarchical(tasks, 'startDate', 'dueDate', index);
+	expect(rows).toHaveLength(10);
+	const mounted = mountGantt(rows, { config: {
+		on_toggle_collapse: key => {
+			store.getState().toggleGanttCollapsed(key);
+			const keys = new Set(store.getState().ganttSessionCollapsed);
+			mounted.renderer.updateTasks(TaskDataAdapter.projectExpandedRows(rows, keys));
+		},
+	} });
+	const toggle = (i: number) => row(rows[i]).querySelector<HTMLButtonElement>('[aria-expanded]')!.click();
+	const visible = (i: number, shown: boolean) => {
+		expect(Boolean(row(rows[i]))).toBe(shown);
+		expect(Boolean(mounted.container.querySelector(`[data-task-bar="${rows[i].id}"]`))).toBe(shown);
+	};
+	try {
+		toggle(1);
+		visible(2, false);
+		toggle(0);
+		visible(1, false);
+		visible(4, true);
+		visible(7, true);
+		toggle(0);
+		visible(1, true);
+		visible(2, false);
+		expect(store.getState().ganttCollapsedTids).toEqual([]);
+		expect(orderTasksWithHierarchy(tasks, index, {
+			collapsedTids: new Set(store.getState().ganttSessionCollapsed),
+		})).toHaveLength(9);
+		toggle(1);
+		visible(2, true);
+		expect(tasks.every(t => !t.tid && !t.parentTid)).toBe(true);
+	} finally {
+		mounted.dispose();
+	}
+});
+
+it('session folds follow shifted rows, prune replaced parents and coexist with persisted IDs', () => {
+	const store = createCalendarStore();
+	const state = store.getState;
+	const scan = (prefix: string[]) => {
+		const tasks = nested('a.md', prefix);
+		tasks[0].tid = 'explicit';
+		assignStableIds(state().tasks, tasks);
+		state().setTasks(tasks);
+		state().pruneGanttCollapsed();
+		return TaskDataAdapter.toGanttChartTasksHierarchical(tasks, 'startDate', 'dueDate', state().hierarchy!);
+	};
+	const rows = scan([]);
+	const key = rows[1].collapseKey!;
+	expect(key).toBeTruthy();
+	state().toggleGanttCollapsed(key);
+	state().toggleGanttCollapsed('explicit');
+	const shifted = scan(['note']);
+	expect(shifted[1].collapseKey).toBe(key);
+	expect(TaskDataAdapter.projectExpandedRows(shifted, new Set(['explicit', key]))).toHaveLength(3);
+	expect(TaskDataAdapter.projectExpandedRows(shifted, new Set([key]))).toHaveLength(4);
+	expect(state().ganttSessionCollapsed).toEqual([key]);
+	expect(state().ganttCollapsedTids).toEqual(['explicit']);
+	state().expandGanttAncestors(new Set(['explicit', key]));
+	expect(state().ganttSessionCollapsed).toEqual([]);
+	expect(state().ganttCollapsedTids).toEqual([]);
+	state().toggleGanttCollapsed(key);
+	const replaced = state().tasks.map((t, i) => i === 1 ? { ...t, description: 'Replacement' } : t);
+	state().setTasks(replaced);
+	state().pruneGanttCollapsed();
+	expect(state().ganttSessionCollapsed).toEqual([]);
+	state().toggleGanttCollapsed(key);
+	state().hydrateGanttCollapsed(['explicit']);
+	expect(state().ganttSessionCollapsed).toEqual([]);
+});
+
+it('a uniform shift onto the next identical parent does not swap their folds', () => {
+	const tasks = assignStableIds([], nested('a.md'));
+	const moved = assignStableIds(tasks, nested('a.md', ['a', 'b', 'c']));
+	expect(moved.map(t => t.stableId)).toEqual(tasks.map(t => t.stableId));
 });

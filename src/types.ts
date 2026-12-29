@@ -148,6 +148,8 @@ export interface GCTask {
 	// parentTid 是单父引用。子任务列表不落盘，由派生索引反查得到。
 	tid?: string;
 	parentTid?: string;
+	/** Same-file list context, never serialized as metadata. */
+	indentParentLine?: number;
 }
 
 /**

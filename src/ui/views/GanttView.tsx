@@ -4,7 +4,8 @@ import { Button } from '../components/Controls';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { isChineseLanguage } from '../../i18n/i18n';
 import type { GCTask } from '../../types';
-import { getAncestorChain, getTaskKey } from '../../tasks/hierarchy/taskHierarchy';
+import { ganttCollapseKey } from '../../gantt/adapters/hierarchyOrder';
+import { getAncestorChain, getParentNode, getTaskKey } from '../../tasks/hierarchy/taskHierarchy';
 import { searchGantt } from '../modals/HierarchyActions';
 import { openGanttRowMenu } from '../../gantt/ganttRowMenu';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
@@ -45,6 +46,7 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 	const {visible: tasks, control, active, index} = useViewProjects(plugin, pool);
 	const hierarchyIndex = useStore((s) => s.hierarchy);
 	const collapsedTids = useStore((s) => s.ganttCollapsedTids);
+	const sessionCollapsed = useStore((s) => s.ganttSessionCollapsed);
 	const toggleCollapsed = useStore((s) => s.toggleGanttCollapsed);
 	const filter = useStore((s) => selectViewFilter(s, 'gantt'));
 	const ganttScroll = useStore((s) => s.ganttScroll);
@@ -101,8 +103,8 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 		);
 	}, [tasksWithVirtuals, startField, endField, hierarchy]);
 	const ganttTasks = useMemo(() => hierarchyEnabled
-		? TaskDataAdapter.projectExpandedRows(expandedRows, new Set(collapsedTids))
-		: expandedRows, [expandedRows, hierarchyEnabled, collapsedTids]);
+		? TaskDataAdapter.projectExpandedRows(expandedRows, new Set([...collapsedTids, ...sessionCollapsed]))
+		: expandedRows, [expandedRows, hierarchyEnabled, collapsedTids, sessionCollapsed]);
 
 	const hasTasks = ganttTasks.length > 0;
 
@@ -113,10 +115,10 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 	const revealTask = useCallback((task: GCTask) => {
 		const state = useStore.getState();
 		const index = state.hierarchy;
-		const parent = task.parentTid && index?.byTid.get(task.parentTid);
+		const parent = getParentNode(index, task);
 		if (index && parent) {
 			const ancestors = getAncestorChain(index, parent);
-			state.expandGanttAncestors(new Set(ancestors.flatMap((node) => node.tid ? [node.tid] : [])));
+			state.expandGanttAncestors(new Set(ancestors.map(ganttCollapseKey)));
 		}
 		setRevealTarget(task);
 	}, [useStore]);

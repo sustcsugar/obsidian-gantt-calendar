@@ -842,8 +842,9 @@ export class SvgGanttRenderer {
 			toggle.addEventListener('click', event => {
 				event.stopPropagation();
 				toggle.focus({ preventScroll: true });
-				const tid = this.currentTask(id)?.tid;
-				if (tid) this.config.on_toggle_collapse?.(tid);
+				const current = this.currentTask(id);
+				const key = current?.collapseKey ?? current?.tid;
+				if (key) this.config.on_toggle_collapse?.(key);
 			});
 		} else {
 			cell.createSpan(classes.collapsePlaceholder).setAttribute('aria-hidden', 'true');

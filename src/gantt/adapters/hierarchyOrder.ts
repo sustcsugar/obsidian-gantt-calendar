@@ -12,8 +12,19 @@ import type { GCTask } from '../../types';
 import {
 	getParentNode,
 	getTaskKey,
+	type HierarchyNode,
 	type TaskHierarchyIndex,
 } from '../../tasks/hierarchy/taskHierarchy';
+
+// NUL cannot occur in a Markdown task ID. Session keys never enter plugin settings.
+export const sessionFoldPrefix = '\0gantt:';
+
+export function ganttCollapseKey(node: HierarchyNode): string {
+	if (node.tid) return node.tid;
+	const { filePath, stableId, lineNumber, description } = node.task;
+	// Stable IDs can be reused for a replacement at the same line. Reset on title change.
+	return sessionFoldPrefix + JSON.stringify([filePath, stableId ?? lineNumber, description]);
+}
 
 export interface HierarchyRow {
 	task: GCTask;
@@ -27,7 +38,7 @@ export interface HierarchyRow {
 }
 
 export interface OrderOptions {
-	/** 已折叠的父任务 tid 集合 */
+	/** 已折叠的父任务标识，含会话键 */
 	collapsedTids?: ReadonlySet<string>;
 }
 
@@ -47,7 +58,10 @@ export function orderTasksWithHierarchy(
 	visitHierarchy(sorted, {
 		parentOf: task => getParentNode(index, task)?.task,
 		isVisible: task => visible.has(task),
-		tidOf: task => index.byKey.get(getTaskKey(task))?.tid,
+		keyOf: task => {
+			const node = index.byKey.get(getTaskKey(task));
+			return node && ganttCollapseKey(node);
+		},
 	}, opts, row => rows.push(row));
 	return rows;
 }
@@ -55,7 +69,7 @@ export function orderTasksWithHierarchy(
 interface RowSources {
 	parentOf(task: GCTask): GCTask | undefined;
 	isVisible(task: GCTask): boolean;
-	tidOf(task: GCTask): string | null | undefined;
+	keyOf(task: GCTask): string | null | undefined;
 }
 
 /** 按任务对象连接同一帧的行。只为有可见子行的父项建桶，避免重复拼接几十万条路径键。 */
@@ -90,8 +104,8 @@ export function visitHierarchy(
 				continue;
 			}
 			frame.hasChildren = true;
-			const tid = sources.tidOf(frame.task);
-			frame.collapsed = !!tid && !!opts.collapsedTids?.has(tid);
+			const key = sources.keyOf(frame.task);
+			frame.collapsed = !!key && !!opts.collapsedTids?.has(key);
 			emit(frame);
 			if (frame.collapsed) continue;
 			const parentKey = getTaskKey(frame.task);

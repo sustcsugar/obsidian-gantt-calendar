@@ -19,7 +19,7 @@ function roadmap(en, zh) {
 	for (const text of [en, zh]) {
 		assert(
 			/^- \[x\] (Explicit parent|跨笔记显式父子)/m.test(text) &&
-				/^- \[ \] (Infer subtasks|根据 Markdown 缩进)/m.test(text),
+				/^- \[x\] (Infer subtasks|在连续的 Markdown 列表内)/m.test(text),
 			'Hierarchy status',
 		);
 		for (const key of [

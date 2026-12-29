@@ -2,7 +2,7 @@ import type { App, TFile } from 'obsidian';
 
 const KEY = 'gantt-calendar:task-lines';
 const OFF = KEY + ':disabled';
-type Row = [number, string];
+export type Row = [number, string, number?];
 type Entry = [string, Row[]];
 
 export function revision(file: TFile): string {
@@ -28,7 +28,7 @@ export class TaskSnapshot {
 
 	start(config: string): void {
 		this.stop();
-		this.key = '1/' + config;
+		this.key = '2/' + config;
 		try {
 			this.enabled = !this.app.loadLocalStorage(OFF);
 			if (!this.enabled) return;
@@ -47,6 +47,7 @@ export class TaskSnapshot {
 		let last = 0;
 		for (const row of entry[1]) {
 			if (!Array.isArray(row) || !Number.isSafeInteger(row[0]) || row[0] <= last || typeof row[1] !== 'string') return;
+			if (row.length > 2 && (!Number.isSafeInteger(row[2]) || !row[2] || row[2] >= row[0])) return;
 			last = row[0];
 		}
 		return entry[1];

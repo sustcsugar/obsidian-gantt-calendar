@@ -58,6 +58,12 @@ function isEligible(task: GCTask): boolean {
 	return Boolean(task.filePath) && task.lineNumber > 0;
 }
 
+function parentOf(index: Pick<TaskHierarchyIndex, 'byKey' | 'byTid'>, node: HierarchyNode) {
+	if (node.parentTid) return index.byTid.get(node.parentTid);
+	const line = node.task.indentParentLine;
+	return line ? index.byKey.get(node.task.filePath + ':' + line) : undefined;
+}
+
 function resolveTid(task: GCTask): string | null {
 	const raw = task.tid || getMetadataValue(task.metadataFields, HIERARCHY_METADATA_KEYS.tid);
 	return raw || null;
@@ -125,16 +131,17 @@ export function buildTaskHierarchy(tasks: readonly GCTask[]): TaskHierarchyIndex
 
 	// 第二遍：连边（自指与父缺失在此处理）
 	for (const node of nodes) {
-		if (node.duplicateTid || !node.parentTid) continue;
+		if (node.duplicateTid || (!node.parentTid && !node.task.indentParentLine)) continue;
 
-		if (node.parentTid === node.tid) {
+		if (node.parentTid && node.parentTid === node.tid) {
 			node.cyclic = true;
 			invalid += 1;
 			continue;
 		}
 
-		const parent = byTid.get(node.parentTid);
+		const parent = parentOf({ byTid, byKey }, node);
 		if (!parent) {
+			if (!node.parentTid) continue;
 			node.orphan = true;
 			invalid += 1;
 			continue;
@@ -173,7 +180,7 @@ export function buildTaskHierarchy(tasks: readonly GCTask[]): TaskHierarchyIndex
 	// 顶层：无父 / 断链 / 重复父 / 重复 tid / 自指
 	for (const node of nodes) {
 		if (visited.has(node)) continue;
-		const isRoot = !node.parentTid || node.orphan || node.invalidParent || node.duplicateTid || node.cyclic;
+		const isRoot = !parentOf({ byTid, byKey }, node) || node.orphan || node.invalidParent || node.duplicateTid || node.cyclic;
 		if (!isRoot) continue;
 		roots.push(node);
 		walk(node);
@@ -187,13 +194,23 @@ export function buildTaskHierarchy(tasks: readonly GCTask[]): TaskHierarchyIndex
 		let node = start;
 		while (!chain.has(node)) {
 			chain.add(node);
-			const next = node.parentTid && byTid.get(node.parentTid);
+			const next = parentOf({ byTid, byKey }, node);
 			if (!next) break;
+			node = next;
+		}
+		// Cut an inferred edge inside a mixed cycle before breaking explicit links.
+		const entry = node;
+		while (node.parentTid) {
+			const next = byTid.get(node.parentTid);
+			if (!next || next === entry) {
+				node = entry;
+				break;
+			}
 			node = next;
 		}
 		node.cyclic = true;
 		invalid += 1;
-		const parent = node.parentTid ? byTid.get(node.parentTid) : undefined;
+		const parent = parentOf({ byTid, byKey }, node);
 		if (parent) {
 			parent.children = parent.children.filter((child) => child !== node);
 			parent.hasChildren = parent.children.length > 0;
@@ -215,8 +232,8 @@ export function getHierarchyNode(index: TaskHierarchyIndex | null | undefined, t
 /** 取父节点（断链时返回 undefined） */
 export function getParentNode(index: TaskHierarchyIndex | null | undefined, task: GCTask): HierarchyNode | undefined {
 	const node = getHierarchyNode(index, task);
-	if (!node?.parentTid || node.cyclic || node.invalidParent || node.duplicateTid) return undefined;
-	return index?.byTid.get(node.parentTid);
+	if (!index || !node || node.cyclic || node.invalidParent || node.duplicateTid) return undefined;
+	return parentOf(index, node);
 }
 
 /** 取直接子节点 */

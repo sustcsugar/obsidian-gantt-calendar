@@ -262,3 +262,17 @@ it('G12 · 原子提交时文件已完成，重试保留已有完成时间', asy
 	expect(saved.completionDate).toEqual(new Date(2026, 11, 16, 12, 30));
 	expect(files[cached.filePath]).toBe('- [x] 复核 ✅ 2026-12-16 12:30');
 });
+
+it('keeps native indentation and metadata through edit and completion', async () => {
+	const line = '\t- [ ] Original %%[tid:: child]%% #work';
+	const task = makeTask(line, 'p.md', 2);
+	const files = { 'p.md': '- [ ] Parent\n' + line };
+	const app = makeApp(files);
+	const edited = await updateTaskProperties(app, task, { content: 'Edited' }, ['tasks']);
+	await updateTaskCompletion(app, edited, true, ['tasks']);
+	expect(files['p.md']).toContain('- [ ] Parent\n\t- [x] ');
+	expect(files['p.md']).toContain('Edited');
+	expect(files['p.md']).toContain('%%[tid:: child]%%');
+	expect(files['p.md']).toContain('#work');
+	expect(files['p.md']).not.toContain('parent::');
+});

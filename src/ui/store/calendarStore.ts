@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { ganttCollapseKey, sessionFoldPrefix } from '../../gantt/adapters/hierarchyOrder';
 import type {
 	CalendarViewType,
 	GCTask,
@@ -91,6 +92,8 @@ interface CalendarStoreState {
 
 	/** 甘特图中已折叠的父任务 tid（按仓库保存，独立于视图筛选） */
 	ganttCollapsedTids: string[];
+	/** Anonymous Gantt parents are scoped to this store session. */
+	ganttSessionCollapsed: string[];
 	listPrefs: Record<string, { flat?: boolean; collapsed?: string[]; sort?: string; sortRules?: MobileSortRule[] }>;
 	updateListPrefs: (view:string, patch:{flat?:boolean;collapsed?:string[];sort?:string;sortRules?:MobileSortRule[]}) => void;
 	ganttColumnWidth: number;
@@ -106,7 +109,7 @@ interface CalendarStoreState {
 	/** 请求甘特图滚动（每次调用自增 seq，GanttView 订阅执行） */
 	requestGanttScroll: (action: GanttScrollAction) => void;
 	/** 折叠/展开甘特图中的父任务行 */
-	toggleGanttCollapsed: (tid: string) => void;
+	toggleGanttCollapsed: (key: string) => void;
 	hydrateGanttCollapsed: (tids?: readonly string[]) => void;
 	pruneGanttCollapsed: () => void;
 	expandGanttAncestors: (ancestors: ReadonlySet<string>) => void;
@@ -192,6 +195,14 @@ export function normalizeCollapsedTids(tids: unknown): string[] {
 	return [...new Set(tids.filter((tid): tid is string => typeof tid === 'string' && Boolean(tid.trim())))];
 }
 
+// Preserve the persisted array reference on session-only changes to avoid a settings write.
+function prunedFolds(s: CalendarStoreState, tids: string[], session: string[]) {
+	return {
+		ganttCollapsedTids: tids.length === s.ganttCollapsedTids.length ? s.ganttCollapsedTids : tids,
+		ganttSessionCollapsed: session.length === s.ganttSessionCollapsed.length ? s.ganttSessionCollapsed : session,
+	};
+}
+
 export const createCalendarStore = () => create<CalendarStoreState>((set) => ({
 	viewType: 'year',
 	currentDate: new Date(),
@@ -204,6 +215,7 @@ export const createCalendarStore = () => create<CalendarStoreState>((set) => ({
 	settingsVersion: 0,
 	ganttScroll: null,
 	ganttCollapsedTids: [],
+	ganttSessionCollapsed: [],
 	listPrefs: {},
 	updateListPrefs: (view, patch) => set((s) => ({
 		listPrefs: { ...s.listPrefs, [view]: { ...s.listPrefs[view], ...patch } },
@@ -246,10 +258,18 @@ export const createCalendarStore = () => create<CalendarStoreState>((set) => ({
 	bumpSettings: () => set((s) => ({ settingsVersion: s.settingsVersion + 1 })),
 	requestGanttScroll: (action) =>
 		set((s) => ({ ganttScroll: { seq: (s.ganttScroll?.seq ?? 0) + 1, action } })),
-	hydrateGanttCollapsed: (tids) => set({ ganttCollapsedTids: normalizeCollapsedTids(tids) }),
+	hydrateGanttCollapsed: (tids) => set({ ganttCollapsedTids: normalizeCollapsedTids(tids), ganttSessionCollapsed: [] }),
 	pruneGanttCollapsed: () => set((s) => {
 		if (!s.hierarchy) return s;
 		const kept = s.ganttCollapsedTids.filter((tid) => s.hierarchy?.byTid.get(tid)?.hasChildren);
+		let session = s.ganttSessionCollapsed;
+		if (session.length) {
+			const valid = new Set<string>();
+			for (const node of s.hierarchy.byKey.values()) {
+				if (node.hasChildren && !node.tid) valid.add(ganttCollapseKey(node));
+			}
+			session = session.filter(key => valid.has(key));
+		}
 		let listPrefs = s.listPrefs;
 		for (const [name,pref] of Object.entries(s.listPrefs)) {
 			const collapsed = pref.collapsed?.filter(id=>s.hierarchy?.byTid.has(id));
@@ -257,18 +277,20 @@ export const createCalendarStore = () => create<CalendarStoreState>((set) => ({
 				listPrefs = {...listPrefs,[name]:{...pref,collapsed}};
 			}
 		}
-		return kept.length === s.ganttCollapsedTids.length && listPrefs === s.listPrefs ? s : { ganttCollapsedTids: kept,listPrefs };
+		if (kept.length === s.ganttCollapsedTids.length && session.length === s.ganttSessionCollapsed.length &&
+			listPrefs === s.listPrefs) return s;
+		return { ...prunedFolds(s, kept, session), listPrefs };
 	}),
 	expandGanttAncestors: (ancestors) => set((s) => {
 		const kept = s.ganttCollapsedTids.filter((tid) => !ancestors.has(tid));
-		return kept.length === s.ganttCollapsedTids.length ? s : { ganttCollapsedTids: kept };
+		return prunedFolds(s, kept, s.ganttSessionCollapsed.filter(key => !ancestors.has(key)));
 	}),
-	toggleGanttCollapsed: (tid) =>
-		set((s) => ({
-			ganttCollapsedTids: s.ganttCollapsedTids.includes(tid)
-				? s.ganttCollapsedTids.filter((item) => item !== tid)
-				: [...s.ganttCollapsedTids, tid],
-		})),
+	toggleGanttCollapsed: (key) =>
+		set((s) => {
+			const field = key.startsWith(sessionFoldPrefix) ? 'ganttSessionCollapsed' : 'ganttCollapsedTids';
+			const keys = s[field];
+			return { [field]: keys.includes(key) ? keys.filter(item => item !== key) : [...keys, key] };
+		}),
 	/** 任务写回后触发一次顺带重渲染（数据最终由事件总线回流） */
 	refreshTasks: () => set((s) => ({ updateSeq: s.updateSeq + 1 })),
 

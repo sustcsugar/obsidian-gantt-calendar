@@ -40,7 +40,7 @@ export interface TaskFileRef {
 }
 
 // 导入各步骤的解析函数
-import { parseTaskLine, taskBodyLines } from './step1';
+import { indentationColumn, parseTaskLine, taskBodyLines } from './step1';
 import { passesGlobalFilter, removeGlobalFilter } from './step2';
 import { detectFormat } from './step3';
 import { parseCheckboxStatus, parseDataviewDates, parseTaskAttributes } from './step4';
@@ -85,10 +85,20 @@ export function parseTasksFromListItems(
 
     const options = parserOptions(args);
     const indexed = listItems && new Set(listItems.map(item => item.position.start.line));
+    const parents: { indent: number; line: number }[] = [];
+    let previous = -1;
     for (const i of taskBodyLines(lines)) {
+        if (i !== previous + 1) parents.length = 0;
+        previous = i;
+        const indent = indentationColumn(lines[i]);
+        while (parents.length && parents[parents.length - 1].indent >= indent) parents.pop();
         if (indexed && !indexed.has(i)) continue;
         const task = parseSingleTaskLine(lines[i], file.path, file.basename, i + 1, options);
-        if (task) tasks.push(task);
+        if (!task) continue;
+        const parent = parents[parents.length - 1];
+        if (parent && !task.parentTid) task.indentParentLine = parent.line;
+        parents.push({ indent, line: i + 1 });
+        tasks.push(task);
     }
     return tasks;
 }

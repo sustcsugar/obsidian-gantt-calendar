@@ -105,6 +105,8 @@ export interface GanttChartTask {
 	// ==================== 父子关系（层级）====================
 	/** 任务稳定身份（来自任务行 tid），跨帧保持父子引用，不要用 gantt id 交叉引用 */
 	tid?: string;
+	/** Gantt-only fold identity, never used for metadata or sync. */
+	collapseKey?: string;
 	/** 父任务在本帧的行 id（仅当父行本次真的渲染时给出） */
 	parentId?: string;
 	/** 层级深度，0 = 顶层 */
@@ -163,8 +165,8 @@ export interface GanttChartConfig {
 	on_progress_change?: (task: GanttChartTask, progress: number) => void;
 	/** 任务更新完成回调（用于增量更新视图） */
 	on_task_updated?: (filePath: string) => void;
-	/** 折叠/展开父任务行（参数为父任务的 tid） */
-	on_toggle_collapse?: (tid: string) => void;
+	/** 折叠/展开父任务行（参数为父任务的折叠标识） */
+	on_toggle_collapse?: (key: string) => void;
 }
 
 /**
