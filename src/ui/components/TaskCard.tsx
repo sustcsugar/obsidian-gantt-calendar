@@ -13,6 +13,8 @@ import { taskPaletteStyle } from '../taskPalette';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { toISOStringLocal } from '../../dateUtils/timezone';
 import { usePlugin, useApp } from '../pluginContext';
+import type { ListRow } from '../utils/listProjection';
+import { TableEditCell } from '../views/taskTable/edit/cells';
 import { DescriptionWithLinks } from './DescriptionWithLinks';
 import { TagPillSpan } from './TagPillSpan';
 import { ContextMenuTrigger, type ContextMenuSection } from './ContextMenu';
@@ -40,7 +42,7 @@ import { Logger } from '../../utils/logger';
 export interface ReactTaskCardProps {
 	task: GCTask;
 	config: TaskCardConfig;
-	tableCell?: boolean;
+	tableRow?: ListRow;
 	targetDate?: Date;
 	onClick?: (task: GCTask) => void;
 	onRefresh?: () => void;
@@ -81,9 +83,10 @@ function formatDateForDisplay(date: Date, precision?: 'day' | 'time'): string {
 // memo：tasks 数组引用每次刷新都会变化，但未变化的任务卡片
 //（props 中 task/config/回调均稳定）应跳过重渲染——
 // 调用方需用 useCallback 稳定 onRefresh，否则 memo 无效
-export const TaskCard = memo(function TaskCard({ task, config, tableCell, targetDate, onClick, onRefresh, disableLongPressMenu, progress, relationWarning, searchHit, hiddenCount, onRevealHidden }: ReactTaskCardProps): JSX.Element {
+export const TaskCard = memo(function TaskCard({ task, config, tableRow, targetDate, onClick, onRefresh, disableLongPressMenu, progress, relationWarning, searchHit, hiddenCount, onRevealHidden }: ReactTaskCardProps): JSX.Element {
 	const plugin = usePlugin();
 	const app = useApp();
+	const tableCell = !!tableRow;
 	const virtual = isVirtualTask(task);
 	const tooltip = useTaskTooltip();
 
@@ -119,18 +122,21 @@ export const TaskCard = memo(function TaskCard({ task, config, tableCell, target
 		const style: CSSProperties | undefined = config.maxLines
 			? ({ ['--max-lines']: String(config.maxLines) } as CSSProperties)
 			: undefined;
+		const content = <>
+			{showGlobalFilterInTaskText && gf ? `${gf} ` : ''}
+			<DescriptionWithLinks text={task.description} app={app} />
+		</>;
 		return (
 			<div className={textCls.join(' ')} style={style}>
-				{showGlobalFilterInTaskText && gf ? `${gf} ` : ''}
-				<DescriptionWithLinks text={task.description} app={app} />
+				{tableRow ? <TableEditCell row={tableRow} field={virtual ? 'source' : 'description'}>{content}</TableEditCell> : content}
 			</div>
 		);
-	}, [config.showDescription, config.maxLines, globalTaskFilter, showGlobalFilterInTaskText, task.description, app]);
+	}, [config.showDescription, config.maxLines, globalTaskFilter, showGlobalFilterInTaskText, task.description, app, tableRow, virtual]);
 
 	// ===== 右键菜单（声明式 sections，复用 contextMenu 命令模块） =====
 	const projectIndex=useProjectIndex(plugin.projects);
 	const menuSections = useMemo<ContextMenuSection[]>(() => {
-		if (virtual) return [];
+		if (virtual || tableCell) return [];
 		const enabledFormats = plugin.settings.enabledTaskFormats || ['tasks'];
 		const taskNotePath = plugin.settings.taskNotePath || 'Tasks';
 		const refresh = onRefresh || (() => {});
@@ -154,7 +160,7 @@ export const TaskCard = memo(function TaskCard({ task, config, tableCell, target
 				remove: () => { void deleteTask(app, task, refresh); },
 			},
 		});
-	}, [task, app, plugin, projectIndex, targetDate, plugin.settings.enableTaskHierarchy, plugin.settings.enabledTaskFormats, plugin.settings.taskNotePath, virtual, onRefresh]);
+	}, [task, app, plugin, projectIndex, targetDate, plugin.settings.enableTaskHierarchy, plugin.settings.enabledTaskFormats, plugin.settings.taskNotePath, virtual, tableCell, onRefresh]);
 
 	// ===== 拖拽（useDragSource 封装） =====
 	const dragProps = useDragSource({
@@ -323,7 +329,7 @@ export const TaskCard = memo(function TaskCard({ task, config, tableCell, target
 
 	// ===== 组装 =====
 	// R02 后层级命令位于首层「层级」子面板内，判定需同时看子项
-	const hasQuickActions = menuSections[0]?.items.some(item => item.key === 'chooseParent' || item.children?.some(child => child.key === 'chooseParent'));
+	const hasQuickActions = (tableCell && !virtual && !!plugin.settings.enableTaskHierarchy) || menuSections[0]?.items.some(item => item.key === 'chooseParent' || item.children?.some(child => child.key === 'chooseParent'));
 	const cardContent = (
 		<div
 			className={classes.join(' ')}
@@ -337,7 +343,7 @@ export const TaskCard = memo(function TaskCard({ task, config, tableCell, target
 				if ((e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type === 'checkbox') {
 					return;
 				}
-				handleClick();
+				if (!tableCell) handleClick();
 			}}
 			onDragStart={dragProps.onDragStart}
 			onDragEnd={dragProps.onDragEnd}
@@ -349,9 +355,10 @@ export const TaskCard = memo(function TaskCard({ task, config, tableCell, target
 			onMouseLeave={() => tooltip.hide()}
 			onContextMenu={() => tooltip.cancel()}
 		>
-			{config.showCheckbox ? (
+			{config.showCheckbox && tableRow && !virtual ? <TableEditCell row={tableRow} field="checkbox"/> : config.showCheckbox ? (
 				<TextInput
 					type="checkbox"
+					disabled={tableCell && virtual}
 					aria-label={tableCell ? task.description : undefined}
 					className={TaskCardClasses.elements.checkbox}
 					checked={task.completed}
@@ -418,7 +425,7 @@ export const TaskCard = memo(function TaskCard({ task, config, tableCell, target
 	);
 
 	// 虚拟任务无右键菜单，直接渲染
-	if (virtual) return cardContent;
+	if (virtual || tableCell) return cardContent;
 
 	return (
 		<ContextMenuTrigger sections={menuSections} longPressDisabled={disableLongPressMenu}>

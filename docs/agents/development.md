@@ -74,6 +74,8 @@ Node 24 下先执行 `npm ci` 和 `npm run build`，再执行 `npm run scan`。�
 
 按[实施规格](../plans/2026-12-19-calendar-list-spec.md)核对交互。月历从 MonthView 和 week/timelineModel 定位，卡片颜色从 taskPalette 定位，列表从 TreeList、listProjection 和 WindowList 定位。先构建，再运行 `node scripts/calendar-list-bench.mjs`，可追加改动前源码快照目录。使用本机 Chrome 和合成数据，窄窗结果不能替代手机触屏验收。
 
+独立任务表格从 [TaskView](../../src/ui/views/TaskView.tsx) 接入。[列与布局](../../src/ui/views/table/layout.ts)仅维护 `listPrefs.task.table`。[查询](../../src/ui/views/taskTable/query/index.ts)在原有筛选及重复预览之后执行一次投影，`item.key` 区分窗口位置，跨标签重复显示时选择和编辑仍用 `row.key`。[编辑](../../src/ui/views/taskTable/edit/index.ts)接收完整可见行，写入前在文件锁内复核来源。禁止把显示序号当作源行号。列表回归运行 `node tests/browser/taskTable.mjs`，用 Chrome 挂载 TaskView 与工具栏，检查万条滚动、分组排序、选择、布局恢复和触摸模拟。截图保存到 `artifacts/task-table/`。宿主样式、实际写回应在隔离验收库中另验。
+
 ## 文档、提交与发布约定
 
 面向用户的说明一律中英双语，提交信息一律英文；约束来源见[项目协作指引](../../AGENTS.md)。

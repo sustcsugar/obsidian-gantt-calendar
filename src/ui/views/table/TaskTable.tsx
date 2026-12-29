@@ -1,6 +1,6 @@
-import { useCallback, useMemo, type CSSProperties, type MouseEvent } from 'react';
+import { useCallback, useMemo, type CSSProperties } from 'react';
 import type { TaskTableField } from '../../../types';
-import { TaskCardClasses } from '../../../utils/bem';
+import { TableEditCell, TableRowMenu, useTableEdit } from '../taskTable/edit';
 import { TaskSortHeader, taskColumnActions, TaskGroupHeading, type TaskQueryController, type TaskQueryItem } from '../taskTable/query';
 import { projectSummary } from '../../../projects/model';
 import { Button } from '../../components/Controls';
@@ -25,17 +25,6 @@ interface Props extends TreeWindow {
 const rowKey = (item: TaskQueryItem) => item.key;
 const headingHeight = 32;
 
-function openRowMenu(event: MouseEvent<HTMLDivElement>) {
-	// A real task has a single command owner, including the keyboard and long-press menu.
-	const card = event.currentTarget.querySelector<HTMLElement>('.'+TaskCardClasses.block);
-	if (!card || card.contains(event.target as Node)) return;
-	event.preventDefault();
-	event.stopPropagation();
-	card.dispatchEvent(new MouseEvent('contextmenu',{
-		bubbles:true, cancelable:true, clientX:event.clientX, clientY:event.clientY,
-	}));
-}
-
 function estimateWidth(field: Field, rows: ListRow[], context: CellContext, root: HTMLElement | null) {
 	const canvas = typeof OffscreenCanvas !== 'undefined' && new OffscreenCanvas(1,1).getContext('2d');
 	if (canvas && root) canvas.font = root.ownerDocument.defaultView!.getComputedStyle(root).font;
@@ -58,12 +47,15 @@ function Cell({row, id, width, context}: {row: ListRow; id: TaskTableField; widt
 		data-priority={id === 'priority' ? task.priority : undefined}
 		data-warning={project?.warning || (id === 'warning' && !!text) || undefined}
 		style={{width}} title={project?.path ?? (text || undefined)}>
-		{id === 'priority' && <Icon icon={priorityIcons[task.priority] ?? 'minus'}/>}
-		<span>{text || '—'}</span>
+		<TableEditCell row={row} field={id === 'fileName' || id === 'filePath' || id === 'lineNumber' ? 'source' : id}>
+			{id === 'priority' && <Icon icon={priorityIcons[task.priority] ?? 'minus'}/>}
+			<span>{text || '—'}</span>
+		</TableEditCell>
 	</div>;
 }
 
 export function TaskTable({rows, render, scrollRef, className, empty, fields, context, layout, change, query}: Props) {
+	const edit = useTableEdit();
 	const {preview, handlers, suppress} = useColumns(scrollRef,layout,change);
 	const map = useMemo(()=>new Map(fields.map(f=>[f.id,f])),[fields]);
 	const columns = visibleColumns(layout).map(c=>preview?.id === c.id && 'width' in preview ? {...c,width:preview.width} : c);
@@ -123,7 +115,7 @@ export function TaskTable({rows, render, scrollRef, className, empty, fields, co
 		{preview && 'line' in preview && <span data-insertion-line style={{left:preview.line,height:preview.height}}/>}
 	</div>;
 
-	return <div data-table-frame style={{
+	return <div data-table-frame onClick={edit.onBlankClick} style={{
 		'--table-title-width':columns[0].width+'px',
 		'--table-content-width':columns.slice(1).reduce((sum,c)=>sum+c.width,0)+'px',
 		'--table-density':layout.density+'px', '--table-group-height':headingHeight+'px',
@@ -135,11 +127,13 @@ export function TaskTable({rows, render, scrollRef, className, empty, fields, co
 					<div role="cell" aria-colspan={columns.length+1}><TaskGroupHeading query={query} group={item}/></div>
 				</div>;
 				const {row} = item;
-				return <div data-table-row={row.key} data-context={row.context || undefined} data-preview={row.preview || undefined}
-					role="row" aria-rowindex={index+2} onContextMenu={row.preview || row.context ? undefined : openRowMenu}>
-					{render(row)}
-					{columns.slice(1).map(c=><Cell key={c.id} id={c.id} width={c.width} row={row} context={context}/>)}
-				</div>;
+				return <TableRowMenu row={row}>
+					<div data-table-row={row.key} data-context={row.context || undefined} data-preview={row.preview || undefined}
+						role="row" aria-rowindex={index+2} aria-selected={edit.selectedKeys.has(row.key)}>
+						{render(row)}
+						{columns.slice(1).map(c=><Cell key={c.id} id={c.id} width={c.width} row={row} context={context}/>)}
+					</div>
+				</TableRowMenu>;
 			}}/>
 	</div>;
 }

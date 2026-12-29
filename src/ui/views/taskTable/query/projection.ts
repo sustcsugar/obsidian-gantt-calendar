@@ -78,9 +78,10 @@ function groupRows(source: ListRow[], field: TaskGroupField, project: (task: GCT
 			items.push(group);
 			if (group.collapsed) continue;
 			for (const original of bucket.rows) {
-				const row = { ...original, index: rows.length };
+				const slotKey = field === 'tags' ? key + '/' + original.key : undefined;
+				const row = { ...original, index: rows.length, slotKey };
 				rows.push(row);
-				items.push({ kind: 'task', key: field === 'tags' ? key + '/' + row.key : row.key, row });
+				items.push({ kind: 'task', key: slotKey ?? row.key, row });
 			}
 		}
 		return { rows, groups, items };

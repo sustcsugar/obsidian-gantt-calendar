@@ -56,6 +56,14 @@ it('selects by key through reordered projections, skips context and previews and
 	expect(selectRow(span, ordered, e.key, {}).keys).toEqual(new Set([e.key]));
 });
 
+it('starts a tag range at the clicked copy and keeps a single write identity', () => {
+	const [a,b,c] = vault({a:'- [ ] A\n- [ ] B\n- [ ] C'}).rows;
+	const ordered = [{...a,slotKey:'first'},b,{...a,slotKey:'second'},c];
+	const selection = selectRow(emptySelection,ordered,a.key,{},'second');
+	expect(selectRow(selection,ordered,c.key,{shiftKey:true}).keys).toEqual(new Set([a.key,c.key]));
+	expect(selectRow(selection,[a,c],c.key,{shiftKey:true}).keys).toEqual(new Set([a.key,c.key]));
+});
+
 it('uses local calendar dates for the weekend, next Monday and year boundaries', () => {
 	const sunday = new Date(2027, 0, 3, 23, 51);
 	expect(dateShortcut('weekend', sunday)).toEqual(new Date(2027,0,3));

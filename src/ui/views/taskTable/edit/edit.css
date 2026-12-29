@@ -95,6 +95,8 @@ button[data-gc-table-edit][aria-pressed="true"] {
 
 [data-gc-table-batch] {
 	flex: none;
+	max-height: min(24vh, 13rem);
+	overflow: auto;
 	padding: 6px 8px;
 	border-bottom: 1px solid var(--background-modifier-border);
 	background: var(--background-secondary);

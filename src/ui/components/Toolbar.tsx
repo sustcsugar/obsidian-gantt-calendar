@@ -55,6 +55,9 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 	// 任务视图：层级/平铺切换与筛选、排序同属控制条右侧
 	const listMode = useListMode('task');
 	const taskTable = viewType === 'task' && listMode.prefs?.table?.mode !== 'cards';
+	const groupBy = taskTable && listMode.prefs?.query?.groupBy;
+	// Grouped tables are flat until the user ungroups them. Preserve their tree preference.
+	const canSwitchHierarchy = listMode.enabled && (!groupBy || groupBy === 'none');
 	useCalendarStore(s=>s.settingsVersion);
 
 	const showButtonText = plugin.settings.showViewNavButtonText ?? true;
@@ -222,7 +225,7 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 		// 任务视图专属：时间字段 + 日期范围 + 层级/平铺
 		if (viewType === 'task') {
 			sections.push(...fieldMenuSections(), ...dateRangeMenuSections());
-			if (listMode.enabled) {
+			if (canSwitchHierarchy) {
 				sections.push({
 					items: [{ key: '__listMode__', icon: listMode.icon, title: listMode.label, checked: listMode.tree, onClick: listMode.toggle }],
 				});
@@ -308,7 +311,7 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 										)}
 									</DropdownMenu>
 								</div>}
-								{listMode.enabled && (
+								{canSwitchHierarchy && (
 									<div className={ToolbarClasses.components.navButtons.group}>
 										<ToolbarBtn icon={listMode.icon} label={listMode.label} title={listMode.label} ariaPressed={listMode.tree} onClick={listMode.toggle} />
 									</div>

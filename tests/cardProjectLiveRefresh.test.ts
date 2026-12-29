@@ -23,7 +23,8 @@ describe('TSK-227 project switch refreshes every card host independently', () =>
 		for (const [f, k] of [['ui/views/WeekView.tsx', 'weekViewShowProject'], ['ui/views/MonthView.tsx', 'monthViewShowProject'], ['ui/views/TaskView.tsx', 'taskViewShowProject']] as const) {
 			expect(read(f)).toContain(`showProject: plugin.settings.${k}`);
 		}
-		expect(read('ui/App.tsx')).toMatch(/key=\{viewType === 'day' \|\| viewType === 'month' \? viewType : `\$\{viewType\}-\$\{settingsVersion\}`\}/);
+		expect(read('ui/views/TaskView.tsx')).toMatch(/showProject: plugin\.settings\.taskViewShowProject[\s\S]{0,400}\[plugin\.settings, settingsVersion\]/);
+		expect(read('ui/App.tsx')).toMatch(/key=\{viewType === 'day' \|\| viewType === 'month' \|\| viewType === 'task' \? viewType : `\$\{viewType\}-\$\{settingsVersion\}`\}/);
 	});
 	it('switching one group leaves the other four unchanged', () => {
 		const s = { ...DEFAULT_SETTINGS, dayViewShowProject: false } as typeof DEFAULT_SETTINGS;

@@ -59,6 +59,7 @@
 - [TSK-240 首页布局编辑与分端迁移](docs/tasks/TSK-240-home.md) · P1 · partial · needs-regression
 - [TSK-241 七类卡片与筛选联动](docs/tasks/TSK-241-home.md) · P1 · partial · needs-regression
 - [TSK-242 首页启动预览与集成验收](docs/tasks/TSK-242-home.md) · P1 · partial · needs-regression
+- [TSK-243 独立任务列表表格、查询、单元格编辑和命名布局](docs/tasks/TSK-243-task-table.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-151 增加任务同步总开关，关闭时隐藏状态栏同步信息](docs/tasks/TSK-151-sync-toggle.md) · P2 · partial · needs-regression
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression

@@ -4,7 +4,12 @@ import { i18n } from '../../../../i18n/i18n';
 import { ALL_BUILTIN_STATUSES } from '../../../../tasks/taskStatus';
 import { getVirtualMetadata } from '../../../../tasks/virtualTaskGenerator';
 import { Button, TextInput } from '../../../components/Controls';
-import { ContextMenuTrigger, type ContextMenuSection } from '../../../components/ContextMenu';
+import { createNoteFromTask } from '../../../../contextMenu/commands/createNoteFromTask';
+import { createNoteFromTaskAlias } from '../../../../contextMenu/commands/createNoteFromTaskAlias';
+import { projectActions } from '../../../../projects/actions';
+import { hierarchyActions } from '../../../modals/HierarchyActions';
+import { buildTaskMenuSections } from '../../../components/taskMenuSections';
+import { ContextMenuTrigger } from '../../../components/ContextMenu';
 import { Icon } from '../../../components/Icon';
 import { getPriorityOptions, statusIcon } from '../../../mobile/choiceIcons';
 import { ChoiceMenu } from '../../../mobile/MobileChoice';
@@ -27,7 +32,7 @@ interface CellProps {
 
 function NameCell({row,children}: CellProps) {
 	const edit = useTableEdit();
-	const draft = edit.draft?.row.key === row.key ? edit.draft : undefined;
+	const draft = edit.draft?.row.key === row.key && edit.draft.row.slotKey === row.slotKey ? edit.draft : undefined;
 	const ref = useRef<HTMLButtonElement>(null);
 	const input = useRef<HTMLInputElement>(null);
 	const wasEditing = useRef(false);
@@ -121,7 +126,7 @@ export function TableEditCell(props: CellProps) {
 			onKeyDown={e => {
 				if (e.key === 'Escape') { e.stopPropagation(); edit.clearSelection(); }
 			}}
-			onClick={e => {e.stopPropagation();edit.select(row.key,e);}}>{number}</Button> : <span>{number}</span>;
+			onClick={e => {e.stopPropagation();edit.select(row,e);}}>{number}</Button> : <span>{number}</span>;
 	}
 	if (writable) {
 		if (field === 'description') return <NameCell {...props}/>;
@@ -154,23 +159,39 @@ export function TableRowMenu({row,children}: { row: TableEditRow; children?: Rea
 	const [snapshot,setSnapshot] = useState<TableEditRow>();
 	if (!canEditRow(row)) return <>{children}</>;
 	const target = snapshot ?? row;
-	const fullEdit = (quick?: 'dueDate') => {
-		if (!edit.busy) openEditTaskModal(plugin.app,target.task,plugin.settings.enabledTaskFormats,
-			edit.onRefresh ?? (() => {}),true,plugin,false,quick);
-	};
-	const sections: ContextMenuSection[] = snapshot ? [{items:[
-		{key:'edit',title:i18n.t('contextMenu.editTask'),icon:'pencil',onClick:()=>fullEdit()},
+	const {task} = target;
+	const {app,settings} = plugin;
+	const formats = settings.enabledTaskFormats ?? ['tasks'];
+	const notePath = settings.taskNotePath || 'Tasks';
+	const refresh = edit.onRefresh ?? (()=>{});
+	const sections = snapshot ? buildTaskMenuSections({
+		isCancelled: !!task.cancelled,
+		priorities: getPriorityOptions(),
+		project: projectActions(plugin,task),
+		hierarchy: hierarchyActions({plugin,task,refresh}),
+		actions: {
+			edit: () => { if (!edit.busy) openEditTaskModal(app,task,formats,refresh,true,plugin); },
+			createNote: alias => {
+				if (alias) void createNoteFromTaskAlias(app,task,notePath,formats);
+				else void createNoteFromTask(app,task,notePath,formats);
+			},
+			setPriority: value => void edit.submit([target],{kind:'priority',value}),
+			setStatus: value => void edit.submit([target],{kind:'status',value}),
+			cancel: () => void edit.submit([target],{kind:'status',value:'canceled'}),
+			restore: () => void edit.submit([target],{kind:'status',value:'todo'}),
+			remove: () => void edit.submit([target],{kind:'delete'}),
+			postpone: (days,fromDue) => {
+				const value = fromDue && task.dueDate ? new Date(task.dueDate) : new Date();
+				value.setDate(value.getDate()+days);
+				void edit.submit([target],{kind:'date',field:'dueDate',value,precision:task.datePrecision?.dueDate ?? 'day'});
+			},
+		},
+	}) : [];
+	sections[0]?.items.splice(1,0,
 		{key:'source',title:tr('打开来源','Open source'),icon:'file-text',onClick:()=>void edit.submit([target],{kind:'open'})},
-		{key:'schedule',title:i18n.t('contextMenu.schedule'),icon:'calendar-plus',onClick:()=>fullEdit('dueDate')},
-		{key:'priority',title:i18n.t('taskCard.priority'),icon:'flag',children:getPriorityOptions().map(p=>({
-			key:p.value,title:p.label,icon:p.icon,onClick:()=>void edit.submit([target],{kind:'priority',value:p.value}),
-		}))},
 		{key:'status',title:tr('状态','Status'),icon:'list-checks',children:statusOptions(plugin).map(s=>({
 			key:s.value,title:s.label,icon:s.icon,onClick:()=>void edit.submit([target],{kind:'status',value:s.value}),
 		}))},
-	]}, {items:[
-		{key:'delete',title:i18n.t('contextMenu.deleteTask'),icon:'trash-2',
-			onClick:()=>void edit.submit([target],{kind:'delete'})},
-	]}] : [];
+	);
 	return <ContextMenuTrigger onOpen={()=>setSnapshot(row)} sections={sections}>{children}</ContextMenuTrigger>;
 }

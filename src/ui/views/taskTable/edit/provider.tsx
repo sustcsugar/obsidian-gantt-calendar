@@ -21,7 +21,7 @@ interface Outcome { action: TableAction; result: TableEditResult; batch: boolean
 interface Controller {
 	selectedKeys: ReadonlySet<string>;
 	selectedRows: TableEditRow[];
-	select: (key: string, event: MouseEvent) => void;
+	select: (row: TableEditRow, event: MouseEvent) => void;
 	clearSelection: () => void;
 	onBlankClick: (event: MouseEvent) => void;
 	onRefresh?: () => void;
@@ -60,16 +60,16 @@ export function TableEditProvider({rows, children, onRefresh}: TableEditProvider
 		return () => { visible.current = new Map(); };
 	},[byKey]);
 	const current = useMemo(() => reconcileSelection(selection,rows),[selection,rows]);
-	const selectedRows = useMemo(() => current.keys.size ? rows.filter(r => current.keys.has(r.key)) : [],[current,rows]);
+	const selectedRows = useMemo(() => current.keys.size ? Array.from(byKey.values()).filter(r => current.keys.has(r.key)) : [],[current,byKey]);
 	const available = (row: TableEditRow, index = byKey) => {
 		const match = index.get(row.key);
 		return !!match && canEditRow(match) && sameProjectedRow(row,match);
 	};
 	useLayoutEffect(() => {
 		if (current !== selection) setSelection(current);
-		if (draft && !available(draft.row)) setDraft(undefined);
+		if (draft && (!available(draft.row) || !rows.some(r => r.key === draft.row.key && r.slotKey === draft.row.slotKey))) setDraft(undefined);
 		if (panel && !panel.rows.every(row => available(row))) setPanel(undefined);
-	}, [byKey,current,selection,draft,panel]);
+	}, [byKey,current,selection,draft,panel,rows]);
 
 	const clearSelection = () => setSelection(emptySelection);
 	const dismiss = () => setOutcome(undefined);
@@ -112,10 +112,10 @@ export function TableEditProvider({rows, children, onRefresh}: TableEditProvider
 				? {...outcome.action,value:draft.text} : outcome.action;
 			void submit(retryRows,action,outcome.batch);
 		},
-		select: (key,event) => {
+		select: (row,event) => {
 			if (lock.current) return;
 			const {ctrlKey,metaKey,shiftKey} = event;
-			setSelection(previous => selectRow(previous,rows,key,{ctrlKey,metaKey,shiftKey}));
+			setSelection(previous => selectRow(previous,rows,row.key,{ctrlKey,metaKey,shiftKey},row.slotKey));
 		},
 		clearSelection,
 		onBlankClick: event => {

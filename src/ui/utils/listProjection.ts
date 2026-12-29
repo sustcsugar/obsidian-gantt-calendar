@@ -14,6 +14,8 @@ export interface ListRow {
 	id: string;
 	depth: number;
 	index: number;
+	/** Distinguishes repeated tag slots for focus and range gestures only. */
+	slotKey?: string;
 	context: boolean;
 	warning: boolean;
 	preview: boolean;

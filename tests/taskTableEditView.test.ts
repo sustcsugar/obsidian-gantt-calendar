@@ -6,6 +6,11 @@ import type { IPluginContext } from '../src/types';
 import { initializeI18n } from '../src/i18n/i18n';
 import { installObsidianDom } from './harness/obsidianDom';
 import { PluginContext } from '../src/ui/pluginContext';
+import { TaskView } from '../src/ui/views/TaskView';
+import { TooltipProvider } from '../src/ui/components/TooltipProvider';
+import { ModalProvider } from '../src/ui/components/ModalProvider';
+import { useCalendarStore } from '../src/ui/store/calendarStore';
+import { normalizeTaskQuery } from '../src/ui/views/taskTable/query';
 import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 import {
 	TableEditProvider, TableBatchBar, TableEditCell, TableRowMenu, useTableEdit, type TableEditRow,
@@ -67,8 +72,94 @@ async function fixture() {
 		root.render(h(PluginContext.Provider,{value:plugin}, h(TableEditProvider,{rows:visible},children)));
 	});
 	await render(rows);
-	return {rows,files,render,failures,writes,open,close:()=>{act(()=>root.unmount());host.remove();}};
+	const mountView = async () => {
+		const parse = () => Object.keys(files).map(path=>({...parseSingleTaskLine(files[path],path,path,1)!,stableId:path}));
+		const store = useCalendarStore.getState();
+		store.setViewType('task');
+		store.setTasks(parse());
+		store.setStatusFilter('task',{selectedStatuses:[]});
+		store.setSort('task',{field:'description',order:'desc'});
+		useCalendarStore.setState({listPrefs:{}});
+		plugin.settings.taskViewDateRangeMode = 'all';
+		plugin.taskCache.getAllTasks = parse;
+		await act(async()=>root.render(h(PluginContext.Provider,{value:plugin},
+			h(ModalProvider,null,h(TooltipProvider,null,h(TaskView))))));
+		return plugin.settings;
+	};
+	return {rows,files,render,mountView,failures,writes,open,close:()=>{act(()=>root.unmount());host.remove();}};
 }
+
+it('real TaskView selects all tag copies once, edits after reordering, rejects conflicts and retries only failures',async()=>{
+	const {files,mountView,writes,failures,close} = await fixture();
+	try {
+		files.a += ' #two';
+		await mountView();
+		const store = useCalendarStore.getState();
+		const index = (id:string)=>'[data-table-row="s:'+id+'"] [data-gc-table-edit=index]';
+		const group = (groupBy:'tags'|'none')=>act(()=>store.updateListPrefs('task',{query:normalizeTaskQuery({groupBy})}));
+		group('tags');
+		await click(index('a'));
+		expect(document.querySelectorAll('[aria-selected=true]')).toHaveLength(2);
+		expect(get('[data-gc-table-batch] strong').textContent).toBe('Selected 1');
+		await click(index('b'),{ctrlKey:true});
+		failures.add('b');
+		await click('[data-gc-batch-action=done]');
+		expect(writes).toEqual(['a']);
+		failures.clear();
+		await click('[data-gc-batch-action=retry]');
+		expect(writes).toEqual(['a','b']);
+		group('none');
+		await click('[data-sort][data-query-header=description]');
+		expect(get('[data-table-row]').dataset.tableRow).toBe('s:a');
+		const name = '[data-table-row="s:c"] [data-gc-table-edit=description]';
+		await key(name,'F2');
+		await type(name+' input','Aardvark');
+		await key(name+' input','Enter');
+		expect(writes).toEqual(['a','b','c']);
+		expect(files.c).toContain('Aardvark');
+		expect(get('[data-table-row]').dataset.tableRow).toBe('s:c');
+		await click(index('a'));
+		await type('[data-query-search]','Aardvark');
+		expect(get('[data-gc-table-batch]')).toBeNull();
+		files.c += ' #external';
+		await click('[data-table-row="s:c"] [data-gc-table-edit=checkbox]');
+		expect(get('[data-gc-batch-action=retry]')).toBeTruthy();
+		expect(writes).toHaveLength(3);
+		expect(files.c).toContain('#external');
+	} finally {close();}
+});
+
+it('real TaskView prunes selection when a branch closes and clears it on blank space',async()=>{
+	const {files,mountView,close} = await fixture();
+	try {
+		files.a += ' %%[tid:: aaaaaaaa]%%';
+		files.b += ' %%[parent:: aaaaaaaa]%%';
+		await mountView();
+		await click('[data-table-row="s:b"] [data-gc-table-edit=index]');
+		expect(get('[data-gc-table-batch]')).toBeTruthy();
+		await click('.gc-tree-arrow');
+		expect(get('[data-gc-table-batch]')).toBeNull();
+		await click('[data-table-row="s:a"] [data-gc-table-edit=index]');
+		await click('[data-task-table]');
+		expect(get('[data-gc-table-batch]')).toBeNull();
+	} finally {close();}
+});
+
+it('updates the table when the toolbar changes the date range or checkbox visibility',async()=>{
+	const {mountView,close} = await fixture();
+	try {
+		const settings = await mountView();
+		expect(document.querySelectorAll('[data-table-row]')).toHaveLength(3);
+		settings.taskViewDateRangeMode = 'day';
+		act(()=>useCalendarStore.getState().bumpSettings());
+		expect(document.querySelectorAll('[data-table-row]')).toHaveLength(0);
+		settings.taskViewDateRangeMode = 'all';
+		settings.taskViewShowCheckbox = false;
+		act(()=>useCalendarStore.getState().bumpSettings());
+		expect(document.querySelectorAll('[data-table-row]')).toHaveLength(3);
+		expect(get('[data-table-row] input[type=checkbox]')).toBeNull();
+	} finally {close();}
+});
 
 const title = '[data-id="s:a"] [data-gc-table-edit=description]';
 const input = title + ' input';

@@ -11,6 +11,7 @@ import { DEFAULT_TASK_STATUSES } from '../../tasks/taskStatus';
 import { fieldsFor, readTable, visibleColumns, type TablePreferences } from './table/layout';
 import type { CellContext } from './table/values';
 import { TaskQueryToolbar, normalizeTaskQuery, useTaskQuery } from './taskTable/query';
+import { TableBatchBar, TableEditCell, TableEditProvider } from './taskTable/edit';
 import { TaskTable } from './table/TaskTable';
 import { TableTools } from './table/TableTools';
 import { ToolbarSlot } from '../components/ToolbarSlot';
@@ -24,6 +25,7 @@ const VIEW_CLASS = `${ViewClasses.block} ${ViewClasses.modifiers.task} ${TaskVie
 
 export function TaskView(): JSX.Element {
 	const plugin = usePlugin();
+	const settingsVersion = useCalendarStore(s=>s.settingsVersion);
 	const tasks = useCalendarStore((s) => s.tasks);
 	const filter = useCalendarStore((s) => selectViewFilter(s, 'task'));
 	const refreshTasks = useCalendarStore((s) => s.refreshTasks);
@@ -31,7 +33,7 @@ export function TaskView(): JSX.Element {
 	const hierarchy = useCalendarStore(s=>s.hierarchy);
 	const statuses = plugin.settings.taskStatuses ?? DEFAULT_TASK_STATUSES;
 	const context = useMemo(()=>({projects,hierarchy,statuses}),[projects,hierarchy,statuses]);
-	const fields = useMemo(()=>fieldsFor(tasks),[tasks]);
+	const fields = useMemo(()=>fieldsFor(tasks),[tasks,settingsVersion]);
 	const raw = useCalendarStore(s=>s.listPrefs.task?.table);
 	const update = useCalendarStore(s=>s.updateListPrefs);
 	const table = useMemo(()=>readTable(raw,fields),[raw,fields]);
@@ -53,7 +55,7 @@ export function TaskView(): JSX.Element {
 			showTicktick: plugin.settings.taskViewShowTicktick ?? true,
 			showProject: plugin.settings.taskViewShowProject ?? true,
 		}),
-		[plugin.settings],
+		[plugin.settings, settingsVersion],
 	);
 	const config = useMemo(()=>tabular ? {
 		...cardConfig, showProject:false, showPriority:false, showTags:false,
@@ -109,7 +111,7 @@ export function TaskView(): JSX.Element {
 			Logger.error('TaskView', 'Error rendering task view', error);
 			return null;
 		}
-	}, [tasks, filter.status, filter.tag, cardSort, dateRangeMode, timeFieldFilter]);
+	}, [tasks, filter.status, filter.tag, cardSort, dateRangeMode, timeFieldFilter, settingsVersion]);
 
 	if (viewData === null) {
 		return (
@@ -124,13 +126,13 @@ export function TaskView(): JSX.Element {
 		empty:<div className={TaskViewClasses.elements.empty}>{i18n.t('views.taskView.noTasks')}</div>,
 		renderLeading:row => (
 				<span className={TaskViewClasses.elements.index} aria-hidden={tabular ? undefined : true}>
-					{row.index + 1}
+					{tabular ? <TableEditCell row={row} field="index" number={row.index + 1}/> : row.index + 1}
 				</span>
 		),
 		renderTask:(task, _index, row, meta) => (
 				<TaskCard
 					task={task}
-					tableCell={tabular}
+					tableRow={tabular ? row : undefined}
 					config={config}
 					onRefresh={handleCardRefresh}
 					progress={row.stats}
@@ -156,6 +158,7 @@ function TableList({tree,tools,context}: {
 	const {prefs,flat,setPrefs} = useListMode('task');
 	const {table,fields,save} = tools;
 	const filter = useCalendarStore(s=>s.viewFilters.task);
+	const refresh = useCalendarStore(s=>s.refreshTasks);
 	const onChange = useCalendarStore(s=>s.setTaskQuery);
 	const [scope,setScope] = useState('');
 	const [local,setLocal] = useState<string[]>([]);
@@ -174,9 +177,12 @@ function TableList({tree,tools,context}: {
 			<ProjectScope plugin={plugin} index={context.projects} scope={scope} change={setScope}/>
 		</ToolbarSlot>
 		<TaskQueryToolbar query={query} visibleFields={visibleColumns(table.layout).map(c=>c.id)}/>
-		<TreeList {...tree} query={query.search} projection={query}
-			renderTable={window=><TaskTable {...window} context={context} fields={fields} query={query}
-				layout={table.layout} change={layout=>save({...table,layout})}/>}/>
+		<TableEditProvider rows={query.rows} onRefresh={refresh}>
+			<TableBatchBar/>
+			<TreeList {...tree} query={query.search} projection={query}
+				renderTable={window=><TaskTable {...window} context={context} fields={fields} query={query}
+					layout={table.layout} change={layout=>save({...table,layout})}/>}/>
+		</TableEditProvider>
 	</>;
 }
 function startOfDay(d: Date): Date {

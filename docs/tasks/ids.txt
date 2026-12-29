@@ -240,3 +240,4 @@ TSK-239-obsidian-scanner.md
 TSK-240-home.md
 TSK-241-home.md
 TSK-242-home.md
+TSK-243-task-table.md

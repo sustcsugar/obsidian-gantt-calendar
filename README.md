@@ -28,6 +28,12 @@ Right-click a task card and choose **Schedule**. Postponing adds days to the exi
 
 In Home, Task list, Week, Month and Gantt, choose **Project** to filter the current view. Choose **All projects** to keep your other filters and clear only the project selection. Leaving Week, Month or Gantt resets its project selection. Task list retains project grouping. Manage projects from Home or use the command palette to manage or create projects.
 
+The standalone **Task list** opens as a table. The row numbers and task names stay pinned as you scroll. Use **Columns and layouts** to show fields, reorder or resize columns, choose 32, 40 or 48 px rows, or save a named layout. Five presets cover daily work, projects, scheduling, completion review and vault cleanup. Layouts leave sorting and filters unchanged. Use **Switch to cards** for the original view.
+
+Click a heading to sort, click again to reverse it, or Shift-click another heading to add a sort key. Tree mode sorts siblings together. Flat mode sorts across the list. Search, add field filters or group by project, status, priority, due date or tag. A task can appear in several tag groups. Search text and collapsed groups last for the current session.
+
+Double-click a name or press F2 to edit it. Enter saves and Esc cancels. Select a status, priority, date, tag or recurrence cell to edit that field. Click row numbers to select tasks, Ctrl/Cmd-click to toggle them and Shift-click to select a range. Filtering or folding removes hidden tasks from the selection. Batch changes apply once per task. Review any conflicts in the source note and retry only failed items. Context rows and recurring previews are read-only.
+
 When the desktop sidebar’s daily timeline has more than 200 all-day tasks, scroll inside the all-day section to browse the full list.
 
 In card display settings, you can hide project names separately for each view and the sidebar. The open **+N** list in Month view updates in place. Task details still show the project when the card hides it.

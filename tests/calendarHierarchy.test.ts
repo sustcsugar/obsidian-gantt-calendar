@@ -438,6 +438,30 @@ describe('显式清空筛选后逐视图操作', () => {
 		return document.getElementsByClassName(TooltipClasses.block)[0].textContent;
 	}
 
+	test('TSK-243 keeps the table search, title draft and selection through a theme refresh', async () => {
+		plugin.settings.taskViewDateRangeMode = 'all';
+		await switchTo('task');
+		const search = document.querySelector<HTMLInputElement>('[data-query-search]')!;
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search,'复核');
+			search.dispatchEvent(new Event('input', { bubbles: true }));
+		});
+		const row = card('复核')!.closest('[data-table-row]')!;
+		await click(row.querySelector<HTMLElement>('[data-gc-table-edit=index]')!);
+		await act(async () => {
+			row.querySelector('[data-gc-table-edit=description]')!.dispatchEvent(new MouseEvent('dblclick', {bubbles:true}));
+		});
+		const input = row.querySelector<HTMLInputElement>('[data-editing] input')!;
+		input.value = '草稿';
+		await act(async () => { useCalendarStore.getState().bumpSettings(); });
+		expect(search.isConnected).toBe(true);
+		expect(search.value).toBe('复核');
+		expect(row.getAttribute('aria-selected')).toBe('true');
+		expect(input.isConnected).toBe(true);
+		expect(input.value).toBe('草稿');
+		expect(host.notes[work]).toBe(initial[work]);
+	});
+
 	test('TSK-227 月浮层保留节点与滚动位置，项目列双向刷新', async () => {
 		const index = projectIndex([{ id: 'fixture', path: work, status: 'active' }]);
 		plugin.projects = { snapshot: () => index, subscribe: () => () => {} } as unknown as typeof plugin.projects;

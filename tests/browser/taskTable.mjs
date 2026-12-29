@@ -51,7 +51,7 @@ try {
 			});
 		}
 		await page.addScriptTag({content:outputFiles.find(f=>f.path.endsWith('.js')).text});
-		await page.evaluate(args=>window.mount(...args),[n,lang,prefs,sortState]);
+		await page.evaluate(args=>{performance.mark('start-view');window.mount(...args);},[n,lang,prefs,sortState]);
 		await page.waitForSelector('[data-table-row]');
 	}
 	const scroll = page.locator('[data-task-table]');
@@ -64,6 +64,18 @@ try {
 	await fixture(10,'zh');
 	assert.deepEqual(await numbers(),Array.from({length:10},(_,i)=>String(i+1)));
 	await page.screenshot({path:resolve(output,'table.png')});
+	const rule = await page.locator('[data-table-frame]').evaluate(el=>{
+		const after = getComputedStyle(el,'::after');
+		return [after.width,after.left,after.top,after.bottom,after.pointerEvents];
+	});
+	assert.deepEqual(rule,['2px','42px','0px','0px','none']);
+	const select = i=>rows.nth(i).locator('[data-gc-table-edit=index]');
+	await select(1).click();
+	await select(3).click({modifiers:['Shift']});
+	assert.equal(await page.locator('[data-table-row][aria-selected=true]').count(),3);
+	await page.screenshot({path:resolve(output,'batch.png')});
+	await select(3).press('Escape');
+	assert.equal(await page.locator('[data-gc-table-batch]').count(),0);
 	await rows.first().locator('.gc-tree-arrow').click();
 	assert.deepEqual(await numbers(),['1','2','3','4','5','6']);
 	await rows.first().locator('.gc-tree-arrow').click();
@@ -90,7 +102,10 @@ try {
 		await page.locator('[data-choice="'+kind+'"]').click();
 		await page.locator('[data-choice-menu="'+kind+'"] [data-value="'+value+'"]').click();
 	};
+	const treeMode = page.locator('.gc-toolbar button:has([data-gc-icon=list-tree])');
+	assert.equal(await treeMode.count(),1);
 	await choose('query-group','project');
+	assert.equal(await treeMode.count(),0);
 	assert.equal(await page.locator('[data-query-group]').count(),2);
 	assert.equal((await numbers()).at(-1),'10');
 	await page.screenshot({path:resolve(output,'grouped.png')});
@@ -100,7 +115,16 @@ try {
 	assert.equal(await rows.count(),20);
 	assert.equal(new Set(await rows.evaluateAll(els=>els.map(el=>el.dataset.tableRow))).size,10);
 	assert.equal((await numbers()).at(-1),'20');
+	await select(0).click();
+	assert.equal(await page.locator('[data-table-row][aria-selected=true]').count(),2);
+	assert.equal(await page.locator('[data-gc-table-batch] strong').textContent(),'已选 1');
+	const secondCopy = page.locator('[data-table-row][aria-selected=true]').last();
+	await secondCopy.locator('[data-gc-table-edit=description]').dblclick();
+	assert.equal(await rows.locator('[data-editing] input').count(),1);
+	await secondCopy.locator('[data-editing] input').press('Escape');
+	await secondCopy.locator('[data-gc-table-edit=index]').press('Escape');
 	await choose('query-group','none');
+	assert.equal(await treeMode.count(),1);
 	await page.locator('[data-query-search]').fill('迁移');
 	assert.equal(await rows.count(),2);
 	assert.equal(await rows.first().getAttribute('data-context'),'true');
@@ -174,6 +198,7 @@ try {
 	assert.equal(await page.locator('[data-query-hidden-sort]').count(),1);
 	const prefs = await saved();
 	await fixture(10000,'en',prefs,await page.evaluate(()=>window.state().viewFilters.task.sort));
+	const mountMs = await page.evaluate(()=>performance.measure('mount','start-view').duration);
 	assert.equal(await page.locator('[data-query-hidden-sort=priority]').count(),1);
 	assert.equal(await sort('description').locator('[data-query-rank]').textContent(),'2');
 	assert.equal(await head('priority').count(),0);
@@ -190,6 +215,22 @@ try {
 	await page.locator('[data-density="32"]').click();
 	assert.equal(await scroll.evaluate(el=>el.scrollTop),3200);
 	await page.keyboard.press('Escape');
+	const stats = await scroll.evaluate(async el=>{
+		const next = ()=>new Promise(resolve=>requestAnimationFrame(resolve));
+		let before = await next(), maxMounted = 0;
+		const elapsed = [];
+		for (let i=0;i<60;i++) {
+			el.scrollTop += 96;
+			const now = await next();
+			elapsed.push(now-before);
+			before = now;
+			maxMounted = Math.max(maxMounted,el.querySelectorAll('[data-table-row]').length);
+		}
+		elapsed.sort((a,b)=>a-b);
+		return {maxMounted,scrollP50:elapsed[29],scrollP95:elapsed[56],scrollMax:elapsed[59]};
+	});
+	assert.ok(stats.maxMounted<60);
+	console.log('10000 rows, 60 animation frames, ms',JSON.stringify({mountMs,...stats}));
 	await page.setViewportSize({width:375,height:550});
 	await page.evaluate(()=>document.body.classList.add('theme-dark'));
 	await scroll.evaluate(el=>{el.scrollLeft=300;el.scrollTop=el.scrollHeight;});
@@ -204,6 +245,11 @@ try {
 	assert.equal((await numbers()).at(-1),'10000');
 	await frame();
 	await page.screenshot({path:resolve(output,'narrow.png')});
+	await page.locator('[data-columns-button]').tap();
+	await page.locator('[data-density="40"]').tap();
+	assert.equal((await rows.last().boundingBox()).height,40);
+	await page.locator('[data-density="32"]').tap();
+	await page.locator('[data-table-tabs] button').last().tap();
 	await page.locator('[data-mode-button]').tap();
 	assert.equal(await page.locator('[data-task-query]').count(),0);
 	await page.waitForSelector('.gc-task-card');
