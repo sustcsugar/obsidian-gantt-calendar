@@ -6,9 +6,12 @@ import { projectSummary } from '../../../projects/model';
 import { Button } from '../../components/Controls';
 import { DropdownMenu, type DropdownMenuSection } from '../../components/DropdownMenu';
 import { Icon } from '../../components/Icon';
+import { taskPriorityBadge } from '../../components/TaskCard';
+import { TagPillSpan } from '../../components/TagPillSpan';
 import type { TreeWindow } from '../../components/TreeList';
 import { WindowList } from '../../components/WindowList';
-import { priorityIcons } from '../../mobile/choiceIcons';
+import { taskPaletteStyle } from '../../taskPalette';
+import { TaskCardClasses } from '../../../utils/bem';
 import type { ListRow } from '../../utils/listProjection';
 import { copy, minWidth, moveColumn, patchColumn, visibleColumns, type Field, type Layout } from './layout';
 import { cellText, type CellContext } from './values';
@@ -24,19 +27,37 @@ interface Props extends TreeWindow {
 
 const rowKey = (item: TaskQueryItem) => item.key;
 const headingHeight = 32;
+// Reserve space for one short pill and its gap. The tag cell has 10px + 4px inline padding.
+const tagSpace = 52;
+const tagCellPadding = 14;
 
 function estimateWidth(field: Field, rows: ListRow[], context: CellContext, root: HTMLElement | null) {
 	const canvas = typeof OffscreenCanvas !== 'undefined' && new OffscreenCanvas(1,1).getContext('2d');
 	if (canvas && root) canvas.font = root.ownerDocument.defaultView!.getComputedStyle(root).font;
 	const measure = (text: string) => canvas ? canvas.measureText(text).width : text.length * 12;
 	let max = measure(field.label) + 54;
+	if (field.id === 'priority') return Math.ceil(max);
 	for (const row of rows) {
-		const extra = field.id === 'description' ? 86 + row.depth*20 + (row.stats ? 70 : 0)
-			: field.id === 'priority' ? 42 : 24;
-		max = Math.max(max,measure(cellText(row.task,field.id,context))+extra);
+		if (field.id === 'tags') {
+			const width = row.task.tags?.reduce((sum,tag)=>sum + Math.max(tagSpace,measure('#'+tag)+22),tagCellPadding);
+			max = Math.max(max,width ?? 0);
+		} else {
+			const extra = field.id === 'description' ? 86 + row.depth*20 + (row.stats ? 70 : 0) : 24;
+			max = Math.max(max,measure(cellText(row.task,field.id,context))+extra);
+		}
 		if (max >= 720) break;
 	}
 	return Math.ceil(max);
+}
+
+function TagPills({tags,width}: {tags: string[]; width: number}) {
+	// Keep a single line in virtual rows. The cell title and editor retain every tag.
+	const available = width - tagCellPadding;
+	const limit = Math.max(1,Math.floor((available - (tags.length*tagSpace > available ? 20 : 0)) / tagSpace));
+	return <span className={TaskCardClasses.elements.tags}>
+		{tags.slice(0,limit).map((tag,i)=><TagPillSpan key={i} label={tag} showHash/>)}
+		{tags.length > limit && <span data-table-more-tags aria-hidden="true">+{tags.length-limit}</span>}
+	</span>;
 }
 
 function Cell({row, id, width, context}: {row: ListRow; id: TaskTableField; width: number; context: CellContext}) {
@@ -44,12 +65,12 @@ function Cell({row, id, width, context}: {row: ListRow; id: TaskTableField; widt
 	const project = id === 'project' ? projectSummary(task,context.projects) : undefined;
 	const text = project?.name ?? cellText(task,id,context);
 	return <div role="cell" data-field={id} data-empty={!text || undefined}
-		data-priority={id === 'priority' ? task.priority : undefined}
 		data-warning={project?.warning || (id === 'warning' && !!text) || undefined}
-		style={{width}} title={project?.path ?? (text || undefined)}>
+		style={{width,...(id === 'priority' && taskPaletteStyle(task.status))}} title={project?.path ?? (text || undefined)}>
 		<TableEditCell row={row} field={id === 'fileName' || id === 'filePath' || id === 'lineNumber' ? 'source' : id}>
-			{id === 'priority' && <Icon icon={priorityIcons[task.priority] ?? 'minus'}/>}
-			<span>{text || '—'}</span>
+			{id === 'priority' ? <span className={TaskCardClasses.elements.priority}>{taskPriorityBadge(task.priority)}</span>
+				: id === 'tags' && task.tags?.length ? <TagPills tags={task.tags} width={width}/>
+				: <span>{text || '—'}</span>}
 		</TableEditCell>
 	</div>;
 }
@@ -58,7 +79,7 @@ export function TaskTable({rows, render, scrollRef, className, empty, fields, co
 	const edit = useTableEdit();
 	const {preview, handlers, suppress} = useColumns(scrollRef,layout,change);
 	const map = useMemo(()=>new Map(fields.map(f=>[f.id,f])),[fields]);
-	const columns = visibleColumns(layout).map(c=>preview?.id === c.id && 'width' in preview ? {...c,width:preview.width} : c);
+	const columns = visibleColumns(layout,fields).map(c=>preview?.id === c.id && 'width' in preview ? {...c,width:preview.width} : c);
 	const fixedHeight = useCallback((item: TaskQueryItem)=>item.kind === 'group' ? headingHeight : layout.density,[layout.density]);
 	const resize = (id: TaskTableField, width: number)=>change(patchColumn(layout,id,{width}));
 	const fit = (field: Field)=>resize(field.id,estimateWidth(field,rows,context,scrollRef.current));
@@ -129,6 +150,7 @@ export function TaskTable({rows, render, scrollRef, className, empty, fields, co
 				const {row} = item;
 				return <TableRowMenu row={row}>
 					<div data-table-row={row.key} data-context={row.context || undefined} data-preview={row.preview || undefined}
+						data-completed={row.task.completed || undefined}
 						role="row" aria-rowindex={index+2} aria-selected={edit.selectedKeys.has(row.key)}>
 						{render(row)}
 						{columns.slice(1).map(c=><Cell key={c.id} id={c.id} width={c.width} row={row} context={context}/>)}

@@ -11,6 +11,7 @@ import { TooltipProvider } from '../src/ui/components/TooltipProvider';
 import { ModalProvider } from '../src/ui/components/ModalProvider';
 import { useCalendarStore } from '../src/ui/store/calendarStore';
 import { normalizeTaskQuery } from '../src/ui/views/taskTable/query';
+import { TagPill } from '../src/components/tagPill';
 import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
 import {
 	TableEditProvider, TableBatchBar, TableEditCell, TableRowMenu, useTableEdit, type TableEditRow,
@@ -158,6 +159,75 @@ it('updates the table when the toolbar changes the date range or checkbox visibi
 		act(()=>useCalendarStore.getState().bumpSettings());
 		expect(document.querySelectorAll('[data-table-row]')).toHaveLength(3);
 		expect(get('[data-table-row] input[type=checkbox]')).toBeNull();
+	} finally {close();}
+});
+
+it('keeps the original card priority indicators and tag pills inside a single editable control',async()=>{
+	const {files,mountView,writes,open,close} = await fixture();
+	try {
+		Object.assign(files,{
+			a:'- [ ] Alpha #release #docs 🔺', b:'- [x] Beta #release ⏫', c:'- [ ] Gamma',
+			d:'- [ ] Delta #design 🔼', e:'- [ ] Echo 🔽', f:'- [ ] Foxtrot ⏬',
+		});
+		await mountView();
+		const row = (id:string)=>'[data-table-row="s:'+id+'"] ';
+		const badges = (selector:string)=>Array.from(document.querySelectorAll(selector),el=>el.outerHTML);
+		const priority = '[data-field=priority] .gc-task-card__priority-badge';
+		const tags = '[data-field=tags] .gc-tag';
+		const indicators = badges(priority), pills = badges(tags);
+		expect(indicators).toHaveLength(5);
+		expect(pills).toHaveLength(4);
+		expect(get(row('b') + priority + ' [data-gc-icon]').dataset.gcIcon).toBe('chevron-up');
+		expect(get(row('b') + '[data-field=priority]').style.getPropertyValue('--task-text-color')).toContain('var(--gc-status-');
+		expect(get(row('a') + tags).classList.contains('gc-tag--color-'+TagPill.getColorIndex('release'))).toBe(true);
+		expect(get(row('c') + '[data-field=priority] [data-gc-icon]')).toBeNull();
+		expect(get(row('c') + tags)).toBeNull();
+		expect(get('[data-table-row] button button')).toBeNull();
+		await click('[data-mode-button]');
+		expect(badges('.gc-task-card__priority-badge')).toEqual(indicators);
+		expect(badges('.gc-task-card__tags .gc-tag')).toEqual(pills);
+		await click('[data-mode-button]');
+		await click(row('a')+priority+' [data-gc-icon]');
+		await key('[data-value=highest]','Escape');
+		expect(document.activeElement).toBe(get(row('a')+'[data-gc-table-edit=priority]'));
+		await click(row('b')+tags+' .gc-tag__label');
+		expect(get('dialog[open]')).toBeTruthy();
+		await key('dialog','Escape');
+		await click(row('c')+'[data-gc-table-edit=priority]');
+		await click('[role=menu] [data-value=low]');
+		expect(files.c).toContain('🔽');
+		expect(writes).toEqual(['c']);
+		expect(open).not.toHaveBeenCalled();
+		expect(get('[data-table-row][aria-selected=true]')).toBeNull();
+	} finally {close();}
+});
+
+it('applies task card display switches without changing the saved table layout or active sort',async()=>{
+	const {mountView,close} = await fixture();
+	try {
+		const settings = await mountView();
+		await click('[data-query-header=priority]');
+		await click('[data-columns-button]');
+		await click('[data-density="32"]');
+		await key('[data-table-panel]','Escape');
+		const initial = useCalendarStore.getState().listPrefs.task?.table;
+		expect(initial).toBeDefined();
+		settings.taskViewShowPriority = false;
+		act(()=>useCalendarStore.getState().bumpSettings());
+		expect(get('[data-field=priority]')).toBeNull();
+		expect(get('[data-field=tags] .gc-tag')).toBeTruthy();
+		expect(get('[data-query-hidden-sort=priority]')).toBeTruthy();
+		settings.taskViewShowTags = false;
+		act(()=>useCalendarStore.getState().bumpSettings());
+		expect(get('[data-field=tags]')).toBeNull();
+		await click('[data-columns-button]');
+		expect(get('[data-panel-field=tags] input[type=checkbox]:disabled')).toBeTruthy();
+		await key('[data-table-panel]','Escape');
+		settings.taskViewShowPriority = settings.taskViewShowTags = true;
+		act(()=>useCalendarStore.getState().bumpSettings());
+		expect(get('[data-field=priority][aria-sort=ascending]')).toBeTruthy();
+		expect(get('[data-field=tags] .gc-tag')).toBeTruthy();
+		expect(useCalendarStore.getState().listPrefs.task?.table).toEqual(initial);
 	} finally {close();}
 });
 

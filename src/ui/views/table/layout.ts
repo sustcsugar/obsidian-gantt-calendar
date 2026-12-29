@@ -1,4 +1,5 @@
 import type { GCTask, TaskTableField } from '../../../types';
+import type { TaskCardConfig } from '../../../components/TaskCard/TaskCardConfig';
 import { isChineseLanguage } from '../../../i18n/i18n';
 import { isCustomKey } from '../taskTable/query/preferences';
 
@@ -8,6 +9,7 @@ export interface Field {
 	id: TaskTableField;
 	label: string;
 	width: number;
+	hiddenBySetting?: boolean;
 }
 export interface Column {
 	id: TaskTableField;
@@ -48,8 +50,11 @@ const definitions: [TaskTableField, number, string, string][] = [
 	['warning', 200, '警告', 'Warning'],
 ];
 
-export function fieldsFor(tasks: readonly GCTask[]): Field[] {
-	const fields = definitions.map(([id,width,zh,en]) => ({id, width, label:copy(zh,en)}));
+export function fieldsFor(tasks: readonly GCTask[], display?: Pick<TaskCardConfig,'showPriority'|'showTags'>): Field[] {
+	const fields: Field[] = definitions.map(([id,width,zh,en]) => ({
+		id, width, label:copy(zh,en),
+		hiddenBySetting:(id === 'priority' && display?.showPriority === false) || (id === 'tags' && display?.showTags === false),
+	}));
 	const keys = new Set<string>();
 	for (const task of tasks) {
 		for (const {key} of task.metadataFields ?? []) {
@@ -80,7 +85,11 @@ export function preset(id: Preset, fields: Field[]): Layout {
 	};
 }
 
-export const visibleColumns = (layout: Layout) => layout.columns.filter(c=>c.visible);
+/** Display settings temporarily mask columns without changing the user's layout. */
+export function visibleColumns(layout: Layout, fields: Field[] = []) {
+	const hidden = fields.filter(f=>f.hiddenBySetting);
+	return layout.columns.filter(c=>c.visible && !hidden.some(f=>f.id === c.id));
+}
 export const minWidth = (id: TaskTableField) => id === 'description' ? 180 : 72;
 export const clampWidth = (id: TaskTableField, width: number) => Math.min(720, Math.max(minWidth(id), Math.round(width)));
 

@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
-const output = resolve('artifacts/task-table');
+const output = resolve(process.env.TABLE_TEST_OUTPUT ?? 'artifacts/task-table');
 await mkdir(output, {recursive:true});
 const { outputFiles } = await build({
 	entryPoints:['tests/browser/taskTable.jsx','src/styles/main.css'], outdir:output, bundle:true, write:false,
@@ -83,6 +83,32 @@ try {
 	await frame();
 	assert.equal((await head('description').boundingBox()).width,300);
 	assert.equal((await head('description').boundingBox()).x,(await scroll.boundingBox()).x+44);
+	// A tag pill stays inside a single fixed-height edit button, even when the column is narrow.
+	await fixture(10,'zh',{task:{table:{layout:{density:32,columns:[{id:'tags',visible:true,width:72}]}}}});
+	await page.evaluate(()=>window.state().setTasks(window.state().tasks.map((task,i)=>({
+		...task,tags:i===0 ? ['发布','设计','文档','联调','原型'] : ['项目/春季版本/发布前跨平台回归测试与兼容性核对'],
+	}))));
+	await frame();
+	const tagCell = rows.first().locator('[data-field=tags]');
+	const longLabel = rows.nth(1).locator('[data-field=tags] .gc-tag__label');
+	assert.equal(await tagCell.locator('[data-table-more-tags]').innerText(),'+4');
+	assert.match(await tagCell.getAttribute('title'),/#原型/);
+	assert.match(await tagCell.locator('button').getAttribute('aria-label'),/#原型/);
+	assert.equal(await longLabel.evaluate(el=>el.scrollWidth>el.clientWidth && getComputedStyle(el).textOverflow==='ellipsis'),true);
+	assert.equal(await rows.locator('[data-field=tags] button button').count(),0);
+	assert.ok(await rows.evaluateAll(els=>els.every(row=>{
+		const cell=row.querySelector('[data-field=tags]');
+		const pills=cell.querySelector('.gc-task-card__tags');
+		return row.getBoundingClientRect().height===32 && pills.scrollWidth<=cell.clientWidth && pills.scrollHeight<=32;
+	})));
+	await tagCell.locator('.gc-tag__label').first().tap();
+	await page.locator('dialog[open] [data-tag="原型"][aria-pressed=true]').first().waitFor();
+	await page.keyboard.press('Escape');
+	assert.equal(await page.locator('[data-table-row][aria-selected=true]').count(),0);
+	await head('tags').locator('[role=separator]').dblclick();
+	assert.equal(await tagCell.locator('.gc-tag').count(),5);
+	assert.equal(await tagCell.locator('[data-table-more-tags]').count(),0);
+	assert.equal(await longLabel.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
 	await fixture(10,'zh');
 	assert.deepEqual(await numbers(),Array.from({length:10},(_,i)=>String(i+1)));
 	await page.screenshot({path:resolve(output,'table.png')});

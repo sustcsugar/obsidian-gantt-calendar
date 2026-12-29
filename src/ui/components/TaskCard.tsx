@@ -69,6 +69,16 @@ const PRIORITY_CLASSES: Record<string, string> = {
 	lowest: 'priority-lowest',
 };
 
+/** Shared, non-interactive content for cards and table edit buttons. */
+export function taskPriorityBadge(priority: GCTask['priority']) {
+	if (!priority || priority === 'normal' || !priorityIcons[priority]) return null;
+	return (
+		<span className={`${TaskCardClasses.elements.priorityBadge} ${PRIORITY_CLASSES[priority]}`}>
+			<Icon icon={priorityIcons[priority]} aria-label={i18n.t(`common.priority.${priority}`)}/>
+		</span>
+	);
+}
+
 function formatDateForDisplay(date: Date, precision?: 'day' | 'time'): string {
 	if (precision === 'time') {
 		return formatDate(date, 'yyyy-MM-dd HH:mm');
@@ -279,13 +289,8 @@ export const TaskCard = memo(function TaskCard({ task, config, tableRow, targetD
 		</div>
 	) : null;
 
-	const priority = config.showPriority && task.priority && task.priority !== 'normal' && priorityIcons[task.priority] ? (
-		<div className={TaskCardClasses.elements.priority}>
-			<span className={`${TaskCardClasses.elements.priorityBadge} ${PRIORITY_CLASSES[task.priority]}`}>
-				<Icon icon={priorityIcons[task.priority]} aria-label={i18n.t(`common.priority.${task.priority}`)}/>
-			</span>
-		</div>
-	) : null;
+	const badge = config.showPriority && taskPriorityBadge(task.priority);
+	const priority = badge ? <div className={TaskCardClasses.elements.priority}>{badge}</div> : null;
 
 	const fileLocation = config.showFileLocation ? (
 		<span className={TaskCardClasses.elements.file}>{`${task.fileName}:${task.lineNumber}`}</span>

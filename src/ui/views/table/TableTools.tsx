@@ -65,6 +65,7 @@ function Columns({fields,table,save}: Props) {
 	const byId = new Map(fields.map((field,i)=>[field.id,{...field,i}]));
 	const filter = query.trim().toLowerCase();
 	const match = columns.filter(c=>byId.get(c.id)!.label.toLowerCase().includes(filter) || c.id.toLowerCase().includes(filter));
+	const hidden = fields.filter(field=>field.hiddenBySetting).map(field=>field.label);
 	return <>
 		<div data-table-density>
 			<span>{copy('行高','Row height')}</span>
@@ -73,6 +74,7 @@ function Columns({fields,table,save}: Props) {
 		</div>
 		<TextInput type="search" placeholder={copy('搜索列','Search columns')} aria-label={copy('搜索列','Search columns')}
 			value={query} onChange={e=>search(e.currentTarget.value)}/>
+		{hidden.length > 0 && <small>{copy('任务视图卡片设置已隐藏','Hidden in task card settings')} · {hidden.join(' / ')}</small>}
 		{!filter && <div data-panel-field="number"><Icon icon="lock"/>{copy('序号','Number')}<small>44px</small></div>}
 		{match.map((c,i)=>{
 			const field = byId.get(c.id)!;
@@ -98,7 +100,7 @@ function Columns({fields,table,save}: Props) {
 					<Icon icon={pinned?'lock':'grip-vertical'}/>
 				</span>
 				<label title={field.label}>
-					<TextInput type="checkbox" disabled={pinned} checked={c.visible}
+					<TextInput type="checkbox" disabled={pinned || field.hiddenBySetting} checked={c.visible && !field.hiddenBySetting}
 						onChange={e=>change(patchColumn(layout,c.id,{visible:e.currentTarget.checked}))}/>
 					<span>{field.label}</span>
 				</label>

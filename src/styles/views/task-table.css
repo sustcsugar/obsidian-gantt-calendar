@@ -282,12 +282,42 @@
 }
 [data-table-row] [data-gc-table-edit=description]:not([data-editing]) { white-space: nowrap; }
 [data-table-row] > [data-field=dueDate] { color: var(--text-normal); }
-[data-table-row] > [data-field=tags] { color: var(--text-accent); }
-[data-table-row] > [data-field=priority] { font-size: var(--font-ui-smaller,12px); }
-[data-table-row] > [data-priority=highest], [data-table-row] > [data-warning] { color: var(--color-red); }
-[data-table-row] > [data-priority=high] { color: var(--color-orange); }
-[data-table-row] > [data-priority=medium] { color: var(--color-blue); }
+[data-table-row] > [data-warning] { color: var(--color-red); }
 [data-table-row] > [data-empty] { color: var(--text-faint); }
+[data-table-row] [data-gc-table-edit=priority] { justify-content: center; }
+/* Keep the card's paired colors behind the icon, including white-on-green completed tasks. */
+[data-table-row] .gc-task-card__priority {
+	color: var(--task-text-color, var(--text-normal));
+	background: var(--task-bg-color, transparent);
+	border-radius: 50%;
+}
+[data-table-row][data-completed] :is([data-gc-table-edit=priority],[data-gc-table-edit=tags]) { opacity: .7; }
+[data-table-row] > [data-field=tags] {
+	padding-inline-end: 4px;
+	container-type: inline-size;
+}
+[data-table-row] .gc-task-card__tags {
+	flex-wrap: nowrap;
+	margin-left: 0;
+	width: 100%;
+}
+[data-table-row] .gc-task-card__tags .gc-tag {
+	min-width: 0;
+	flex-shrink: 1;
+	cursor: inherit;
+}
+[data-table-row] .gc-tag__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+[data-table-more-tags] {
+	flex: none;
+	font-size: var(--gc-font-xs);
+}
+@container (max-width: 72px) {
+	[data-table-row] .gc-task-card__tags { gap: 2px; }
+	[data-table-row] .gc-task-card__tags .gc-tag { padding-inline: 3px; }
+}
 [data-task-table] [data-table-group] {
 	box-sizing: border-box;
 	height: var(--table-group-height);

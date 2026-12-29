@@ -33,13 +33,6 @@ export function TaskView(): JSX.Element {
 	const hierarchy = useCalendarStore(s=>s.hierarchy);
 	const statuses = plugin.settings.taskStatuses ?? DEFAULT_TASK_STATUSES;
 	const context = useMemo(()=>({projects,hierarchy,statuses}),[projects,hierarchy,statuses]);
-	const fields = useMemo(()=>fieldsFor(tasks),[tasks,settingsVersion]);
-	const raw = useCalendarStore(s=>s.listPrefs.task?.table);
-	const update = useCalendarStore(s=>s.updateListPrefs);
-	const table = useMemo(()=>readTable(raw,fields),[raw,fields]);
-	const save = (next: TablePreferences) => update('task',{table:next});
-	const tabular = table.mode === 'table';
-	const cardSort = tabular ? undefined : filter.sort;
 	// 稳定回调：TaskCard 已 memo，内联箭头函数会使 memo 失效
 	const handleCardRefresh = useCallback(() => refreshTasks(), [refreshTasks]);
 
@@ -57,6 +50,13 @@ export function TaskView(): JSX.Element {
 		}),
 		[plugin.settings, settingsVersion],
 	);
+	const fields = useMemo(()=>fieldsFor(tasks,cardConfig),[tasks,cardConfig]);
+	const raw = useCalendarStore(s=>s.listPrefs.task?.table);
+	const update = useCalendarStore(s=>s.updateListPrefs);
+	const table = useMemo(()=>readTable(raw,fields),[raw,fields]);
+	const save = (next: TablePreferences) => update('task',{table:next});
+	const tabular = table.mode === 'table';
+	const cardSort = tabular ? undefined : filter.sort;
 	const config = useMemo(()=>tabular ? {
 		...cardConfig, showProject:false, showPriority:false, showTags:false,
 		showTicktick:false, showTimes:false, showFileLocation:false,
@@ -176,7 +176,7 @@ function TableList({tree,tools,context}: {
 			<TableTools {...tools} query={query}/>
 			<ProjectScope plugin={plugin} index={context.projects} scope={scope} change={setScope}/>
 		</ToolbarSlot>
-		<TaskQueryToolbar query={query} visibleFields={visibleColumns(table.layout).map(c=>c.id)}/>
+		<TaskQueryToolbar query={query} visibleFields={visibleColumns(table.layout,fields).map(c=>c.id)}/>
 		<TableEditProvider rows={query.rows} onRefresh={refresh}>
 			<TableBatchBar/>
 			<TreeList {...tree} query={query.search} projection={query}
