@@ -1,0 +1,163 @@
+/* Cells inherit column sizing and colour from the task table. */
+button[data-gc-table-edit],
+span[data-gc-table-edit] {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: inherit;
+	font: inherit;
+}
+
+button[data-gc-table-edit] {
+	justify-content: flex-start;
+	height: 100%;
+	min-height: 24px;
+	padding: 0 4px;
+	background: transparent;
+	box-shadow: none;
+	border: 0;
+	border-radius: var(--radius-s);
+	text-align: start;
+}
+
+button[data-gc-table-edit="description"],
+button[data-gc-table-edit="source"],
+button[data-gc-table-edit="tags"] {
+	display: block;
+}
+
+button[data-gc-table-edit] > span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+button[data-gc-table-edit] [data-gc-icon] {
+	display: inline-flex;
+	flex: none;
+}
+
+button[data-gc-table-edit="description"] {
+	cursor: text;
+}
+
+button[data-gc-table-edit="index"] {
+	justify-content: center;
+	font-variant-numeric: tabular-nums;
+	user-select: none;
+}
+
+button[data-gc-table-edit="source"] {
+	color: var(--text-accent);
+}
+
+button[data-gc-table-edit]:hover {
+	background: var(--background-modifier-hover);
+}
+
+button[data-gc-table-edit][aria-pressed="true"] {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+[data-gc-table-edit]:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: -2px;
+}
+
+[data-gc-table-edit][data-readonly] {
+	color: var(--text-muted);
+}
+
+[data-gc-table-edit][data-editing] {
+	gap: 2px;
+}
+
+[data-gc-table-edit][data-editing] input {
+	flex: 1;
+	min-width: 0;
+	width: 0;
+}
+
+[data-gc-table-edit][data-editing] button {
+	flex: none;
+	padding: 3px;
+	background: transparent;
+	box-shadow: none;
+}
+
+[data-gc-table-batch] {
+	flex: none;
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	font-size: var(--font-ui-small);
+}
+
+[data-gc-table-batch] > [role="group"],
+[data-gc-table-batch] [role="alert"] > div,
+[data-gc-table-panel] [data-gc-date-shortcuts],
+[data-gc-table-panel] [data-gc-date-fields] {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 5px;
+}
+
+[data-gc-table-batch] strong {
+	padding-inline: 4px;
+	font-variant-numeric: tabular-nums;
+}
+
+[data-gc-table-batch] button,
+[data-gc-table-panel] [data-gc-date-shortcuts] button,
+[data-gc-table-panel] [data-gc-date-fields] button {
+	gap: 4px;
+	font-size: inherit;
+}
+
+[data-gc-table-batch] button[data-intent="danger"],
+[data-gc-table-batch] [role="alert"],
+[data-gc-table-panel] [role="alert"],
+[data-gc-table-panel] [aria-invalid="true"] {
+	color: var(--text-error);
+}
+
+[data-gc-table-batch] [role="alert"] {
+	max-height: min(22vh, 10rem);
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+
+[data-gc-table-batch] [role="alert"] small {
+	display: block;
+	padding: 3px;
+	font-size: var(--font-ui-small);
+}
+
+[data-gc-table-panel] [data-gc-date-fields] {
+	margin-block: 10px 4px;
+}
+
+[data-gc-table-panel] [data-gc-clock] {
+	width: 6em;
+	font-variant-numeric: tabular-nums;
+}
+
+[data-gc-table-panel] [aria-pressed="true"][data-gc-control="button"]:last-child:not([data-tag]) {
+	color: var(--text-accent);
+}
+
+@media (pointer: coarse) {
+	[data-gc-table-batch] button,
+	[data-gc-table-panel] button {
+		min-height: 40px;
+	}
+}

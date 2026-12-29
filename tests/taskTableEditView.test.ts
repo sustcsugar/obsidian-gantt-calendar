@@ -1,0 +1,221 @@
+/** @jest-environment jsdom */
+import { act, createElement as h, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { TFile } from 'obsidian';
+import type { IPluginContext } from '../src/types';
+import { initializeI18n } from '../src/i18n/i18n';
+import { installObsidianDom } from './harness/obsidianDom';
+import { PluginContext } from '../src/ui/pluginContext';
+import { parseSingleTaskLine } from '../src/tasks/taskParser/main';
+import {
+	TableEditProvider, TableBatchBar, TableEditCell, TableRowMenu, useTableEdit, type TableEditRow,
+} from '../src/ui/views/taskTable/edit';
+
+function Body({ mounted }: {mounted: TableEditRow[]}) {
+	const edit = useTableEdit();
+	return h('div', {onClick:edit.onBlankClick, 'data-grid':true}, h(TableBatchBar),
+		...mounted.map((row,i) => h(TableRowMenu, {row,key:row.key},
+			h('div',{role:'row','data-id':row.key,'aria-selected':edit.selectedKeys.has(row.key)},
+				...(['index','checkbox','description','status','priority','dueDate','tags','repeat','source','progress'] as const)
+					.map(field => h(TableEditCell,{row,field,number:i+1,key:field},field === 'progress' ? '50%' : undefined))
+			))));
+}
+
+const get = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+const click = (selector: string, options: MouseEventInit = {}) =>
+	act(async () => { get(selector).dispatchEvent(new MouseEvent('click',{bubbles:true,...options})); });
+const key = (selector: string, name: string) =>
+	act(async () => { get(selector).dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:name})); });
+const type = (selector: string, value: string) => act(async () => {
+	const input = get(selector);
+	Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input,value);
+	input.dispatchEvent(new Event('input',{bubbles:true}));
+});
+
+async function fixture() {
+	installObsidianDom();
+	await initializeI18n('en');
+	Object.assign(window,{IS_REACT_ACT_ENVIRONMENT:true,ResizeObserver:class { observe() {} disconnect() {} },
+		matchMedia:()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}})});
+	Object.assign(HTMLDialogElement.prototype,{
+		showModal(this: HTMLDialogElement) { this.open = true; }, close(this: HTMLDialogElement) { this.open = false; },
+	});
+	const files: Record<string,string> = { a:'- [ ] Alpha #one', b:'- [ ] Beta #two', c:'- [ ] Gamma' };
+	const rows = Object.keys(files).map(path => ({key:'s:'+path,task:parseSingleTaskLine(files[path],path,path,1)!}));
+	const failures = new Set<string>();
+	const open = jest.fn();
+	const writes: string[] = [];
+	const app = {
+		vault:{
+			getAbstractFileByPath:(path:string)=>Object.assign(new TFile(),{path}),
+			read:async (file:TFile)=>files[file.path],
+			process:async ({path}:TFile,edit:(text:string)=>string)=>{
+				const updated = edit(files[path]);
+				if (failures.has(path)) throw new Error('locked');
+				writes.push(path);
+				files[path] = updated;
+			},
+		},
+		workspace:{getLeavesOfType:()=>[], getLeaf:()=>({openFile:open,view:{editor:{setCursor:jest.fn()}}}),revealLeaf:jest.fn()},
+	};
+	const plugin = {app,settings:{enabledTaskFormats:['tasks']},
+		taskCache:{getAllTasks:()=>rows.map(r=>r.task),refreshFile:async()=>{}},
+	} as unknown as IPluginContext;
+	const host = document.body.createDiv(), root = createRoot(host);
+	const render = (visible: TableEditRow[], mounted = visible) => act(async () => {
+		const children: ReactNode = h(Body,{mounted});
+		root.render(h(PluginContext.Provider,{value:plugin}, h(TableEditProvider,{rows:visible},children)));
+	});
+	await render(rows);
+	return {rows,files,render,failures,writes,open,close:()=>{act(()=>root.unmount());host.remove();}};
+}
+
+const title = '[data-id="s:a"] [data-gc-table-edit=description]';
+const input = title + ' input';
+it('retains rejected drafts through window remount, cancels with focus and commits once on Enter', async () => {
+	const {rows,files,render,failures,writes,close} = await fixture();
+	try {
+		await act(async()=>{ get(title).dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); });
+		await type(input,'New title');
+		failures.add('a');
+		await key(input,'Enter');
+		expect(get('[role=alert]').textContent).toContain('Alpha');
+		expect(files.a).toBe('- [ ] Alpha #one');
+		await render(rows,[rows[1]]);
+		await render([...rows].reverse());
+		expect((get(input) as HTMLInputElement).value).toBe('New title');
+		await key(input,'Escape');
+		expect(get(input)).toBeNull();
+		expect(document.activeElement).toBe(get(title));
+		failures.clear();
+		await key(title,'Enter');
+		await type(input,'Final');
+		await act(async () => {
+			for (let i=0;i<2;i++) get(input).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+		});
+		expect(files.a).toBe('- [ ] #one Final');
+		expect(writes).toEqual(['a']);
+	} finally { close(); }
+});
+
+it('keeps selection independent of completion, prunes hidden keys, clears on blank and retries failures alone', async () => {
+	const {rows,render,failures,writes,close} = await fixture();
+	try {
+		await click('[data-id="s:a"] [data-gc-table-edit=index]');
+		await click('[data-id="s:c"] [data-gc-table-edit=index]', {shiftKey:true});
+		expect(document.querySelectorAll('[aria-selected=true]')).toHaveLength(3);
+		await render([rows[1],rows[0]]);
+		await render(rows);
+		expect(document.querySelectorAll('[aria-selected=true]')).toHaveLength(2);
+		await click('[data-id="s:c"] input[type=checkbox]');
+		expect(document.querySelectorAll('[aria-selected=true]')).toHaveLength(2);
+		failures.add('b');
+		await click('[data-gc-batch-action=done]');
+		expect(writes).toEqual(['c','a']);
+		expect(get('[role=alert]').textContent).toContain('Beta');
+		failures.clear();
+		await click('[data-gc-batch-action=retry]');
+		expect(writes).toEqual(['c','a','b']);
+		await click('[data-id="s:a"] [data-gc-table-edit=index]');
+		await click('[data-grid]');
+		expect(get('[aria-selected=true]')).toBeNull();
+	} finally { close(); }
+});
+
+it('mounts real date, tag and repeat panels and prevents contextual or derived field edits', async () => {
+	const {rows,files,render,open,writes,close} = await fixture();
+	try {
+		await render([rows[0],{...rows[1],context:true},{...rows[2],preview:true}]);
+		expect(get('[data-id="s:b"] button[data-gc-table-edit=priority]')).toBeNull();
+		expect(get('[data-id="s:c"] input[type=checkbox]')).toBeNull();
+		expect(get('[data-gc-table-edit=progress]').textContent).toBe('50%');
+		await click('[data-id="s:b"] [data-gc-table-edit=source]');
+		expect(open).toHaveBeenCalled();
+		await click('[data-id="s:a"] [data-gc-table-edit=repeat]');
+		expect(get('dialog[open]')).toBeTruthy();
+		await key('dialog','Escape');
+		await click('[data-id="s:a"] [data-gc-table-edit=tags]');
+		await click('dialog [data-tag=two]');
+		await key('dialog','Escape');
+		expect(writes).toEqual([]);
+		await click('[data-id="s:a"] [data-gc-table-edit=dueDate]');
+		await click('[data-gc-shortcut=monday]');
+		await type('dialog [data-gc-clock]','00:00');
+		await click('[data-gc-table-apply]');
+		expect(files.a).toContain('00:00');
+		expect(writes).toEqual(['a']);
+	} finally { close(); }
+});
+
+it('writes through the real priority, status and tag menus and returns keyboard focus on Esc', async () => {
+	const {files,writes,close} = await fixture();
+	try {
+		const priority = '[data-id="s:a"] [data-gc-table-edit=priority]';
+		await click(priority);
+		await key('[data-value=normal]','Escape');
+		expect(document.activeElement).toBe(get(priority));
+		await click(priority);
+		await click('[role=menu] [data-value=high]');
+		await click('[data-id="s:b"] [data-gc-table-edit=status]');
+		await click('[role=menu] [data-value=canceled]');
+		await click('[data-id="s:c"] [data-gc-table-edit=tags]');
+		await click('dialog [data-tag=two]');
+		await click('dialog [data-tag=one]');
+		await click('[data-gc-table-apply]');
+		expect(writes).toEqual(['a','b','c']);
+		expect(files.a).toContain('⏫');
+		expect(files.b).toContain('[-]');
+		expect(files.b).toContain('❌');
+		expect(files.c).toContain('#two #one');
+	} finally {close();}
+});
+
+it('opens the shared row menu by right click and follows the selected task source', async () => {
+	const {writes,open,close} = await fixture();
+	try {
+		await act(async()=>{get(title).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));});
+		expect(get('[data-menu-key=edit]')).toBeTruthy();
+		await click('[data-menu-key=source]');
+		expect(open).toHaveBeenCalledWith(expect.objectContaining({path:'a'}));
+		expect(writes).toEqual([]);
+	} finally {close();}
+});
+
+it('cancels scrolling gestures and suppresses the click following a long press on a checkbox', async () => {
+	const {writes,close} = await fixture();
+	const box = '[data-id="s:a"] input[type=checkbox]';
+	const pointer = (type:string,x:number) => {
+		get(box).dispatchEvent(Object.assign(new MouseEvent(type,{bubbles:true,clientX:x,clientY:12}),{pointerType:'touch'}));
+	};
+	jest.useFakeTimers();
+	try {
+		act(()=>{pointer('pointerdown',12);pointer('pointermove',44);jest.advanceTimersByTime(510);});
+		expect(get('[data-menu-key=edit]')).toBeNull();
+		act(()=>{pointer('pointerdown',12);jest.advanceTimersByTime(510);pointer('pointerup',12);});
+		expect(get('[data-menu-key=edit]')).toBeTruthy();
+		await click(box,{detail:1,cancelable:true});
+		expect(writes).toEqual([]);
+	} finally {close();jest.useRealTimers();}
+});
+
+it('applies a timed batch date to the selected keys and cancels selection by keyboard', async () => {
+	const {files,writes,close} = await fixture();
+	const first = '[data-id="s:a"] [data-gc-table-edit=index]';
+	const third = '[data-id="s:c"] [data-gc-table-edit=index]';
+	try {
+		await click(first);
+		await click(third,{ctrlKey:true});
+		await key(third,'Escape');
+		expect(get('[data-gc-table-batch]')).toBeNull();
+		await click(first);
+		await click(third,{metaKey:true});
+		await click('[data-gc-batch-action=scheduledDate]');
+		await click('[data-gc-shortcut=tomorrow]');
+		await type('dialog [data-gc-clock]','14:10');
+		await click('[data-gc-table-apply]');
+		expect(files.a).toContain('⏳');
+		expect(files.c).toContain('14:10');
+		expect(writes).toEqual(['a','c']);
+		expect(get('[data-gc-table-batch]')).toBeNull();
+	} finally {close();}
+});

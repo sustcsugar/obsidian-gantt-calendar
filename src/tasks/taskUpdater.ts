@@ -336,14 +336,20 @@ export async function updateTaskProperties(
 	task: GCTask,
 	updates: TaskUpdates,
 	enabledFormats: string[],
-	prepare?: (latest: GCTask) => { updates: TaskUpdates; nextOccurrence?: TaskUpdates; undo?: PropertyWrite } | null
+	prepare?: (latest: GCTask, lines: readonly string[]) => {
+		updates: TaskUpdates;
+		nextOccurrence?: TaskUpdates;
+		undo?: PropertyWrite;
+		/** Reject a lossy round trip before the host commits the transformed file. */
+		validate?: (saved: GCTask) => void;
+	} | null
 ): Promise<GCTask> {
 	const file = app.vault.getAbstractFileByPath(task.filePath);
 	if (!(file instanceof TFile)) throw new TaskConflictError(`File not found: ${task.filePath}`);
 	let receipt: PropertyWrite | undefined;
 	const saved = await processTaskFile(app, file, lines => {
 		const latest = latestTaskInFile(app, task, lines);
-		const change = prepare ? prepare(latest) : { updates };
+		const change = prepare ? prepare(latest, lines) : { updates };
 		if (!change) return { ...latest, stableId: task.stableId };
 		const index = latest.lineNumber - 1;
 		const line = lines[index];
@@ -390,6 +396,7 @@ export async function updateTaskProperties(
 		}
 		const updated = parseSingleTaskLine(lines[index], task.filePath, task.fileName, index + 1, ['tasks', 'dataview'], getGlobalTaskFilter(app), configuredStatuses(app));
 		if (!updated) throw new TaskConflictError('Invalid task after update');
+		change.validate?.(updated);
 		const link=change.updates.projectLink;
 		if(link!==undefined && !(undo&&line===undo.written&&undo.before.filePath===file.path) && JSON.stringify(projectValues(updated))!==JSON.stringify(link===null?[]:[link]))
 			throw new TaskConflictError('Invalid project link');
