@@ -75,7 +75,7 @@ function compareDates(a: Date | undefined, b: Date | undefined, taskA: GCTask, t
  * 各字段的比较函数
  * 【修复】所有比较函数都添加了二级排序（按描述文本），确保主排序值相同时顺序一致
  */
-const comparators: Partial<Record<SortState['field'], (a: GCTask, b: GCTask) => number>> = {
+const comparators: Record<SortField, (a: GCTask, b: GCTask) => number> = {
 	priority: (a, b) => {
 		// 所有任务都应该有优先级，默认为 'normal'
 		const result = comparePriority(a, b);
@@ -134,7 +134,7 @@ export function getSortDisplayText(state: SortState): string {
  * @param newField 新选择的字段
  * @returns 更新后的排序状态
  */
-export function updateSortState(current: SortState, newField: SortState['field']): SortState {
+export function updateSortState(current: SortState, newField: SortField): SortState {
 	if (current.field === newField) {
 		// 同字段：切换顺序
 		return { field: newField, order: current.order === 'asc' ? 'desc' : 'asc' };

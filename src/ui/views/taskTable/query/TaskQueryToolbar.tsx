@@ -25,7 +25,8 @@ function Action({ label, icon, action, onClick, disabled }: {
 
 function SortPanel({ query, visibleFields }: Props) {
 	const { rules, preferences } = query;
-	const unused = taskSortFields.filter(field => !rules.some(rule => rule.field === field));
+	const unused = [...taskSortFields,...query.metadata.map(key=>'meta:'+key as `meta:${string}`)]
+		.filter(field => !rules.some(rule => rule.field === field));
 	return <div data-query-panel="sort">
 		{rules.map(({ field, order }, index) => {
 			const name = fieldLabel(field);

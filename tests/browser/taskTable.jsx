@@ -13,7 +13,7 @@ import { useState } from 'react';
 
 window.activeDocument = document;
 HTMLElement.prototype.hasClass = function(c) { return this.classList.contains(c); };
-window.mount = (n, lang = 'zh', prefs = {}) => {
+window.mount = (n, lang = 'zh', prefs = {}, sort) => {
 	initializeI18n(lang);
 	const index = projectIndex([{id:'alpha',path:'Launch.md',status:'active'},{id:'beta',path:'Design.md',status:'active'}]);
 	const names = ['版本发布计划', '检查产品文档', '补齐迁移指南', '复核截图与图注', '整理反馈', '设计评审', '确认验收范围', '更新组件清单', '归档发布记录', '发布后回顾'];
@@ -31,6 +31,7 @@ window.mount = (n, lang = 'zh', prefs = {}) => {
 	store.setViewType('task');
 	store.setTasks(tasks);
 	store.setStatusFilter('task',{selectedStatuses:[]});
+	if (sort) store.setSort('task',sort);
 	useCalendarStore.setState({listPrefs:prefs});
 	window.state = useCalendarStore.getState;
 	function Fixture(){

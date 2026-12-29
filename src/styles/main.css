@@ -38,4 +38,5 @@
 @import "memo-extensions.css";
 @import "memo-editor.css";
 @import "memo-studio.css";
+@import "../ui/views/taskTable/query/query.css";
 @import "views/task-table.css";

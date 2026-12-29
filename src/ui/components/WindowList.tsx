@@ -23,7 +23,7 @@ export function windowRange(offsets: number[], top: number, height: number): [nu
 interface Props<T> {
 	items: readonly T[];
 	itemKey: (item: T) => string;
-	renderItem: (item: T) => ReactNode;
+	renderItem: (item: T, index: number) => ReactNode;
 	className?: string;
 	scrollRef?: RefObject<HTMLDivElement | null>;
 	/** Known row sizes include any preceding group heading. */
@@ -131,8 +131,8 @@ export function WindowList<T>({ items, itemKey, renderItem, className, scrollRef
 			{indices.map(i => <div key={keys[i]} data-window-row={i}
 				onFocus={() => pin(keys[i])} onBlur={() => pin(undefined)}
 				style={{position:'absolute', top: offsets[i], width:'100%', display:'flow-root'}}>
-				{renderItem(items[i])}
+				{renderItem(items[i],i)}
 			</div>)}
-		</div> : items.map((item, i) => <div key={keys[i]}>{renderItem(item)}</div>)}
+		</div> : items.map((item, i) => <div key={keys[i]}>{renderItem(item,i)}</div>)}
 	</div>;
 }

@@ -1,3 +1,4 @@
+import type { TaskQueryController } from '../views/taskTable/query';
 import { ToolbarSlot } from './ToolbarSlot';
 import { Button } from './Controls';
 import { MobileChoice } from '../mobile/MobileChoice';
@@ -40,7 +41,6 @@ export interface TreeRenderMeta {
 
 export interface TreeWindow {
 	rows: ListRow[];
-	headings: Map<ListRow, string>;
 	scrollRef: RefObject<HTMLDivElement | null>;
 	className: string;
 	render: (row: ListRow) => ReactNode;
@@ -58,7 +58,7 @@ interface Props {
 	/** 行首固定列（如任务视图序号），不随层级缩进 */
 	renderLeading?: (row: ListRow) => ReactNode;
 	renderTable?: (window: TreeWindow) => ReactNode;
-	compare?: (a: GCTask, b: GCTask) => number;
+	projection?: TaskQueryController;
 	onCount?: (n: number) => void;
 	empty?: ReactNode;
 	active?: boolean;
@@ -141,7 +141,7 @@ export function TreeList({
 	onBatch,
 	renderLeading,
 	renderTable,
-	compare,
+	projection,
 }: Props) {
 	const hold = useRef<{ timer: number; x: number; y: number; pointerId: number } | null>(null);
 	const consumed = useRef<{ key: string; pointerId: number } | null>(null);
@@ -159,7 +159,7 @@ export function TreeList({
 	const projects=useProjectIndex(plugin.projects);
 	const [scope,setScope]=useState('');
 	const [grouped,setGrouped]=useState(false);
-	const flat=regularFlat||grouped;
+	const flat=projection?.flat ?? (regularFlat||grouped);
 	const index = useCalendarStore((s) => s.hierarchy);
 	const compactTree = compact && view === 'mobile';
 	const search = query.trim().toLowerCase();
@@ -199,14 +199,15 @@ export function TreeList({
 	});
 	useEffect(() => cancelHold, []);
 	const collapsed = useMemo(
-		() => new Set(search ? current : [...current, ...local]),
-		[current, local, search],
+		() => projection?.collapsed ?? new Set(search ? current : [...current, ...local]),
+		[current, local, search, projection?.collapsed],
 	);
 	const shown = useMemo(
-		() => (reveals.query === search ? reveals.ids : new Set<string>()),
-		[search, reveals],
+		() => projection?.revealed ?? (reveals.query === search ? reveals.ids : new Set<string>()),
+		[search, reveals, projection?.revealed],
 	);
 	const { rows, branches, count, headings } = useMemo(()=>{
+		if (projection) return {rows:projection.rows, branches:projection.branches, count:projection.count, headings:new Map<ListRow,string>()};
 		const scoped=scope?filtered.filter(t=>membership(t,projects)===scope):filtered;
 		const groups=new Map<string,GCTask[]>();
 		const headings=new Map<ListRow,string>();
@@ -215,8 +216,8 @@ export function TreeList({
 			if(!groups.has(id))groups.set(id,[]);
 			groups.get(id)!.push(task);
 		}
-		const ordered=grouped?Array.from(groups.values()).flatMap(group=>compare?group.sort(compare):group):scoped;
-		const result=projectList(index,tasks,ordered,search,collapsed,shown,flat,grouped?undefined:compare);
+		const ordered=grouped?Array.from(groups.values()).flat():scoped;
+		const result=projectList(index,tasks,ordered,search,collapsed,shown,flat);
 		if(grouped){
 			let last='';
 			for(const row of result.rows){
@@ -226,7 +227,7 @@ export function TreeList({
 			}
 		}
 		return {...result,headings};
-	},[index,tasks,filtered,search,collapsed,shown,flat,projects,grouped,scope,compare]);
+	},[index,tasks,filtered,search,collapsed,shown,flat,projects,grouped,scope,projection]);
 	const maxDepth = branches.reduce((m, r) => Math.max(m, r.depth + 1), 0);
 	useEffect(() => {
 		onCount?.(count);
@@ -255,6 +256,7 @@ export function TreeList({
 		return remember;
 	}, [session, search, !!renderTable]);
 	function save(ids: Set<string>) {
+		if (projection) return projection.setCollapsed(ids);
 		if (search) {
 			session.ids = [...ids];
 			setTemp({ query: search, ids: session.ids });
@@ -271,7 +273,8 @@ export function TreeList({
 		if ((row.hidden && !close) || (row.hidden && !recursive)) {
 			const ids = new Set(shown);
 			ids.add(row.id);
-			setReveals({ query: search, ids });
+			if (projection) projection.setRevealed(ids);
+			else setReveals({ query: search, ids });
 			close = false;
 		}
 		for (const branch of recursive ? branches : [row]) {
@@ -538,7 +541,7 @@ export function TreeList({
 	return (
 		<>
 			<ToolbarSlot inline={view !== 'task'}>
-			{view!=='sidebar'&&<ProjectScope plugin={plugin} index={projects} scope={scope} change={setScope}
+			{!projection&&view!=='sidebar'&&<ProjectScope plugin={plugin} index={projects} scope={scope} change={setScope}
 				grouped={grouped} toggle={()=>setGrouped(v=>!v)}/>}
 			{showControls && enabled && (
 				<div className={TreeClasses.controls}>
@@ -556,11 +559,11 @@ export function TreeList({
 							]}
 							onSelect={v=>depth(v==='all'?maxDepth+2:v==='collapse'?1:Number(v))}/>
 					)}
-					{view !== 'mobile' && <small>{count}</small>}
+					{!projection && view !== 'mobile' && <small>{count}</small>}
 				</div>
 			)}
 			</ToolbarSlot>
-			{renderTable ? renderTable({rows, headings, render, scrollRef:ref, className:scrollClass, empty}) : <>
+			{renderTable ? renderTable({rows, render, scrollRef:ref, className:scrollClass, empty}) : <>
 			{rows.length === 0 && empty}
 			<WindowList
 				items={rows}

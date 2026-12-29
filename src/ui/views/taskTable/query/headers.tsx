@@ -1,28 +1,33 @@
-import type { ReactNode } from 'react';
+import type { DOMAttributes, ReactNode } from 'react';
 import { Button } from '../../../components/Controls';
 import type { DropdownMenuSection } from '../../../components/DropdownMenu';
 import { Icon } from '../../../components/Icon';
 import type { TaskQueryController } from './controller';
 import { copy, direction, fieldLabel, groupLabel } from './labels';
-import { taskGroupFields, type TaskSortField } from './preferences';
+import { isMetadataField, taskGroupFields, type TaskSortField } from './preferences';
 import type { TaskQueryGroup } from './projection';
 
 interface HeaderProps {
 	query: TaskQueryController;
 	field: TaskSortField;
 	children?: ReactNode;
+	gestures?: DOMAttributes<HTMLButtonElement>;
+	suppressClick?: () => boolean;
 }
 
-export function TaskSortHeader({ query, field, children }: HeaderProps) {
+export function TaskSortHeader({ query, field, children, gestures, suppressClick }: HeaderProps) {
 	const index = query.rules.findIndex(rule => rule.field === field);
 	const order = query.rules[index]?.order;
 	const hint = copy('单击排序，按住 Shift 添加或反转排序条件', 'Click to sort. Shift-click to add or reverse a rule.');
 	const label = [fieldLabel(field), order && direction(order), order && String(index + 1), hint].filter(Boolean).join(' · ');
-	return <Button data-query-header={field} data-active={!!order} title={label} aria-label={label}
-		onClick={event => { event.stopPropagation(); query.clickSort(field, event.shiftKey); }}>
+	return <Button {...gestures} data-sort data-query-header={field} data-active={!!order} title={label} aria-label={label}
+		onClick={event => {
+			event.stopPropagation();
+			if (!event.detail || !suppressClick?.()) query.clickSort(field, event.shiftKey);
+		}}>
 		<span>{children ?? fieldLabel(field)}</span>
 		{order && <span aria-hidden="true" data-query-rank>
-			<Icon icon={order === 'asc' ? 'arrow-up' : 'arrow-down'} />{index + 1}
+			<Icon icon={order === 'asc' ? 'arrow-up' : 'arrow-down'} />{query.rules.length > 1 && index + 1}
 		</span>}
 	</Button>;
 }
@@ -43,7 +48,8 @@ export function taskColumnActions(query: TaskQueryController, field: TaskSortFie
 		key: 'sort-remove', icon: 'x', title: copy('移除此排序条件', 'Remove sort rule'), onClick: () => query.removeSort(field),
 	});
 	const filters: DropdownMenuSection = { items: [
-		{ key: 'filter', icon: 'filter', title: copy('按此列筛选', 'Filter by this column'), onClick: () => query.addCondition(field) },
+		{ key: 'filter', icon: 'filter', title: copy('按此列筛选', 'Filter by this column'),
+			onClick: () => isMetadataField(field) ? query.addCondition('metadata',field.slice(5)) : query.addCondition(field) },
 	] };
 	if (group) filters.items.push({
 		key: 'group', icon: 'group', title: active ? copy('取消分组', 'Ungroup') : copy('按此列分组', 'Group by this column'),

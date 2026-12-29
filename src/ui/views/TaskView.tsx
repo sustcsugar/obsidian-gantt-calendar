@@ -1,15 +1,16 @@
-import { useCallback, useMemo, type JSX } from 'react';
-import { TreeList } from '../components/TreeList';
+import { useCallback, useMemo, useState, type ComponentProps, type JSX } from 'react';
+import { TreeList, useListMode } from '../components/TreeList';
 import { getTaskDateField } from '../../types';
 import { TaskViewConfig } from '../../components/TaskCard';
 import { TaskViewClasses, ViewClasses } from '../../utils/bem';
 import { usePlugin } from '../pluginContext';
 import { useCalendarStore, selectViewFilter } from '../store/calendarStore';
-import { applyStatusFilter, applyTagFilter } from '../utils/taskFilters';
-import { useProjectIndex } from '../../projects/Scope';
+import { applyStatusFilter, applyTagFilter, applySort } from '../utils/taskFilters';
+import { ProjectScope, useProjectIndex } from '../../projects/Scope';
 import { DEFAULT_TASK_STATUSES } from '../../tasks/taskStatus';
-import { fieldsFor, readTable, type TablePreferences } from './table/layout';
-import { tableCompare } from './table/values';
+import { fieldsFor, readTable, visibleColumns, type TablePreferences } from './table/layout';
+import type { CellContext } from './table/values';
+import { TaskQueryToolbar, normalizeTaskQuery, useTaskQuery } from './taskTable/query';
 import { TaskTable } from './table/TaskTable';
 import { TableTools } from './table/TableTools';
 import { ToolbarSlot } from '../components/ToolbarSlot';
@@ -36,7 +37,7 @@ export function TaskView(): JSX.Element {
 	const table = useMemo(()=>readTable(raw,fields),[raw,fields]);
 	const save = (next: TablePreferences) => update('task',{table:next});
 	const tabular = table.mode === 'table';
-	const compare = useMemo(()=>tableCompare(filter.sort,context),[filter.sort,context]);
+	const cardSort = tabular ? undefined : filter.sort;
 	// 稳定回调：TaskCard 已 memo，内联箭头函数会使 memo 失效
 	const handleCardRefresh = useCallback(() => refreshTasks(), [refreshTasks]);
 
@@ -102,12 +103,13 @@ export function TaskView(): JSX.Element {
 				dateField,
 				recurringLimit,
 			);
-			return [...scoped, ...virtuals];
+			const pool = [...scoped,...virtuals];
+			return cardSort ? applySort(pool,cardSort) : pool;
 		} catch (error) {
 			Logger.error('TaskView', 'Error rendering task view', error);
 			return null;
 		}
-	}, [tasks, filter.status, filter.tag, dateRangeMode, timeFieldFilter]);
+	}, [tasks, filter.status, filter.tag, cardSort, dateRangeMode, timeFieldFilter]);
 
 	if (viewData === null) {
 		return (
@@ -117,29 +119,15 @@ export function TaskView(): JSX.Element {
 		);
 	}
 
-	return (
-		<>
-		<ToolbarSlot>
-			<TableTools table={table} fields={fields} save={save} sort={filter.sort}/>
-		</ToolbarSlot>
-		<TreeList
-			view="task"
-			showModeToggle={false}
-			tasks={tasks}
-			filtered={viewData}
-			query=""
-			compare={compare}
-			renderTable={tabular ? window => <TaskTable {...window} fields={fields} context={context}
-				layout={table.layout} change={layout=>save({...table,layout})} sort={filter.sort}/> : undefined}
-			className={VIEW_CLASS}
-			empty={<div className={TaskViewClasses.elements.empty}>{i18n.t('views.taskView.noTasks')}</div>}
-			// 序号列固定在行首、不随层级缩进；分支进度随卡片渲染在描述之后
-			renderLeading={(row) => (
+	const tree: ComponentProps<typeof TreeList> = {
+		view:'task', showModeToggle:false, tasks, filtered:viewData, query:'', className:VIEW_CLASS,
+		empty:<div className={TaskViewClasses.elements.empty}>{i18n.t('views.taskView.noTasks')}</div>,
+		renderLeading:row => (
 				<span className={TaskViewClasses.elements.index} aria-hidden={tabular ? undefined : true}>
 					{row.index + 1}
 				</span>
-			)}
-			renderTask={(task, _index, row, meta) => (
+		),
+		renderTask:(task, _index, row, meta) => (
 				<TaskCard
 					task={task}
 					tableCell={tabular}
@@ -151,10 +139,45 @@ export function TaskView(): JSX.Element {
 					hiddenCount={row.hidden}
 					onRevealHidden={meta.onRevealHidden}
 				/>
-			)}
-		/>
-		</>
-	);
+		),
+	};
+	const tools = {table,fields,save};
+	if (tabular) return <TableList tree={tree} tools={tools} context={context}/>;
+	return <><ToolbarSlot><TableTools {...tools}/></ToolbarSlot><TreeList {...tree}/></>;
+}
+
+/** All task-table controls operate on this one controller. Cards retain their legacy sort. */
+function TableList({tree,tools,context}: {
+	tree: ComponentProps<typeof TreeList>;
+	tools: ComponentProps<typeof TableTools>;
+	context: CellContext;
+}) {
+	const plugin = usePlugin();
+	const {prefs,flat,setPrefs} = useListMode('task');
+	const {table,fields,save} = tools;
+	const filter = useCalendarStore(s=>s.viewFilters.task);
+	const onChange = useCalendarStore(s=>s.setTaskQuery);
+	const [scope,setScope] = useState('');
+	const [local,setLocal] = useState<string[]>([]);
+	const collapsed = useMemo(()=>new Set([...(prefs?.collapsed ?? []),...local]),[prefs?.collapsed,local]);
+	const preferences = useMemo(()=>normalizeTaskQuery(prefs?.query),[prefs?.query]);
+	const query = useTaskQuery({
+		tasks:tree.tasks, filtered:tree.filtered, ...context, filter, preferences, scope, flat, collapsed, onChange,
+		onCollapsedChange: next=>{
+			setLocal([...next].filter(id=>id.startsWith('~')));
+			setPrefs({collapsed:[...next].filter(id=>!id.startsWith('~'))});
+		},
+	});
+	return <>
+		<ToolbarSlot>
+			<TableTools {...tools} query={query}/>
+			<ProjectScope plugin={plugin} index={context.projects} scope={scope} change={setScope}/>
+		</ToolbarSlot>
+		<TaskQueryToolbar query={query} visibleFields={visibleColumns(table.layout).map(c=>c.id)}/>
+		<TreeList {...tree} query={query.search} projection={query}
+			renderTable={window=><TaskTable {...window} context={context} fields={fields} query={query}
+				layout={table.layout} change={layout=>save({...table,layout})}/>}/>
+	</>;
 }
 function startOfDay(d: Date): Date {
 	const x = new Date(d);

@@ -14,6 +14,7 @@ import {
 } from '../../types';
 import { buildTaskHierarchy, type TaskHierarchyIndex } from '../../tasks/hierarchy/taskHierarchy';
 import type { ListPreferences } from '../../settings/types';
+import type { TaskQueryPreferences } from '../views/taskTable/query/preferences';
 
 export type ViewScope = 'year' | 'month' | 'week' | 'day' | 'task' | 'gantt' | 'sidebar';
 
@@ -97,6 +98,7 @@ interface CalendarStoreState {
 	ganttSessionCollapsed: string[];
 	listPrefs: Record<string, ListPreferences>;
 	updateListPrefs: (view:string, patch:ListPreferences) => void;
+	setTaskQuery: (query:TaskQueryPreferences, sort:SortState) => void;
 	ganttColumnWidth: number;
 	setGanttColumnWidth: (width?: number) => void;
 
@@ -218,6 +220,14 @@ export const createCalendarStore = () => create<CalendarStoreState>((set) => ({
 	ganttCollapsedTids: [],
 	ganttSessionCollapsed: [],
 	listPrefs: {},
+	setTaskQuery: (query,sort) => set(s=>{
+		const current = s.viewFilters.task;
+		const same = sort.field === current.sort.field && sort.order === current.sort.order;
+		return {
+			listPrefs:{...s.listPrefs,task:{...s.listPrefs.task,query}},
+			viewFilters:same ? s.viewFilters : {...s.viewFilters,task:{...current,sort}},
+		};
+	}),
 	updateListPrefs: (view, patch) => set((s) => ({
 		listPrefs: { ...s.listPrefs, [view]: { ...s.listPrefs[view], ...patch } },
 	})),

@@ -2,11 +2,12 @@ import { isDay } from '../../../../projects/model';
 import type { DateFieldType } from '../../../../settings/types';
 import { RESERVED_METADATA_KEYS } from '../../../../tasks/taskMetadata';
 import { SORT_OPTIONS } from '../../../../tasks/taskSorter';
-import type { SortField, SortOrder, SortState } from '../../../../types';
+import type { SortField, SortOrder, SortState, TaskTableField } from '../../../../types';
 
-const additional = ['status', 'project', 'progress', 'cancelledDate', 'tags', 'filePath', 'repeat'] as const;
-type AdditionalField = typeof additional[number];
-export type TaskSortField = SortField | AdditionalField;
+const additional = ['status', 'project', 'progress', 'cancelledDate', 'tags', 'filePath', 'repeat',
+	'parent','warning','fileName','lineNumber','format'] as const;
+type AdditionalField = Exclude<TaskTableField, SortField>;
+export type TaskSortField = TaskTableField;
 export type TaskSortRule = { field: TaskSortField; order: SortOrder };
 export const taskSortFields: readonly TaskSortField[] = [...SORT_OPTIONS.map(option => option.field), ...additional];
 export const taskGroupFields = ['none', 'project', 'status', 'priority', 'dueDate', 'tags'] as const;
@@ -34,7 +35,7 @@ export interface TaskQueryPreferences {
 }
 
 export function isDateField(field: TaskFilterField): field is DateFieldType {
-	return field.endsWith('Date');
+	return !field.startsWith('meta:') && field.endsWith('Date');
 }
 
 export function operatorsFor(field: TaskFilterField): TaskOperator[] {
@@ -44,8 +45,17 @@ export function operatorsFor(field: TaskFilterField): TaskOperator[] {
 	return ['contains', 'equals', 'notEquals', 'empty', 'notEmpty'];
 }
 
+const internal = new Set([...RESERVED_METADATA_KEYS,'guid','desc','stableid','parenttid','sourceid','feishuguid','feishudesc']);
 export function isCustomKey(key: unknown): key is string {
-	return typeof key === 'string' && !!key.trim() && !RESERVED_METADATA_KEYS.has(key) && key !== 'guid' && key !== 'desc';
+	return typeof key === 'string' && !!key.trim() && !internal.has(key.trim().toLowerCase());
+}
+
+export function isMetadataField(field: unknown): field is `meta:${string}` {
+	return typeof field === 'string' && field.startsWith('meta:') && isCustomKey(field.slice(5));
+}
+
+function isAdditional(field: TaskSortField): field is AdditionalField {
+	return isMetadataField(field) || isOption(additional,field);
 }
 
 function isOption<T extends string>(list: readonly T[], value: unknown): value is T {
@@ -55,7 +65,7 @@ function isOption<T extends string>(list: readonly T[], value: unknown): value i
 function readRule(input: unknown): TaskSortRule | undefined {
 	if (!input || typeof input !== 'object' || !('field' in input) || !('order' in input)) return;
 	const { field, order } = input;
-	if (isOption(taskSortFields, field) && (order === 'asc' || order === 'desc')) return { field, order };
+	if ((isOption(taskSortFields, field) || isMetadataField(field)) && (order === 'asc' || order === 'desc')) return { field, order };
 }
 
 function uniqueRules(input: readonly unknown[]): TaskSortRule[] {
@@ -104,7 +114,7 @@ export function normalizeTaskQuery(input: unknown): TaskQueryPreferences {
 	if (primary === null) {
 		result.primary = null;
 		result.thenBy = [];
-	} else if (rule && isOption(additional, rule.field)) {
+	} else if (rule && isAdditional(rule.field)) {
 		result.primary = { field: rule.field, order: rule.order };
 		result.thenBy = result.thenBy.filter(item => item.field !== rule.field);
 	}
@@ -120,7 +130,7 @@ export function withTaskSort(preferences: TaskQueryPreferences, sort: SortState,
 	const [first, ...thenBy] = uniqueRules(rules);
 	const next: TaskQueryPreferences = { ...preferences, thenBy };
 	if (!first) next.primary = null;
-	else if (isOption(additional, first.field)) next.primary = { field: first.field, order: first.order };
+	else if (isAdditional(first.field)) next.primary = { field: first.field, order: first.order };
 	else {
 		delete next.primary;
 		sort = { field: first.field, order: first.order };

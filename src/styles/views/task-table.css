@@ -123,13 +123,13 @@
 }
 [data-table-head] button[data-sort] > span:first-child,
 [data-table-row] > [role=cell] > span:last-child,
-[data-table-panel] label > span, [data-saved-layout] button > span:last-child, [data-hidden-sort] > span:nth-child(2) {
+[data-table-panel] label > span, [data-saved-layout] button > span:last-child {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 [data-table-head] [aria-sort], [data-table-head] [data-dragging], [data-table-head] button:hover,
-[data-table-tools] button[aria-expanded=true], [data-table-tools] button[data-hidden-sort] {
+[data-table-tools] button[aria-expanded=true] {
 	color: var(--text-accent);
 }
 [data-table-head] [role=separator] {
@@ -259,12 +259,20 @@
 [data-table-row] > [data-priority=high] { color: var(--color-orange); }
 [data-table-row] > [data-priority=medium] { color: var(--color-blue); }
 [data-table-row] > [data-empty] { color: var(--text-faint); }
-[data-task-table] [data-project-heading] {
+[data-task-table] [data-table-group] {
 	box-sizing: border-box;
 	height: var(--table-group-height);
+	background: var(--background-secondary);
+}
+[data-task-table] [data-table-group] [role=cell] {
 	position: sticky;
 	left: 0;
 	width: 100cqi;
+}
+[data-task-table] button[data-query-group] {
+	height: var(--table-group-height);
+	min-height: 0;
+	gap: 6px;
 	padding: 0 8px 0 calc(var(--table-number) + 12px);
 	line-height: var(--table-group-height);
 	white-space: nowrap;
@@ -290,7 +298,6 @@
 	border-radius: 5px;
 	padding: 0 5px;
 }
-[data-table-tools] button[data-hidden-sort] { max-width: 140px; }
 [data-table-panel] button:disabled { opacity: .35; cursor: default; }
 [data-table-panel] button:enabled:hover, [data-table-tools] button:hover,
 [data-table-head] button[aria-haspopup]:hover { background: var(--background-modifier-hover); }
@@ -341,3 +348,18 @@
 	[data-panel-field] > span[draggable] { display: none; }
 	[data-table-panel] [data-panel-field] { gap: 2px; }
 }
+
+[data-task-query] {
+	--icon-size: 15px;
+	--input-height: 30px;
+	margin-bottom: 8px;
+	max-height: 44%;
+	overflow: auto;
+}
+[data-task-query] [data-query-line] { gap: 6px; }
+[data-task-query] button { gap: 4px; padding-inline: 8px; }
+[data-task-query] [data-query-input] { padding-left: 8px; border-radius: 6px; }
+[data-task-query] [data-query-input] input { min-width: 0; height: 30px; }
+[data-task-query] [role=status] { margin-left: auto; }
+[data-table-head] button[data-query-header] { min-height: 0; }
+[data-table-head] button[data-query-header] [data-query-rank] { --icon-s: 12px; font-size: 10px; }

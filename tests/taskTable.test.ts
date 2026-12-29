@@ -1,10 +1,10 @@
 import { buildTaskHierarchy } from '../src/tasks/hierarchy/taskHierarchy';
-import type { GCTask, SortState } from '../src/types';
+import type { GCTask } from '../src/types';
 import { projectIndex } from '../src/projects/model';
-import { projectList } from '../src/ui/utils/listProjection';
 import { createCalendarStore } from '../src/ui/store/calendarStore';
 import { fieldsFor, readTable, moveColumn, preset, saveLayout, visibleColumns } from '../src/ui/views/table/layout';
-import { tableCompare, cellText } from '../src/ui/views/table/values';
+import { normalizeTaskQuery, runTaskQuery, withTaskSort, type TaskSortRule } from '../src/ui/views/taskTable/query';
+import { cellText } from '../src/ui/views/table/values';
 import { updateSortState } from '../src/tasks/taskSorter';
 
 const make = (description: string, lineNumber: number, parentTid?: string): GCTask => ({
@@ -81,8 +81,11 @@ test('switching columns ascends, repeating reverses, context roots and children 
 	const sort = updateSortState({field:'priority',order:'desc'},'description');
 	expect(sort.order).toBe('asc');
 	const reverse = updateSortState(sort,'description');
-	const rows = (state:SortState,flat=false,folded:string[]=[]) =>
-		projectList(index,tasks,[b,d,c],'',new Set(folded),new Set(),flat,tableCompare(state,context)).rows;
+	const rows = (state:TaskSortRule,flat=false,folded:string[]=[]) => {
+		const {preferences,sort:primary} = withTaskSort(normalizeTaskQuery(undefined),sort,[state]);
+		return runTaskQuery({...context,tasks,filtered:[b,d,c],preferences,flat,collapsed:new Set(folded),
+			filter:{status:{selectedStatuses:[]},tag:{selectedTags:[],operator:'OR'},sort:primary}}).rows;
+	};
 	expect(rows(sort).map(r=>r.task)).toEqual([a,c,d,b]);
 	expect(rows(reverse).map(r=>r.task)).toEqual([b,a,d,c]);
 	expect(rows(reverse,true).map(r=>r.task)).toEqual([d,b,c]);

@@ -1,9 +1,8 @@
 import { useCallback, useMemo, type CSSProperties, type MouseEvent } from 'react';
-import { DEFAULT_SORT_STATE, type SortState, type TaskTableField } from '../../../types';
+import type { TaskTableField } from '../../../types';
 import { TaskCardClasses } from '../../../utils/bem';
-import { updateSortState } from '../../../tasks/taskSorter';
+import { TaskSortHeader, taskColumnActions, TaskGroupHeading, type TaskQueryController, type TaskQueryItem } from '../taskTable/query';
 import { projectSummary } from '../../../projects/model';
-import { useCalendarStore } from '../../store/calendarStore';
 import { Button } from '../../components/Controls';
 import { DropdownMenu, type DropdownMenuSection } from '../../components/DropdownMenu';
 import { Icon } from '../../components/Icon';
@@ -20,10 +19,10 @@ interface Props extends TreeWindow {
 	change: (layout: Layout) => void;
 	fields: Field[];
 	context: CellContext;
-	sort: SortState;
+	query: TaskQueryController;
 }
 
-const rowKey = (row: ListRow) => row.key;
+const rowKey = (item: TaskQueryItem) => item.key;
 const headingHeight = 32;
 
 function openRowMenu(event: MouseEvent<HTMLDivElement>) {
@@ -64,23 +63,19 @@ function Cell({row, id, width, context}: {row: ListRow; id: TaskTableField; widt
 	</div>;
 }
 
-export function TaskTable({rows, headings, render, scrollRef, className, empty, fields, context, layout, change, sort}: Props) {
-	const setSort = useCalendarStore(s=>s.setSort);
+export function TaskTable({rows, render, scrollRef, className, empty, fields, context, layout, change, query}: Props) {
 	const {preview, handlers, suppress} = useColumns(scrollRef,layout,change);
 	const map = useMemo(()=>new Map(fields.map(f=>[f.id,f])),[fields]);
 	const columns = visibleColumns(layout).map(c=>preview?.id === c.id && 'width' in preview ? {...c,width:preview.width} : c);
-	const fixedHeight = useCallback((row: ListRow)=>layout.density + (headings.has(row) ? headingHeight : 0),[headings,layout.density]);
+	const fixedHeight = useCallback((item: TaskQueryItem)=>item.kind === 'group' ? headingHeight : layout.density,[layout.density]);
 	const resize = (id: TaskTableField, width: number)=>change(patchColumn(layout,id,{width}));
 	const fit = (field: Field)=>resize(field.id,estimateWidth(field,rows,context,scrollRef.current));
 
 	function menu(field: Field, index: number): DropdownMenuSection[] {
 		const id = field.id;
 		const sections: DropdownMenuSection[] = [
-			{items:[
-				{key:'asc',icon:'arrow-up',title:copy('升序','Ascending'),onClick:()=>setSort('task',{field:id,order:'asc'})},
-				{key:'desc',icon:'arrow-down',title:copy('降序','Descending'),onClick:()=>setSort('task',{field:id,order:'desc'})},
-				{key:'reset',title:copy('恢复默认排序','Reset sort'),onClick:()=>setSort('task',DEFAULT_SORT_STATE)},
-			]},
+			...taskColumnActions(query,id),
+			{items:[{key:'default-sort',title:copy('恢复默认排序','Reset sort'),onClick:query.resetSort}]},
 			{items:[
 				{key:'fit',title:copy('适应内容','Fit contents'),onClick:()=>fit(field)},
 				{key:'width',title:copy('重置列宽','Reset width'),onClick:()=>resize(id,field.width)},
@@ -99,15 +94,13 @@ export function TaskTable({rows, headings, render, scrollRef, className, empty, 
 		{columns.map((column,index)=>{
 			const {id,width} = column;
 			const field = map.get(id)!;
-			const sorted = sort.field === id;
+			const sorted = query.rules.find(r=>r.field === id);
 			return <div role="columnheader" key={id} data-field={id} data-dragging={preview?.id === id || undefined}
-				aria-sort={sorted ? sort.order === 'asc' ? 'ascending' : 'descending' : undefined}
+				aria-sort={sorted ? sorted.order === 'asc' ? 'ascending' : 'descending' : undefined}
 				style={{width:index === 0 ? 'var(--table-title)' : width}}>
-				<Button data-sort title={field.label} {...handlers(column,'move')}
-					onClick={e=>{if (!suppress.current || e.detail === 0) setSort('task',updateSortState(sort,id));}}>
-					<span>{field.label}</span>
-					{sorted && <Icon icon={sort.order === 'asc' ? 'arrow-up' : 'arrow-down'}/>}
-				</Button>
+				<TaskSortHeader query={query} field={id} gestures={handlers(column,'move')} suppressClick={()=>suppress.current}>
+					{field.label}
+				</TaskSortHeader>
 				<DropdownMenu sections={menu(field,index)}>
 					{props=><Button {...props} aria-haspopup="menu" aria-label={field.label+' '+copy('列菜单','column menu')}>
 						<Icon icon="chevron-down"/>
@@ -135,15 +128,18 @@ export function TaskTable({rows, headings, render, scrollRef, className, empty, 
 		'--table-content-width':columns.slice(1).reduce((sum,c)=>sum+c.width,0)+'px',
 		'--table-density':layout.density+'px', '--table-group-height':headingHeight+'px',
 	} as CSSProperties}>
-		<WindowList items={rows} itemKey={rowKey} className={className} scrollRef={scrollRef}
-			tableLabel={copy('任务列表','Tasks')} fixedHeight={fixedHeight} header={<>{header}{!rows.length && empty}</>}
-			renderItem={row=><>
-				{headings.has(row) && <strong data-project-heading>{headings.get(row)}</strong>}
-				<div data-table-row={row.key} data-context={row.context || undefined} data-preview={row.preview || undefined}
-					role="row" aria-rowindex={row.index+2} onContextMenu={row.preview || row.context ? undefined : openRowMenu}>
+		<WindowList items={query.items} itemKey={rowKey} className={className} scrollRef={scrollRef}
+			tableLabel={copy('任务列表','Tasks')} fixedHeight={fixedHeight} header={<>{header}{!query.items.length && empty}</>}
+			renderItem={(item,index)=>{
+				if (item.kind === 'group') return <div role="row" aria-rowindex={index+2} data-table-group>
+					<div role="cell" aria-colspan={columns.length+1}><TaskGroupHeading query={query} group={item}/></div>
+				</div>;
+				const {row} = item;
+				return <div data-table-row={row.key} data-context={row.context || undefined} data-preview={row.preview || undefined}
+					role="row" aria-rowindex={index+2} onContextMenu={row.preview || row.context ? undefined : openRowMenu}>
 					{render(row)}
 					{columns.slice(1).map(c=><Cell key={c.id} id={c.id} width={c.width} row={row} context={context}/>)}
-				</div>
-			</>}/>
+				</div>;
+			}}/>
 	</div>;
 }

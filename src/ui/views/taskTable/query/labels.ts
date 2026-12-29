@@ -3,13 +3,14 @@ import { projectName, projectPath } from '../../../../projects/model';
 import { getPriorityOptions, mobileDateFields, statusIcon } from '../../../mobile/choiceIcons';
 import type { Choice } from '../../../mobile/MobileChoice';
 import type { TaskQueryController } from './controller';
-import { isDateField, type TaskSortField, type TaskOperator } from './preferences';
+import { isDateField, isMetadataField, type TaskSortField, type TaskOperator } from './preferences';
 import type { TaskQueryGroup } from './projection';
 
 export const copy = (zh: string, en: string) => isChineseLanguage() ? zh : en;
 export const direction = (order: 'asc' | 'desc') => order === 'asc' ? copy('升序', 'Ascending') : copy('降序', 'Descending');
 
 export function fieldLabel(field: TaskSortField) {
+	if (isMetadataField(field)) return field.slice(5);
 	if (isDateField(field)) return mobileDateFields[field].label();
 	switch (field) {
 		case 'description': return copy('任务名称', 'Title');
@@ -20,6 +21,11 @@ export function fieldLabel(field: TaskSortField) {
 		case 'filePath': return copy('文件路径', 'File path');
 		case 'tags': return copy('标签', 'Tags');
 		case 'repeat': return copy('重复规则', 'Recurrence');
+		case 'parent': return copy('父任务','Parent');
+		case 'fileName': return copy('来源文件','Source file');
+		case 'lineNumber': return copy('行号','Line');
+		case 'format': return copy('格式','Format');
+		case 'warning': return copy('警告','Warning');
 	}
 }
 
@@ -27,8 +33,9 @@ export function fieldOption(value: TaskSortField): Choice {
 	const icons = {
 		description: 'text', priority: 'flag', status: 'circle-dot', project: 'folder', progress: 'chart-pie',
 		filePath: 'file-text', tags: 'tags', repeat: 'repeat',
+		parent:'list-tree', fileName:'file', lineNumber:'hash', format:'code', warning:'alert-triangle',
 	};
-	return { value, label: fieldLabel(value), icon: isDateField(value) ? mobileDateFields[value].icon : icons[value] };
+	return { value, label: fieldLabel(value), icon: isMetadataField(value) ? 'braces' : isDateField(value) ? mobileDateFields[value].icon : icons[value] };
 }
 
 export function operatorLabel(operator: TaskOperator) {

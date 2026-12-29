@@ -178,7 +178,7 @@ export type TaskTableField = SortField | 'cancelledDate' | 'project' | 'status' 
  * 任务排序状态
  */
 export interface SortState {
-	field: TaskTableField;
+	field: SortField;
 	order: SortOrder;
 }
 

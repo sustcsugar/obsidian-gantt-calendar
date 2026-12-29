@@ -2,13 +2,25 @@ import { formatDate } from '../../../../dateUtils/format';
 import { membership, projectName, type ProjectIndex } from '../../../../projects/model';
 import type { DateFieldType } from '../../../../settings/types';
 import { computeNodeStats } from '../../../../tasks/hierarchy/aggregate';
-import { getHierarchyNode, type TaskHierarchyIndex } from '../../../../tasks/hierarchy/taskHierarchy';
+import { getHierarchyNode, getParentNode, type TaskHierarchyIndex } from '../../../../tasks/hierarchy/taskHierarchy';
+import { i18n } from '../../../../i18n/i18n';
 import { compareDescription, comparePriority } from '../../../../tasks/taskSorter';
-import { isVirtualTask } from '../../../../tasks/virtualTaskGenerator';
+import { getVirtualMetadata, isVirtualTask } from '../../../../tasks/virtualTaskGenerator';
 import type { GCTask } from '../../../../types';
 import { matchingField } from '../../../utils/listProjection';
 import { inferStatus } from '../../../utils/taskFilters';
-import { isCustomKey, isDateField, type TaskQueryCondition, type TaskSortField, type TaskSortRule } from './preferences';
+import { isCustomKey, isDateField, isMetadataField, type TaskQueryCondition, type TaskSortField, type TaskSortRule } from './preferences';
+
+export function parentName(task:GCTask, hierarchy: TaskHierarchyIndex | null) {
+	return (getVirtualMetadata(task)?.sourceTask ?? getParentNode(hierarchy,task)?.task)?.description;
+}
+
+export function warningText(task:GCTask, hierarchy: TaskHierarchyIndex | null) {
+	const node = getHierarchyNode(hierarchy,task);
+	const issue = node && (node.duplicateTid || node.invalidParent || node.orphan || node.cyclic ||
+		(node.tid && hierarchy?.duplicateTids.has(node.tid)) || getHierarchyNode(hierarchy,node.rootTask)?.cyclic);
+	return [task.warning, issue && i18n.t('views.listMode.relationWarning')].filter(Boolean).join(' · ');
+}
 
 const collator = new Intl.Collator('zh-CN', { numeric: true });
 export const statusOf = (task: GCTask) => task.status || inferStatus(task);
@@ -55,7 +67,7 @@ export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyInde
 			case 'status': return [statusOf(task)];
 			case 'project': return [project(task)];
 			case 'progress': return [String(taskProgress(task, hierarchy))];
-			default: return [task[field] ?? ''];
+			default: return [String(sortValue(task, field) ?? '')];
 		}
 	}
 	function condition(rule: TaskQueryCondition): (task: GCTask) => boolean {
@@ -78,7 +90,10 @@ export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyInde
 		};
 	}
 	function sortValue(task: GCTask, field: Exclude<TaskSortField, DateFieldType>): number | string | undefined {
+		if (isMetadataField(field)) return task.metadataFields?.filter(f=>f.key === field.slice(5)).map(f=>f.value).join(' · ') || undefined;
 		switch (field) {
+			case 'parent': return parentName(task,hierarchy);
+			case 'warning': return warningText(task,hierarchy) || undefined;
 			case 'status': return statusOf(task);
 			case 'project': return project(task) === 'none' ? undefined : name(project(task));
 			case 'progress': return taskProgress(task, hierarchy);

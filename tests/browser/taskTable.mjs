@@ -17,7 +17,7 @@ try {
 	page.setDefaultTimeout(4000);
 	const errors = [];
 	page.on('pageerror', e=>errors.push(e.message));
-	async function fixture(n, lang, prefs) {
+	async function fixture(n, lang, prefs, sortState) {
 		await page.goto('about:blank');
 		await page.setContent('<div id="root"></div>');
 		await page.addStyleTag({content:outputFiles.find(f=>f.path.endsWith('.css')).text});
@@ -51,7 +51,7 @@ try {
 			});
 		}
 		await page.addScriptTag({content:outputFiles.find(f=>f.path.endsWith('.js')).text});
-		await page.evaluate(args=>window.mount(...args),[n,lang,prefs]);
+		await page.evaluate(args=>window.mount(...args),[n,lang,prefs,sortState]);
 		await page.waitForSelector('[data-table-row]');
 	}
 	const scroll = page.locator('[data-task-table]');
@@ -68,25 +68,52 @@ try {
 	assert.deepEqual(await numbers(),['1','2','3','4','5','6']);
 	await rows.first().locator('.gc-tree-arrow').click();
 	await head('tags').locator('[aria-haspopup]').click();
-	await page.locator('[data-menu-key=desc]').click();
+	await page.locator('[data-menu-key=sort-desc]').click();
 	assert.equal(await head('tags').getAttribute('aria-sort'),'descending');
 	await page.locator('.gc-toolbar button:has([data-gc-icon=arrow-down-up])').click();
 	assert.equal(await page.locator('[data-menu-key=tags]').getAttribute('aria-checked'),'true');
 	await page.locator('[data-menu-key=project]').click();
 	assert.equal(await head('project').getAttribute('aria-sort'),'ascending');
 	await head('project').locator('[aria-haspopup]').click();
-	await page.locator('[data-menu-key=reset]').click();
+	await page.locator('[data-menu-key=default-sort]').click();
 	assert.equal(await head('dueDate').getAttribute('aria-sort'),'ascending');
 	await sort('priority').click();
 	assert.equal(await head('priority').getAttribute('aria-sort'),'ascending');
 	await sort('priority').click();
 	assert.equal(await head('priority').getAttribute('aria-sort'),'descending');
 	assert.equal(await sort('priority').locator('[data-gc-icon]').getAttribute('data-gc-icon'),'arrow-down');
-	await page.locator('[data-group-project]').click();
-	assert.equal(await page.locator('[data-project-heading]').count(),2);
+	await sort('description').click({modifiers:['Shift']});
+	assert.equal(await sort('description').locator('[data-query-rank]').textContent(),'2');
+	await sort('description').click({modifiers:['Shift']});
+	assert.equal(await head('description').getAttribute('aria-sort'),'descending');
+	const choose = async (kind,value)=>{
+		await page.locator('[data-choice="'+kind+'"]').click();
+		await page.locator('[data-choice-menu="'+kind+'"] [data-value="'+value+'"]').click();
+	};
+	await choose('query-group','project');
+	assert.equal(await page.locator('[data-query-group]').count(),2);
 	assert.equal((await numbers()).at(-1),'10');
 	await page.screenshot({path:resolve(output,'grouped.png')});
-	await page.locator('[data-group-project]').click();
+	await page.locator('[data-query-group]').first().click();
+	assert.equal((await numbers()).at(-1),'5');
+	await choose('query-group','tags');
+	assert.equal(await rows.count(),20);
+	assert.equal(new Set(await rows.evaluateAll(els=>els.map(el=>el.dataset.tableRow))).size,10);
+	assert.equal((await numbers()).at(-1),'20');
+	await choose('query-group','none');
+	await page.locator('[data-query-search]').fill('迁移');
+	assert.equal(await rows.count(),2);
+	assert.equal(await rows.first().getAttribute('data-context'),'true');
+	await page.locator('[data-query-action=clearSearch]').click();
+	await head('priority').locator('[aria-haspopup]').click();
+	await page.locator('[data-menu-key=filter]').click();
+	await choose('query-value','high');
+	assert.equal(await rows.count(),2);
+	await page.locator('[data-query-action=clearFilters]').click();
+	await page.locator('[data-query-panel-toggle=filters]').click();
+	assert.equal(await rows.count(),10);
+	assert.equal(await page.locator('[data-task-query]').count(),1);
+
 	const handle = head('project').locator('[role=separator]');
 	const drag = async (locator, delta, cancel=false) => {
 		const {x,y,width,height} = await locator.boundingBox();
@@ -109,6 +136,7 @@ try {
 	await handle.press('Home');
 	await drag(handle,52);
 	await drag(sort('project'),-200);
+	assert.equal(await sort('description').locator('[data-query-rank]').textContent(),'2');
 	assert.deepEqual(await page.locator('[role=columnheader]').evaluateAll(nodes=>nodes.map(x=>x.dataset.field)),
 		['number','description','priority','project','dueDate','tags']);
 	assert.equal(await head('priority').getAttribute('aria-sort'),'descending');
@@ -143,16 +171,19 @@ try {
 	await frame();
 	await page.screenshot({path:resolve(output,'columns.png')});
 	await page.keyboard.press('Escape');
-	assert.equal(await page.locator('[data-hidden-sort]').count(),1);
+	assert.equal(await page.locator('[data-query-hidden-sort]').count(),1);
 	const prefs = await saved();
-	await fixture(10000,'en',prefs);
+	await fixture(10000,'en',prefs,await page.evaluate(()=>window.state().viewFilters.task.sort));
+	assert.equal(await page.locator('[data-query-hidden-sort=priority]').count(),1);
+	assert.equal(await sort('description').locator('[data-query-rank]').textContent(),'2');
 	assert.equal(await head('priority').count(),0);
 	assert.equal((await head('project').boundingBox()).width,180);
 	assert.equal((await rows.first().boundingBox()).height,32);
+	const focusedKey = await rows.first().getAttribute('data-table-row');
 	await rows.first().locator('input[type=checkbox]').focus();
 	await scroll.evaluate(el=>{el.scrollTop=3200;});
 	await frame();
-	assert.equal(await page.evaluate(()=>document.activeElement.closest('[data-table-row]')?.dataset.tableRow),'s:item0');
+	assert.equal(await page.evaluate(()=>document.activeElement.closest('[data-table-row]')?.dataset.tableRow),focusedKey);
 	await page.locator('[data-columns-button]').click();
 	await page.locator('[data-density="48"]').click();
 	assert.equal(await scroll.evaluate(el=>el.scrollTop),4800);
@@ -174,6 +205,7 @@ try {
 	await frame();
 	await page.screenshot({path:resolve(output,'narrow.png')});
 	await page.locator('[data-mode-button]').tap();
+	assert.equal(await page.locator('[data-task-query]').count(),0);
 	await page.waitForSelector('.gc-task-card');
 	assert.equal(await scroll.count(),0);
 	await page.locator('[data-mode-button]').tap();

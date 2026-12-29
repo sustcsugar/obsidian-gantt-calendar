@@ -1,10 +1,8 @@
-import type { GCTask, SortState, TaskTableField } from '../../../types';
+import type { GCTask, TaskTableField } from '../../../types';
 import type { TaskStatus } from '../../../tasks/taskStatus';
 import type { DateFieldType } from '../../../settings/types';
-import { compareDescription, comparePriority } from '../../../tasks/taskSorter';
-import { getParentNode, getHierarchyNode, type TaskHierarchyIndex } from '../../../tasks/hierarchy/taskHierarchy';
-import { computeNodeStats } from '../../../tasks/hierarchy/aggregate';
-import { getVirtualMetadata } from '../../../tasks/virtualTaskGenerator';
+import type { TaskHierarchyIndex } from '../../../tasks/hierarchy/taskHierarchy';
+import { taskProgress, parentName, warningText } from '../taskTable/query/fields';
 import { projectSummary, type ProjectIndex } from '../../../projects/model';
 import { i18n } from '../../../i18n/i18n';
 import { formatDate } from '../../../dateUtils/dateUtilsIndex';
@@ -35,21 +33,13 @@ function value(task: GCTask, id: TaskTableField, ctx: CellContext): string | num
 		case 'tags': return task.tags?.map(tag=>'#'+tag).join('  ');
 		case 'priority': return i18n.t(`common.priority.${task.priority || 'normal'}`);
 		case 'project': return projectSummary(task,ctx.projects)?.name;
-		case 'parent': return (getVirtualMetadata(task)?.sourceTask ?? getParentNode(ctx.hierarchy,task)?.task)?.description;
+		case 'parent': return parentName(task,ctx.hierarchy);
 		case 'status': {
 			const key = task.status || inferStatus(task);
 			return ctx.statuses.find(s=>s.key === key)?.name ?? key;
 		}
-		case 'progress': {
-			const node = !getVirtualMetadata(task) && getHierarchyNode(ctx.hierarchy,task);
-			return node && node.hasChildren ? computeNodeStats(node).progress : task.completed ? 100 : 0;
-		}
-		case 'warning': {
-			const node = getHierarchyNode(ctx.hierarchy,task);
-			const issue = node && (node.duplicateTid || node.invalidParent || node.orphan || node.cyclic ||
-				(node.tid && ctx.hierarchy?.duplicateTids.has(node.tid)) || getHierarchyNode(ctx.hierarchy,node.rootTask)?.cyclic);
-			return [task.warning, issue && i18n.t('views.listMode.relationWarning')].filter(Boolean).join(' · ');
-		}
+		case 'progress': return taskProgress(task,ctx.hierarchy);
+		case 'warning': return warningText(task,ctx.hierarchy);
 		default: return task.metadataFields?.filter(f=>f.key === id.slice(5)).map(f=>f.value).join(' · ');
 	}
 }
@@ -61,27 +51,4 @@ export function cellText(task: GCTask, id: TaskTableField, ctx: CellContext): st
 		return formatDate(v, precision === 'time' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
 	}
 	return id === 'progress' ? v+'%' : String(v ?? '');
-}
-
-const collator = new Intl.Collator('zh-CN', {numeric:true});
-
-export function tableCompare(sort: SortState, ctx: CellContext) {
-	const dir = sort.order === 'desc' ? -1 : 1;
-	const key = sort.field;
-	const cache = new WeakMap<GCTask, ReturnType<typeof value>>();
-	function read(task: GCTask) {
-		if (!cache.has(task)) cache.set(task,value(task,key,ctx));
-		return cache.get(task);
-	}
-	return (a: GCTask, b: GCTask) => {
-		if (key === 'description') return dir * compareDescription(a,b);
-		if (key === 'priority') return dir * (comparePriority(a,b) || compareDescription(a,b));
-		const x = read(a);
-		const y = read(b);
-		const missingX = x == null || x === '';
-		const missingY = y == null || y === '';
-		if (missingX !== missingY) return missingX ? 1 : -1;
-		const result = typeof x === 'string' && typeof y === 'string' ? collator.compare(x,y) : Number(x) - Number(y);
-		return dir * (result || compareDescription(a,b));
-	};
 }

@@ -5,6 +5,7 @@ import type { FeishuTaskList } from '../data-layer/sources/api/providers/feishu/
 import type { ViewFilterState, ViewScope } from '../ui/store/calendarStore';
 import type { MobileSortRule } from '../ui/mobile/model';
 import type { TablePreferences } from '../ui/views/table/layout';
+import type { TaskQueryPreferences } from '../ui/views/taskTable/query/preferences';
 
 export interface ListPreferences {
 	flat?: boolean;
@@ -12,6 +13,7 @@ export interface ListPreferences {
 	sort?: string;
 	sortRules?: MobileSortRule[];
 	table?: TablePreferences;
+	query?: TaskQueryPreferences;
 }
 
 /**

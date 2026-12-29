@@ -47,7 +47,6 @@ export function projectList(
 	collapsed: Set<string>,
 	revealed: Set<string>,
 	flat: boolean,
-	compare?: (a: GCTask, b: GCTask) => number,
 ) {
 	const q = query.trim().toLowerCase();
 	const matched = filtered.filter((t) => !q || matchingField(t, q));
@@ -94,8 +93,6 @@ export function projectList(
 	const stack: { task: GCTask; parent?: ListRow; extra: boolean; last: boolean; skip: boolean }[] = [];
 	const push = (parent?: ListRow, extra = false, skip = false) => {
 		const childrenHere = children.get(parent?.task) ?? [];
-		// Sort after adding context ancestors. Each array belongs to this projection.
-		if (compare && childrenHere.length > 1) childrenHere.sort(compare);
 		let last = true;
 		for (let i = childrenHere.length - 1; i >= 0; i--) {
 			const task = childrenHere[i];

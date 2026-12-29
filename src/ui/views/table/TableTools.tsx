@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { DEFAULT_SORT_STATE, type SortState, type TaskTableField } from '../../../types';
+import type { TaskTableField } from '../../../types';
+import { i18n } from '../../../i18n/i18n';
+import type { TaskQueryController } from '../taskTable/query';
 import { Button, TextInput } from '../../components/Controls';
 import { DropdownMenu } from '../../components/DropdownMenu';
 import { Icon } from '../../components/Icon';
-import { useCalendarStore } from '../../store/calendarStore';
 import {
 	copy, minWidth, moveColumn, patchColumn, preset, saveLayout,
 	type Field, type Layout, type Preset, type TablePreferences,
@@ -13,7 +14,7 @@ interface Props {
 	fields: Field[];
 	table: TablePreferences;
 	save: (value: TablePreferences) => void;
-	sort: SortState;
+	query?: TaskQueryController;
 }
 
 function Layouts({fields, table, save}: Props) {
@@ -146,14 +147,11 @@ function Panel({close,...props}: Props & {close:()=>void}) {
 }
 
 export function TableTools(props: Props) {
-	const {table,save,sort,fields} = props;
-	const setSort = useCalendarStore(s=>s.setSort);
+	const {table,save,query,fields} = props;
 	const tabular = table.mode === 'table';
 	const label = tabular ? copy('切换到卡片','Switch to cards') : copy('切换到表格','Switch to table');
 	const columns = copy('列与布局','Columns and layouts');
-	const hidden = !table.layout.columns.some(c=>c.id === sort.field && c.visible);
-	const sorted = fields.find(f=>f.id === sort.field);
-	const hint = copy('按隐藏列排序','Sorted by hidden column')+' · '+(sorted?.label ?? copy('字段已移除','Missing field'));
+	const primary = query?.rules[0];
 	return <div data-table-tools>
 		<Button data-mode-button title={label} aria-label={label} onClick={()=>save({...table,mode:tabular?'cards':'table'})}>
 			<Icon icon={tabular?'panels-top-left':'table'}/>
@@ -163,10 +161,14 @@ export function TableTools(props: Props) {
 				<Icon icon="columns-3"/>
 			</Button>}
 		</DropdownMenu>}
-		{tabular && hidden && <Button data-hidden-sort title={hint} aria-label={hint+' · '+(sorted?copy('显示列','Show column'):copy('恢复默认排序','Reset sort'))}
-			onClick={()=>sorted ? save({...table,layout:patchColumn(table.layout,sort.field,{visible:true})}) : setSort('task',DEFAULT_SORT_STATE)}>
-			<Icon icon="eye-off"/><span>{sorted?.label ?? copy('缺失列','Missing')}</span>
-			<Icon icon={sort.order === 'asc'?'arrow-up':'arrow-down'}/>
-		</Button>}
+		{query && <DropdownMenu sections={[{items:fields.map(({id,label})=>({
+			key:id, title:label, checked:primary?.field === id,
+			icon:primary?.field === id ? (primary.order === 'asc' ? 'arrow-up':'arrow-down') : undefined,
+			onClick:()=>query.setPrimary({field:id,order:primary?.field === id && primary.order === 'asc' ? 'desc':'asc'}),
+		}))}]}>
+			{trigger=><Button {...trigger} aria-label={i18n.t('toolbar.sort.ariaLabel')} aria-haspopup="menu">
+				<Icon icon="arrow-down-up"/>
+			</Button>}
+		</DropdownMenu>}
 	</div>;
 }

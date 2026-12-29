@@ -1,6 +1,6 @@
 import type { GCTask, TaskTableField } from '../../../types';
 import { isChineseLanguage } from '../../../i18n/i18n';
-import { RESERVED_METADATA_KEYS } from '../../../tasks/taskMetadata';
+import { isCustomKey } from '../taskTable/query/preferences';
 
 export const copy = (zh: string, en: string) => isChineseLanguage() ? zh : en;
 
@@ -47,14 +47,13 @@ const definitions: [TaskTableField, number, string, string][] = [
 	['format', 110, '格式', 'Format'],
 	['warning', 200, '警告', 'Warning'],
 ];
-const internal = new Set([...RESERVED_METADATA_KEYS,'guid','desc','stableid','parenttid','sourceid','feishuguid','feishudesc']);
 
 export function fieldsFor(tasks: readonly GCTask[]): Field[] {
 	const fields = definitions.map(([id,width,zh,en]) => ({id, width, label:copy(zh,en)}));
 	const keys = new Set<string>();
 	for (const task of tasks) {
 		for (const {key} of task.metadataFields ?? []) {
-			if (key.trim() && !internal.has(key.trim().toLowerCase())) keys.add(key);
+			if (isCustomKey(key)) keys.add(key);
 		}
 	}
 	for (const key of keys) fields.push({id:`meta:${key}`, label:key, width:144});
