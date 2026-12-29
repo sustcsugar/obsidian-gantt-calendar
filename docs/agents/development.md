@@ -81,3 +81,7 @@
 
 - 提交信息使用英文，首行 `<type>: <summary> (TSK-xxx)`，type 取 feat/fix/docs/chore/test/refactor/perf；正文要点也用英文。
 - 引用代码、笔记原文或既有标识符中的中文不在此列；禁止自动提交与推送，见[项目协作指引](../../AGENTS.md)。
+
+### 飞书同步出站边界
+
+同步只启用飞书。桌面授权和请求统一经过 [outbound.ts](../../src/network/outbound.ts)，同步运行时捕获当次开关的 AbortSignal。不要在提供方、设置或命令中另建传输。旧配置的识别见 [taskSync.ts](../../src/settings/taskSync.ts)。离线回归用 `npm test -- --runInBand feishuOutbound feishuProviderRetry taskSyncToggle`。生产包应只有一处 requestUrl，且不含旧服务地址。宿主内部跳转和已发请求无法由插件控制。

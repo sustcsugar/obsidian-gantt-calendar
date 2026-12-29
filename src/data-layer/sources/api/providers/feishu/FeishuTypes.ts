@@ -86,8 +86,6 @@ export interface FeishuTokenResponseV2 {
 export const FEISHU_SCOPES = {
     /** 离线访问（启用 refresh_token 发放） */
     OFFLINE_ACCESS: 'offline_access',
-    /** 日历只读权限 */
-    CALENDAR_READONLY: 'calendar:calendar:readonly',
     /** 任务读取权限 */
     TASK_READ: 'task:task:read',
     /** 任务写入权限 */

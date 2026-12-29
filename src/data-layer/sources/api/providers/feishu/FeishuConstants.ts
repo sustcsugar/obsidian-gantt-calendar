@@ -20,8 +20,6 @@ export const API_ENDPOINTS = {
     REFRESH: 'https://open.feishu.cn/open-apis/authen/v2/oauth/token',
     /** 获取用户信息端点 */
     USER_INFO: 'https://open.feishu.cn/open-apis/authen/v1/user_info',
-    /** 获取日历列表端点 */
-    CALENDAR_LIST: 'https://open.feishu.cn/open-apis/calendar/v4/calendars',
     /** 获取任务列表端点（已废弃，使用按清单获取任务） */
     TASK_LIST: 'https://open.feishu.cn/open-apis/task/v2/tasks',
     /** 获取任务清单列表端点 */
@@ -33,10 +31,9 @@ export const API_ENDPOINTS = {
 /** 默认重定向 URI */
 export const DEFAULT_REDIRECT_URI = 'https://open.feishu.cn/api-explorer/loading';
 
-/** 默认Scope组合（包含日历和任务权限） */
+/** 默认Scope组合（仅任务和离线权限） */
 export const DEFAULT_SCOPES = [
     FEISHU_SCOPES.OFFLINE_ACCESS,
-    FEISHU_SCOPES.CALENDAR_READONLY,
     FEISHU_SCOPES.TASK_READ,
     FEISHU_SCOPES.TASK_WRITE,
     FEISHU_SCOPES.TASK_LIST_READ,

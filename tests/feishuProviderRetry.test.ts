@@ -1,4 +1,6 @@
 /** @jest-environment jsdom */
+import { createFeishuRequest } from '../src/network/outbound';
+
 import { requestUrl } from 'obsidian';
 import { FeishuProvider } from '../src/data-layer/sources/api/providers/FeishuProvider';
 
@@ -8,7 +10,7 @@ it.each([503, 429])('S01 创建请求收到 %i 不自动重复 POST', async stat
 	const provider = new FeishuProvider({
 		enabled: true, syncDirection: 'bidirectional', conflictResolution: 'local-win',
 		api: { clientId: 'fixture', clientSecret: 'fixture', accessToken: 'fixture', tokenExpireAt: Date.now() + 60000 },
-	} as ConstructorParameters<typeof FeishuProvider>[0]);
+	} as ConstructorParameters<typeof FeishuProvider>[0], createFeishuRequest({ settings: { taskSyncEnabled: true }, taskSyncSignal: new AbortController().signal }));
 	const created: string[] = [];
 	const http: (options: Parameters<typeof requestUrl>[0]) => Promise<Awaited<ReturnType<typeof requestUrl>>> = requestUrl;
 	const send = jest.mocked(http);
@@ -29,7 +31,7 @@ it.each(['recover', 'fail', 'business'])('TSK-116 清单加入 %s 只重试清�
 	const provider = new FeishuProvider({
 		enabled: true, syncDirection: 'bidirectional', conflictResolution: 'local-win',
 		api: { clientId: 'fixture', clientSecret: 'fixture', accessToken: 'fixture', tokenExpireAt: Date.now() + 60000 },
-	} as ConstructorParameters<typeof FeishuProvider>[0]);
+	} as ConstructorParameters<typeof FeishuProvider>[0], createFeishuRequest({ settings: { taskSyncEnabled: true }, taskSyncSignal: new AbortController().signal }));
 	const http: (options: Parameters<typeof requestUrl>[0]) => Promise<Awaited<ReturnType<typeof requestUrl>>> = requestUrl;
 	let creates = 0;
 	let joins = 0;
@@ -40,7 +42,7 @@ it.each(['recover', 'fail', 'business'])('TSK-116 清单加入 %s 只重试清�
 		else if (options.method === 'POST') creates++;
 		const status = join && (scenario === 'fail' || (scenario === 'recover' && joins === 1)) ? 503 : 200;
 		const code = join && scenario === 'business' ? 123 : 0;
-		return { status, json: { code, data: { task: { guid: 'r2' } } }, headers: {}, text: '', arrayBuffer: new ArrayBuffer(0) };
+		return { status, json: { code, data: { task: { guid: 'r2' } } }, headers: {}, text: JSON.stringify({ code, data: { task: { guid: 'r2' } } }), arrayBuffer: new ArrayBuffer(0) };
 	});
 	jest.useFakeTimers();
 	try {

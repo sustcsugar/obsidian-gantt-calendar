@@ -134,7 +134,11 @@ When reporting a problem, include your Obsidian and plugin versions, device and 
 
 Task and project indexes, memo search and link suggestions can list vault paths and read matching notes locally. Copy actions can put text, links, images or a selected token on the system clipboard. Paste uses the content you provide. Keep copied tokens private.
 
-Task sync defaults to off for new installs. Depending on configuration, authorization, connection tests and sync can send credentials, account and list identifiers, task fields or calendar events to Feishu, Microsoft, Google, iCloud or your CalDAV server. Use HTTPS. CalDAV event requests must use the configured server’s scheme, host and port. Turning sync off keeps settings and stops new sync runs. An ongoing transaction may finish.
+Task sync is off on new installs. Only Feishu Tasks is active. Older Microsoft and CalDAV settings are retained but cannot start requests. Startup makes no immediate sync request. With sync enabled and an authorized account, a positive interval schedules the first run after that interval.
+
+Desktop authorization opens **accounts.feishu.cn** with the app ID, permissions, state and configured callback. The browser returns the code to that callback. The plugin uses HTTPS at **open.feishu.cn** to exchange the code or refresh token with the app ID and secret. Connection tests and list queries use the access token to read account and list data. Manual and scheduled sync can read or send task and list IDs, titles, descriptions, dates, completion and assignees. Test writes and clearing a list change real remote tasks. Protect plugin settings and backups containing saved credentials.
+
+Turning sync off retains settings, cancels timers and blocks new requests and retries. Obsidian controls redirects and in-flight requests. The plugin rejects visible redirects and cannot recall sent data or control redirects followed internally by the host.
 
 Desktop memo capture works independently of sync. The CLI accepts memo text and an optional retry ID. Starting the local HTTP listener manually allows writes on 127.0.0.1 with a temporary token until stopped or unloaded.
 

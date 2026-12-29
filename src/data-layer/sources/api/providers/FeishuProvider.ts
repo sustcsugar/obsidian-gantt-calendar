@@ -6,7 +6,7 @@ import { notifyTask } from '../../../../ui/mobile/feedback';
  * API 文档: https://open.feishu.cn/document/server-docs/docs/task-v1/task-list
  */
 
-import { requestUrl } from 'obsidian';
+import type { FetchFunction } from './feishu/FeishuTypes';
 import { APIDataSource, APIResponse, APITaskDTO } from '../APIDataSource';
 import type { DataSourceConfig } from '../../../types';
 import { Logger } from '../../../../utils/logger';
@@ -52,7 +52,7 @@ export class FeishuProvider extends APIDataSource {
     private tokenExpireAt?: number;
     private configUpdateCallback?: (data: ConfigUpdateData) => void;
 
-    constructor(config: DataSourceConfig) {
+    constructor(config: DataSourceConfig, private readonly request: FetchFunction) {
         super(config);
 
         // 支持 clientId/appId 两种命名
@@ -108,8 +108,8 @@ export class FeishuProvider extends APIDataSource {
             await this.ensureAccessToken();
             const response = await this.getTaskList(1);
             return response.code === 0;
-        } catch (error) {
-            Logger.error('FeishuProvider', 'Connection validation failed', error);
+        } catch {
+            Logger.error('FeishuProvider', 'Connection validation failed');
             return false;
         }
     }
@@ -143,7 +143,7 @@ export class FeishuProvider extends APIDataSource {
                 error: response.msg || 'Failed to fetch tasks',
             };
         } catch (error) {
-            Logger.error('FeishuProvider', 'Fetch tasks failed', error);
+            Logger.error('FeishuProvider', 'Fetch tasks failed');
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -185,7 +185,7 @@ export class FeishuProvider extends APIDataSource {
                 error: response.msg || 'Failed to create task',
             };
         } catch (error) {
-            Logger.error('FeishuProvider', 'Create task failed', error);
+            Logger.error('FeishuProvider', 'Create task failed');
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -231,7 +231,7 @@ export class FeishuProvider extends APIDataSource {
                 error: response.msg || 'Failed to update task',
             };
         } catch (error) {
-            Logger.error('FeishuProvider', 'Update task failed', error);
+            Logger.error('FeishuProvider', 'Update task failed');
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -260,7 +260,7 @@ export class FeishuProvider extends APIDataSource {
                 error: response.msg || 'Failed to delete task',
             };
         } catch (error) {
-            Logger.error('FeishuProvider', 'Delete task failed', error);
+            Logger.error('FeishuProvider', 'Delete task failed');
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -298,14 +298,12 @@ export class FeishuProvider extends APIDataSource {
                 }
                 allTasks.push(...response.data.items);
             } else if (response.code !== 0) {
-                Logger.error('FeishuProvider', `Fetch tasks failed: code=${response.code}, msg=${response.msg}`);
                 throw new Error(`获取飞书任务失败: ${response.msg} (code: ${response.code})`);
             }
 
             pageToken = response.data?.has_more ? response.data?.page_token : undefined;
         } while (pageToken);
 
-        Logger.info('FeishuProvider', `Fetched ${allTasks.length} tasks from Feishu (v2 API)`);
         return allTasks;
     }
 
@@ -346,13 +344,6 @@ export class FeishuProvider extends APIDataSource {
             }];
         }
 
-        Logger.info('FeishuProvider', 'Creating task (v2)', {
-            summary: (payload.summary || '').substring(0, 50),
-            tasklist: tasklistGuid || 'default',
-            hasMembers: !!body.members,
-            requestBody: body,
-        });
-
         // 步骤1: 创建任务
         const response = await this.callAPI<FeishuTaskCreateResponse>(
             '/open-apis/task/v2/tasks',
@@ -362,18 +353,15 @@ export class FeishuProvider extends APIDataSource {
 
         if (response.code !== 0 || !response.data?.task?.guid) {
             const errMsg = response.msg || 'Unknown error';
-            Logger.error('FeishuProvider', `Create task failed: code=${response.code}, msg=${errMsg}`);
             throw Object.assign(new Error(`创建飞书任务失败: ${errMsg} (code: ${response.code})`), { creationRejected: response.code !== 0 });
         }
 
         const guid = response.data.task.guid;
-        Logger.info('FeishuProvider', `Task created: guid=${guid}`);
 
         // 步骤2: 将任务加入指定清单
         if (tasklistGuid) {
             try {
                 await this.addTaskToTasklist(guid, tasklistGuid);
-                Logger.info('FeishuProvider', `Task ${guid} added to tasklist ${tasklistGuid}`);
             } catch (error) {
                 throw new Error(`飞书任务 ${guid} 已创建，加入清单失败，请核对清单。 ${String(error)}`);
             }
@@ -446,13 +434,10 @@ export class FeishuProvider extends APIDataSource {
 
         const update_fields = Object.keys(task);
         if (update_fields.length === 0) {
-            Logger.info('FeishuProvider', `No fields to update for task ${guid}, skipping`);
             return await this.fetchFeishuTask(guid);
         }
 
         const body = { update_fields, task };
-
-        Logger.info('FeishuProvider', `Updating task ${guid} (v2)`, { update_fields });
 
         const response = await this.callAPI<FeishuTaskCreateResponse>(
             `/open-apis/task/v2/tasks/${guid}`,
@@ -462,11 +447,8 @@ export class FeishuProvider extends APIDataSource {
 
         if (response.code !== 0) {
             const errMsg = response.msg || 'Unknown error';
-            Logger.error('FeishuProvider', `Update task failed: guid=${guid}, code=${response.code}, msg=${errMsg}`, { requestBody: body });
             throw new Error(`更新飞书任务失败: ${errMsg} (code: ${response.code}, guid: ${guid})`);
         }
-
-        Logger.info('FeishuProvider', `Task updated: guid=${guid}`);
 
         const updatedTask = response.data?.task;
         return updatedTask?.updated_at ? updatedTask : await this.fetchFeishuTask(guid);
@@ -498,7 +480,6 @@ export class FeishuProvider extends APIDataSource {
             throw new Error(`删除飞书任务失败: ${errMsg} (code: ${response.code}, guid: ${guid})`);
         }
 
-        Logger.info('FeishuProvider', `Task deleted: guid=${guid}`);
     }
 
     // ==================== 飞书 API 方法 ====================
@@ -522,7 +503,7 @@ export class FeishuProvider extends APIDataSource {
             try {
                 Logger.info('FeishuProvider', 'Attempting to refresh access token');
 
-                const tokenResponse = await FeishuOAuth.refreshAccessToken(this.oauthConfig);
+                const tokenResponse = await FeishuOAuth.refreshAccessToken(this.oauthConfig, this.request);
 
                 // v2 API 响应直接包含 token 字段，无 data 包裹层
                 if (tokenResponse?.access_token) {
@@ -541,8 +522,8 @@ export class FeishuProvider extends APIDataSource {
                     this.notifyConfigUpdate();
                     return;
                 }
-            } catch (error) {
-                Logger.warn('FeishuProvider', 'Token refresh failed', error);
+            } catch {
+                Logger.warn('FeishuProvider', 'Token refresh failed');
             }
         }
 
@@ -576,52 +557,20 @@ export class FeishuProvider extends APIDataSource {
         const url = `https://open.feishu.cn${path}`;
         // 创建请求可能已经落库。禁止自动重发建单请求，由同步层核对结果。
         const creating = method === 'POST' && path === '/open-apis/task/v2/tasks';
-        const maxRetries = creating ? 0 : 2;
-
-        for (let attempt = 0; attempt <= maxRetries; attempt++) {
-            const response = await requestUrl({
-                url,
-                method,
-                headers: {
-                    'Authorization': `Bearer ${this.oauthConfig.accessToken}`,
-                    'Content-Type': 'application/json',
-                },
-                body: body ? JSON.stringify(body) : undefined,
-                throw: false,
-            });
-
-            // 5xx 服务端错误自动重试（最多 maxRetries 次）
-            if (response.status >= 500 && attempt < maxRetries) {
-                const delay = 1000 * (attempt + 1);
-                Logger.warn('FeishuProvider', `API ${response.status} on attempt ${attempt + 1}, retrying in ${delay}ms...`, { path, method });
-                await new Promise(r => window.setTimeout(r, delay));
-                continue;
+        const response = await this.request(url, {
+            method,
+            headers: { Authorization: `Bearer ${this.oauthConfig.accessToken}` },
+            body: body ? JSON.stringify(body) : undefined,
+        });
+        if (response.status >= 400) {
+            const error = new Error(`Feishu API HTTP ${response.status}`);
+            if (creating && response.status < 500 && response.status !== 408) {
+                throw Object.assign(error, { creationRejected: true });
             }
-
-            if (response.status >= 400) {
-                const jsonData = response.json as { msg?: string; code?: number } | undefined;
-                const feishuMsg = jsonData?.msg || '';
-                const feishuCode = jsonData?.code || '';
-                const errMsg = feishuMsg
-                    ? `Feishu API ${response.status}: code=${feishuCode}, msg=${feishuMsg}`
-                    : `Feishu API ${response.status}: ${response.text?.substring(0, 200)}`;
-                Logger.error('FeishuProvider', `API error: ${method} ${path}`, {
-                    status: response.status,
-                    feishuCode,
-                    feishuMsg,
-                    requestBody: body,
-                });
-                if (creating && response.status < 500 && response.status !== 408) {
-                    throw Object.assign(new Error(errMsg), { creationRejected: true });
-                }
-                throw new Error(errMsg);
-            }
-
-            return response.json as T;
+            throw error;
         }
-
-        // 理论上不会到达此处（for 循环内部会 return 或 throw）
-        throw new Error('Feishu API: max retries exceeded');
+        try { return JSON.parse(response.text) as T; }
+        catch { throw new Error('Invalid Feishu response'); }
     }
 
     /**

@@ -99,7 +99,7 @@ it('储存速度不同的前后两次保存仍保留最后一次折叠偏好', a
 
 it('TSK-151 persists a pause across reload without changing service settings', async () => {
 	Object.assign(window, { activeDocument: document });
-	const config = { enabledSources: { caldav: true }, syncInterval: 15 };
+	const config = { enabledSources: { caldav: true }, syncInterval: 15, api: { provider: 'feishu', appId: 'fixture', accessToken: 'fixture' } };
 	let data: unknown = { ...DEFAULT_SETTINGS, syncConfiguration: config };
 	const manager = new SettingsManager({
 		loadData: async () => data,

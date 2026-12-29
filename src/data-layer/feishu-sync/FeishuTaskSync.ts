@@ -146,20 +146,12 @@ export class FeishuTaskSync {
         try {
             await this.state.load();
 
-            Logger.info('FeishuTaskSync', 'Starting sync (v2 API)', {
-                targetFile: this.options.targetFile,
-                conflictStrategy: this.options.conflictStrategy,
-                tasklistGuid: this.options.tasklistGuid || 'none',
-            });
-
             // 1. 获取双方任务
             onProgress?.('🔄 飞书同步: 获取飞书任务...');
             const feishuTasks = await this.fetchFeishuTasks();
 
             onProgress?.('🔄 飞书同步: 获取本地任务...');
             const obsidianTasks = await this.fetchObsidianTasks(result);
-
-            Logger.info('FeishuTaskSync', `Fetched: ${feishuTasks.length} Feishu tasks, ${obsidianTasks.length} Obsidian tasks`);
 
             // 2. 匹配
             onProgress?.('🔄 飞书同步: 匹配任务...');
@@ -202,7 +194,6 @@ export class FeishuTaskSync {
                         success: false,
                         error: error instanceof Error ? error.message : String(error),
                     });
-                    Logger.error('FeishuTaskSync', `Apply change failed: ${msg}`, error);
                 }
             }
 
@@ -222,11 +213,10 @@ export class FeishuTaskSync {
             const summary = parts.length > 0 ? parts.join('/') : '无变更';
             onProgress?.(`✅ 飞书同步完成: ${summary}`);
 
-            Logger.info('FeishuTaskSync', `Sync complete: pushed=${result.pushed}, pulled=${result.pulled}, conflicted=${result.conflicted}, skipped=${result.skipped}, errors=${result.errors.length}`);
         } catch (error) {
             const msg = error instanceof Error ? error.message : String(error);
             result.errors.push(msg);
-            Logger.error('FeishuTaskSync', 'Sync failed', error);
+            Logger.error('FeishuTaskSync', 'Sync failed');
             onProgress?.('❌ 飞书同步失败');
         }
 
@@ -297,8 +287,6 @@ export class FeishuTaskSync {
                 })
                 .slice(0, limit);
 
-            Logger.info('FeishuTaskSync', `Test sync: push ${obTasksToPush.length}/${limit} OB tasks, pull ${feishuTasksToPull.length}/${limit} Feishu tasks`);
-
             // 4. 推送 OB → 飞书
             for (let i = 0; i < obTasksToPush.length; i++) {
                 if (this.shouldStop(result)) break;
@@ -323,7 +311,6 @@ export class FeishuTaskSync {
                         success: false,
                         error: error instanceof Error ? error.message : String(error),
                     });
-                    Logger.error('FeishuTaskSync', `Test sync push failed: ${msg}`, error);
                 }
             }
 
@@ -350,7 +337,6 @@ export class FeishuTaskSync {
                         success: false,
                         error: error instanceof Error ? error.message : String(error),
                     });
-                    Logger.error('FeishuTaskSync', `Test sync pull failed: ${msg}`, error);
                 }
             }
 
@@ -368,11 +354,10 @@ export class FeishuTaskSync {
             const summary = parts.length > 0 ? parts.join('/') : '无变更';
             onProgress?.(`✅ 测试同步完成: ${summary}`);
 
-            Logger.info('FeishuTaskSync', `Test sync complete: pushed=${result.pushed}, pulled=${result.pulled}, errors=${result.errors.length}`);
         } catch (error) {
             const msg = error instanceof Error ? error.message : String(error);
             result.errors.push(msg);
-            Logger.error('FeishuTaskSync', 'Test sync failed', error);
+            Logger.error('FeishuTaskSync', 'Test sync failed');
             onProgress?.('❌ 测试同步失败');
         }
 
@@ -406,7 +391,6 @@ export class FeishuTaskSync {
         // 返回全部飞书任务（用于 GUID 匹配，防止重复创建）
         // pull 操作的过滤在 planChanges 中按变更类型处理
         const allTasks = await this.provider.fetchAllFeishuTasks();
-        Logger.info('FeishuTaskSync', `Fetched ${allTasks.length} Feishu tasks (all, for matching)`);
         return allTasks;
     }
 
@@ -600,10 +584,6 @@ export class FeishuTaskSync {
     private async pushCreate(task: GCTask, result: SyncResult): Promise<SyncResultDetail['skippedReason']> {
         if (hasMixedFeishuPrecision(task)) {
             result.skipped++;
-            Logger.warn(
-                'FeishuTaskSync',
-                `Skip push-create because start/due precisions differ: ${task.filePath}:${task.lineNumber}`
-            );
             return 'mixed-date-precision';
         }
 
@@ -614,8 +594,6 @@ export class FeishuTaskSync {
         if (this.options.creatorOpenId) {
             payload.assignee = { id: this.options.creatorOpenId, type: 'open_id' };
         }
-
-        Logger.info('FeishuTaskSync', `Push creating: "${task.description?.substring(0, 30)}" → tasklist=${this.options.tasklistGuid || 'default'}`);
 
         // 先持久化创建意图。响应或最后一次状态保存丢失时，可按实际出站信息核对。
         const key = 'pending:' + JSON.stringify([task.filePath, task.description]);
@@ -644,7 +622,6 @@ export class FeishuTaskSync {
         this.state.setRecord(remoteTask.guid, this.syncRecord(linked, remoteTask.updated_at, task, remoteTask));
         this.state.removeRecord(key);
         result.pushed++;
-        Logger.info('FeishuTaskSync', `Push created: ${task.description} → ${remoteTask.guid}`);
     }
 
     /** Push: Obsidian → 飞书 (更新) */
@@ -659,23 +636,11 @@ export class FeishuTaskSync {
         }
         if (hasMixedFeishuPrecision(task)) {
             result.skipped++;
-            Logger.warn(
-                'FeishuTaskSync',
-                `Skip push-update because start/due precisions differ: ${task.filePath}:${task.lineNumber}`
-            );
             return 'mixed-date-precision';
         }
 
         // 更新时显式携带 null，才能清除远端开始/截止日期。
         const payload = toFeishuTaskPayload(task, { includeClearedDates: true });
-
-        Logger.debug('FeishuTaskSync', `pushUpdate [${task.description || '?'}]`, {
-            ob_dueDate: task.dueDate,
-            ob_startDate: task.startDate,
-            ob_completed: task.completed,
-            payload_due: payload.due,
-            payload_start: payload.start,
-        });
 
         if (!this.isSameCompletion(task, feishu)) {
             payload.completed_at = this.toLocalCompletionTimestamp(task);
@@ -693,7 +658,6 @@ export class FeishuTaskSync {
         this.state.setRecord(feishu.guid, this.syncRecord(task, remoteTask.updated_at, task, remoteTask));
 
         result.pushed++;
-        Logger.info('FeishuTaskSync', `Push updated: ${task.description}`);
     }
 
     /** Pull: 飞书 → Obsidian (新建) */
@@ -737,7 +701,6 @@ export class FeishuTaskSync {
         this.state.setRecord(feishu.guid, this.syncRecord(createdTask, feishu.updated_at, createdTask, feishu));
 
         result.pulled++;
-        Logger.info('FeishuTaskSync', `Pull created: ${feishu.summary}`);
     }
 
     /** Pull: 飞书 → Obsidian (更新) */
@@ -757,20 +720,10 @@ export class FeishuTaskSync {
             priority: feishu.priority,
         });
 
-        Logger.debug('FeishuTaskSync', 'pullUpdate', {
-            task: feishu.summary,
-            feishu_due: feishu.due,
-            updates_dueDate: updates.dueDate?.toISOString(),
-            updates_precision: updates.datePrecision,
-            ob_dueDate_before: task.dueDate?.toISOString(),
-            ob_precision_before: task.datePrecision,
-        });
-
         const updatedTask = await this.updateObsidianTaskLine(task, updates);
         this.state.setRecord(feishu.guid, this.syncRecord(updatedTask, feishu.updated_at, updatedTask, feishu));
 
         result.pulled++;
-        Logger.info('FeishuTaskSync', `Pull updated: ${feishu.summary}`);
     }
 
     /** 处理冲突，返回解决方向 */
@@ -814,7 +767,6 @@ export class FeishuTaskSync {
 
         if (skippedReason) return { direction: resolution, skippedReason };
         result.conflicted++;
-        Logger.info('FeishuTaskSync', `Conflict resolved via ${this.options.conflictStrategy} (${resolution}): ${task.description}`);
         return { direction: resolution };
     }
 
@@ -1051,14 +1003,12 @@ export class FeishuTaskSync {
      * 在 push-create 后调用，将飞书返回的 GUID 写入对应任务行。
      */
     private async writeGuidToObsidian(task: GCTask, guid: string): Promise<GCTask> {
-        Logger.info('FeishuTaskSync', `Writing GUID ${guid} to ${task.filePath}:${task.lineNumber} "${task.description?.substring(0, 30)}"`);
         const updatedTask = await updateTaskProperties(this.app, task, {}, this.options.enabledFormats, latest => {
             if (latest.tid !== task.tid || (latest.feishuGuid && latest.feishuGuid !== guid)) {
                 throw new Error('Task identity changed during export');
             }
             return { updates: { feishuGuid: guid } };
         });
-        Logger.info('FeishuTaskSync', `GUID written successfully: ${guid}`);
         return updatedTask;
     }
 

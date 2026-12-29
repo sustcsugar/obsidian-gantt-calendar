@@ -1,4 +1,5 @@
-import { taskSyncEnabled } from '../settings/taskSync';
+import { createFeishuRequest } from '../network/outbound';
+import { allowsFeishu, taskSyncEnabled } from '../settings/taskSync';
 /**
  * 飞书相关命令
  */
@@ -33,7 +34,7 @@ export function registerFeishuCommands(plugin: GanttCalendarPlugin): void {
  */
 export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { isAutoSync?: boolean }): Promise<void> {
 	const lifetime = plugin.taskSyncSignal;
-	if (!taskSyncEnabled(plugin.settings) || lifetime?.aborted || plugin.settings.syncConfiguration?.enabledSources?.api === false) return;
+	if (!taskSyncEnabled(plugin.settings) || lifetime?.aborted || !allowsFeishu(plugin.settings.syncConfiguration)) return;
 	const isAutoSync = options?.isAutoSync ?? false;
 	try {
 		// 读取同步配置（与 SyncSettingsBuilder.getSyncConfiguration 逻辑一致）
@@ -67,6 +68,7 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 		}
 
 		// 第一步：验证授权有效性（token 过期时尝试刷新，刷新失败则立即提示，不创建任何 UI）
+		const controller = new AbortController();
 		const provider = new FeishuProvider({
 			enabled: true,
 			syncDirection: syncConfig.syncDirection,
@@ -82,7 +84,7 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 				clientSecret,
 				redirectUri: apiConfig.redirectUri,
 			},
-		});
+		}, createFeishuRequest(plugin, controller.signal));
 
 		// token 刷新后持久化回 settings
 		const currentSyncConfig = syncConfig;
@@ -109,7 +111,6 @@ export async function syncFeishuTasks(plugin: GanttCalendarPlugin, options?: { i
 
 		// 授权有效，开始同步流程
 		plugin.setSyncStatus(i18n.t('commands.sync.syncing'));
-		const controller = new AbortController();
 		const progress = showSyncProgress(controller);
 		const cancel = () => controller.abort();
 		lifetime?.addEventListener('abort', cancel, { once: true });

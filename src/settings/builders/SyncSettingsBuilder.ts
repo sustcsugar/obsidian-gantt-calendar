@@ -1,13 +1,14 @@
 import { bindSettingControls } from '../bindSettingControls';
 import { addSettingChoice, addSettingSwitch, addSettingRange, addSettingDay } from '../settingChoice';
 import { notifyTask } from '../../ui/mobile/feedback';
-import { Setting, SettingGroup, Platform, requestUrl, setIcon } from 'obsidian';
+import { Setting, SettingGroup, Platform, setIcon } from 'obsidian';
 import { showConfirmDialog } from '../../ui/modals/ConfirmDialog';
 import { BaseBuilder } from './BaseBuilder';
 import type { BuilderConfig, SyncConfiguration } from '../types';
 
 import { FeishuOAuth } from '../../data-layer/sources/api/providers/feishu/FeishuOAuth';
-import { FeishuHttpClient } from '../../data-layer/sources/api/providers/feishu/FeishuHttpClient';
+import { createFeishuRequest, openFeishuConsent } from '../../network/outbound';
+import { allowsFeishu } from '../taskSync';
 import { FeishuUserApi } from '../../data-layer/sources/api/providers/feishu/FeishuUserApi';
 import { FeishuTaskApi } from '../../data-layer/sources/api/providers/feishu/FeishuTaskApi';
 import type { FeishuTaskList } from '../../data-layer/sources/api/providers/feishu/FeishuTypes';
@@ -37,11 +38,11 @@ export class SyncSettingsBuilder extends BaseBuilder {
 	private runAsync(action: () => Promise<void>): void {
 		try {
 			const pending = action();
-			void pending.catch(error => {
-				Logger.error('SyncSettingsBuilder', 'Settings action failed', error);
+			void pending.catch(() => {
+				Logger.error('SyncSettingsBuilder', 'Settings action failed');
 			});
-		} catch (error) {
-			Logger.error('SyncSettingsBuilder', 'Settings action failed', error);
+		} catch {
+			Logger.error('SyncSettingsBuilder', 'Settings action failed');
 		}
 	}
 
@@ -52,7 +53,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				this.runAsync(() => this.plugin.setTaskSyncEnabled(enabled));
 				this.onRefreshSettings?.();
 			});
-		if (!this.plugin.settings.taskSyncEnabled) return;
+		if (!this.plugin.settings.taskSyncEnabled || !allowsFeishu(this.plugin.settings.syncConfiguration)) return;
 
 		const syncConfig = this.getSyncConfiguration();
 
@@ -592,7 +593,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			redirectUri: apiConfig?.redirectUri || FeishuOAuth.getDefaultRedirectUri(),
 		});
 
-		window.open(authUrl, '_blank');
+		openFeishuConsent(this.plugin, authUrl);
 		notifyTask(i18n.t('settings.sync.oauth.completeAuthInBrowser'));
 	}
 
@@ -611,10 +612,12 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				return;
 			}
 
-			const requestFetch = FeishuHttpClient.createRequestFetch(requestUrl);
+			const lifetime = this.plugin.taskSyncSignal;
+			const requestFetch = createFeishuRequest(this.plugin);
 			const tokenResponse = await FeishuOAuth.exchangeCodeForToken({
 				clientId,
 				clientSecret,
+				redirectUri: apiConfig?.redirectUri,
 			}, code, requestFetch);
 
 			if (!tokenResponse.access_token) {
@@ -641,17 +644,18 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					updateData.userOpenId = userInfo.openId;
 					updateData.userName = userInfo.name;
 				}
-			} catch (e) {
-				Logger.warn('SyncSettingsBuilder', i18n.t('settings.sync.notices.getUserInfoFailed'), e);
+			} catch {
+				Logger.warn('SyncSettingsBuilder', i18n.t('settings.sync.notices.getUserInfoFailed'));
 			}
 
+			if (lifetime.aborted || !allowsFeishu(this.plugin.settings.syncConfiguration)) return;
 			this.updateSyncConfig({ api: updateData });
 			await this.saveAndRefreshViews();
 			notifyTask(i18n.t('settings.sync.oauth.authSuccess'));
 			await this.saveAndRefreshAll();
 		} catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
-			Logger.error('SyncSettingsBuilder', 'Authorization failed', error);
+			Logger.error('SyncSettingsBuilder', 'Authorization failed');
 			if (errorMsg.includes('invalid_grant') || errorMsg.includes('expired') || errorMsg.includes('过期') || errorMsg.includes('invalid_grant')) {
 				notifyTask(i18n.t('settings.sync.oauth.codeExpired'), 8000);
 			} else {
@@ -681,7 +685,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				return;
 			}
 
-			const requestFetch = FeishuHttpClient.createRequestFetch(requestUrl);
+			const requestFetch = createFeishuRequest(this.plugin);
 			const tokenResponse = await FeishuOAuth.refreshAccessToken({
 				clientId,
 				clientSecret,
@@ -744,7 +748,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		notifyTask(i18n.t('settings.sync.connectionTest.testing'));
 
 		try {
-			const requestFetch = FeishuHttpClient.createRequestFetch(requestUrl);
+			const requestFetch = createFeishuRequest(this.plugin);
 			const userInfo = await FeishuUserApi.getUserInfo(apiConfig.accessToken, requestFetch);
 
 			const parts: string[] = [];
@@ -809,11 +813,9 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			}
 
 			notifyTask(parts.join('\n'), 12000);
-			Logger.error('SyncSettingsBuilder', 'Connection test failed', error);
+			Logger.error('SyncSettingsBuilder', 'Connection test failed');
 		}
 	}
-
-
 
 	// ==================== Push Filter ====================
 
@@ -1018,13 +1020,6 @@ export class SyncSettingsBuilder extends BaseBuilder {
 	private updateSyncConfig(updates: Partial<Omit<SyncConfiguration, 'api'>> & { api?: Partial<NonNullable<SyncConfiguration['api']>> }): void {
 		const currentConfig = this.getSyncConfiguration();
 
-		if (updates.api) {
-			Logger.debug('SyncSettingsBuilder', 'updateSyncConfig', {
-				currentApi: currentConfig.api,
-				updatesApi: updates.api,
-			});
-		}
-
 		this.plugin.settings.syncConfiguration = {
 			...currentConfig,
 			...updates,
@@ -1035,12 +1030,10 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			api: updates.api !== undefined ? {
 				...currentConfig.api,
 				...updates.api,
-			} as NonNullable<SyncConfiguration['api']> : currentConfig.api,
+				provider: 'feishu',
+			} : currentConfig.api,
 		};
 
-		if (updates.api) {
-			Logger.debug('SyncSettingsBuilder', 'Merged syncConfiguration.api', this.plugin.settings.syncConfiguration?.api ?? 'undefined');
-		}
 	}
 
 	// ==================== Sync Operations ====================
@@ -1051,7 +1044,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 
 	private async runTestSync(): Promise<void> {
 		const lifetime = this.plugin.taskSyncSignal;
-		if (!this.plugin.settings.taskSyncEnabled || this.plugin.settings.syncConfiguration?.enabledSources?.api === false || lifetime.aborted) return;
+		if (!this.plugin.settings.taskSyncEnabled || !allowsFeishu(this.plugin.settings.syncConfiguration) || lifetime.aborted) return;
 		try {
 			const syncConfig = this.getSyncConfiguration();
 			const apiConfig = syncConfig.api;
@@ -1090,7 +1083,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					clientSecret,
 					redirectUri: apiConfig.redirectUri,
 				},
-		});
+			}, createFeishuRequest(this.plugin));
 
 			provider.setConfigUpdateCallback((data: ConfigUpdateData) => {
 				this.runAsync(async () => {
@@ -1151,7 +1144,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				return;
 			}
 
-			const requestFetch = FeishuHttpClient.createRequestFetch(requestUrl);
+			const requestFetch = createFeishuRequest(this.plugin);
 			const taskLists = await FeishuTaskApi.getAllTaskLists(accessToken, requestFetch);
 
 			this.updateSyncConfig({
@@ -1170,15 +1163,6 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				notifyTask(i18n.t('settings.sync.notices.taskListsFetched', { count: taskLists.length }));
 			}
 
-			Logger.debug('SyncSettingsBuilder', 'Feishu task lists',
-				taskLists.map((tl, index) => ({
-					index: index + 1,
-					name: tl.name,
-					guid: tl.guid,
-					creator: tl.creator?.id,
-					memberCount: tl.members?.length || 0,
-				}))
-			);
 		} catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
 
@@ -1190,13 +1174,13 @@ export class SyncSettingsBuilder extends BaseBuilder {
 				notifyTask(i18n.t('settings.sync.notices.fetchFailed', { error: errorMsg }));
 			}
 
-			Logger.error('SyncSettingsBuilder', 'Failed to fetch Feishu task lists', error);
+			Logger.error('SyncSettingsBuilder', 'Failed to fetch Feishu task lists');
 		}
 	}
 
 	private async testSyncToTasklist(tasklistGuid: string, tasklistName: string): Promise<void> {
 		const lifetime = this.plugin.taskSyncSignal;
-		if (!this.plugin.settings.taskSyncEnabled || this.plugin.settings.syncConfiguration?.enabledSources?.api === false || lifetime.aborted) return;
+		if (!this.plugin.settings.taskSyncEnabled || !allowsFeishu(this.plugin.settings.syncConfiguration) || lifetime.aborted) return;
 		const syncConfig = this.getSyncConfiguration();
 		const apiConfig = syncConfig?.api;
 
@@ -1237,7 +1221,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					clientSecret,
 					redirectUri: apiConfig.redirectUri,
 				},
-			});
+			}, createFeishuRequest(this.plugin));
 
 			provider.setConfigUpdateCallback((data: ConfigUpdateData) => {
 				this.runAsync(async () => {
@@ -1278,26 +1262,25 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					if (i % 3 === 0) {
 						notifyTask(i18n.t('settings.sync.testWrite.progress', { current: created }));
 					}
-				} catch (err) {
+				} catch {
 					failed++;
-					Logger.warn('SyncSettingsBuilder', 'Test task failed: ' + i, err);
+					Logger.warn('SyncSettingsBuilder', 'Test task failed: ' + i);
 				}
 			}
 
 			const failedPart = failed > 0 ? i18n.t('settings.sync.testWrite.resultFailed', { failed }) : '';
 				const msg = i18n.t('settings.sync.testWrite.result', { created, failed: failedPart }) + i18n.t('settings.sync.testWrite.listLabel', { name: tasklistName });
 			notifyTask(msg, 8000);
-			Logger.info('SyncSettingsBuilder', 'Test write result', { tasklistGuid, created, failed });
 		} catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
-			Logger.error('SyncSettingsBuilder', 'Test write failed', error);
+			Logger.error('SyncSettingsBuilder', 'Test write failed');
 			notifyTask(i18n.t('settings.sync.testWrite.failed', { error: errorMsg }));
 		}
 	}
 
 	private async clearFeishuTasklistTasks(tasklistGuid: string, tasklistName: string): Promise<void> {
 		const lifetime = this.plugin.taskSyncSignal;
-		if (!this.plugin.settings.taskSyncEnabled || this.plugin.settings.syncConfiguration?.enabledSources?.api === false || lifetime.aborted) return;
+		if (!this.plugin.settings.taskSyncEnabled || !allowsFeishu(this.plugin.settings.syncConfiguration) || lifetime.aborted) return;
 		const syncConfig = this.getSyncConfiguration();
 		const apiConfig = syncConfig?.api;
 
@@ -1317,7 +1300,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 		try {
 			notifyTask(i18n.t('settings.sync.clearTasks.fetching', { name: tasklistName }));
 
-			const requestFetch = FeishuHttpClient.createRequestFetch(requestUrl);
+			const requestFetch = createFeishuRequest(this.plugin);
 			const tasks = await FeishuTaskApi.getTasksByTaskList(
 				apiConfig.accessToken,
 				tasklistGuid,
@@ -1347,7 +1330,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					clientSecret,
 					redirectUri: apiConfig.redirectUri,
 				},
-			});
+			}, createFeishuRequest(this.plugin));
 
 			provider.setConfigUpdateCallback((data: ConfigUpdateData) => {
 				this.runAsync(async () => {
@@ -1372,19 +1355,18 @@ export class SyncSettingsBuilder extends BaseBuilder {
 					if (deleted % 10 === 0) {
 						notifyTask(i18n.t('settings.sync.clearTasks.progress', { current: deleted, total: tasks.length }));
 					}
-				} catch (err) {
+				} catch {
 					failed++;
-					Logger.warn('SyncSettingsBuilder', 'Failed to delete task: ' + task.task_guid, err);
+					Logger.warn('SyncSettingsBuilder', 'Failed to delete task');
 				}
 			}
 
 			const failedPart = failed > 0 ? i18n.t('settings.sync.clearTasks.resultFailed', { failed }) : '';
 				const msg = i18n.t('settings.sync.clearTasks.result', { deleted, failed: failedPart });
 			notifyTask(msg, 8000);
-			Logger.info('SyncSettingsBuilder', 'Clear tasklist result:', { deleted, failed });
 		} catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
-			Logger.error('SyncSettingsBuilder', 'Failed to clear tasklist tasks', error);
+			Logger.error('SyncSettingsBuilder', 'Failed to clear tasklist tasks');
 			notifyTask(i18n.t('settings.sync.clearTasks.failed', { error: errorMsg }));
 		}
 	}

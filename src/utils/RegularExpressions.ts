@@ -3,6 +3,11 @@
  * 用于解析任务行和列表项
  */
 export class RegularExpressions {
+    static readonly feishuRead = /^(tasks(\/[\w-]+)?|tasklists(\/[\w-]+\/tasks)?)$/;
+    static readonly feishuAddList = /^tasks\/[\w-]+\/add_tasklist$/;
+    static readonly feishuTask = /^tasks\/[\w-]+$/;
+    static readonly feishuBearer = /^Bearer [^\s]+$/;
+
     static readonly memoExternalSource = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
     static readonly memoWebResource = /^(?:https?:|\/\/)/i;
     static readonly memoDate = /^\d{4}-\d{2}-\d{2}$/;

@@ -5,7 +5,7 @@
  * 支持 WebDAV 扩展方法（REPORT, PROPFIND, MKCALENDAR 等）。
  */
 
-import { requestUrl } from 'obsidian';
+type OfflineTransport = (input: { url: string; method: string; headers: Record<string, string>; body?: string }) => Promise<{ status: number; text: string }>;
 
 /**
  * CalDAV 配置
@@ -55,7 +55,7 @@ export interface CalendarInfo {
 export class CalDAVClient {
     private config: CalDAVConfig;
 
-    constructor(config: CalDAVConfig) {
+    constructor(config: CalDAVConfig, private readonly transport?: OfflineTransport) {
         this.config = config;
     }
 
@@ -90,7 +90,8 @@ export class CalDAVClient {
                 target.origin !== new URL(this.config.url).origin || target.username || target.password) {
                 return { success: false, error: 'Untrusted CalDAV request target' };
             }
-            const response = await requestUrl({
+            if (!this.transport) return { success: false, error: 'CalDAV disabled' };
+            const response = await this.transport({
                 url: target.href,
                 method,
                 headers: {

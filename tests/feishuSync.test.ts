@@ -141,7 +141,7 @@ it('TSK-066 手动命令遵守仅导入设置', async () => {
 	await syncFeishuTasks({
 		app, settings: { syncConfiguration: {
 			syncDirection: 'import-only', feishuSyncTargetFile: 'p.md',
-			api: { accessToken: 'fixture', clientId: 'fixture', clientSecret: 'fixture' },
+			api: { provider: 'feishu', accessToken: 'fixture', clientId: 'fixture', clientSecret: 'fixture' },
 		} }, setSyncStatus: jest.fn(), clearSyncStatus: jest.fn(),
 	} as never);
 	expect(validateAuth).toHaveBeenCalledTimes(1);
@@ -980,7 +980,7 @@ it('TSK-151 blocks manual and automatic sync and ignores authorization after a t
 	const { app, provider } = fixture('import-only');
 	const lifetime = new AbortController();
 	const settings = { taskSyncEnabled: false, syncConfiguration: {
-		api: { accessToken: 'fixture', clientId: 'fixture', clientSecret: 'fixture' },
+		api: { provider: 'feishu', accessToken: 'fixture', clientId: 'fixture', clientSecret: 'fixture' },
 	} };
 	const plugin = { app, settings, taskSyncSignal: lifetime.signal, setSyncStatus: jest.fn() };
 	const validateAuth = jest.fn(async () => {});

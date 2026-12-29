@@ -33,15 +33,9 @@ export class FeishuUserApi {
             },
         }, fetchFn);
 
-        Logger.debug('FeishuUserApi', 'User info response', {
-            status: response.status,
-            body: response.text,
-        });
-
         const data = await FeishuHttpClient.parseResponse<FeishuUserInfoResponse>(response);
 
         if (data.code !== 0 || !data.data) {
-            Logger.error('FeishuUserApi', 'Get user info failed', { code: data.code, msg: data.msg });
             throw new Error(`获取用户信息失败: ${data.msg}`);
         }
 

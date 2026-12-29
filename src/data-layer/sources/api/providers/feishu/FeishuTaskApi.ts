@@ -42,7 +42,6 @@ export class FeishuTaskApi {
         const data = await FeishuHttpClient.parseResponse<FeishuTaskResponse>(response);
 
         if (data.code !== 0) {
-            Logger.error('FeishuTaskApi', 'Get task list failed', { code: data.code, msg: data.msg });
             throw new Error(`获取任务列表失败: ${data.msg}`);
         }
 
@@ -99,7 +98,6 @@ export class FeishuTaskApi {
         const data = await FeishuHttpClient.parseResponse<FeishuTaskListResponse>(response);
 
         if (data.code !== 0) {
-            Logger.error('FeishuTaskApi', 'Get task lists failed', { code: data.code, msg: data.msg });
             throw new Error(`获取任务清单失败: ${data.msg}`);
         }
 
@@ -131,7 +129,6 @@ export class FeishuTaskApi {
             pageCount++;
         }
 
-        Logger.info('FeishuTaskApi', `Fetched ${allTaskLists.length} task lists total`);
         return allTaskLists;
     }
 
@@ -144,7 +141,6 @@ export class FeishuTaskApi {
         tasklistName: string,
         fetchFn?: FetchFunction
     ): Promise<FeishuTask[]> {
-        Logger.info('FeishuTaskApi', `Fetching tasks for task list: ${tasklistName}`);
 
         const allRawTasks: FeishuTaskRaw[] = [];
         let pageToken: string | undefined;
@@ -194,8 +190,6 @@ export class FeishuTaskApi {
             sub_task_completed_count: 0,
         }));
 
-        Logger.stats('FeishuTaskApi', `Fetched ${allRawTasks.length} tasks from "${tasklistName}"`);
-
         return tasksWithListInfo;
     }
 
@@ -226,7 +220,6 @@ export class FeishuTaskApi {
             allTasks.push(...tasks);
         }
 
-        Logger.stats('FeishuTaskApi', `Fetched ${allTasks.length} tasks from ${taskLists.length} task lists`);
         return allTasks;
     }
 }
