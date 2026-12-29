@@ -80,17 +80,18 @@ export function ChoiceMenu({ kind, compact, label, value, options, onSelect, onC
 export function MobileChoice(props: ChoiceProps) {
 	const [anchor, setAnchor] = useState<{ trigger: HTMLButtonElement; alignment: number } | null>(null);
 	const selected = props.options.find(o => o.value === props.value);
+	const name = [props.label,selected?.label].filter(Boolean).join(props.kind === 'project' ? ' · ' : ' ');
 	return <>
 		<Button type="button" className={bem(BLOCKS.MOBILE,'choice')} data-choice={props.kind} data-compact={props.compact||undefined}
 			data-tree-batch={props.kind === 'levels' || undefined}
 			aria-haspopup="menu" aria-expanded={!!anchor}
-			title={props.compact || props.triggerLabel ? selected?.label : undefined}
+			title={props.kind === 'project' ? name : props.compact || props.triggerLabel ? selected?.label : undefined}
 			onKeyDown={e => {
 				if ((!props.compact && !props.triggerLabel) || anchor || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
 				e.preventDefault();
 				setAnchor({trigger:e.currentTarget, alignment:0.5});
 			}}
-			aria-label={[props.label,selected?.label].filter(Boolean).join(' ')}
+			aria-label={name}
 			onClick={e => setAnchor(anchor ? null : { trigger: e.currentTarget, alignment: choiceAlignment(e) })}>
 			<ChoiceIcon option={selected}/>
 			<span>{props.triggerLabel ?? selected?.label ?? props.label}</span>

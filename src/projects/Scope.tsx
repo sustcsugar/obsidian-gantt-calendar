@@ -29,12 +29,12 @@ export function useViewProjects(plugin:IPluginContext, tasks:GCTask[]){
 	const [scope,change]=useState('');
 	const active=target && plugin.projects ? scope : '';
 	const visible=useMemo(()=>active ? tasks.filter(task=>membership(task,index)===active) : tasks,[tasks,index,active]);
-	const control=target && <ToolbarSlot><ProjectScope plugin={plugin} index={index} scope={active} change={change} filterOnly/></ToolbarSlot>;
+	const control=target && <ToolbarSlot><ProjectScope plugin={plugin} index={index} scope={active} change={change}/></ToolbarSlot>;
 	return {visible,control,active,index};
 }
 
-export function ProjectScope({plugin,index,scope,change,grouped,toggle,filterOnly}:{
-	plugin:IPluginContext;index:ProjectIndex;scope:string;change:(v:string)=>void;filterOnly?:boolean;grouped?:boolean;toggle?:()=>void;
+export function ProjectScope({plugin,index,scope,change,grouped,toggle,manage}:{
+	plugin:IPluginContext;index:ProjectIndex;scope:string;change:(v:string)=>void;manage?:boolean;grouped?:boolean;toggle?:()=>void;
 }){
 	if(!plugin.projects)return null;
 	const options=[
@@ -51,11 +51,10 @@ export function ProjectScope({plugin,index,scope,change,grouped,toggle,filterOnl
 	}
 	const choices=options.map(option=>duplicates.has(option.label)
 		? {...option,label:projectPath(index,option.value)??option.label} : option);
-	return <div data-project-scope data-view-project={filterOnly ? !!scope : undefined}>
-		<MobileChoice kind="project" label={label('assign')} value={scope} options={choices}
-			triggerLabel={filterOnly ? (scope ? projectName(index,scope) : label('project')) : undefined} onSelect={change}/>
+	return <div data-project-scope data-view-project={!!scope}>
+		<MobileChoice kind="project" label={label('filterByProject')} value={scope} options={choices}
+			triggerLabel={scope ? projectName(index,scope) : label('project')} onSelect={change}/>
 		{toggle&&<Button data-group-project aria-pressed={grouped} onClick={toggle} title={label('group')} aria-label={label('group')}><Icon icon="group"/></Button>}
-		{!filterOnly&&<Button title={label('manage')} aria-label={label('manage')} onClick={()=>openPicker(plugin,'manage')}><Icon icon="folder-cog"/></Button>}
-		{toggle&&<Button title={label('newProject')} aria-label={label('newProject')} onClick={()=>openPicker(plugin,'newProject')}><Icon icon="folder-plus"/></Button>}
+		{manage&&<Button title={label('manage')} aria-label={label('manage')} onClick={()=>openPicker(plugin,'manage')}><Icon icon="folder-cog"/></Button>}
 	</div>;
 }

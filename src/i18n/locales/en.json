@@ -92,6 +92,7 @@
     "created": "Created project note {{path}}",
     "effect": "{{path}} · {{inside}} inherited tasks and {{linked}} explicit links. Removing the declaration will break these links and keep the task text.",
     "confirmStatus": "Set {{path}} to {{state}}?",
+    "filterByProject": "Filter by project",
     "assign": "Project",
     "none": "No project",
     "inherit": "Inherit from note",

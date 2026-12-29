@@ -92,6 +92,7 @@
     "created": "已创建项目笔记 {{path}}",
     "effect": "{{path}} · 继承项目的任务 {{inside}} 项，显式关联 {{linked}} 项。解除声明将使引用失效，任务原文会保留。",
     "confirmStatus": "将 {{path}} 的状态改为「{{state}}」？",
+    "filterByProject": "按项目筛选",
     "assign": "所属项目",
     "none": "无项目",
     "inherit": "跟随所在笔记",

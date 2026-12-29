@@ -174,7 +174,7 @@ export function HomeView({ mobile=false, annualFirst=false, embeddedTasks, embed
 			{enabledViews.includes('task') && <Button data-view="task" onClick={()=>switchView('task')}><Icon icon="list-checks"/>{label('tasks')}</Button>}
 			{enabledViews.includes('memo') && <Button data-view="memo" aria-label={i18n.t('toolbar.leftButtons.memo.label')} onClick={()=>switchView('memo')}><Icon icon="notebook-pen"/></Button>}
 		</nav>}
-		{!embeddedTasks&&<ToolbarSlot inline={mobile}><ProjectScope plugin={plugin} index={projects} scope={scope} change={v=>{setScope(v);setSelection('period');}}/></ToolbarSlot>}
+		{!embeddedTasks&&<ToolbarSlot inline={mobile}><ProjectScope manage plugin={plugin} index={projects} scope={scope} change={v=>{setScope(v);setSelection('period');}}/></ToolbarSlot>}
 		{/* Mirrors the FocusCard condition below so CSS can size [data-review] without :has(). */}
 		<div className={home('grid')} data-has-timer={pomodoro && !reviewOnly && !settings.homeHideFocus || undefined}>
 			{annualFirst && annual}
