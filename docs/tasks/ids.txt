@@ -237,3 +237,6 @@ TSK-236-caldav-origin.md
 TSK-237-feishu-outbound.md
 TSK-238-indented-subtasks.md
 TSK-239-obsidian-scanner.md
+TSK-240-home.md
+TSK-241-home.md
+TSK-242-home.md

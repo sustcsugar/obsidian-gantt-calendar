@@ -330,6 +330,14 @@
 }
 
 /* 全天列表项（≥24h 长区间任务带时刻标注） */
+.gc-sidebar__timeline-allday-tasks[data-windowed] {
+	max-height: 40vh;
+}
+
+.gc-sidebar__timeline-allday-tasks [data-window-row] {
+	padding-bottom: 4px;
+}
+
 .gc-sidebar__timeline-allday-item {
 	position: relative;
 	min-width: 0;

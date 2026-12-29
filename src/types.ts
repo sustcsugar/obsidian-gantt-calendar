@@ -312,6 +312,7 @@ export interface IPluginContext {
 	pomodoro?: import('./tasks/pomodoro').Pomodoro;
 	settings: GanttCalendarSettings;
 	saveSettings(): Promise<void>;
+	saveHomeLayouts?(value:unknown):Promise<void>;
 	taskCache: {
 		getAllTasks(caller?: string): GCTask[];
 		whenReady?(): Promise<void>;

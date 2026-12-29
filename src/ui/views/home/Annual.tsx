@@ -59,6 +59,7 @@ const thresholds=[0,1,2,5,10,20];
 const level=(count:number)=>thresholds.filter(n=>count>=n).length-1;
 
 interface Props {
+	card?:import('./layout').Card;
 	index:ReturnType<typeof buildReview>;
 	tasks:GCTask[];
 	today:Date;
@@ -70,7 +71,7 @@ interface Props {
 	children:ReactNode;
 }
 
-export function Annual({index,tasks,today,annualFirst,embedded,selection,select,pick,children}:Props) {
+export function Annual({card,index,tasks,today,annualFirst,embedded,selection,select,pick,children}:Props) {
 	const {settings}=usePlugin();
 	const current=useCalendarStore(s=>s.currentDate);
 	const canOpenDay = availableViews(settings).includes('day');
@@ -78,7 +79,7 @@ export function Annual({index,tasks,today,annualFirst,embedded,selection,select,
 	const [planDate, setPlanDate] = useState<string>();
 	const planDetail = useRef<HTMLDivElement>(null);
 	const [planned,setPlanned]=useState(annualFirst);
-	const [chosen,setYear]=useState(annualFirst?current.getFullYear():undefined);
+	const [chosen,setYear]=useState(annualFirst?current.getFullYear():card?.year);
 	const [month,setMonth]=useState(annualFirst?current.getMonth():undefined);
 	const detail=useRef<HTMLElement>(null);
 	const reveal=useRef(false);
@@ -145,10 +146,10 @@ export function Annual({index,tasks,today,annualFirst,embedded,selection,select,
 		store.setViewType('day');
 	};
 	const style={
-		'--year-ink':`var(--gc-heat-${settings.yearHeatmapPalette||'blue'},var(--home-accent))`,
+		'--year-ink':`var(--gc-heat-${card?.palette||settings.yearHeatmapPalette||'blue'},var(--home-accent))`,
 		'--year-lunar':(settings.yearLunarFontSize??10)+'px',
 	} as CSSProperties;
-	return <div className={home('annual')} style={style} data-depth={heat?settings.yearHeatmap3DEnabled:0}>
+	return <div className={home('annual')} style={style} data-depth={heat&&!card?.flat?settings.yearHeatmap3DEnabled:0}>
 		<section className={home('card')} data-portrait>
 			<header>
 				<h3><Icon icon="calendar-range"/>{label('portrait')}</h3>
@@ -158,7 +159,7 @@ export function Annual({index,tasks,today,annualFirst,embedded,selection,select,
 					<Button data-year-next aria-label={label('nextYear')} onClick={()=>change(year+1,planned)}><Icon icon="chevron-right"/></Button>
 				</div>
 				{!embedded && <div className={home('segments')}>
-					{(['completed','planned'] as const).map(mode=><Button key={mode} data-mode={mode}
+					{(['completed','planned'] as const).map(mode=><Button key={mode} data-mode={mode} aria-description={label(mode==='planned'?'planRule':'completionRule')}
 						aria-pressed={planned===(mode==='planned')} onClick={()=>change(chosen,mode==='planned')}>{label(mode)}</Button>)}
 				</div>}
 			</header>
@@ -190,7 +191,7 @@ export function Annual({index,tasks,today,annualFirst,embedded,selection,select,
 				</Button>)}
 			</div>
 			<footer>
-				<small>{data.total===0 ? label(planned?'noPlan':'none') : label(planned?'planRule':'completionRule')}</small>
+				{!data.total && <small>{label(planned?'noPlan':'none')}</small>}
 				{heat && <small className={home('legend')}>{thresholds.map(n=>
 					<span key={n}><i data-level={level(n)}/>{n}{n>=2?'＋':''}</span>)}</small>}
 			</footer>
@@ -202,7 +203,7 @@ export function Annual({index,tasks,today,annualFirst,embedded,selection,select,
 		</section>
 		<div className={home('detail')} data-planned={planned}>
 			{calendar && month!==undefined && <section className={home('card')} ref={detail} tabIndex={-1} aria-label={grid[month].key}>
-				<header><h3>{grid[month].key}</h3><small>{label(planned ? canOpenDay ? 'openDay' : 'planned' : 'showRecords')}</small>
+				<header><h3>{grid[month].key}</h3>
 					<Button aria-label={label('collapseMonth')} onClick={()=>{clearPlan();setMonth(undefined);}}><Icon icon="x"/></Button>
 				</header>
 				<div className={home('dates')}>

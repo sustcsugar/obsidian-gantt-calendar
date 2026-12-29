@@ -69,6 +69,7 @@ export interface ViewFilterState {
 
 interface CalendarStoreState {
 	viewType: CalendarViewType;
+	homeFilters?:import('../views/home/rows').Filters;
 	homeSection?: {target:'review'|'history'};
 	currentDate: Date;
 	tasks: GCTask[];

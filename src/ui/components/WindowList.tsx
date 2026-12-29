@@ -95,7 +95,7 @@ export function WindowList<T>({ items, itemKey, renderItem, className, scrollRef
 		return () => observer.disconnect();
 	}, [ref, virtual, keys, first, end, focused, offsets]);
 
-	return <div className={className} ref={ref} onScroll={virtual ? e => {
+	return <div className={className} data-windowed={virtual || undefined} ref={ref} onScroll={virtual ? e => {
 			const { scrollTop, clientHeight } = e.currentTarget;
 			setViewport({top: scrollTop, height: clientHeight || 800});
 		} : undefined} style={{overflowY:'auto',minHeight:0,overflowAnchor:virtual?'none':undefined}}>

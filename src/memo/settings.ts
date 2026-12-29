@@ -14,6 +14,8 @@ import { message, quickMemo, sourceNames } from './Composer';
 import { appendEntry, layouts, sources, tr, validLayout, type MemoSettings, type Layout, type Source } from './model';
 import { destination, now, settings, storeFor, today } from './service';
 
+import {toggleModule} from '../ui/views/home/layout';
+import {isMobileWorkspace} from '../ui/utils/platform';
 import { renderReviewSettings } from './reviewSettings';
 import { renderLocalCapture } from './localCapture';
 
@@ -95,6 +97,9 @@ export function renderMemoSettings(el:HTMLElement,plugin:GanttCalendarPlugin){
  async function apply(next:MemoSettings){
   if(!validComposition(next.composition))throw Error(tr('组合必须含 {TIME} 并以 {CONTENT} 结尾','Use {TIME} and end with {CONTENT}'));
   const previous=plugin.settings.memo;
+  const layouts=plugin.settings.homeLayouts;
+  if(layouts!==undefined&&!!next.showHomeMemos!==!!previous?.showHomeMemos)
+   plugin.settings.homeLayouts=toggleModule(plugin.settings,isMobileWorkspace(),'memo',!!next.showHomeMemos);
   plugin.settings.memo=next;
   try{
    for(const source of next.enabled)destination(plugin,source,today(),now());
@@ -104,6 +109,7 @@ export function renderMemoSettings(el:HTMLElement,plugin:GanttCalendarPlugin){
    await plugin.saveMemoSettings();
   }catch(error){
    plugin.settings.memo=previous;
+   plugin.settings.homeLayouts=layouts;
    throw error;
   }
   refreshMemoRibbon(plugin);

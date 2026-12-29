@@ -56,6 +56,9 @@
 - [TSK-237 统一出站请求并仅启用飞书同步](docs/tasks/TSK-237-feishu-outbound.md) · P1 · partial · needs-regression
 - [TSK-238 按 Markdown 列表缩进识别子任务](docs/tasks/TSK-238-indented-subtasks.md) · P1 · partial · needs-regression
 - [TSK-239 接入 Obsidian 官方扫描和 PR 校验](docs/tasks/TSK-239-obsidian-scanner.md) · P1 · partial · needs-regression
+- [TSK-240 首页布局编辑与分端迁移](docs/tasks/TSK-240-home.md) · P1 · partial · needs-regression
+- [TSK-241 七类卡片与筛选联动](docs/tasks/TSK-241-home.md) · P1 · partial · needs-regression
+- [TSK-242 首页启动预览与集成验收](docs/tasks/TSK-242-home.md) · P1 · partial · needs-regression
 - [TSK-137 防止时间块触控取消、回到原位及多指误提交](docs/tasks/TSK-137-timeline-pointer.md) · P2 · partial · needs-regression
 - [TSK-151 增加任务同步总开关，关闭时隐藏状态栏同步信息](docs/tasks/TSK-151-sync-toggle.md) · P2 · partial · needs-regression
 - [TSK-014 甘特引擎与跨视图真机验收](docs/tasks/TSK-014-engine-qa.md) · unknown · partial · needs-regression
