@@ -441,6 +441,7 @@ describe('显式清空筛选后逐视图操作', () => {
 	test('TSK-243 keeps the table search, title draft and selection through a theme refresh', async () => {
 		plugin.settings.taskViewDateRangeMode = 'all';
 		await switchTo('task');
+		await click(document.querySelector<HTMLElement>('[data-query-panel-toggle=search]')!);
 		const search = document.querySelector<HTMLInputElement>('[data-query-search]')!;
 		await act(async () => {
 			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search,'复核');

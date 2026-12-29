@@ -120,6 +120,7 @@ it('real TaskView selects all tag copies once, edits after reordering, rejects c
 		expect(files.c).toContain('Aardvark');
 		expect(get('[data-table-row]').dataset.tableRow).toBe('s:c');
 		await click(index('a'));
+		await click('[data-query-panel-toggle=search]');
 		await type('[data-query-search]','Aardvark');
 		expect(get('[data-gc-table-batch]')).toBeNull();
 		files.c += ' #external';
@@ -379,4 +380,35 @@ it('applies a timed batch date to the selected keys and cancels selection by key
 		expect(writes).toEqual(['a','c']);
 		expect(get('[data-gc-table-batch]')).toBeNull();
 	} finally {close();}
+});
+
+it('TaskView exposes old filters once and OR can recover a completed task outside the previous date and tag',async()=>{
+	const {files,mountView,writes,close}=await fixture();
+	try {
+		files.b='- [x] Beta #two 📅 2020-02-02';
+		const settings=await mountView();
+		const store=useCalendarStore.getState();
+		settings.taskViewDateRangeMode='day';
+		await act(async()=>{
+			store.setTagFilter('task',{selectedTags:['one'],operator:'OR'});
+			store.setStatusFilter('task',{selectedStatuses:['todo']});
+			store.bumpSettings();
+		});
+		await click('[data-query-panel-toggle=filters]');
+		expect(document.querySelectorAll('[data-query-condition]')).toHaveLength(3);
+		expect(document.querySelectorAll('[data-table-row]')).toHaveLength(0);
+		await click('[data-query-join=or]');
+		await click('[data-choice=query-filter]');
+		await click('[data-choice-menu=query-filter] [data-value=description]');
+		await type('[data-query-condition=description] input','Beta');
+		expect(document.querySelectorAll('[data-table-row]')).toHaveLength(3);
+		expect(get('[data-table-row="s:b"]')).toBeTruthy();
+		await click('[data-query-action=clearFilters]');
+		expect(document.querySelectorAll('[data-query-condition]')).toHaveLength(0);
+		expect(document.querySelectorAll('[data-table-row]')).toHaveLength(3);
+		expect(writes).toHaveLength(0);
+	} finally {
+		close();
+		useCalendarStore.getState().setTagFilter('task',{selectedTags:[],operator:'OR'});
+	}
 });

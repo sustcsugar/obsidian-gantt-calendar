@@ -5,19 +5,21 @@ import { getVirtualMetadata } from '../../../../tasks/virtualTaskGenerator';
 import type { GCTask } from '../../../../types';
 import type { ViewFilterState } from '../../../store/calendarStore';
 import { projectList, type ListRow } from '../../../utils/listProjection';
-import { applyStatusFilter, applyTagFilter } from '../../../utils/taskFilters';
+import { compileExpression, taskExpression, type QuickDates } from './expressions';
 import { queryFields, statusOf, tagText } from './fields';
 import { resolveTaskSort, type TaskGroupField, type TaskQueryPreferences } from './preferences';
 
 export interface TaskQueryInput {
 	tasks: GCTask[];
-	/** Existing task scope after status/tag/date filters and virtual expansion, before sorting. */
+	/** Candidate tasks with previews. The table must not pre-filter status, tags, scope or dates. */
 	filtered?: GCTask[];
 	projects: ProjectIndex;
 	hierarchy: TaskHierarchyIndex | null;
 	filter: ViewFilterState;
 	preferences: TaskQueryPreferences;
 	scope?: string;
+	dates?: QuickDates;
+	now?: Date;
 	search?: string;
 	flat?: boolean;
 	collapsed?: Set<string>;
@@ -103,16 +105,16 @@ function withAncestors(tasks: GCTask[], hierarchy: TaskHierarchyIndex | null) {
 /** Group folding changes only window slots, never the filtered and sorted task set. */
 export function prepareTaskQuery(input: Omit<TaskQueryInput, 'collapsedGroups'>) {
 	const { tasks, filtered, hierarchy, projects, preferences, filter, scope } = input;
-	const { groupBy, emptyLast, conditions } = preferences;
+	const { groupBy, emptyLast, emptyFirst } = preferences;
 	const flat = !!input.flat || groupBy !== 'none';
 	const search = input.search?.trim().toLowerCase() ?? '';
-	const fields = queryFields(projects, hierarchy);
+	const fields = queryFields(projects, hierarchy,input.now);
 	const rules = resolveTaskSort(preferences, filter.sort);
-	const compare = fields.compare(rules, emptyLast);
-	const source = filtered ?? applyTagFilter(applyStatusFilter(tasks, filter.status), filter.tag);
-	const predicates = conditions.map(fields.condition);
-	const allowed = !scope && !predicates.length ? source : source.filter(task =>
-		(!scope || fields.project(task) === scope) && predicates.every(test => test(task)));
+	const compare = fields.compare(rules, emptyLast, emptyFirst);
+	const expression = taskExpression(preferences, filter, input.dates, scope);
+	const predicate = compileExpression(expression,fields.condition);
+	const source = filtered ?? tasks;
+	const allowed = predicate ? source.filter(predicate) : source;
 	const hits = search ? allowed.filter(task => fields.matchesSearch(task, search)) : allowed;
 	const collapsed = input.collapsed ?? new Set<string>();
 	const revealed = input.revealed ?? new Set<string>();
@@ -132,7 +134,7 @@ export function prepareTaskQuery(input: Omit<TaskQueryInput, 'collapsedGroups'>)
 		for (const task of tasks) if (included.delete(task)) ordered.push(task);
 		for (const task of included) ordered.push(task);
 		// Never reveal a different project or tasks excluded by the search's base filters.
-		if (search || scope || conditions.length) all = allowed === hits ? ordered : [...withAncestors(allowed, hierarchy)];
+		if (search || predicate) all = allowed === hits ? ordered : [...withAncestors(allowed, hierarchy)];
 		if (revealed.size && rules.length && all !== ordered) all = [...all].sort(compare);
 	}
 	if (rules.length) ordered.sort(compare);
@@ -148,7 +150,7 @@ export function prepareTaskQuery(input: Omit<TaskQueryInput, 'collapsedGroups'>)
 	const visible = groupRows(rows, groupBy, fields.project);
 	return (collapsedGroups?: ReadonlySet<string>) => ({
 		...visible(collapsedGroups),
-		branches, count: hits.length, rules, flat,
+		branches, count: hits.length, rules, flat, expression,
 	});
 }
 

@@ -71,7 +71,7 @@ const choose = (kind: string, value: string) => {
 };
 
 test('real header clicks, Shift, hidden key, direction, reorder, remove, clear, reset and column menu', () => {
-	expect(document.querySelector('[data-query-hidden-sort]')?.textContent).toContain('Due');
+	expect(document.querySelector('[data-query-hidden-sort]')?.closest('button')?.title).toContain('Due');
 	click('[data-query-panel-toggle="sort"]');
 	expect(document.querySelector('[data-query-rule="dueDate"]')?.textContent).toContain('Hidden');
 	click('[data-query-header="priority"]', true);
@@ -100,6 +100,8 @@ test('real header clicks, Shift, hidden key, direction, reorder, remove, clear, 
 
 test('search opens only temporary paths, metadata filters compose, group fold and clearing restore the tree', () => {
 	expect(query.rows).toHaveLength(2);
+	click('[data-query-panel-toggle=search]');
+	expect(document.activeElement).toBe(document.querySelector('[data-query-search]'));
 	input('[data-query-search]', 'child');
 	expect(query.count).toBe(1);
 	expect(query.rows[0].context).toBe(true);
@@ -108,8 +110,10 @@ test('search opens only temporary paths, metadata filters compose, group fold an
 	choose('query-filter', 'metadata:reviewer');
 	input('[data-query-condition] input', 'Sam');
 	expect(query.count).toBe(0);
+	click('[data-query-panel-toggle=search]');
 	click('[data-query-action="clearSearch"]');
 	expect(query.count).toBe(1);
+	click('[data-query-panel-toggle=filters]');
 	click('[data-query-action="clearFilters"]');
 	expect(query.count).toBe(3);
 	expect(query.rows).toHaveLength(2);
@@ -142,7 +146,7 @@ test('date bounds, empty operators and removing a filter work through the shared
 	click('[data-day-trigger][aria-label="From"]');
 	const today = formatDate(new Date());
 	click('[data-gc-date-popup] [aria-label="' + today + '"]');
-	expect(query.preferences.conditions[0].value).toBe(today);
+	expect(query.expression.children[0]).toMatchObject({ value:today });
 	expect(query.count).toBe(0);
 	click('[data-query-action="clearDate"]');
 	expect(query.count).toBe(3);
@@ -150,6 +154,89 @@ test('date bounds, empty operators and removing a filter work through the shared
 	expect(query.count).toBe(3);
 	choose('query-operator', 'notEmpty');
 	expect(query.count).toBe(0);
-	click('[data-query-condition] [data-query-action="remove"]');
+	click('[data-query-node=rule] [data-query-action="remove"]');
 	expect(query.count).toBe(3);
+});
+
+test('nested filter, negation, copying to a rank, Shift and clearing each side remain independent',()=>{
+	act(()=>query.setCollapsed(new Set()));
+	const group='[data-query-expression="2"]';
+	const chooseAt=(scope:string,kind:string,value:string)=>{
+		click(scope+' [data-choice=query-'+kind+']');
+		click('[data-choice-menu=query-'+kind+'] [data-value="'+value+'"]');
+	};
+	click('[data-query-panel-toggle=filters]');
+	click('[data-query-action=addGroup]');
+	click(group+' [data-query-join=or]');
+	chooseAt(group,'filter','dueDate');
+	chooseAt(group,'operator','overdue');
+	chooseAt(group,'filter','priority');
+	chooseAt(group,'value','high');
+	chooseAt('[data-query-expression="1"] > [data-query-line]:last-child','filter','description');
+	input('[data-query-condition=description] input','Third');
+	click('[data-query-expression="1"] > [data-query-node=rule] [data-query-not=rule]');
+	for (const token of ['Overdue',' OR ','High',' AND NOT ','Third'])
+		expect(document.querySelector('[data-query-preview]')?.textContent).toContain(token);
+	expect(query.count).toBe(1);
+	click(group+' [data-query-not=group]');
+	expect(query.count).toBe(1);
+	expect(query.rows.find(row=>!row.context)?.task.description).toBe('Child');
+	click(group+' [data-query-not=group]');
+	click('[data-query-panel-toggle=sort]');
+	click('[data-query-action=clearSort]');
+	click('[data-query-action=use-filter]');
+	click('[data-query-header=priority]',true);
+	expect(query.rules.map(r=>r.field)).toEqual(['expression','priority']);
+	expect(document.querySelector('[data-query-header=priority] [data-query-rank]')?.textContent).toBe('2');
+	click('[data-query-panel-toggle=filters]');
+	click('[data-query-action=clearFilters]');
+	expect(query.count).toBe(3);
+	expect(query.rows[0].task.description).toBe('Parent');
+	click('[data-query-panel-toggle=sort]');
+	click('[data-query-rule=expression] [data-query-action=reverse]');
+	expect(query.rows[0].task.description).toBe('Third');
+	click('[data-query-rule=priority] [data-query-action=up]');
+	expect(document.querySelector('[data-query-header=priority] [data-query-rank]')?.textContent).toBe('1');
+	click('[data-query-action=emptyFirst]');
+	expect(query.preferences.emptyFirst).toBe(true);
+	click('[data-query-action=defaultSort]');
+	expect(query.preferences.emptyFirst).toBeUndefined();
+	expect(query.count).toBe(3);
+});
+
+test('search is transient and focused, Escape clears and restores focus, invalid ranges are visible',()=>{
+	click('[data-query-panel-toggle=search]');
+	input('[data-query-search]','child');
+	expect(query.count).toBe(1);
+	act(()=>{document.activeElement!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));});
+	expect(document.activeElement).toBe(document.querySelector('[data-query-panel-toggle=search]'));
+	expect(query.count).toBe(3);
+	expect(query.search).toBe('');
+	click('[data-query-panel-toggle=filters]');
+	click('[data-query-quick=week]');
+	expect(query.count).toBe(0);
+	click('[data-query-quick=all]');
+	expect(query.count).toBe(3);
+	choose('query-filter','progress');
+	choose('query-operator','range');
+	input('[data-query-operands] input','101');
+	expect(document.querySelector('[data-query-condition] [role=alert]')?.textContent).toContain('0–100');
+	expect(query.count).toBe(3);
+	expect(document.querySelector('[data-query-panel-toggle=filters]')?.getAttribute('data-active')).toBe('false');
+});
+
+test('the focused search owns the first Escape when Obsidian already prevented the default on startup',()=>{
+	click('[data-query-panel-toggle=search]');
+	input('[data-query-search]','child');
+	const sendEscape=(isComposing:boolean)=>{
+		const event=new KeyboardEvent('keydown',{key:'Escape',isComposing,bubbles:true,cancelable:true});
+		event.preventDefault();
+		act(()=>{document.activeElement!.dispatchEvent(event);});
+	};
+	sendEscape(true);
+	expect(query.search).toBe('child');
+	sendEscape(false);
+	expect(query.search).toBe('');
+	expect(document.querySelector('[data-query-panel]')).toBeNull();
+	expect(document.activeElement).toBe(document.querySelector('[data-query-panel-toggle=search]'));
 });

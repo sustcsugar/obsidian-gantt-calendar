@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import type { TaskTableField } from '../../../types';
-import { i18n } from '../../../i18n/i18n';
-import type { TaskQueryController } from '../taskTable/query';
 import { Button, TextInput } from '../../components/Controls';
 import { DropdownMenu } from '../../components/DropdownMenu';
 import { Icon } from '../../components/Icon';
@@ -14,7 +12,6 @@ interface Props {
 	fields: Field[];
 	table: TablePreferences;
 	save: (value: TablePreferences) => void;
-	query?: TaskQueryController;
 }
 
 function Layouts({fields, table, save}: Props) {
@@ -149,11 +146,10 @@ function Panel({close,...props}: Props & {close:()=>void}) {
 }
 
 export function TableTools(props: Props) {
-	const {table,save,query,fields} = props;
+	const {table,save} = props;
 	const tabular = table.mode === 'table';
 	const label = tabular ? copy('切换到卡片','Switch to cards') : copy('切换到表格','Switch to table');
 	const columns = copy('列与布局','Columns and layouts');
-	const primary = query?.rules[0];
 	return <div data-table-tools>
 		<Button data-mode-button title={label} aria-label={label} onClick={()=>save({...table,mode:tabular?'cards':'table'})}>
 			<Icon icon={tabular?'panels-top-left':'table'}/>
@@ -161,15 +157,6 @@ export function TableTools(props: Props) {
 		{tabular && <DropdownMenu panelStyle={{width:390}} content={close=><Panel {...props} close={close}/>}>
 			{trigger=><Button data-columns-button {...trigger} title={columns} aria-label={columns} aria-haspopup="dialog">
 				<Icon icon="columns-3"/>
-			</Button>}
-		</DropdownMenu>}
-		{query && <DropdownMenu sections={[{items:fields.map(({id,label})=>({
-			key:id, title:label, checked:primary?.field === id,
-			icon:primary?.field === id ? (primary.order === 'asc' ? 'arrow-up':'arrow-down') : undefined,
-			onClick:()=>query.setPrimary({field:id,order:primary?.field === id && primary.order === 'asc' ? 'desc':'asc'}),
-		}))}]}>
-			{trigger=><Button {...trigger} aria-label={i18n.t('toolbar.sort.ariaLabel')} aria-haspopup="menu">
-				<Icon icon="arrow-down-up"/>
 			</Button>}
 		</DropdownMenu>}
 	</div>;

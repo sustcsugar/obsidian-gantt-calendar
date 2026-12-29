@@ -1,170 +1,193 @@
-import { formatDate } from '../../../../dateUtils/format';
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, TextInput } from '../../../components/Controls';
-import { DayPicker } from '../../../components/DateTimePicker';
 import { Icon } from '../../../components/Icon';
 import { MobileChoice } from '../../../mobile/MobileChoice';
-import type { TaskQueryController } from './controller';
-import { copy, direction, fieldLabel, fieldOption, operatorLabel, valueOptions } from './labels';
+import type { Panel, TaskQueryController } from './controller';
+import { copy, direction, fieldLabel, fieldOption, operatorLabel, summarize } from './labels';
 import {
-	operatorsFor, taskGroupFields, taskSortFields, type TaskQueryCondition,
+	emptyExpression, isDateField, maxNodes, nodeCount, taskGroupFields, taskSortFields,
+	type TaskExpression, type TaskSortField, type TaskSortRule,
 } from './preferences';
+import { Action, ExpressionEditor, rearrange, RowActions } from './ExpressionEditor';
+import { useQueryPopup } from './useQueryPopup';
 
 interface Props {
 	query: TaskQueryController;
-	/** Column ids, including pinned columns. Hidden sort keys remain editable. */
 	visibleFields?: readonly string[];
 }
 
-function Action({ label, icon, action, onClick, disabled }: {
-	label: string; icon: string; action: string; onClick: () => void; disabled?: boolean;
-}) {
-	return <Button data-query-action={action} title={label} aria-label={label} disabled={disabled} onClick={onClick}>
-		<Icon icon={icon} />
-	</Button>;
-}
+const booleanName=()=>copy('条件排序','Conditional sort');
+const sortName=(rule:TaskSortRule)=>rule.field==='expression'?booleanName():fieldLabel(rule.field);
+const orderName=(rule:TaskSortRule)=>rule.field==='expression'
+	? rule.order==='asc'?copy('匹配优先','Matches first'):copy('不匹配优先','Non-matches first')
+	: direction(rule.order);
 
-function SortPanel({ query, visibleFields }: Props) {
-	const { rules, preferences } = query;
-	const unused = [...taskSortFields,...query.metadata.map(key=>'meta:'+key as `meta:${string}`)]
-		.filter(field => !rules.some(rule => rule.field === field));
-	return <div data-query-panel="sort">
-		{rules.map(({ field, order }, index) => {
-			const name = fieldLabel(field);
-			return <div data-query-rule={field} key={field}>
-				<small>{index + 1}</small>
-				<strong>{name}</strong>
-				{visibleFields && !visibleFields.includes(field) && <small>{copy('已隐藏', 'Hidden')}</small>}
-				<Button data-query-action="reverse" onClick={() => query.clickSort(field, true)}
-					aria-label={name + ' · ' + direction(order) + ' · ' + copy('反转方向', 'Reverse direction')}>
-					<Icon icon={order === 'asc' ? 'arrow-up' : 'arrow-down'} />{direction(order)}
-				</Button>
-				<Action action="up" icon="chevron-up" label={copy('上移 ', 'Move up ') + name}
-					disabled={!index} onClick={() => query.moveSort(field, -1)} />
-				<Action action="down" icon="chevron-down" label={copy('下移 ', 'Move down ') + name}
-					disabled={index === rules.length - 1} onClick={() => query.moveSort(field, 1)} />
-				<Action action="remove" icon="trash-2" label={copy('移除 ', 'Remove ') + name}
-					onClick={() => query.removeSort(field)} />
+function SortPanel({query,visibleFields}:Props) {
+	const {rules,preferences,setRules}=query;
+	const fields:TaskSortField[]=[...taskSortFields,...query.metadata.map(key=>'meta:'+key as `meta:${string}`)];
+	const unused=fields.filter(field=>!rules.some(r=>r.field===field));
+	const replace=(index:number,rule:TaskSortRule)=>setRules(rules.map((item,i)=>index===i?rule:item));
+	const append=(expression:TaskExpression)=>setRules([...rules,{field:'expression',order:'asc',expression}]);
+	const empty=preferences.emptyLast?'last':preferences.emptyFirst?'first':'auto';
+	return <>
+		{rules.map((rule,index)=>{
+			const {field,order}=rule;
+			const label=sortName(rule);
+			return <div data-query-rule={field} key={index}>
+				<div data-query-line>
+					<small data-query-position>{index+1}</small>
+					{field==='expression'?<strong>{label}</strong>:<>
+						<MobileChoice compact kind="query-sort-field" label={copy('排序属性','Sort property')} value={field}
+							options={[field,...unused].map(fieldOption)} onSelect={value=>{
+								const next=unused.find(option=>option===value);
+								if(next) replace(index,{field:next,order});
+							}}/>
+						{visibleFields && !visibleFields.includes(field) && <small>{copy('已隐藏','Hidden')}</small>}
+					</>}
+					<Button data-query-action="reverse" onClick={()=>replace(index,{...rule,order:order==='asc'?'desc':'asc'})}
+						aria-label={label+' · '+orderName(rule)+' · '+copy('反转方向','Reverse direction')}>
+						<Icon icon={order==='asc'?'arrow-up':'arrow-down'}/>{orderName(rule)}
+					</Button>
+					<RowActions label={label} index={index} length={rules.length} move={offset=>setRules(rearrange(rules,index,offset))}
+						remove={()=>setRules(rules.filter((_,i)=>i!==index))}/>
+				</div>
+				{rule.field==='expression' && <ExpressionEditor query={query} group={rule.expression}
+					change={expression=>replace(index,{...rule,expression})}/>}
 			</div>;
 		})}
 		<div data-query-line>
-			{!!unused.length && <MobileChoice compact kind="query-sort" label={copy('添加排序', 'Add sort')}
-				options={unused.map(fieldOption)} onSelect={value => {
-					const field = unused.find(option => option === value);
-					if (field) query.clickSort(field, true);
-				}} />}
-			<Button data-query-action="emptyLast" aria-pressed={preferences.emptyLast}
-				onClick={() => query.update({ emptyLast: !preferences.emptyLast })}>
-				<Icon icon={preferences.emptyLast ? 'check-square' : 'square'} />{copy('空值始终置底', 'Empty values last')}
+			{!!unused.length && <MobileChoice compact kind="query-sort" label={copy('添加排序','Add sort')}
+				options={unused.map(fieldOption)} onSelect={value=>{
+					const field=unused.find(option=>option===value);
+					if (field) query.clickSort(field,true);
+				}}/>}
+			<Button data-query-action="boolean" onClick={()=>append(emptyExpression())}>
+				<Icon icon="list-filter-plus"/>{copy('添加条件排序','Add conditional sort')}
 			</Button>
-			<Button data-query-action="clearSort" disabled={!rules.length} onClick={() => query.setRules([])}>
-				{copy('清除排序', 'Clear sort')}
-			</Button>
-			<Button data-query-action="defaultSort" onClick={query.resetSort}>
-				{copy('恢复默认排序', 'Restore default sort')}
-			</Button>
+			{!!summarize(query,query.expression).active && <Button data-query-action="use-filter" onClick={()=>append(query.expression)}>
+				<Icon icon="copy"/>{copy('复制筛选条件','Copy filter conditions')}
+			</Button>}
 		</div>
-	</div>;
-}
-
-function Condition({ query, rule, index }: { query: TaskQueryController; rule: TaskQueryCondition; index: number }) {
-	const { field, operator, value, end } = rule;
-	const label = field === 'metadata' ? rule.key : fieldLabel(field);
-	const operators = operatorsFor(field);
-	const change = (next: TaskQueryCondition) => query.editCondition(index, next);
-	const choices = valueOptions(query, field);
-	if (choices && value && !choices.some(option => option.value === value)) choices.push({ value, label: value });
-	const picker = (side: 'value' | 'end', name: string) => {
-		const date = rule[side];
-		return <div data-query-bound>
-			<DayPicker label={name} value={date ? new Date(date + 'T00:00:00') : null}
-				onPick={next => change({ ...rule, [side]: formatDate(next) })} />
-			{date && <Action action="clearDate" icon="x" label={copy('清除', 'Clear ') + name}
-				onClick={() => change({ ...rule, [side]: undefined })} />}
-		</div>;
-	};
-	return <div data-query-condition={field}>
-		<strong>{label}</strong>
-		<MobileChoice compact kind="query-operator" label={copy('匹配方式', 'Operator')} value={operator}
-			options={operators.map(value => ({ value, label: operatorLabel(value) }))}
-			onSelect={v => {
-				const next = operators.find(op => op === v);
-				if (next && next !== operator) change({ field, key: rule.key, operator: next });
-			}} />
-		{operator === 'range' ? <>
-			{picker('value', copy('从', 'From'))}
-			{picker('end', copy('至', 'Through'))}
-			{value && end && end < value && <small role="alert">{copy('结束日期早于开始日期', 'End precedes start')}</small>}
-		</> : operator !== 'empty' && operator !== 'notEmpty' && (
-			choices ? <MobileChoice compact kind="query-value" label={copy('选择值', 'Choose value')}
-				value={value} options={choices} onSelect={value => change({ ...rule, value })} /> :
-				<TextInput type={field === 'progress' ? 'number' : 'text'} aria-label={label}
-					placeholder={field === 'progress' ? '0–100' : copy('输入值', 'Enter a value')}
-					value={value ?? ''} onChange={e => change({ ...rule, value: e.currentTarget.value })} />
-		)}
-		<Action action="remove" icon="trash-2" label={copy('移除条件 ', 'Remove condition ') + label}
-			onClick={() => query.editCondition(index)} />
-	</div>;
-}
-
-function FilterPanel({ query }: Props) {
-	const { preferences, metadata } = query;
-	const options = [
-		...taskSortFields.map(fieldOption),
-		...metadata.map(key => ({ value: 'metadata:' + key, label: copy('属性 · ', 'Property · ') + key, icon: 'braces' })),
-	];
-	return <div data-query-panel="filters">
-		{preferences.conditions.map((rule, index) =>
-			<Condition key={index} index={index} query={query} rule={rule} />)}
 		<div data-query-line>
-			<MobileChoice compact kind="query-filter" label={copy('添加条件', 'Add condition')} options={options}
-				onSelect={value => {
-					const field = taskSortFields.find(field => field === value);
-					if (field) query.addCondition(field);
-					else query.addCondition('metadata', value.slice('metadata:'.length));
-				}} />
-			<small>{copy('同时满足所有条件', 'Match all conditions')}</small>
-			<Button data-query-action="clearFilters" onClick={query.clearFilters}>
-				{copy('清除搜索与条件', 'Clear search and conditions')}
-			</Button>
+			<small>{copy('空值','Empty values')}</small>
+			{(['auto','first','last'] as const).map(policy=><Button key={policy}
+				data-query-action={policy==='last'?'emptyLast':policy==='first'?'emptyFirst':'emptyAuto'}
+				aria-pressed={empty===policy} onClick={()=>query.update({emptyLast:policy==='last',emptyFirst:policy==='first'})}>
+				{policy==='auto'?copy('随方向','Automatic'):policy==='first'?copy('始终置顶','First'):copy('始终置底','Last')}
+			</Button>)}
 		</div>
-	</div>;
+		<small>{copy('条件排序只调整顺序。结果相同时，依次比较后面的规则。','Conditional sorts keep all rows. Later rules break ties.')}</small>
+	</>;
 }
 
-export function TaskQueryToolbar({ query, visibleFields }: Props) {
-	const { panel, preferences, search, rules, setPanel, setSearch } = query;
-	const searchLabel = copy('搜索任务、标签、路径、项目或属性值', 'Search tasks, tags, paths, projects or values');
-	const sortNames = rules.map(({ field, order }) => fieldLabel(field) + ' · ' + direction(order)).join(', ');
-	return <div data-task-query onKeyDown={e => {
-		if (e.key === 'Escape' && panel && !e.defaultPrevented) { e.stopPropagation(); setPanel(null); }
-	}}>
+function Filters({query}:Props) {
+	const {expression,changeFilter}=query;
+	const quick=['today','week','month','overdue'] as const;
+	const index=expression.children.findIndex(n=>!('join' in n) && !n.not && isDateField(n.field) &&
+		quick.some(op=>n.operator===op));
+	const current=expression.children[index];
+	return <>
 		<div data-query-line>
-			<span data-query-input>
-				<Icon icon="search" />
-				<TextInput data-query-search type="search" value={search} aria-label={searchLabel}
-					placeholder={copy('搜索任务', 'Search tasks')} onChange={e => setSearch(e.currentTarget.value)} />
-				{search && <Action action="clearSearch" icon="x" label={copy('清除搜索', 'Clear search')}
-					onClick={() => setSearch('')} />}
-			</span>
-			<Button data-query-panel-toggle="filters" aria-expanded={panel === 'filters'}
-				onClick={() => setPanel(panel === 'filters' ? null : 'filters')}>
-				<Icon icon="filter" />{copy('筛选', 'Filters')} {preferences.conditions.length || ''}
+			<small>{copy('快捷日期','Quick dates')}</small>
+			<Button data-query-quick="all" aria-pressed={index<0} disabled={index<0}
+				onClick={()=>changeFilter({...expression,children:expression.children.filter((_,i)=>i!==index)})}>
+				{copy('不限','Any time')}
 			</Button>
-			<Button data-query-panel-toggle="sort" aria-expanded={panel === 'sort'} title={sortNames}
-				onClick={() => setPanel(panel === 'sort' ? null : 'sort')}>
-				<Icon icon="arrow-up-down" />{copy('排序', 'Sort')} {rules.length || ''}
-			</Button>
-			{visibleFields && panel !== 'sort' && rules.map(({ field, order }, index) => !visibleFields.includes(field) &&
-				<Button key={field} data-query-hidden-sort={field} onClick={() => setPanel('sort')}
-					aria-label={[copy('隐藏列排序', 'Hidden sort key'), index + 1, fieldLabel(field), direction(order)].join(' · ')}>
-					<Icon icon="eye-off" />{fieldLabel(field)}<Icon icon={order === 'asc' ? 'arrow-up' : 'arrow-down'} />{index + 1}
-				</Button>)}
-			<MobileChoice compact kind="query-group" label={copy('分组', 'Group by')} value={preferences.groupBy}
-				options={taskGroupFields.map(field => field === 'none'
-					? { value: field, label: copy('不分组', 'No grouping'), icon: 'list' } : fieldOption(field))}
-				onSelect={value => query.update({ groupBy: taskGroupFields.find(field => field === value) ?? 'none' })} />
-			<small role="status">{copy('匹配 ', 'Matches ')}{query.count}</small>
+			{quick.map(operator=><Button key={operator} data-query-quick={operator}
+				aria-pressed={!!current && !('join' in current) && current.operator===operator}
+				disabled={index<0 && nodeCount(expression)>=maxNodes} onClick={()=>{
+					if (current && !('join' in current)) {
+						changeFilter({...expression,children:expression.children.map((n,i)=>i===index?{...current,operator}:n)});
+					} else changeFilter({...expression,children:[...expression.children,{field:'dueDate',operator}]});
+				}}>{operatorLabel(operator)}</Button>)}
 		</div>
-		{panel === 'sort' && <SortPanel query={query} visibleFields={visibleFields} />}
-		{panel === 'filters' && <FilterPanel query={query} />}
+		<ExpressionEditor query={query} group={expression} change={changeFilter}/>
+	</>;
+}
+
+function panelName(kind:NonNullable<Panel>) {
+	return kind==='filters'?copy('筛选','Filters'):kind==='search'?copy('搜索任务','Search tasks'):copy('排序','Sort');
+}
+
+function Popup({query,visibleFields,trigger,kind}:Props & {trigger:HTMLButtonElement;kind:NonNullable<Panel>}) {
+	const {setPanel,search,setSearch}=query;
+	function close(restore:boolean) {
+		setPanel(null);
+		if (restore) {
+			if (kind==='search') setSearch('');
+			trigger.focus({preventScroll:true});
+		}
+	}
+	const {ref,position}=useQueryPopup(trigger,close);
+	const title=panelName(kind);
+	return createPortal(<div data-query-panel={kind} ref={ref} tabIndex={-1} style={position} role="dialog" aria-label={title}>
+		{kind==='search'?<div data-query-input>
+			<Icon icon="search"/>
+			<TextInput data-query-search type="search" value={search} aria-label={title}
+				placeholder={copy('任务、标签、路径、项目或属性','Tasks, tags, paths, projects or properties')}
+				onChange={e=>setSearch(e.currentTarget.value)}/>
+			<small role="status">{query.count}</small>
+			<Action action="clearSearch" label={copy('清除搜索','Clear search')} icon="x" onClick={()=>close(true)}/>
+		</div>:<>
+			<div data-query-caption>
+				<Icon icon={kind==='filters'?'filter':'arrow-down-up'}/>
+				<strong>{title}</strong>
+				<small role="status">{copy('匹配 ','Matches ')}{query.count}</small>
+				<Action action="close" icon="x" label={copy('关闭','Close')} onClick={()=>close(true)}/>
+			</div>
+			<div data-query-content>
+				{kind==='filters'?<Filters query={query}/>:<SortPanel query={query} visibleFields={visibleFields}/>}
+			</div>
+			<div data-query-footer>
+				{kind==='filters'?<Button data-query-action="clearFilters" onClick={query.clearFilters}>
+					{copy('清除搜索与条件','Clear search and filters')}
+				</Button>:<>
+					<Button data-query-action="clearSort" disabled={!query.rules.length} onClick={()=>query.setRules([])}>
+						{copy('清除排序','Clear sort')}
+					</Button>
+					<Button data-query-action="defaultSort" onClick={query.resetSort}>{copy('恢复默认排序','Restore default sort')}</Button>
+				</>}
+				<Button intent="primary" data-query-action="done" onClick={()=>close(true)}>{copy('完成','Done')}</Button>
+			</div>
+		</>}
+	</div>,trigger.ownerDocument.body);
+}
+
+function Toggle({query,kind,visibleFields}: Props & {kind:NonNullable<Panel>}) {
+	const [trigger,setTrigger]=useState<HTMLButtonElement|null>(null);
+	const {panel,setPanel,rules,expression,search}=query;
+	const expanded=panel===kind;
+	const filters=kind==='filters'?summarize(query,expression):undefined;
+	const count=kind==='sort'?rules.length:filters?.active??0;
+	const active=kind==='search'?!!search:count>0;
+	const missing=kind==='sort' && visibleFields ? rules.filter(r=>r.field!=='expression'&&!visibleFields.includes(r.field)):[];
+	const summary=kind==='sort'?rules.map((r,i)=>(i+1)+' '+sortName(r)+' · '+orderName(r)).join(', '):
+		kind==='search'?search:count?filters?.text:'';
+	const title=[panelName(kind),summary].filter(Boolean).join(' · ');
+	return <>
+		<Button ref={setTrigger} data-query-panel-toggle={kind} aria-expanded={expanded} aria-haspopup="dialog"
+			data-active={active} title={title} aria-label={title} onClick={()=>setPanel(expanded?null:kind)}>
+			<Icon icon={kind==='search'?'search':kind==='sort'?'arrow-down-up':'filter'}/>
+			{kind!=='search' && <span data-query-button-label>{panelName(kind)}</span>}
+			{count>0 && <small>{count}</small>}
+			{!!filters?.issues && <Icon icon="alert-circle"/>}
+			{missing.length>0 && <span data-query-hidden-sort={missing[0].field}><Icon icon="eye-off"/></span>}
+			{kind==='search' && active && <span data-query-term>{search}</span>}
+		</Button>
+		{expanded && trigger && <Popup {...{query,visibleFields,kind,trigger}}/>}
+	</>;
+}
+
+export function TaskQueryToolbar(props:Props) {
+	const {query}=props;
+	return <div data-task-query>
+		<Toggle {...props} kind="search"/>
+		<Toggle {...props} kind="filters"/>
+		<Toggle {...props} kind="sort"/>
+		<MobileChoice compact kind="query-group" label={copy('分组','Group by')} value={query.preferences.groupBy}
+			options={taskGroupFields.map(field=>field==='none'
+				? {value:field,label:copy('不分组','No grouping'),icon:'group'} : fieldOption(field))}
+			onSelect={value=>query.update({groupBy:taskGroupFields.find(field=>field===value)??'none'})}/>
 	</div>;
 }

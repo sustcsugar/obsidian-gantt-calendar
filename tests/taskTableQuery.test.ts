@@ -1,3 +1,4 @@
+import { previewRange, taskExpression } from '../src/ui/views/taskTable/query/expressions';
 import type { GCTask, SortState } from '../src/types';
 import { projectIndex } from '../src/projects/model';
 import { buildTaskHierarchy } from '../src/tasks/hierarchy/taskHierarchy';
@@ -239,4 +240,112 @@ test('projects use ids including missing, conflict and opt-out, dates group by l
 	expect(groups('dueDate')).toEqual(['2026-12-29', '']);
 	expect(groups('status')).toEqual(['deferred', 'done', 'canceled', 'todo']);
 	expect(groups('priority')).toEqual(['normal']);
+});
+
+const important = {join:'and', children:[
+	{join:'or', children:[
+		{field:'dueDate',operator:'overdue'},
+		{field:'priority',operator:'oneOf',values:['highest','high']},
+	]},
+	{field:'status',operator:'equals',value:'done',not:true},
+]} satisfies import('../src/ui/views/taskTable/query').TaskExpression;
+
+test('nested OR and NOT replace migrated prefilters and the same rank only partitions, including time precision',()=>{
+	const tasks = [
+		task(1,'D', {dueDate:day(29),tags:['GPU']}),
+		task(2,'C', {dueDate:day(28),completed:true}),
+		task(3,'B', {dueDate:day(29,10),datePrecision:{dueDate:'time'},filePath:'A/Plan.md'}),
+		task(4,'A', {priority:'high',filePath:'B/Plan.md'}),
+		task(5,'Z', {dueDate:day(29,12),datePrecision:{dueDate:'time'}}),
+		task(6,'E', {dueDate:day(29),datePrecision:{dueDate:'time'}}),
+	];
+	const now=day(29,11);
+	const legacy={...filter,status:{selectedStatuses:['done']},tag:{selectedTags:['no'],operator:'AND' as const}};
+	const byName={field:'description',order:'asc'} as const;
+	const expression=important;
+	const rank={field:'expression',order:'asc',expression} as const;
+	const state=withTaskSort(defaults,due,[rank,byName]);
+	const restored=normalizeTaskQuery(JSON.parse(JSON.stringify(state.preferences)));
+	expect(resolveTaskSort(restored,due)).toEqual([rank,byName]);
+	expect(titles(run(tasks,{expression,primary:null},{filter:legacy,now}))).toEqual(['B','A','E']);
+	expect(titles(run(tasks,restored,{now}))).toEqual(['A','B','E','C','D','Z']);
+	expect(titles(run(tasks,{...restored,primary:{...rank,order:'desc'}},{now}))).toEqual(['C','D','Z','A','B','E']);
+	expect(titles(run(tasks,{...restored,expression:{join:'and',children:[]}},{filter:legacy,now}))).toHaveLength(6);
+	expect(titles(run(tasks,{...restored,groupBy:'tags'},{now})).sort()).toEqual(['A','B','C','D','E','Z']);
+});
+
+test('hierarchy sorts siblings by multiple expression keys, collapses by tid and retains stable ties',()=>{
+	const tasks=[task(1,'A'),task(2,'B',{priority:'high'}),task(3,'C',{parentTid:'1'}),task(4,'D',{parentTid:'1',priority:'high'}),task(5,'E')];
+	const state=withTaskSort(defaults,due,[
+		{field:'expression',expression:important,order:'asc'},
+		{field:'expression',expression:{join:'or',children:[{field:'tags',operator:'empty'}]},order:'desc'},
+	]);
+	expect(titles(run(tasks,state.preferences))).toEqual(['B','A','D','C','E']);
+	expect(titles(run(tasks,state.preferences,{collapsed:new Set(['1'])}))).toEqual(['B','A','E']);
+	expect(titles(run(tasks,state.preferences,{flat:true}))).toEqual(['B','D','A','C','E']);
+	expect(run(tasks,{expression:important}).rows.find(row=>row.task===tasks[0])?.context).toBe(true);
+});
+
+test('group negation, multiselect and date or numeric bounds include precise end minutes',()=>{
+	const tasks=[task(1,'A',{tags:['work/gpu','qa'],dueDate:day(29,12),datePrecision:{dueDate:'time'}}),
+		task(2,'B',{tags:['work'],dueDate:day(29,12,1),datePrecision:{dueDate:'time'}}),task(10,'C',{tags:['qa']})];
+	const expression={join:'or',not:true,children:[
+		{field:'tags',operator:'allOf',values:['work','QA']},
+		{field:'lineNumber',operator:'range',value:'9',end:'12'},
+	]} satisfies import('../src/ui/views/taskTable/query').TaskExpression;
+	expect(titles(run(tasks,{expression}))).toEqual(['B']);
+	expect(titles(run(tasks,{expression:{join:'and',children:[
+		{field:'dueDate',operator:'range',value:'2026-12-29T11:59',end:'2026-12-29T12:00'},
+	]}}))).toEqual(['A']);
+	expect(titles(run(tasks,{expression:{join:'or',children:[
+		{field:'progress',operator:'range',value:'90',end:'10',not:true},
+		{field:'description',operator:'equals',value:'B'},
+	]}}))).toEqual(['B']);
+});
+
+test('legacy scopes, date field, tags and status migrate to visible nodes until an explicit filter is saved',()=>{
+	const saved=normalizeTaskQuery({conditions:[
+		{field:'format',operator:'contains',value:'ask'},
+		{field:'lineNumber',operator:'contains',value:'1'},
+	]});
+	const old={...filter,status:{selectedStatuses:['todo']},tag:{selectedTags:['org','docs'],operator:'AND' as const}};
+	const dates={taskViewTimeFieldFilter:'scheduledDate',taskViewDateRangeMode:'week'} as const;
+	const expression=taskExpression(saved,old,dates,'cpu');
+	expect(expression.children).toEqual([
+		{field:'status',operator:'oneOf',values:['todo']},
+		{field:'tags',operator:'allOf',values:['org','docs']},
+		{field:'project',operator:'oneOf',values:['cpu']},
+		{field:'scheduledDate',operator:'week'},
+		{field:'format',operator:'contains',value:'ask'},
+		{field:'lineNumber',operator:'contains',value:'1'},
+	]);
+	const tasks=[task(1,'A',{filePath:'B/Plan.md',scheduledDate:day(30),tags:['org/gpu','docs'],format:'tasks'}),
+		task(2,'B',{filePath:'A/Plan.md',completed:true}),task(3,'C',{tags:['qa'],completed:true})];
+	expect(titles(run(tasks,saved,{dates,filter:old,scope:'cpu',now:day(29)}))).toEqual(['A']);
+	const restored=normalizeTaskQuery({expression:{join:'or',children:[
+		{field:'project',operator:'oneOf',values:['gpu']},{field:'tags',operator:'oneOf',values:['qa']},
+	]}});
+	expect(titles(run(tasks,restored,{dates,filter:old,scope:'cpu',now:day(29)}))).toEqual(['B','C']);
+	const range=previewRange(expression,'dueDate',day(29));
+	expect(range.field).toBe('scheduledDate');
+	expect(range.start).toEqual(day(28));
+	expect(range.end.getDay()).toBe(0);
+	expect(previewRange(important,'dueDate',day(29)).end.getFullYear()).toBe(2027);
+});
+
+test('invalid structure is rejected on hydration and invalid dates never invert a partial draft',()=>{
+	const corrupt={join:'and',children:[{field:'description',operator:'evaluate',value:'untrusted text'}]};
+	const cyclic:{join:string;children:unknown[]}={join:'and',children:[]};
+	cyclic.children.push(cyclic);
+	for (const expression of [corrupt, cyclic,{join:'or',children:Array(129).fill({field:'tags',operator:'empty'})}]) {
+		const restored=normalizeTaskQuery({expression,primary:{field:'expression',order:'asc',expression}});
+		expect(restored.expression).toBeUndefined();
+		expect(restored.primary).toBeUndefined();
+	}
+	const draft=normalizeTaskQuery({expression:{join:'and',not:true,children:[
+		{field:'dueDate',operator:'equals',value:'2026-12-29T24:00'},
+		{field:'startDate',operator:'range',value:'2026-12-30',end:'2026-12-29'},
+	]}});
+	expect(draft.expression?.children).toHaveLength(2);
+	expect(run([task(1,'A')],draft).count).toBe(1);
 });

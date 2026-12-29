@@ -219,12 +219,12 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 	const overflowMenuSections = (): DropdownMenuSection[] => {
 		const sections: DropdownMenuSection[] = [];
 		// 状态筛选（多选，平铺为勾选项）
-		if (viewType !== 'home' && viewType !== 'memo') sections.push(...statusMenuSections());
+		if (!taskTable && viewType !== 'home' && viewType !== 'memo') sections.push(...statusMenuSections());
 		// 排序
 		if (!taskTable && viewType !== 'home' && viewType !== 'memo') sections.push(...sortMenuSections());
 		// 任务视图专属：时间字段 + 日期范围 + 层级/平铺
 		if (viewType === 'task') {
-			sections.push(...fieldMenuSections(), ...dateRangeMenuSections());
+			if (!taskTable) sections.push(...fieldMenuSections(), ...dateRangeMenuSections());
 			if (canSwitchHierarchy) {
 				sections.push({
 					items: [{ key: '__listMode__', icon: listMode.icon, title: listMode.label, checked: listMode.tree, onClick: listMode.toggle }],
@@ -279,7 +279,10 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 
 			<div className={ToolbarClasses.elements.right}>
 				<div ref={targetRef} data-view-tools />
-				{viewType === 'task' && (
+				{taskTable && canSwitchHierarchy && !isPhone && <div className={ToolbarClasses.components.navButtons.group}>
+					<ToolbarBtn icon={listMode.icon} label={listMode.label} title={listMode.label} ariaPressed={listMode.tree} onClick={listMode.toggle} />
+				</div>}
+				{viewType === 'task' && !taskTable && (
 					<>
 						{!isPhone && (
 							<>
@@ -304,13 +307,13 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 										)}
 									</DropdownMenu>
 								</div>
-								{!taskTable && <div className={ToolbarClasses.components.navButtons.group}>
+								<div className={ToolbarClasses.components.navButtons.group}>
 									<DropdownMenu sections={sortMenuSections()}>
 										{({ onClick, 'aria-expanded': expanded }) => (
 											<ToolbarBtn icon="arrow-down-up" label={i18n.t('toolbar.sort.ariaLabel')} ariaExpanded={expanded} onClick={onClick} />
 										)}
 									</DropdownMenu>
-								</div>}
+								</div>
 								{canSwitchHierarchy && (
 									<div className={ToolbarClasses.components.navButtons.group}>
 										<ToolbarBtn icon={listMode.icon} label={listMode.label} title={listMode.label} ariaPressed={listMode.tree} onClick={listMode.toggle} />

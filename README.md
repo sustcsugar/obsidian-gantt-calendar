@@ -32,7 +32,11 @@ The standalone **Task list** opens as a table. The row numbers and task names st
 
 The table uses the same priority arrows and colored tag pills as task cards. Normal priority has no arrow. Click a cell to edit it, including a blank priority cell. In a narrow column, **+N** counts the remaining tags. Open the cell to see them all. Turning off Priority or Tags for Task list in **Task Card Display** temporarily hides that column without changing your saved layouts.
 
-Click a heading to sort, click again to reverse it, or Shift-click another heading to add a sort key. Tree mode sorts siblings together. Flat mode sorts across the list. Search, add field filters or group by project, status, priority, due date or tag. A task can appear in several tag groups. Search text and collapsed groups last for the current session.
+Use the magnifying glass in the top toolbar to search. Esc clears the search and closes the box. **Filters** brings together status, tags, projects, quick dates, time ranges, task fields and inline properties. Combine rules with AND or OR, nest groups and apply NOT to a rule or group. The expression preview and match count update as you edit. Empty groups and invalid rules are skipped. Existing filters appear here on first use. Clearing them in the table leaves card filters intact.
+
+Click a heading to sort, click again to reverse it, or Shift-click another heading to add a sort key. **Sort** lets you reorder keys, place empty values first or last, and add a conditional sort or copy the current filter. For example, filtering by (overdue OR high priority) AND NOT done shows only matching tasks and their tree context. Sorting by the same condition keeps all tasks and puts matches first or last. Later keys break ties. Tree mode sorts siblings together. Flat mode sorts across the list.
+
+Use **Group by** to group by project, status, priority, due date or tag. A task can appear in several tag groups. Filters, sorting and grouping are saved for the table. Search text and collapsed groups last for the current session.
 
 Double-click a name or press F2 to edit it. Enter saves and Esc cancels. Select a status, priority, date, tag or recurrence cell to edit that field. Click row numbers to select tasks, Ctrl/Cmd-click to toggle them and Shift-click to select a range. Filtering or folding removes hidden tasks from the selection. Batch changes apply once per task. Review any conflicts in the source note and retry only failed items. Context rows and recurring previews are read-only.
 

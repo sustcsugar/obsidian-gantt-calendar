@@ -1,4 +1,4 @@
-import { formatDate } from '../../../../dateUtils/format';
+import { compileExpression, datePredicate, type Predicate } from './expressions';
 import { membership, projectName, type ProjectIndex } from '../../../../projects/model';
 import type { DateFieldType } from '../../../../settings/types';
 import { computeNodeStats } from '../../../../tasks/hierarchy/aggregate';
@@ -9,7 +9,7 @@ import { getVirtualMetadata, isVirtualTask } from '../../../../tasks/virtualTask
 import type { GCTask } from '../../../../types';
 import { matchingField } from '../../../utils/listProjection';
 import { inferStatus } from '../../../utils/taskFilters';
-import { isCustomKey, isDateField, isMetadataField, type TaskQueryCondition, type TaskSortField, type TaskSortRule } from './preferences';
+import { isCustomKey, isDateField, isMetadataField, numericField, type TaskQueryCondition, type TaskSortField, type TaskSortRule } from './preferences';
 
 export function parentName(task:GCTask, hierarchy: TaskHierarchyIndex | null) {
 	return (getVirtualMetadata(task)?.sourceTask ?? getParentNode(hierarchy,task)?.task)?.description;
@@ -35,7 +35,7 @@ export function taskProgress(task: GCTask, hierarchy: TaskHierarchyIndex | null)
 }
 
 /** Cache only within one projection. A new project index or hierarchy always gets fresh values. */
-export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyIndex | null) {
+export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyIndex | null, now=new Date()) {
 	const ids = new Map<GCTask, string>();
 	const names = new Map<string, string>();
 	function project(task: GCTask) {
@@ -57,10 +57,7 @@ export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyInde
 		return id !== 'none' && (id.toLowerCase().includes(text) || name(id).toLowerCase().includes(text));
 	}
 	function values(task: GCTask, { field, key }: TaskQueryCondition): string[] {
-		if (isDateField(field)) {
-			const date = task[field];
-			return date && Number.isFinite(+date) ? [formatDate(date)] : [];
-		}
+		if (isDateField(field)) return [];
 		switch (field) {
 			case 'metadata': return task.metadataFields?.filter(f => f.key === key).map(f => f.value) ?? [];
 			case 'tags': return task.tags ?? [];
@@ -70,22 +67,35 @@ export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyInde
 			default: return [String(sortValue(task, field) ?? '')];
 		}
 	}
-	function condition(rule: TaskQueryCondition): (task: GCTask) => boolean {
+	function condition(rule: TaskQueryCondition): Predicate {
 		const { operator, field, value, end } = rule;
+		if (isDateField(field)) return datePredicate(rule,field,now);
 		const exactId = field === 'project' || field === 'status';
-		const clean = (s: string) => exactId ? s : (field === 'tags' ? tagText(s) : s.trim()).toLowerCase();
-		const wanted = clean(value ?? '');
-		if (!wanted && !end && operator !== 'empty' && operator !== 'notEmpty') return () => true;
-		return task => {
-			const actual = values(task, rule).map(clean).filter(Boolean);
-			const empty = !actual.length || (field === 'project' && actual[0] === 'none');
+		const clean = (s:string) => exactId ? s : (field==='tags'?tagText(s):s.trim()).toLowerCase();
+		const wanted=clean(value ?? '');
+		const selected=rule.values?.map(clean) ?? [];
+		const numeric=numericField(field);
+		return task=>{
+			const actual=values(task,rule).map(clean).filter(Boolean);
+			const empty=!actual.length || (field==='project' && actual[0]==='none');
+			const matches=(s:string)=>actual.some(v=>v===s || (field==='tags' && v.startsWith(s+'/')));
+			const number=Number(actual[0]);
 			switch (operator) {
 				case 'empty': return empty;
 				case 'notEmpty': return !empty;
-				case 'range': return !empty && (!wanted || actual[0] >= wanted) && (!end || actual[0] <= end);
-				case 'contains': return actual.some(s => s.includes(wanted));
-				case 'equals': return actual.includes(wanted);
-				case 'notEquals': return !actual.includes(wanted);
+				case 'oneOf': return selected.some(matches);
+				case 'noneOf': return !selected.some(matches);
+				case 'allOf': return selected.every(matches);
+				case 'range': return !empty && (!wanted || number>=+wanted) && (!end || number<=+end);
+				case 'lt': return number<+wanted;
+				case 'lte': return number<=+wanted;
+				case 'gt': return number>+wanted;
+				case 'gte': return number>=+wanted;
+				case 'contains': return actual.some(s=>s.includes(wanted));
+				case 'notContains': return !actual.some(s=>s.includes(wanted));
+				case 'equals': return numeric ? number===+wanted : actual.includes(wanted);
+				case 'notEquals': return numeric ? number!==+wanted : !actual.includes(wanted);
+				default: return false;
 			}
 		};
 	}
@@ -101,11 +111,23 @@ export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyInde
 			default: return task[field] || undefined;
 		}
 	}
-	function compare(rules: readonly TaskSortRule[], emptyLast: boolean) {
+	function compare(rules: readonly TaskSortRule[], emptyLast: boolean, emptyFirst=false) {
 		// Compute expensive projections lazily, especially for rarely used tiebreakers.
-		const keys = rules.map(({ field, order }) => {
+		const keys = rules.map(rule => {
+			const {order}=rule;
 			const direction = order === 'asc' ? 1 : -1;
-			const missing = emptyLast ? 1 : direction;
+			const missing = emptyLast ? 1 : emptyFirst ? -1 : direction;
+			if (rule.field==='expression') {
+				const test=compileExpression(rule.expression,condition);
+				if (!test) return ()=>0;
+				const ranks=new Map<GCTask,number>();
+				const rank=(task:GCTask)=>{
+					if (!ranks.has(task)) ranks.set(task,test(task)?0:1);
+					return ranks.get(task)!;
+				};
+				return (a:GCTask,b:GCTask)=>(rank(a)-rank(b))*direction;
+			}
+			const {field}=rule;
 			if (isDateField(field)) {
 				return (a: GCTask, b: GCTask) => {
 					const x = a[field]?.getTime(), y = b[field]?.getTime();
@@ -121,8 +143,8 @@ export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyInde
 				return cache.get(task);
 			};
 			return (a: GCTask, b: GCTask) => {
-				if (field === 'priority' && (!emptyLast || (a.priority && b.priority))) return comparePriority(a, b) * direction;
-				if (field === 'description' && (!emptyLast || (a.description && b.description))) return compareDescription(a, b) * direction;
+				if (field === 'priority' && ((!emptyLast && !emptyFirst) || (a.priority && b.priority))) return comparePriority(a, b) * direction;
+				if (field === 'description' && ((!emptyLast && !emptyFirst) || (a.description && b.description))) return compareDescription(a, b) * direction;
 				const x = get(a), y = get(b);
 				if (x === y) return 0;
 				if (x === undefined || y === undefined) return x === undefined ? missing : -missing;

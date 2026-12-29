@@ -2,9 +2,9 @@
  * Standalone TaskView table only. Include query.css in the host stylesheet.
  *
  * Pass useTaskQuery the unmodified tasks, hierarchy and project index, viewFilters.task
- * as filter, and its unsorted scoped tasks + previews as filtered. Hydrate preferences
+ * as filter, and all unsorted tasks + previews as filtered. Hydrate preferences
  * with normalizeTaskQuery. Save onChange(preferences, sort) together, writing sort to
- * viewFilters.task.sort only when changed. Route legacy sort selections to query.setPrimary.
+ * viewFilters.task.sort only when changed. The table mounts its controls in ToolbarSlot.
  *
  * Mount TaskQueryToolbar with visibleFields, TaskSortHeader in each sortable column and
  * append taskColumnActions to the column menu. Window query.items by item.key. Render

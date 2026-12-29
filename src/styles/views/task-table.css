@@ -408,18 +408,6 @@
 	[data-table-panel] [data-panel-field] { gap: 2px; }
 }
 
-[data-task-query] {
-	--icon-size: 15px;
-	--input-height: 30px;
-	margin-bottom: 8px;
-	max-height: 44%;
-	overflow: auto;
-}
-[data-task-query] [data-query-line] { gap: 6px; }
-[data-task-query] button { gap: 4px; padding-inline: 8px; }
-[data-task-query] [data-query-input] { padding-left: 8px; border-radius: 6px; }
-[data-task-query] [data-query-input] input { min-width: 0; height: 30px; }
-[data-task-query] [role=status] { margin-left: auto; }
 [data-table-head] button[data-query-header] { min-height: 0; }
 [data-table-head] button[data-query-header] [data-query-rank] { --icon-s: 12px; font-size: 10px; }
 

@@ -3,7 +3,7 @@ import { projectName, projectPath } from '../../../../projects/model';
 import { getPriorityOptions, mobileDateFields, statusIcon } from '../../../mobile/choiceIcons';
 import type { Choice } from '../../../mobile/MobileChoice';
 import type { TaskQueryController } from './controller';
-import { isDateField, isMetadataField, type TaskSortField, type TaskOperator } from './preferences';
+import { isDateField, isMetadataField, type TaskSortField, type TaskOperator, type TaskQueryCondition, type TaskExpression, conditionIssue, unaryOperator } from './preferences';
 import type { TaskQueryGroup } from './projection';
 
 export const copy = (zh: string, en: string) => isChineseLanguage() ? zh : en;
@@ -43,7 +43,19 @@ export function operatorLabel(operator: TaskOperator) {
 		case 'contains': return copy('包含', 'Contains');
 		case 'equals': return copy('等于', 'Is');
 		case 'notEquals': return copy('不等于', 'Is not');
-		case 'range': return copy('日期范围', 'Date range');
+		case 'range': return copy('范围内', 'Between');
+		case 'oneOf': return copy('任一', 'Any of');
+		case 'allOf': return copy('全部', 'All of');
+		case 'noneOf': return copy('都不是', 'None of');
+		case 'notContains': return copy('不包含', 'Does not contain');
+		case 'today': return copy('今天', 'Today');
+		case 'week': return copy('本周', 'This week');
+		case 'month': return copy('本月', 'This month');
+		case 'overdue': return copy('已逾期', 'Overdue');
+		case 'lt': return copy('小于', 'Less than');
+		case 'lte': return copy('不大于', 'At most');
+		case 'gt': return copy('大于', 'Greater than');
+		case 'gte': return copy('不小于', 'At least');
 		case 'empty': return copy('为空', 'Is empty');
 		case 'notEmpty': return copy('非空', 'Is not empty');
 	}
@@ -62,6 +74,8 @@ function statusLabel(query: TaskQueryController, key: string) {
 
 export function valueOptions(query: TaskQueryController, field: string): Choice[] | undefined {
 	if (field === 'priority') return getPriorityOptions();
+	if (field === 'tags') return query.tags.map(value=>({value,label:'#'+value}));
+	if (field === 'format') return [{value:'tasks',label:'Tasks'}, {value:'dataview',label:'Dataview'}];
 	if (field === 'status') return [...query.states.keys()].map(value => ({
 		value, label: statusLabel(query, value), icon: statusIcon(value),
 	}));
@@ -83,4 +97,40 @@ export function groupLabel(query: TaskQueryController, group: TaskQueryGroup) {
 		case 'tags': return '#' + value;
 		case 'dueDate': return value;
 	}
+}
+
+export function opLabel(field: TaskQueryCondition['field'], op:TaskOperator) {
+	if (isDateField(field)) {
+		if (op==='lt') return copy('早于','Before');
+		if (op==='lte') return copy('不晚于','On or before');
+		if (op==='gt') return copy('晚于','After');
+		if (op==='gte') return copy('不早于','On or after');
+	}
+	return operatorLabel(op);
+}
+export function operand(query:TaskQueryController,field:string,value:string) {
+	if (field==='tags') return '#'+value;
+	if (field==='project') return projectPath(query.projects,value) ?? projectName(query.projects,value);
+	if (field==='status') return statusLabel(query,value);
+	if (field==='priority') return getPriorityOptions().find(o=>o.value===value)?.label ?? value;
+	return value;
+}
+export const conditionName=(rule:TaskQueryCondition)=>rule.field==='metadata' ? rule.key! : fieldLabel(rule.field);
+export function summarize(query:TaskQueryController,group:TaskExpression) {
+	let active=0,issues=0;
+	function describe(node:TaskExpression|TaskQueryCondition):string {
+		const not=node.not?copy('非 ','NOT '):'';
+		if ('join' in node) {
+			if (!node.children.length) return not+'(…)';
+			const separator=node.join==='and'?copy(' 且 ',' AND '):copy(' 或 ',' OR ');
+			return not+'('+node.children.map(describe).join(separator)+')';
+		}
+		if (conditionIssue(node)) issues++; else active++;
+		const {field,operator,value,end,values}=node;
+		const text=operator==='range' ? [value||'…',end||'…'].join(' – ') :
+			(values ?? (value ? [value] : [])).map(v=>operand(query,field,v)).join(', ') || '…';
+		return not+conditionName(node)+' '+opLabel(field,operator)+(unaryOperator(operator)?'':' '+text);
+	}
+	const text=describe(group);
+	return {active,issues,text};
 }

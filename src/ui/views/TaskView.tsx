@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ComponentProps, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ComponentProps, type JSX } from 'react';
 import { TreeList, useListMode } from '../components/TreeList';
 import { getTaskDateField } from '../../types';
 import { TaskViewConfig } from '../../components/TaskCard';
@@ -6,7 +6,13 @@ import { TaskViewClasses, ViewClasses } from '../../utils/bem';
 import { usePlugin } from '../pluginContext';
 import { useCalendarStore, selectViewFilter } from '../store/calendarStore';
 import { applyStatusFilter, applyTagFilter, applySort } from '../utils/taskFilters';
-import { ProjectScope, useProjectIndex } from '../../projects/Scope';
+import { useProjectIndex } from '../../projects/Scope';
+import { openPicker } from '../../projects/Picker';
+import { label } from '../../projects/model';
+import { Button } from '../components/Controls';
+import { DropdownMenu } from '../components/DropdownMenu';
+import { Icon } from '../components/Icon';
+import { previewRange, taskExpression, type QuickDates } from './taskTable/query/expressions';
 import { DEFAULT_TASK_STATUSES } from '../../tasks/taskStatus';
 import { fieldsFor, readTable, visibleColumns, type TablePreferences } from './table/layout';
 import type { CellContext } from './table/values';
@@ -62,8 +68,24 @@ export function TaskView(): JSX.Element {
 		showTicktick:false, showTimes:false, showFileLocation:false,
 	} : cardConfig,[cardConfig,tabular]);
 
+	const dates=useMemo(()=>({taskViewDateRangeMode:dateRangeMode,taskViewTimeFieldFilter:timeFieldFilter}),[dateRangeMode,timeFieldFilter]);
+	const savedQuery=useCalendarStore(s=>s.listPrefs.task?.query);
+	const preferences=useMemo(()=>normalizeTaskQuery(savedQuery),[savedQuery]);
+	const [now,setNow]=useState(()=>new Date());
+	useEffect(()=>{
+		if (!tabular) return;
+		const clock=window.setInterval(()=>setNow(new Date()),60000);
+		return ()=>window.clearInterval(clock);
+	},[tabular]);
+
 	const viewData = useMemo(() => {
 		try {
+			if (tabular) {
+				const root=taskExpression(preferences,filter,dates);
+				const range=previewRange(root,timeFieldFilter,now);
+				const previews=generateVirtualInstances(tasks,range.start,range.end,range.field,plugin.settings.recurringTaskDisplayLimit ?? 5);
+				return previews.length ? [...tasks,...previews] : tasks;
+			}
 			let scoped = applyStatusFilter(tasks, filter.status);
 			const ref = new Date();
 			let rangeStart: Date;
@@ -111,7 +133,7 @@ export function TaskView(): JSX.Element {
 			Logger.error('TaskView', 'Error rendering task view', error);
 			return null;
 		}
-	}, [tasks, filter.status, filter.tag, cardSort, dateRangeMode, timeFieldFilter, settingsVersion]);
+	}, [tasks, filter, cardSort, dateRangeMode, timeFieldFilter, settingsVersion, dates, tabular, preferences, now]);
 
 	if (viewData === null) {
 		return (
@@ -144,12 +166,15 @@ export function TaskView(): JSX.Element {
 		),
 	};
 	const tools = {table,fields,save};
-	if (tabular) return <TableList tree={tree} tools={tools} context={context}/>;
+	if (tabular) return <TableList tree={tree} tools={tools} context={context} preferences={preferences} dates={dates} now={now}/>;
 	return <><ToolbarSlot><TableTools {...tools}/></ToolbarSlot><TreeList {...tree}/></>;
 }
 
 /** All task-table controls operate on this one controller. Cards retain their legacy sort. */
-function TableList({tree,tools,context}: {
+function TableList({tree,tools,context,preferences,dates,now}: {
+	preferences: ReturnType<typeof normalizeTaskQuery>;
+	dates: QuickDates;
+	now: Date;
 	tree: ComponentProps<typeof TreeList>;
 	tools: ComponentProps<typeof TableTools>;
 	context: CellContext;
@@ -160,12 +185,10 @@ function TableList({tree,tools,context}: {
 	const filter = useCalendarStore(s=>s.viewFilters.task);
 	const refresh = useCalendarStore(s=>s.refreshTasks);
 	const onChange = useCalendarStore(s=>s.setTaskQuery);
-	const [scope,setScope] = useState('');
 	const [local,setLocal] = useState<string[]>([]);
 	const collapsed = useMemo(()=>new Set([...(prefs?.collapsed ?? []),...local]),[prefs?.collapsed,local]);
-	const preferences = useMemo(()=>normalizeTaskQuery(prefs?.query),[prefs?.query]);
 	const query = useTaskQuery({
-		tasks:tree.tasks, filtered:tree.filtered, ...context, filter, preferences, scope, flat, collapsed, onChange,
+		tasks:tree.tasks, filtered:tree.filtered, ...context, filter, preferences, dates, now, flat, collapsed, onChange,
 		onCollapsedChange: next=>{
 			setLocal([...next].filter(id=>id.startsWith('~')));
 			setPrefs({collapsed:[...next].filter(id=>!id.startsWith('~'))});
@@ -173,10 +196,17 @@ function TableList({tree,tools,context}: {
 	});
 	return <>
 		<ToolbarSlot>
-			<TableTools {...tools} query={query}/>
-			<ProjectScope plugin={plugin} index={context.projects} scope={scope} change={setScope}/>
+			<TableTools {...tools}/>
+			<TaskQueryToolbar query={query} visibleFields={visibleColumns(table.layout,fields).map(c=>c.id)}/>
+			{plugin.projects && <DropdownMenu sections={[{items:[
+				{key:'manage',title:label('manage'),icon:'folder-cog',onClick:()=>openPicker(plugin,'manage')},
+				{key:'newProject',title:label('newProject'),icon:'folder-plus',onClick:()=>openPicker(plugin,'newProject')},
+			]}]}>
+				{props=><Button {...props} data-task-projects aria-label={label('manage')} title={label('manage')} aria-haspopup="menu">
+					<Icon icon="folder-cog"/>
+				</Button>}
+			</DropdownMenu>}
 		</ToolbarSlot>
-		<TaskQueryToolbar query={query} visibleFields={visibleColumns(table.layout,fields).map(c=>c.id)}/>
 		<TableEditProvider rows={query.rows} onRefresh={refresh}>
 			<TableBatchBar/>
 			<TreeList {...tree} query={query.search} projection={query}
