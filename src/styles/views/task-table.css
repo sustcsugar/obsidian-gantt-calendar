@@ -392,3 +392,32 @@
 [data-task-query] [role=status] { margin-left: auto; }
 [data-table-head] button[data-query-header] { min-height: 0; }
 [data-table-head] button[data-query-header] [data-query-rank] { --icon-s: 12px; font-size: 10px; }
+
+/* Leave horizontal access to all fields when a split pane cannot fit two frozen columns. */
+@container (max-width: 275px) {
+	[data-task-table].gc-tree-task { scroll-padding-inline-start: var(--table-number); }
+	[data-table-head] [data-field=description] {
+		position: relative;
+		left: auto;
+		z-index: auto;
+	}
+	[data-table-row] .gc-tree-entry {
+		--gc-step: min(var(--tree-step), calc(40px / (var(--tree-levels) + 1)));
+		display: contents;
+	}
+	[data-table-row] .gc-tree-content { flex: 0 0 var(--table-title); }
+	[data-table-row] .gc-tree-leading {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		background: var(--table-row-bg, var(--background-secondary));
+	}
+	[data-table-row] .gc-tree-actions { width: var(--table-title); }
+	[data-task-table-tools] .gc-toolbar__right,
+	[data-task-table-tools] .gc-toolbar__right [data-view-tools] {
+		flex-wrap: nowrap;
+		justify-content: flex-start;
+		max-width: 100%;
+		overflow-x: auto;
+	}
+}

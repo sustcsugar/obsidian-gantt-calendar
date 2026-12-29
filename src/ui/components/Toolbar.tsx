@@ -250,7 +250,7 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 	const isPhone = useIsNarrow();
 
 	return (
-		<div className={ToolbarClasses.block} data-project-tools={targetRef && (viewType === 'week' || viewType === 'month' || viewType === 'gantt' || viewType === 'home' || viewType === 'task') || undefined}>
+		<div className={ToolbarClasses.block} data-task-table-tools={taskTable || undefined} data-project-tools={targetRef && (viewType === 'week' || viewType === 'month' || viewType === 'gantt' || viewType === 'home' || viewType === 'task') || undefined}>
 			<div className={ToolbarClasses.elements.left}>
 				<div className={`${ToolbarClasses.components.viewSelectorGroup.group}${showButtonText ? '' : ` ${ToolbarClasses.components.viewSelectorGroup.iconOnly}`}`}>
 					{VIEW_BUTTONS.filter(btn => availableViews(plugin.settings).some(view => view === btn.type)).map((btn) => (

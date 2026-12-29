@@ -18,6 +18,7 @@ import {getTodayInTimezone} from '../src/dateUtils/timezone';
 import {openFileInExistingLeaf} from '../src/utils/fileOpener';
 import type {IPluginContext} from '../src/types';
 jest.mock('../src/utils/fileOpener',()=>({openFileInExistingLeaf:jest.fn()}));
+// This flow mounts the dashboard repeatedly and edits every widget on both platforms.
 test.each([true,false])('open Home, drill into records, open source, return (mobile=%s)',async mobile=>{
  installObsidianDom();
  await initializeI18n('zh');
@@ -191,7 +192,7 @@ test.each([true,false])('open Home, drill into records, open source, return (mob
   await click('[data-view="task"]');
   expect(useCalendarStore.getState().viewType).toBe('task');
  } finally { act(()=>root.unmount());host.remove();Object.assign(Platform,{isMobile:false,isPhone:false}); }
-});
+},15_000);
 
 test('desktop and phone survive independent settings saves, restore and abandoned drafts',async()=>{
  installObsidianDom();

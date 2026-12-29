@@ -61,6 +61,28 @@ try {
 	const numbers = () => page.locator('[data-table-row] [role=rowheader]').allTextContents();
 	const saved = () => page.evaluate(()=>window.state().listPrefs);
 	const frame = ()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+	// An Obsidian leaf can report the whole content height before its flex layout settles.
+	await fixture(410,'zh');
+	await scroll.evaluate(el=>{el.style.flex='none'; el.style.height=el.scrollHeight+'px';});
+	await frame();
+	assert.ok(await scroll.evaluate(el=>el.clientHeight>innerHeight*5));
+	assert.ok(await rows.count()<60,'an unconstrained first layout must not mount all rows');
+	await scroll.evaluate(el=>{el.style.removeProperty('height');el.style.removeProperty('flex');});
+	await frame();
+	await scroll.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+	await page.waitForSelector('[data-window-row="409"]');
+	assert.equal((await numbers()).at(-1),'410');
+	// A very narrow editor split can fit only the number column. Restore both pins on expansion.
+	await page.setViewportSize({width:242,height:640});
+	await scroll.evaluate(el=>{el.scrollLeft=el.scrollWidth;});
+	await frame();
+	assert.equal((await rows.first().locator('[role=rowheader]').boundingBox()).x,(await scroll.boundingBox()).x);
+	assert.ok((await head('description').boundingBox()).x<(await scroll.boundingBox()).x);
+	assert.equal((await head('tags').boundingBox()).x,(await rows.first().locator('[data-field=tags]').boundingBox()).x);
+	await page.setViewportSize({width:1240,height:680});
+	await frame();
+	assert.equal((await head('description').boundingBox()).width,300);
+	assert.equal((await head('description').boundingBox()).x,(await scroll.boundingBox()).x+44);
 	await fixture(10,'zh');
 	assert.deepEqual(await numbers(),Array.from({length:10},(_,i)=>String(i+1)));
 	await page.screenshot({path:resolve(output,'table.png')});

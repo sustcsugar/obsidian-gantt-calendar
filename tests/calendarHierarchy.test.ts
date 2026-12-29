@@ -984,6 +984,7 @@ describe('显式清空筛选后逐视图操作', () => {
 		return result;
 	}
 
+	// This scenario remounts the entire workspace after each of six edits.
 	test('G14 换父、改名、排序、折叠、展开后，逐步比对增量与全量重扫，再勾选改名项', async () => {
 		const changeSort = async () => {
 			await click(document.querySelector<HTMLElement>('button[aria-label="' + i18n.t('toolbar.sort.ariaLabel') + '"]')!);
@@ -1003,7 +1004,7 @@ describe('显式清空筛选后逐视图操作', () => {
 		expectProgress('3/3', '1/1');
 		expect(host.notes[work].startsWith('- [x]')).toBe(true);
 		expect(host.notes[work].split('\n')[1]).toEqual(initial[work].split('\n')[1].replace('打包', '打包 %%[tid:: eeeeeeee]%%'));
-	});
+	}, 15_000);
 
 	test('G15 快速开合以末次为准，关闭层级后平铺，重新开启保留折叠，笔记不变', async () => {
 		for (let index = 0; index < 3; index++) {

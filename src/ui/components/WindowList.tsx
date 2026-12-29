@@ -20,6 +20,13 @@ export function windowRange(offsets: number[], top: number, height: number): [nu
 	return [Math.max(0, locate(offsets, top) - 8), Math.min(count, locate(offsets, top + height) + 9)];
 }
 
+// A newly attached Obsidian leaf can briefly expand to the full spacer height.
+// Only the owner window can be visible. Never turn that measurement into a full render.
+function viewportHeight(el: HTMLDivElement, table?: string) {
+	const height = el.clientHeight || 800;
+	return table ? Math.min(height, el.ownerDocument.defaultView?.innerHeight || 800) : height;
+}
+
 interface Props<T> {
 	items: readonly T[];
 	itemKey: (item: T) => string;
@@ -81,14 +88,14 @@ export function WindowList<T>({ items, itemKey, renderItem, className, scrollRef
 		}
 		const update = () => {
 			const top = el.scrollTop;
-			const height = el.clientHeight || 800;
+			const height = viewportHeight(el,tableLabel);
 			setViewport(old => old.top === top && old.height === height ? old : {top, height});
 		};
 		update();
 		const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
 		observer?.observe(el);
 		return () => observer?.disconnect();
-	}, [ref, virtual, keys, version]);
+	}, [ref, virtual, keys, version, tableLabel]);
 
 	useLayoutEffect(() => {
 		const el = ref.current;
@@ -121,10 +128,11 @@ export function WindowList<T>({ items, itemKey, renderItem, className, scrollRef
 		role={tableLabel ? 'table' : undefined} aria-label={tableLabel} data-task-table={tableLabel ? true : undefined}
 		aria-rowcount={tableLabel ? keys.length + 1 : undefined}
 		onScroll={virtual || fixedHeight ? e => {
-			const { scrollTop, clientHeight } = e.currentTarget;
+			const { scrollTop } = e.currentTarget;
+			const height = viewportHeight(e.currentTarget,tableLabel);
 			if (previous.current) previous.current.top = scrollTop;
-			if (virtual) setViewport(old=>old.top === scrollTop && old.height === (clientHeight || 800)
-				? old : {top: scrollTop, height: clientHeight || 800});
+			if (virtual) setViewport(old=>old.top === scrollTop && old.height === height
+				? old : {top: scrollTop, height});
 		} : undefined} style={{overflowY:'auto',minHeight:0,overflowAnchor:virtual || fixedHeight?'none':undefined}}>
 		{header}
 		{virtual || fixedHeight ? <div data-window-body style={{position:'relative', height: offsets[keys.length], flexShrink:0, width:'100%'}}>
