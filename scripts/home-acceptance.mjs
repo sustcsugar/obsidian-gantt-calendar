@@ -71,7 +71,7 @@ try {
 				await page.locator('[data-home-edit]').click();
 				const control = action.endsWith('Control');
 				const handle = page.locator('[data-' + (action.startsWith('resize') ? 'resize' : 'move') + ']').first();
-				const unit = await page.locator('[data-layout-grid]').evaluate((e) => (e.clientWidth + 12) / 48);
+				const unit = await page.locator('[data-layout-grid]').evaluate((e) => e.getBoundingClientRect().width / 96);
 				const initialHeight = await page
 					.locator('[data-widget=tasks]')
 					.evaluate((e) => Math.round(e.getBoundingClientRect().height));
@@ -141,16 +141,16 @@ try {
 				console.log(action, i, shape);
 				if (action === 'move')
 					assert.deepEqual(shape, [
-						String(1 + Math.round(dx / unit) / 4),
+						String(1 + Math.round(dx / unit) / 8),
 						'8',
 						'6',
-						String(1 + Math.round(dy / 8) / 8),
+						String(1 + Math.round(dy / 4) / 16),
 					]);
 				else if (action === 'resize')
 					assert.deepEqual(shape, [
 						'1',
-						String(8 + Math.round(dx / unit) / 4),
-						String((initialHeight + 12 + 8 * Math.round(dy / 8)) / 64),
+						String(8 + Math.round(dx / unit) / 8),
+						String((initialHeight + 12 + 4 * Math.round(dy / 4)) / 64),
 						'1',
 					]);
 				else assert.deepEqual(shape, ['1', '8', '6', '1']);

@@ -695,7 +695,14 @@ async function homeCheck(widths) {
 			const fullWidth=await focus.locator('[data-focus-chart]').evaluate(el=>el.clientWidth);
 			await focus.locator('[data-all-focus]').click();
 			assert.equal((await geometry())[0],baseline[0]);
-			assert(await focus.locator('[data-focus-chart]').evaluate(el=>el.clientWidth)<fullWidth);
+			const chart = await focus.locator('[data-focus-chart]').boundingBox();
+			const log = await focus.locator('[data-focus-log]').boundingBox();
+			if (!mobile && (await timer.boundingBox()).width <= 270) {
+				assert(chart.height > 0 && log.height > 0 && chart.y + chart.height <= log.y);
+				assert.equal(await focus.locator('[data-focus-chart]').evaluate(el=>el.clientWidth),fullWidth);
+			} else {
+				assert(chart.width < fullWidth && chart.x + chart.width <= log.x);
+			}
 			assert(await focus.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
 			assert.equal(await focus.locator('[data-focus-item]').count(),40);
 			const history=focus.locator('[data-focus-log]');

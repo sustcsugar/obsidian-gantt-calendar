@@ -1,5 +1,7 @@
+import { widgetMinimum } from './widgetMinimum';
 import type { GanttCalendarSettings } from '../../../settings/types';
 
+export const subdivisions = 8;
 export const kinds = ['tasks', 'focus', 'review', 'projects', 'annual', 'history', 'memo'] as const;
 export type Kind = (typeof kinds)[number];
 export type Card = {
@@ -27,6 +29,7 @@ export type Card = {
 	stats?: boolean;
 	progress?: boolean;
 	list?: boolean;
+	projectColumns?: 1 | 2;
 	year?: number;
 	palette?: string;
 	flat?: boolean;
@@ -71,9 +74,27 @@ function compactLegacy(cards: Card[]) {
 	}
 	return cards.map((c) => ({ ...c, y: next.get(c.id) ?? c.y }));
 }
+export const gap = 12;
+export const scale = 64;
+export const columns = 12 * subdivisions;
+export const projectColumns = (card: Card) => card.projectColumns ?? (card.list ? 1 : undefined);
+// Persist in the original 12-column space. The widest dashboard sets the
+// validation floor. Narrower panes project the same preference without saving it.
+export function minimumWidth(card: Card, extent = 1440 + gap) {
+	const min = widgetMinimum(card.kind, projectColumns(card));
+	if (!min) return 4;
+	return Math.min(
+		12,
+		Math.ceil(((min.width + gap) * columns) / Math.min(1440 + gap, extent || 1440 + gap)) / subdivisions,
+	);
+}
+export function fitWidth(card: Card, extent: number) {
+	const w = Math.max(card.w, minimumWidth(card, extent));
+	return w === card.w ? card : { ...card, w, x: Math.min(card.x, 12 - w) };
+}
 export function place(cards: Card[], id: string, patch: Partial<Card>) {
 	const target = { ...cards.find((c) => c.id === id)!, ...patch };
-	target.w = Math.max(4, Math.min(12, target.w));
+	target.w = Math.max(minimumWidth(target), Math.min(12, target.w));
 	target.x = Math.max(0, Math.min(12 - target.w, target.x));
 	target.h = Math.min(30, Math.max(3, target.h));
 	target.y = Math.min(bottom(cards), Math.max(0, target.y));
@@ -119,12 +140,13 @@ function valid(value: unknown, mobile = false): value is Card[] {
 			slots.push(c);
 		}
 		return (
-			[c.x, c.w].every((v) => typeof v === 'number' && Number.isSafeInteger(v * 4)) &&
+			[c.x, c.w].every((v) => typeof v === 'number' && Number.isSafeInteger(v * subdivisions)) &&
 			[c.y, c.h].every((v) => typeof v === 'number' && Number.isSafeInteger(v * 64)) &&
 			c.x >= 0 &&
 			c.y >= 0 &&
 			c.y < 10000 &&
-			c.w >= 4 &&
+			(c.projectColumns === undefined || c.projectColumns === 1 || c.projectColumns === 2) &&
+			c.w >= minimumWidth(c) &&
 			c.x + c.w <= 12 &&
 			c.h >= 3 &&
 			c.h <= 30 &&

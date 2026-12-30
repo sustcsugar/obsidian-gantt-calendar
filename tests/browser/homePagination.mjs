@@ -22,12 +22,23 @@ export async function checkPagination(page, dir, mode) {
 		edit = '.gc-toolbar__right [data-home-edit]',
 		tasks = el('[data-widget=tasks]'),
 		handle = tasks.locator('[data-resize]');
+	const checkDock = async () => {
+		const [edge, clear] = await el('[data-layout-panel]').evaluate((panel) => {
+			const rect = panel.getBoundingClientRect();
+			const grid = document.querySelector('[data-layout-grid]').getBoundingClientRect();
+			const view = panel.closest('.calendar-content').getBoundingClientRect();
+			return [innerWidth - rect.right, grid.right <= rect.left + 0.1 || rect.bottom <= view.top];
+		});
+		assert.equal(edge, 12);
+		assert(clear);
+	};
 	const geo = () =>
 		el('[data-layout-grid]').evaluate((e) => [
 			e.getBoundingClientRect().x,
-			e.clientWidth,
 			getComputedStyle(e).gridTemplateColumns.split(' ').length,
-			...Array.from(e.children, (c) => [c.getBoundingClientRect().x, c.clientWidth]),
+			...Array.from(e.children, (c) =>
+				['x', 'y', 'w', 'h'].map((key) => c.style.getPropertyValue('--widget-' + key)),
+			),
 		]);
 	const info = () =>
 		tasks.evaluate((e) => [
@@ -79,6 +90,7 @@ export async function checkPagination(page, dir, mode) {
 		await snap('browse');
 		await click(edit);
 		await wait();
+		await checkDock();
 		report.open = await geo();
 		report.gridTops = [browse, await gridTop()];
 		console.log(report.titleTops, report.gridTops);
@@ -124,6 +136,7 @@ export async function checkPagination(page, dir, mode) {
 		const narrowTop = await gridTop();
 		await click(edit);
 		await wait();
+		await checkDock();
 		report.narrow = await geo();
 		assert.equal(await gridTop(), narrowTop);
 		assert(await el('.gc-toolbar__right [data-layout-save]').isVisible());

@@ -1,23 +1,27 @@
-import { columns, gap, step, projectBoxes, resizePatch, movePatch } from './geometry';
+import { useHomeDrag } from './useHomeDrag';
+import { columns, gap, step, projectBoxes, resizePatch } from './geometry';
 import { ToolbarSlot } from '../../components/ToolbarSlot';
 import { ToolbarClasses } from '../../../utils/bem';
 import { Icon } from '../../components/Icon';
-import {
-	useLayoutEffect,
-	useEffect,
-	useRef,
-	useState,
-	type CSSProperties,
-	type PointerEvent,
-	type ReactNode,
-} from 'react';
+import { useLayoutEffect, useEffect, useRef, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { tr } from '../../../memo/model';
 import { Button, TextInput } from '../../components/Controls';
 import { showConfirmDialog } from '../../modals/ConfirmDialog';
 import { usePlugin } from '../../pluginContext';
 import { useCalendarStore } from '../../store/calendarStore';
 import { CardQuery } from './cardQuery';
-import { addCard, defaults, kinds, place, readLayout, type Kind, type Card } from './layout';
+import {
+	projectColumns,
+	fitWidth,
+	subdivisions,
+	addCard,
+	defaults,
+	kinds,
+	place,
+	readLayout,
+	type Kind,
+	type Card,
+} from './layout';
 
 const moduleIcons: Record<Kind, string> = {
 	tasks: 'list-checks',
@@ -40,7 +44,7 @@ export function name(kind: Kind) {
 		memo: tr('随想活动', 'Memo activity'),
 	}[kind];
 }
-function Options({ card: c, change }: { card: Card; change: (patch: Partial<Card>) => void }) {
+function Options({ card: c, mobile, change }: { card: Card; mobile: boolean; change: (patch: Partial<Card>) => void }) {
 	const toggle = (key: keyof Card, title: string) => (
 		<Button aria-pressed={!!c[key]} onClick={() => change({ [key]: !c[key] })}>
 			{title}
@@ -87,7 +91,7 @@ function Options({ card: c, change }: { card: Card; change: (patch: Partial<Card
 			</label>
 			{toggle('hideTitle', tr('隐藏标题', 'Hide title'))}
 			{toggle('follow', tr('跟随首页', 'Follow Home'))}
-			{c.kind !== 'memo' && <CardQuery card={c} change={change}/>}
+			{c.kind !== 'memo' && <CardQuery card={c} change={change} />}
 			{['review', 'history', 'memo'].includes(c.kind) &&
 				choices('period', c.kind === 'review' ? ['week', 'month'] : ['week', 'month', 'all'], [
 					tr('周', 'Week'),
@@ -109,7 +113,27 @@ function Options({ card: c, change }: { card: Card; change: (patch: Partial<Card
 			{c.kind === 'projects' && (
 				<>
 					{toggle('progress', tr('隐藏进度', 'Hide progress'))}
-					{toggle('list', tr('列表排列', 'List layout'))}
+					{mobile ? (
+						<Button
+							aria-pressed={!!c.list}
+							onClick={() => change({ projectColumns: undefined, list: !c.list })}
+						>
+							{tr('列表排列', 'List layout')}
+						</Button>
+					) : (
+						<div data-layout-options>
+							{([undefined, 1, 2] as const).map((n: 1 | 2 | undefined, i) => (
+								<Button
+									key={i}
+									data-columns={n ?? 'auto'}
+									aria-pressed={projectColumns(c) === n}
+									onClick={() => change({ projectColumns: n, list: n === 1 })}
+								>
+									{[tr('自动', 'Auto'), tr('单列', 'One column'), tr('双列', 'Two columns')][i]}
+								</Button>
+							))}
+						</div>
+					)}
 				</>
 			)}
 			{c.kind === 'annual' && (
@@ -155,6 +179,7 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 		[failed, fail] = useState(false);
 	const cards = draft ?? layout.cards;
 	const visible = cards.filter((c) => !c.off);
+	const pattern = useId();
 	const gridRef = useRef<HTMLDivElement>(null);
 	const [heights, measure] = useState(new Map<string, number>());
 	const ids = JSON.stringify(visible.map((c) => c.id));
@@ -179,7 +204,21 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 		for (const child of Array.from(grid.children)) observer.observe(child);
 		return () => observer.disconnect();
 	}, [ids, mobile]);
-	const boxes = projectBoxes(visible, heights);
+	const [extent, resizeGrid] = useState(0);
+	useLayoutEffect(() => {
+		const grid = gridRef.current;
+		if (!grid || mobile || typeof ResizeObserver === 'undefined') return;
+		let width = 0;
+		const observer = new ResizeObserver(([entry]) => {
+			if (entry.contentRect.width === width) return;
+			width = entry.contentRect.width;
+			resizeGrid(width);
+		});
+		observer.observe(grid);
+		return () => observer.disconnect();
+	}, [mobile]);
+	const rendered = visible.map((c) => (mobile ? c : fitWidth(c, extent)));
+	const boxes = projectBoxes(rendered, heights);
 	const current = visible.find((c) => c.id === selected);
 	const panelRef = useRef<HTMLElement>(null);
 	const toggleRef = useRef<HTMLButtonElement>(null);
@@ -191,13 +230,45 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 		const node = panelRef.current;
 		if (!node) return;
 		const viewport = mobile ? null : node.closest<HTMLElement>('.calendar-content');
-		// Toolbars wrap in split panes. Limit only the panel, never the grid.
+		let owner = node.ownerDocument;
+		const anchor = node.parentElement!;
+		const dashboard = anchor.parentElement!;
+		// Keep the panel in this leaf's React tree but escape clipping and container transforms.
+		const dock = viewport && typeof node.showPopover === 'function';
+		if (dock) node.popover = 'manual';
+		let observer: ResizeObserver | undefined;
+		let reserved = 0;
 		const fit = () => {
-			if (!viewport) return;
-			const room = viewport.getBoundingClientRect().bottom - node.parentElement!.getBoundingClientRect().top;
-			const compact = room < 116;
-			node.toggleAttribute('data-short-panel', compact);
-			node.setCssProps({ '--home-panel-room': Math.floor(room + (compact ? 8 : -10)) + 'px' });
+			if (!dock || !node.isConnected) return;
+			// Obsidian can adopt the existing leaf into a popout without remounting React.
+			if (owner !== node.ownerDocument) {
+				observer?.unobserve(owner.body);
+				owner = node.ownerDocument;
+				observer?.observe(owner.body);
+			}
+			const win = owner.defaultView;
+			if (!win) return;
+			const bounds = dashboard.getBoundingClientRect();
+			if (!bounds.width) {
+				if (node.matches(':popover-open')) node.hidePopover();
+				return;
+			}
+			if (!node.matches(':popover-open')) node.showPopover();
+			const width = Math.min(current ? 288 : 248, win.innerWidth - 24);
+			const overlap = Math.max(0, bounds.right + width + 24 - win.innerWidth);
+			const stack = bounds.width - overlap < Math.min(bounds.width, 400);
+			const rect = viewport.getBoundingClientRect();
+			const top = rect.top - reserved + 10;
+			const room = Math.max(76, rect.bottom - top - 10);
+			reserved = stack ? Math.min(240, Math.floor(room * 0.44)) + 16 : 0;
+			viewport.toggleAttribute('data-home-reserved', reserved > 0);
+			viewport.setCssProps({ '--home-reserved': reserved + 'px' });
+			dashboard.setCssProps({ '--home-inset': (stack ? 0 : overlap) + 'px' });
+			node.toggleAttribute('data-short-panel', room < 116);
+			node.setCssProps({
+				'--home-panel-top': top + 'px',
+				'--home-panel-room': (stack ? reserved - 16 : room) + 'px',
+			});
 		};
 		fit();
 		const target = current
@@ -212,16 +283,28 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 			const bottom = button.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
 			if (bottom > 0) list.scrollTop += bottom + 6;
 		}
-		if (!viewport || typeof ResizeObserver === 'undefined') return;
-		const observer = new ResizeObserver(fit);
+		if (!dock || typeof ResizeObserver === 'undefined') return;
+		observer = new ResizeObserver(fit);
 		observer.observe(viewport);
-		return () => observer.disconnect();
+		observer.observe(viewport.parentElement!);
+		observer.observe(owner.body);
+		return () => {
+			observer?.disconnect();
+			viewport.toggleAttribute('data-home-reserved', false);
+			viewport.style.removeProperty('--home-reserved');
+			dashboard.style.removeProperty('--home-inset');
+		};
 	}, [editing, panel, current?.id, mobile]);
 	function closePanel() {
 		openPanel(false);
 		(opener.current?.isConnected ? opener.current : toggleRef.current)?.focus({ preventScroll: true });
 	}
-	const update = (id: string, patch: Partial<Card>) => set(cards.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+	function update(id: string, patch: Partial<Card>) {
+		if (!mobile && 'projectColumns' in patch) {
+			const card = { ...cards.find((c) => c.id === id)!, ...patch };
+			set(place(cards, id, fitWidth(card, extent)));
+		} else set(cards.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+	}
 	async function save() {
 		busy(true);
 		try {
@@ -236,76 +319,7 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 			busy(false);
 		}
 	}
-	function drag(e: PointerEvent<HTMLButtonElement>, card: Card, resize = false) {
-		const handle = e.currentTarget,
-			grid = handle.closest<HTMLElement>('[data-layout-grid]')!;
-		const x = e.clientX,
-			y = e.clientY,
-			unit = (grid.clientWidth + gap) / columns;
-		const single = mobile || grid.ownerDocument.defaultView?.getComputedStyle(grid).display === 'flex';
-		// A handle sits at the top. Use the moving edge so even a task list
-		// taller than the viewport can swap with the next card in one gesture.
-		const index = visible.indexOf(card);
-		const origin = grid.getBoundingClientRect();
-		const bounds = Array.from(grid.children, (el) => el.getBoundingClientRect());
-		const positions = bounds.map((b) => ({ top: b.top - origin.top, height: b.height }));
-		const thresholds = bounds.map((rect, i) => {
-			const inset = Math.min(rect.height / 2, 180);
-			return i < index ? rect.bottom - inset - bounds[index].top : rect.top + inset - bounds[index].bottom;
-		});
-		// Grid identity survives sorting. Moving the handle itself can lose pointer capture.
-		const pointer = e.pointerId;
-		grid.setPointerCapture(pointer);
-		const win = grid.ownerDocument.defaultView ?? window;
-		let frame = 0,
-			last = single ? String(index) : '0/0';
-		grid.onpointermove = (ev) => {
-			if (ev.pointerId !== pointer) return;
-			// Ignore pointer jitter within the same snapped cell before scheduling work.
-			const dx = Math.round((ev.clientX - x) / unit);
-			const dy = Math.round((ev.clientY - y) / step);
-			const target = single ? thresholds.filter((offset, i) => i !== index && offset < ev.clientY - y).length : 0;
-			const slot = single ? String(target) : dx + '/' + dy;
-			if (last === slot) return;
-			last = slot;
-			win.cancelAnimationFrame(frame);
-			frame = win.requestAnimationFrame(() => {
-				if (single) {
-					const rows = visible.filter((c) => c !== card);
-					rows.splice(target, 0, card);
-					if (mobile) set([...rows, ...cards.filter((c) => c.off)]);
-					else {
-						// Keep the desktop slots when reordering a collapsed preview.
-						set([
-							...rows.map((row, i) => ({
-								...row,
-								x: visible[i].x,
-								y: visible[i].y,
-								w: visible[i].w,
-								h: visible[i].h,
-							})),
-							...cards.filter((c) => c.off),
-						]);
-					}
-				} else {
-					set(
-						place(
-							cards,
-							card.id,
-							resize
-								? resizePatch(card, positions[index].height, dx, dy)
-								: movePatch(visible, positions, index, dx, dy),
-						),
-					);
-				}
-			});
-		};
-		grid.onlostpointercapture = (event) => {
-			if (event.pointerId !== pointer) return;
-			grid.onpointermove = null;
-			grid.onlostpointercapture = null;
-		};
-	}
+	const drag = useHomeDrag(editing, mobile, cards, visible, rendered, set);
 	if (annualFirst && !draft) visible.sort((a, b) => Number(b.kind === 'annual') - Number(a.kind === 'annual'));
 	const start = () => {
 		lastKind.current = null;
@@ -315,7 +329,12 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 		select('');
 	};
 	return (
-		<div data-dashboard data-editing={!!draft} aria-busy={saving}>
+		<div
+			data-dashboard
+			style={{ '--grid-columns': columns, '--grid-gap': gap + 'px' } as CSSProperties}
+			data-editing={!!draft}
+			aria-busy={saving}
+		>
 			{layout.invalid ? (
 				<p role="alert">
 					{tr(
@@ -413,7 +432,11 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 							{error}
 							{current ? (
 								<>
-									<Options card={current} change={(patch) => update(current.id, patch)} />
+									<Options
+										mobile={mobile}
+										card={current}
+										change={(patch) => update(current.id, patch)}
+									/>
 								</>
 							) : (
 								<>
@@ -479,8 +502,25 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 					</aside>
 				</div>
 			)}
+			{editing && !mobile && (
+				<svg data-home-dots aria-hidden="true" focusable="false">
+					<defs>
+						<pattern
+							id={pattern}
+							patternUnits="userSpaceOnUse"
+							width={100 / columns + '%'}
+							height={step}
+							x="-1"
+							y="-1"
+						>
+							<circle cx="1" cy="1" r="0.82" fill="currentColor" />
+						</pattern>
+					</defs>
+					<rect width="100%" height="100%" fill={'url(#' + pattern + ')'} />
+				</svg>
+			)}
 			<div ref={gridRef} data-layout-grid data-single={mobile || (annualFirst && !draft)}>
-				{visible.map((c) => (
+				{visible.map((c, index) => (
 					<div
 						key={c.id}
 						data-widget={c.kind}
@@ -491,6 +531,7 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 						data-custom={!!c.title || c.hideTitle}
 						data-compact={c.compact}
 						data-list={c.list}
+						data-project-columns={c.kind === 'projects' ? projectColumns(c) : undefined}
 						data-no-progress={c.progress}
 						style={
 							{
@@ -500,8 +541,8 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 								'--widget-y': c.y + 1,
 								'--widget-offset': boxes.get(c.id)!.top + 1,
 								'--widget-span': boxes.get(c.id)!.height,
-								'--widget-column': c.x * 4 + 1,
-								'--widget-columns': c.w * 4,
+								'--widget-column': rendered[index].x * subdivisions + 1,
+								'--widget-columns': rendered[index].w * subdivisions,
 							} as CSSProperties
 						}
 					>
@@ -548,10 +589,11 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 											cards,
 											c.id,
 											resizePatch(
-												c,
+												rendered[index],
 												e.currentTarget.parentElement!.getBoundingClientRect().height,
 												dx,
 												dy,
+												extent,
 											),
 										),
 									);

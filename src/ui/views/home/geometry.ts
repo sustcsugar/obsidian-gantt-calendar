@@ -1,9 +1,8 @@
-import { intersectsX, order, type Card } from './layout';
+import { widgetMinimum } from './widgetMinimum';
+import { minimumWidth, gap, scale, subdivisions, intersectsX, order, type Card } from './layout';
 
-export const gap = 12;
-export const scale = 64;
-export const columns = 48;
-export const step = 8;
+export { gap, columns } from './layout';
+export const step = 4;
 export type Box = { top: number; height: number };
 const row = (px: number) => (Math.round(px / step) * step) / scale;
 
@@ -26,16 +25,21 @@ export function projectBoxes(cards: Card[], heights: ReadonlyMap<string, number>
 	return boxes;
 }
 
-export function resizePatch(c: Card, height: number, dx: number, dy: number): Partial<Card> {
+export function resizePatch(c: Card, height: number, dx: number, dy: number, extent?: number): Partial<Card> {
+	const min = widgetMinimum(c.kind);
+	// The clock's edit controls can raise its intrinsic height above the saved
+	// dial size. Repeated keyboard steps must never add that temporary toolbar.
+	const base = min?.height ? c.h * scale : Math.round(height || c.h * scale - gap) + gap;
+	const h = (base + dy * step) / scale;
 	return {
-		w: Math.max(4, Math.min(12 - c.x, c.w + dx / 4)),
-		...(dy ? { h: (Math.round(height || c.h * scale - gap) + gap + dy * step) / scale, sized: true } : {}),
+		w: dx ? Math.max(minimumWidth(c, extent), Math.min(12 - c.x, c.w + dx / subdivisions)) : c.w,
+		...(dy ? { h: Math.max(min?.height ? (min.height + gap) / scale : 3, h), sized: true } : {}),
 	};
 }
 
 export function movePatch(cards: Card[], boxes: Box[], index: number, dx: number, dy: number) {
 	const card = cards[index],
-		moving = { ...card, x: Math.max(0, Math.min(12 - card.w, card.x + dx / 4)) };
+		moving = { ...card, x: Math.max(0, Math.min(12 - card.w, card.x + dx / subdivisions)) };
 	if (!dy) return { x: moving.x, y: card.y };
 	const top = boxes[index].top + dy * step;
 	let below: number | undefined;

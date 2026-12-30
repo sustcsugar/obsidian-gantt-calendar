@@ -90,13 +90,13 @@ test('a tall card slots under just the columns it crosses, even when the right c
 	const placed = place(cards, 'lower', drag);
 	const after = projectBoxes(placed, heights);
 	expect(after.get('lower')).toEqual({ top: 431, height: 513 });
-	const grown = place(placed, 'right', resizePatch(cards[2], 765, 0, 10));
+	const grown = place(placed, 'right', resizePatch(cards[2], 765, 0, 20));
 	heights.set('right', 845);
 	const resized = projectBoxes(grown, heights);
 	for (const id of ['left', 'middle', 'lower']) expect(resized.get(id)).toEqual(after.get(id));
 	const settings = { homeLayouts: readLayout({}, false).save(grown) };
 	expect(readLayout(settings, false).cards).toEqual(grown);
-	expect(resizePatch(cards[3], 513, -1, 1)).toMatchObject({ w: 7.75, h: (513 + 8 + 12) / 64 });
+	expect(resizePatch(cards[3], 513, -1, 1)).toMatchObject({ w: 7.875, h: (513 + 4 + 12) / 64 });
 });
 test('legacy empty bands compact once and fine grid gaps survive another save', () => {
 	const legacy = defaults(null).slice(0, 3);
@@ -108,4 +108,31 @@ test('legacy empty bands compact once and fine grid gaps survive another save', 
 	expect(phone.save(phone.cards).desktop).toEqual(legacy);
 	const moved = layout.save(legacy);
 	expect(readLayout({ homeLayouts: moved }, false).cards[2].y).toBe(12);
+});
+
+test('one eighth column and four pixel moves persist without rounding old coordinates', () => {
+	const c = { ...defaults(null)[0], x: 0.25, y: 1.125 };
+	const patch = movePatch([c], [{ top: 72, height: 372 }], 0, 1, 1);
+	expect(patch).toEqual({ x: 0.375, y: 1.1875 });
+	const moved = place([c], c.id, patch);
+	expect(readLayout({ homeLayouts: readLayout({}, false).save(moved) }, false).cards).toEqual(moved);
+	expect(place(moved, c.id, { x: 15, y: -1 })[0]).toMatchObject({ x: 4, y: 0 });
+});
+
+test('compact minima round up at the current pitch, switch columns and survive a reload', () => {
+	const [task, focus, , projects] = defaults(null);
+	const clock = resizePatch(focus, 372, -100, -100, 1212);
+	expect(clock).toMatchObject({ w: 2.5, h: 4.875 });
+	expect(resizePatch({ ...focus, ...clock }, 318, 0, 1, 1212).h).toBe(4.9375);
+	const single = resizePatch({ ...projects, projectColumns: 1 }, 372, -100, 0, 1212);
+	expect(single.w).toBe(2.375);
+	const pair = resizePatch({ ...projects, projectColumns: 2 }, 372, -100, 0, 1212);
+	expect(pair.w).toBe(4.25);
+	const cards = place([task, focus, projects], focus.id, clock);
+	const saved = readLayout({}, false).save(place(cards, projects.id, { ...single, projectColumns: 1 }));
+	expect(readLayout({ homeLayouts: saved }, false).cards).toEqual(saved.desktop);
+	expect(
+		readLayout({ homeLayouts: { ...saved, desktop: [{ ...projects, projectColumns: 3 }] } }, false).invalid,
+	).toBe(true);
+	expect(resizePatch(task, 372, -100, 0, 1212).w).toBe(4);
 });

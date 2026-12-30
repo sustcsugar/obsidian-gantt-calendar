@@ -48,6 +48,7 @@ test.each([true,false])('open Home, drill into records, open source, return (mob
   expect(host.querySelector('[data-review]')).toBeNull();
   await act(async()=>useCalendarStore.setState({tasksReady:true}));
   await click('[data-home-edit]');
+  expect(host.querySelectorAll('[data-home-dots]')).toHaveLength(mobile?0:1);
   const options=host.querySelectorAll('[data-add-card]');
   expect(options).toHaveLength(7);
   for(const option of options){
@@ -70,7 +71,7 @@ test.each([true,false])('open Home, drill into records, open source, return (mob
    const card=grip.closest<HTMLElement>('[data-widget]')!;
    const height=Number(card.style.getPropertyValue('--widget-h'));
    act(()=>{grip.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))});
-   expect(Number(card.style.getPropertyValue('--widget-h'))).toBe(height+0.125);
+   expect(Number(card.style.getPropertyValue('--widget-h'))).toBe(height+0.0625);
    const grid=host.querySelector<HTMLElement>('[data-layout-grid]')!;
    Object.defineProperty(grid,'clientWidth',{value:1188});
    grid.setPointerCapture=jest.fn();
@@ -79,13 +80,32 @@ test.each([true,false])('open Home, drill into records, open source, return (mob
    move.dispatchEvent(pointer('pointerdown',0));
    const frame=jest.spyOn(window,'requestAnimationFrame').mockImplementation(()=>123);
    try{
-    for(let x=1;x<13;x++)grid.onpointermove!.call(grid,pointer('pointermove',x));
+    for(let x=1;x<7;x++)grid.onpointermove!.call(grid,pointer('pointermove',x));
     expect(frame).not.toHaveBeenCalled();
-    for(let x=13;x<38;x++)grid.onpointermove!.call(grid,pointer('pointermove',x));
+    for(let x=7;x<19;x++)grid.onpointermove!.call(grid,pointer('pointermove',x));
     expect(frame).toHaveBeenCalledTimes(1);
-    grid.onlostpointercapture!.call(grid,pointer('lostpointercapture',90));
+    act(()=>{grid.onlostpointercapture!.call(grid,pointer('lostpointercapture',90))});
+    const original=card.style.getPropertyValue('--widget-x');
+    move.dispatchEvent(pointer('pointerdown',0));
+    act(()=>{grid.onpointerup!.call(grid,pointer('pointerup',13))});
+    expect(Number(card.style.getPropertyValue('--widget-x'))).toBe(Number(original)+0.125);
+    move.dispatchEvent(pointer('pointerdown',0));
+    act(()=>{grid.onpointermove!.call(grid,pointer('pointermove',50))});
+    act(()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))});
+    expect(grid.onpointermove).toBeNull();
+    expect(Number(card.style.getPropertyValue('--widget-x'))).toBe(Number(original)+0.125);
+    expect(saveHomeLayouts).not.toHaveBeenCalled();
    }finally{frame.mockRestore()}
   }
+  await click('[data-widget=projects] [data-layout-controls] button:nth-child(2)');
+  expect(host.querySelectorAll('[data-layout-options] [data-columns]')).toHaveLength(mobile?0:3);
+  if(!mobile){
+   await click('[data-columns="2"]');
+   expect(host.querySelector('[data-widget=projects]')?.getAttribute('data-project-columns')).toBe('2');
+   await click('[data-columns=auto]');
+   expect(host.querySelector('[data-widget=projects]')?.hasAttribute('data-project-columns')).toBe(false);
+  }
+  await click('[data-panel-back]');
   const calls=jest.spyOn(review,'buildReview');
   await click('[data-add-card=review]');
   expect(host.querySelectorAll('[data-review]')).toHaveLength(2);
