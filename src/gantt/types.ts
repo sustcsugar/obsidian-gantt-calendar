@@ -160,7 +160,7 @@ export interface GanttChartConfig {
 	on_date_change?: (task: GanttChartTask, start: Date, end: Date) => void | Promise<void>;
 	on_toggle_complete?: (task: GanttChartTask, completed: boolean) => Promise<void>;
 	on_column_width?: (width: number) => void;
-	on_row_menu?: (task: GanttChartTask, anchor: HTMLElement, details: string[]) => void;
+	on_row_menu?: (task: GanttChartTask, anchor: HTMLElement, details: string[], point?: DOMRect) => void;
 	/** 进度变更回调 */
 	on_progress_change?: (task: GanttChartTask, progress: number) => void;
 	/** 任务更新完成回调（用于增量更新视图） */

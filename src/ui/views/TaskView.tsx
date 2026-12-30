@@ -131,7 +131,7 @@ function TableList({tree,tools,context,preferences,dates,now}: {
 		<ToolbarSlot>
 			<TableTools {...tools}/>
 			<TaskQueryToolbar query={query} visibleFields={visibleColumns(table.layout,fields).map(c=>c.id)}/>
-			{enabled && <TaskListMode query={query} change={changeMode}/>}
+			{enabled && <TaskListMode flat={query.flat} grouped={query.preferences.groupBy !== 'none'} treeLevels={query.treeLevels} change={changeMode}/>}
 			{plugin.projects && <DropdownMenu sections={[{items:[
 				{key:'manage',title:label('manage'),icon:'folder-cog',onClick:()=>openPicker(plugin,'manage')},
 				{key:'newProject',title:label('newProject'),icon:'folder-plus',onClick:()=>openPicker(plugin,'newProject')},

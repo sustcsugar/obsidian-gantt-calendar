@@ -123,12 +123,20 @@ test('search opens only temporary paths, metadata filters compose, group fold an
 	expect(query.count).toBe(3);
 	expect(query.rows).toHaveLength(2);
 	choose('query-group', 'priority');
+	const group = document.querySelector('[data-choice=query-group]')!;
+	expect(group.getAttribute('data-active')).toBe('true');
+	expect(group.querySelector('[data-gc-icon=layers]')).toBeTruthy();
+	for (const button of document.querySelectorAll('[data-query-panel-toggle], [data-choice=query-group]')) {
+		expect(button.textContent).toBe('');
+	}
 	expect(query.groups).toHaveLength(2);
 	expect(query.rows).toHaveLength(3);
 	click('[data-query-group]');
 	expect(query.rows).toHaveLength(2);
 	expect(document.querySelector('[data-query-group]')?.getAttribute('aria-expanded')).toBe('false');
 	choose('query-group', 'none');
+	expect(group.getAttribute('data-active')).toBe('false');
+	expect(group.querySelector('[data-gc-icon=layers]')).toBeTruthy();
 	expect(query.rows.map(row => row.task.description)).toEqual(['Parent', 'Third']);
 	expect([...collapsed]).toEqual(['1']);
 });
@@ -138,7 +146,7 @@ test('header menu can seed filters and grouping and labels follow locale', async
 	act(() => taskColumnActions(query, 'priority').flatMap(s => s.items).find(i => i.key === 'filter')!.onClick!());
 	choose('query-value', 'low');
 	expect(query.count).toBe(2);
-	expect(document.querySelector('[data-query-panel-toggle="filters"]')?.textContent).toContain('筛选');
+	expect(document.querySelector('[data-query-panel-toggle="filters"]')?.getAttribute('aria-label')).toContain('筛选');
 	act(() => taskColumnActions(query, 'priority').flatMap(s => s.items).find(i => i.key === 'group')!.onClick!());
 	expect(query.groups).toHaveLength(1);
 	expect(query.groups[0].value).toBe('low');

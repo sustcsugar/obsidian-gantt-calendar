@@ -173,13 +173,10 @@ function Toggle({query,kind,visibleFields,table,compact}: Props & {kind:NonNulla
 	const title=[panelName(kind),summary].filter(Boolean).join(' · ');
 	return <>
 		<Button ref={setTrigger} data-query-panel-toggle={kind} aria-expanded={expanded} aria-haspopup="dialog"
+			data-query-hidden-sort={missing[0]?.field}
 			data-title-action={compact?(kind==='filters'?'filter':kind):undefined}
 			aria-pressed={active} data-active={active} aria-label={compact?panelName(kind):title} tooltip={compact?panelName(kind):title} onClick={()=>setPanel(expanded?null:kind)}>
 			<Icon icon={kind==='search'?'search':kind==='sort'?'arrow-down-up':'filter'}/>
-			{!compact && kind!=='search' && <span data-query-button-label>{panelName(kind)}</span>}
-			{!compact && count>0 && <small>{count}</small>}
-			{!!filters?.issues && <Icon icon="alert-circle"/>}
-			{missing.length>0 && <span data-query-hidden-sort={missing[0].field}><Icon icon="eye-off"/></span>}
 			{kind==='search' && active && <span data-query-term>{search}</span>}
 		</Button>
 		{!compact && expanded && trigger && <Popup {...{query,visibleFields,kind,trigger,table}}/>}
@@ -196,7 +193,7 @@ export function QueryToolbar(props:Props) {
 		{props.table && <Toggle {...props} kind="search"/>}
 		<Toggle {...props} kind="filters"/>
 		{props.sortable!==false && <Toggle {...props} kind="sort"/>}
-		{props.table && <MobileChoice compact kind="query-group" label={copy('分组','Group by')} value={query.preferences.groupBy}
+		{props.table && <MobileChoice compact triggerIcon="layers" active={query.preferences.groupBy!=='none'} kind="query-group" label={copy('分组','Group by')} value={query.preferences.groupBy}
 			options={taskGroupFields.map(field=>field==='none'
 				? {value:field,label:copy('不分组','No grouping'),icon:'group'} : fieldOption(field))}
 			onSelect={value=>query.update({groupBy:taskGroupFields.find(field=>field===value)??'none'})}/>}

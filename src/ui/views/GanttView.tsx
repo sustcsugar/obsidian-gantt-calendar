@@ -121,8 +121,8 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 		on_toggle_complete: (task, completed) => handler.handleCompletion(task, completed),
 		on_toggle_collapse: hierarchyEnabled ? toggleCollapsed : undefined,
 		on_column_width: width => useStore.getState().setGanttColumnWidth(width),
-		on_row_menu: (task, anchor, details) => openGanttRowMenu(plugin, task, anchor, details, revealTask,
-			() => engineRef.current?.locateTask(task.id)),
+		on_row_menu: (task, anchor, details, point) => openGanttRowMenu(plugin, task, anchor, details, revealTask,
+			() => engineRef.current?.locateTask(task.id), point),
 	}), [handler, startField, endField, hierarchyEnabled, toggleCollapsed, plugin, revealTask, useStore]);
 
 	const hadTasks = useRef(hasTasks);

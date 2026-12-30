@@ -435,7 +435,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 				{fileLocation}
 				{warning}
 				{hasQuickActions && (disableLongPressMenu || config.viewModifier === 'sidebar') ? (
-					<TaskMenuButton icon="list-tree" label={i18n.t('gantt.actions', { name: task.description })}/>
+					<TaskMenuButton icon="ellipsis" label={i18n.t('gantt.actions', { name: task.description })}/>
 				) : null}
 			</NoTooltips>
 		</div>

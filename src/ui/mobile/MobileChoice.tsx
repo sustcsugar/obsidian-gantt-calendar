@@ -21,6 +21,8 @@ export interface Choice {
 interface ChoiceProps {
 	kind: string;
 	triggerLabel?: string;
+	triggerIcon?: string;
+	active?: boolean;
 	compact?: boolean;
 	label: string;
 	value?: string;
@@ -115,7 +117,7 @@ export function MobileChoice(props: ChoiceProps) {
 	const selected = props.options.find(o => o.value === props.value);
 	const name = [props.label,selected?.label].filter(Boolean).join(props.kind === 'project' ? ' · ' : ' ');
 	return <>
-		<Button type="button" className={bem(BLOCKS.MOBILE,'choice')} data-choice={props.kind} data-compact={props.compact||undefined}
+		<Button type="button" className={props.triggerIcon ? undefined : bem(BLOCKS.MOBILE,'choice')} data-choice={props.kind} data-compact={props.compact||undefined}
 			data-tree-batch={props.kind === 'levels' || undefined}
 			aria-haspopup="menu" aria-expanded={!!anchor}
 			onKeyDown={e => {
@@ -123,11 +125,13 @@ export function MobileChoice(props: ChoiceProps) {
 				e.preventDefault();
 				setAnchor({trigger:e.currentTarget, alignment:0.5});
 			}}
-			aria-label={name}
+			aria-label={name} data-active={props.active} tooltip={props.triggerIcon ? name : undefined}
 			onClick={e => setAnchor(anchor ? null : { trigger: e.currentTarget, alignment: choiceAlignment(e) })}>
-			<ChoiceIcon option={selected}/>
-			<span>{props.triggerLabel ?? selected?.label ?? props.label}</span>
-			<Icon icon="chevron-down"/>
+			{props.triggerIcon ? <Icon icon={props.triggerIcon}/> : <>
+				<ChoiceIcon option={selected}/>
+				<span>{props.triggerLabel ?? selected?.label ?? props.label}</span>
+				<Icon icon="chevron-down"/>
+			</>}
 		</Button>
 		{anchor && <ChoiceMenu {...props} {...anchor} onClose={() => setAnchor(null)}/>}
 	</>;

@@ -1,5 +1,6 @@
 import { Tooltip } from './Tooltip';
 import type { TaskQueryController } from '../views/taskTable/query';
+import { TaskListMode } from '../views/table/TaskListMode';
 import { ToolbarSlot } from './ToolbarSlot';
 import { Button } from './Controls';
 import { MobileChoice } from '../mobile/MobileChoice';
@@ -63,8 +64,8 @@ interface Props {
 	onCount?: (n: number) => void;
 	empty?: ReactNode;
 	active?: boolean;
-	/** 列表控件行是否渲染层级/平铺切换；任务视图和侧栏改由各自的控制栏提供。 */
-	showModeToggle?: boolean;
+	/** 侧栏将列表模式菜单放在筛选栏中，替代内部控件行。 */
+	renderToolbar?: (mode: ReactNode) => ReactNode;
 	/** 手机主工作区的紧凑树：零缩进、无树线与左侧槽位，箭头交给任务行尾操作区。 */
 	compact?: boolean;
 	/** 手机标题行接管列表控件时隐藏 TreeList 的内部控件行；桌面与侧栏保持默认显示。 */
@@ -136,7 +137,7 @@ export function TreeList({
 	onCount,
 	empty,
 	active = true,
-	showModeToggle = true,
+	renderToolbar,
 	compact = false,
 	showControls = true,
 	onBatch,
@@ -534,18 +535,24 @@ export function TreeList({
 	const scrollClass = [className, TreeClasses.scroll, TreeClasses[view], compactTree ? TreeClasses.mobileCompact : ''].filter(Boolean).join(' ');
 	return (
 		<>
+			{renderToolbar?.(enabled && <TaskListMode flat={flat}
+				treeLevels={() => flat
+					? branchLevels(projectList(index, tasks, filtered, search, collapsed, shown, false).branches)
+					: branchLevels(branches)}
+				change={(nextFlat, folds) => {
+					if (folds) save(folds);
+					setPrefs({flat: nextFlat});
+				}}/>)}
 			<ToolbarSlot inline={view !== 'task'}>
 			{!projection && view==='mobile' && plugin.projects &&
 				<Button data-group-project aria-pressed={grouped} onClick={()=>setGrouped(v=>!v)} aria-label={label('group')}>
 					<Icon icon="group"/>
 				</Button>}
-			{showControls && enabled && (
+			{!renderToolbar && showControls && enabled && (
 				<div className={TreeClasses.controls}>
-					{showModeToggle && (
-						<Button aria-pressed={tree} tooltip={modeLabel} onClick={toggleMode}>
-							{modeLabel}
-						</Button>
-					)}
+					<Button aria-pressed={tree} tooltip={modeLabel} onClick={toggleMode}>
+						{modeLabel}
+					</Button>
 					{!flat && (
 						<MobileChoice compact={view!=='mobile'} kind="levels" label={copy('展开层级','Levels')}
 							options={[

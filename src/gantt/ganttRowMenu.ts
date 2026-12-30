@@ -15,7 +15,8 @@ export function openGanttRowMenu(
 	anchor: HTMLElement,
 	details: string[],
 	onCreated: (task: GCTask) => void,
-	locate?: () => void
+	locate?: () => void,
+	shortcutBounds?: DOMRect
 ): void {
 	const { app, settings } = plugin;
 	const source = task.sourceTask;
@@ -44,7 +45,7 @@ export function openGanttRowMenu(
 		}
 	}
 	const close = openReactModal(createElement(ChoiceMenu, {
-		kind: 'gantt', compact: true, trigger: anchor, label: i18n.t('gantt.schedule'), options,
+		kind: 'gantt', compact: true, trigger: anchor, shortcutBounds, label: i18n.t('gantt.schedule'), options,
 		onSelect: value => actions[Number(value)](),
 		onClose: () => close(),
 	}));

@@ -913,7 +913,11 @@ export class SvgGanttRenderer {
 				e.stopPropagation();
 				this.hidePopup();
 				const latest = this.currentTask(id);
-				if (latest) this.config.on_row_menu?.(latest, menu, rowDetails(latest));
+				if (!latest) return;
+				const mouse = e as MouseEvent;
+				const point = e.type === 'contextmenu' && (mouse.clientX || mouse.clientY || mouse.button === 2)
+					? new DOMRect(mouse.clientX, mouse.clientY, 0, 0) : undefined;
+				this.config.on_row_menu?.(latest, menu, rowDetails(latest), point);
 			};
 			menu.addEventListener('click', showMenu);
 			cell.addEventListener('contextmenu', showMenu);

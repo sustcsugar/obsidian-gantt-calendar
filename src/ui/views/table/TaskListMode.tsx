@@ -6,13 +6,13 @@ import type { TaskQueryController } from '../taskTable/query';
 import { copy } from './layout';
 
 interface Props {
-	query: TaskQueryController;
+	flat: boolean;
+	grouped?: boolean;
+	treeLevels: TaskQueryController['treeLevels'];
 	change: (flat: boolean, collapsed?: Set<string>) => void;
 }
 
-export function TaskListMode({query, change}: Props) {
-	const {flat, treeLevels, preferences} = query;
-	const grouped = preferences.groupBy !== 'none';
+export function TaskListMode({flat, grouped = false, treeLevels, change}: Props) {
 	const [open, setOpen] = useState(false);
 	const levels = useMemo(() => open && !grouped ? treeLevels() : null, [open, grouped, treeLevels]);
 	const label = copy('列表模式', 'List mode');
@@ -40,7 +40,7 @@ export function TaskListMode({query, change}: Props) {
 		})),
 	});
 	return <DropdownMenu sections={sections} onOpen={()=>setOpen(true)} onClose={()=>setOpen(false)}>
-		{trigger=><Button {...trigger} data-task-list-mode aria-haspopup="menu" disabled={grouped}
+		{trigger=><Button {...trigger} data-task-list-mode data-active={!flat && !grouped} aria-haspopup="menu" disabled={grouped}
 			tooltip={title} aria-label={grouped ? title : label} aria-description={grouped ? undefined : current}
 			onKeyDown={event=>{
 				if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
@@ -49,8 +49,6 @@ export function TaskListMode({query, change}: Props) {
 				}
 			}}>
 			<Icon icon={flat ? 'list' : 'list-tree'}/>
-			<span>{label}</span>
-			<Icon icon={grouped ? 'lock' : 'chevron-down'}/>
 		</Button>}
 	</DropdownMenu>;
 }

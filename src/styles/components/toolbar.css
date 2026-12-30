@@ -100,17 +100,18 @@
 	gap: 3px;
 }
 
-.gc-toolbar > .gc-toolbar__right {
+.gc-toolbar > .gc-toolbar__right, .gc-sidebar__filter-bar {
 	--gc-action-size: 30px;
 }
 
 @media (max-width: 520px), (pointer: coarse) {
-	.gc-toolbar > .gc-toolbar__right {
+	.gc-toolbar > .gc-toolbar__right, .gc-sidebar__filter-bar {
 		--gc-action-size: 34px;
 	}
 }
 
-.gc-toolbar > .gc-toolbar__right :is([data-view-tools], .gc-toolbar__nav-buttons) button[data-gc-control="button"] {
+.gc-toolbar > .gc-toolbar__right :is([data-view-tools], .gc-toolbar__nav-buttons) button[data-gc-control="button"],
+.gc-sidebar__filter-bar button[data-gc-control="button"] {
 	--gc-action-fill: color-mix(in srgb, var(--text-normal) 6%, var(--background-primary));
 	--gc-action-shade: 15%;
 	display: inline-flex;
@@ -145,9 +146,9 @@
 		--gc-action-fill: color-mix(in srgb, var(--interactive-accent) 19%, var(--background-primary));
 	}
 
-	/* The count already sits on two accent tints. Keep the trigger's contrast. */
-	& small {
-		color: inherit;
+	&:is([data-task-list-mode], [data-choice=query-group], [data-query-panel-toggle=sort], [data-query-panel-toggle=filters]) {
+		width: var(--gc-action-size);
+		padding: 0;
 	}
 
 	&[data-intent=primary] {

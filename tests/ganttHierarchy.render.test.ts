@@ -148,10 +148,11 @@ it('筛掉父项后复用原行，悬浮、定位与菜单都使用新父链和�
 	Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => ({ matches: false }) });
 	const promoted = { ...B, parentHidden: true, getAncestorNames: () => ['旧分支'] };
 	let opened = 0;
+	let bounds: DOMRect | undefined;
 	let menu: string[] = [];
 	const mounted = mountGantt([promoted], { config: {
 		on_click: task => { opened = task.lineNumber!; },
-		on_row_menu: (_task, _anchor, details) => { menu = details; },
+		on_row_menu: (_task, _anchor, details, point) => { bounds = point; menu = details; },
 	} });
 	try {
 		const sameInput = check(B);
@@ -172,7 +173,14 @@ it('筛掉父项后复用原行，悬浮、定位与菜单都使用新父链和�
 		expect(opened).toBe(0);
 		mounted.container.querySelector<SVGGElement>('[data-task-bar]')!.dispatchEvent(new MouseEvent('click'));
 		expect(opened).toBe(29);
+		for (const clientX of [55, 114]) {
+			title.dispatchEvent(new MouseEvent('contextmenu', { bubbles:true, clientX, clientY:82 }));
+			expect(bounds).toMatchObject({left:clientX,top:82,width:0});
+		}
+		title.dispatchEvent(new MouseEvent('contextmenu', { bubbles:true }));
+		expect(bounds).toBeUndefined();
 		cell.querySelector('button')!.click();
+		expect(bounds).toBeUndefined();
 		expect(menu).toContain('新分支');
 	} finally {
 		mounted.dispose();

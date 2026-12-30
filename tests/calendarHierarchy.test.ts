@@ -588,15 +588,20 @@ describe('显式清空筛选后逐视图操作', () => {
 			const tab = Array.from(sidebar.contentEl.querySelectorAll('span')).find((el) =>
 				el.textContent?.includes(i18n.t('sidebar.tabTitles.taskList')))!;
 			await click(tab);
-			const sidebarToggle = () => toggle(sidebar.contentEl.querySelector('.' + SidebarClasses.elements.filterBar)!);
-			expect(sidebarToggle().getAttribute('aria-label')).toBe(treeLabel);
-			expect(sidebar.contentEl.querySelector('.' + TreeClasses.controls)!.textContent).not.toContain(treeLabel);
+			const sidebarToggle = () => sidebar.contentEl.querySelector<HTMLButtonElement>('[data-task-list-mode]')!;
+			expect(sidebar.contentEl.querySelector('[data-choice=levels]')).toBeNull();
+			expect(sidebarToggle().textContent).toBe('');
 			await click(sidebarToggle());
+			await click(listAction('flat'));
 			expect(useCalendarStore.getState().listPrefs.sidebar?.flat).toBe(true);
 			expect(sidebar.contentEl.getElementsByClassName(TreeClasses.arrow).length).toBe(0);
 			expect(useCalendarStore.getState().listPrefs.task.flat).toBe(true);
 			await chooseMode('tree');
 			expect(useCalendarStore.getState().listPrefs.sidebar.flat).toBe(true);
+			await click(sidebarToggle());
+			await click(listAction('level-1'));
+			expect(useCalendarStore.getState().listPrefs.sidebar.flat).toBe(false);
+			expect(useCalendarStore.getState().listPrefs.sidebar.collapsed?.length).toBeGreaterThan(0);
 		} finally {
 			await act(() => sidebar.onClose());
 		}
