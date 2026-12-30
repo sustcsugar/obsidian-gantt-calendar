@@ -196,30 +196,17 @@
 	background: transparent;
 	box-shadow: none;
 
-	min-width: 16px;
-	padding-inline: 0;
+	flex: none;
+	padding-inline: 4px;
 	white-space: nowrap;
 
-	/* Only the strokes move inward. Empty SVG margins must not intercept
-	   clicks on the adjacent segment. Double chevrons have wider ink. */
-	&:first-child, &:last-child { overflow: clip; }
-	& [data-gc-icon] {
-		--gc-arrow-inset: 4px;
-		position: relative;
-		pointer-events: none;
-	}
-
-	& [data-gc-icon^="chevrons-"] { --gc-arrow-inset: 2px; }
-	&:first-child [data-gc-icon] { inset-inline-start: var(--gc-arrow-inset); }
-	&:last-child [data-gc-icon] { inset-inline-end: var(--gc-arrow-inset); }
+	/* Keep the full action target and bias each arrow 4px toward Today. */
+	&:first-child { padding-inline: 8px 0; }
+	&:last-child { padding-inline: 0 8px; }
 	& [data-gc-icon] svg { width: 16px; height: 16px; }
 
 	@media (max-width: 520px), (pointer: coarse) {
-		min-width: 24px;
 		font-size: 20px;
-
-		& [data-gc-icon] { --gc-arrow-inset: 7px; }
-		& [data-gc-icon^="chevrons-"] { --gc-arrow-inset: 4px; }
 		& [data-gc-icon] svg { width: 24px; height: 24px; }
 	}
 

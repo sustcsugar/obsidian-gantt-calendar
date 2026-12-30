@@ -90,3 +90,5 @@ TSK-215 保留既有工作区范围和 partial / needs-regression，承担 R07 �
 - 2026-12-30 · partial → partial · 日期三键仅调整两端按钮的横向内距，箭头分别向今靠拢 4px。隔离 Obsidian 1560/460px 日周月及甘特图标框至文本框每侧 15.5→11.5 / 19.5→15.5px，键宽各 30/34px、栏高 64/104px 不变。实点与 Tab 焦点、Chrome 375px 英文 Today 模拟触摸命中及完整显示通过，真机未测。对照见本地 artifacts/compact/REPORT.md。
 
 - 2026-12-30 · partial → partial · 按最新反馈将上一轮的日期导航进一步缩为连续三段。隔离 Obsidian 按可见笔画计，1560px 日周月/甘特每侧原 16/14px，现左 3 右 2px，总宽 90→48px；460px 原 20/18px，现两侧 3px，总宽 102→72px。栏高仍为 64/104px，实点与焦点、Chrome 模拟触摸英文 Today 及分段命中回归通过。证据见 artifacts/segments/REPORT.md，未验触屏真机。
+
+- 2026-12-30 · partial → partial · 取消日期导航 16/24px 窄键，三键共用标准操作尺寸和连续内凹背景，零间距，两端箭头各向内 4px。Chrome 回归先红后绿。隔离 Obsidian 1.15.1 日周月和甘特中英明暗 32 组，1560/460px 中文各键由 16×30、24×34 恢复至相邻键的 30×30、34×34，栏高保持 64/104px，Today 可加宽。鼠标 224 次、键盘 96 次、模拟触控 112 次均命中，320px 英文日视图和甘特未拆组。npm run verify 全部通过（167 套 1937 例），原图与明细见本地 artifacts/targets/REPORT.md。实体触屏和第三方主题未验。

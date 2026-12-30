@@ -61,6 +61,22 @@ try {
 	const numbers = () => page.locator('[data-table-row] [role=rowheader]').allTextContents();
 	const saved = () => page.evaluate(()=>window.state().listPrefs);
 	const frame = ()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+	async function checkDateTargets(group) {
+		const sizes = await group.evaluate(el=>{
+			const ref = el.closest('.gc-toolbar__right').querySelector('.gc-toolbar__nav-buttons:not([data-date-navigation]) button');
+			const size = matchMedia('(max-width: 520px), (pointer: coarse)').matches ? 34 : 30;
+			const keys = Array.from(el.querySelectorAll('button'));
+			const hits = keys.every((button,i)=>{
+				const {left,right,y,width,height} = button.getBoundingClientRect();
+				return (i===1 && button.textContent==='Today' ? width>size : width===size) && height===size &&
+					button.scrollWidth<=button.clientWidth &&
+					[left+1,left+width/2,right-1].every(x=>button.contains(document.elementFromPoint(x,y+height/2)));
+			});
+			return {size,ref:[ref.offsetWidth,ref.offsetHeight],hits};
+		});
+		assert.deepEqual(sizes.ref,[sizes.size,sizes.size]);
+		assert.ok(sizes.hits,'each date segment must match the adjacent action and own both edges');
+	}
 	async function checkToolbar() {
 		const right = page.locator('.gc-toolbar__right');
 		assert.ok(await right.locator('[data-view-tools] button').count());
@@ -95,15 +111,7 @@ try {
 		assert.equal((await toolbar.boundingBox()).height,taskHeight,view);
 		const group = toolbar.locator('[data-date-navigation]');
 		assert.equal(await group.locator('button').count(),3);
-		// Keep each segment independently clickable even when the SVG viewport
-		// extends beyond its visible strokes.
-		assert.ok(await group.evaluate(el=>{
-			const keys = Array.from(el.querySelectorAll('button'));
-			return el.offsetWidth<=72 && keys.every(button=>{
-				const {left,right,y,height} = button.getBoundingClientRect();
-				return [left+1,right-1].every(x=>button.contains(document.elementFromPoint(x,y+height/2)));
-			});
-		}),view);
+		await checkDateTargets(group);
 		assert.ok(await group.evaluate(el=>{
 			const buttons = Array.from(el.querySelectorAll('button'));
 			return getComputedStyle(el).boxShadow.includes('inset') && buttons.every((button,i)=>
@@ -523,11 +531,7 @@ try {
 		await frame();
 		const keys = toolbar.locator('[data-date-navigation] button');
 		assert.equal(await keys.nth(1).textContent(),'Today');
-		assert.ok(await keys.evaluateAll(buttons=>buttons.every((button,i)=>{
-			const {left,y,width,height} = button.getBoundingClientRect();
-			return width>=24 && height>=34 && (i!==1 || button.scrollWidth<=button.clientWidth) &&
-				button.contains(document.elementFromPoint(left+width/2,y+height/2));
-		})));
+		await checkDateTargets(toolbar.locator('[data-date-navigation]'));
 	}
 	assert.deepEqual(errors,[]);
 	console.log(browser.version(),output);
