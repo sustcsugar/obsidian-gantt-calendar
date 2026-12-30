@@ -406,6 +406,30 @@ it('writes through the real priority, status and tag menus and returns keyboard 
 	} finally {close();}
 });
 
+it.each(['a','c'])('opens the original menu for task %s from one settings button', async id => {
+	const {files,mountView,open,writes,close} = await fixture();
+	try {
+		files.a += ' %%[tid:: aaaaaaaa]%%';
+		files.b += ' %%[parent:: aaaaaaaa]%%';
+		const settings = await mountView();
+		const button = '[data-table-row="s:'+id+'"] [data-table-title] button[aria-haspopup=menu]';
+		expect(get('[data-table-row="s:a"] .gc-tree-arrow')).toBeTruthy();
+		expect(document.querySelectorAll(button)).toHaveLength(1);
+		expect(get(button).getAttribute('aria-label')).toBe('Task settings');
+		expect(get(button).title).toBe('Task settings');
+		expect(get(button+' [data-gc-icon]').dataset.gcIcon).toBe('ellipsis');
+		await click(button);
+		expect(get('[data-menu-key=edit]')).toBeTruthy();
+		await click('[data-menu-key=source]');
+		expect(open).toHaveBeenLastCalledWith(expect.objectContaining({path:id}));
+		settings.enableTaskHierarchy = false;
+		act(()=>useCalendarStore.getState().bumpSettings());
+		expect(get('.gc-tree-arrow')).toBeNull();
+		expect(get(button)).toBeTruthy();
+		expect(writes).toEqual([]);
+	} finally {close();}
+});
+
 it('opens the shared row menu by right click and follows the selected task source', async () => {
 	const {writes,open,close} = await fixture();
 	try {

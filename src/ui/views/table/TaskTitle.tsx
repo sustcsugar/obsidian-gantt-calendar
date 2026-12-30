@@ -2,16 +2,18 @@ import { TaskCardClasses } from '../../../utils/bem';
 import { TextInput } from '../../components/Controls';
 import { DescriptionWithLinks } from '../../components/DescriptionWithLinks';
 import { Icon } from '../../components/Icon';
-import { TaskHeading, TaskRelationships } from '../../components/TaskCard';
+import { TaskHeading, TaskMenuButton } from '../../components/TaskCard';
 import type { TreeRenderMeta } from '../../components/TreeList';
 import { usePlugin } from '../../pluginContext';
 import type { ListRow } from '../../utils/listProjection';
-import { TableEditCell } from '../taskTable/edit';
+import { canEditRow, TableEditCell } from '../taskTable/edit';
+import { copy } from './layout';
 
 export function TaskTitle({row, showCheckbox, searchHit, onRevealHidden}: TreeRenderMeta & {row: ListRow; showCheckbox: boolean}) {
 	const {app, settings} = usePlugin();
 	const {task, preview} = row;
 	const prefix = settings.showGlobalFilterInTaskText && settings.globalTaskFilter?.trim();
+	const menuLabel = copy('设置任务','Task settings');
 	return <div data-table-title>
 		{showCheckbox && (preview
 			? <TextInput type="checkbox" disabled checked={task.completed} aria-label={task.description}/>
@@ -29,6 +31,6 @@ export function TaskTitle({row, showCheckbox, searchHit, onRevealHidden}: TreeRe
 		{task.warning && <span className={TaskCardClasses.elements.warning} title={task.warning}>
 			<Icon icon="alert-triangle" aria-label={task.warning}/>
 		</span>}
-		{!preview && settings.enableTaskHierarchy && <TaskRelationships task={task}/>}
+		{canEditRow(row) && <TaskMenuButton icon="ellipsis" label={menuLabel} title={menuLabel}/>}
 	</div>;
 }

@@ -125,9 +125,9 @@ export function TaskHeading({children, progress, relationWarning, searchHit, hid
 	) : children;
 }
 
-export function TaskRelationships({task}: {task: GCTask}) {
+export function TaskMenuButton({icon, label, title}: {icon: string; label: string; title?: string}) {
 	return (
-		<Button type="button" aria-label={i18n.t('gantt.actions', { name: task.description })}
+		<Button type="button" aria-label={label} title={title}
 			className={TaskCardClasses.elements.relationships} aria-haspopup="menu"
 			onPointerDown={e => e.stopPropagation()}
 			onClick={e => {
@@ -137,7 +137,7 @@ export function TaskRelationships({task}: {task: GCTask}) {
 					bubbles: true, cancelable: true, clientX: rect.left, clientY: rect.bottom,
 				}));
 			}}>
-			<Icon icon="list-tree" />
+			<Icon icon={icon} />
 		</Button>
 	);
 }
@@ -431,7 +431,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 			{fileLocation}
 			{warning}
 			{hasQuickActions && (disableLongPressMenu || config.viewModifier === 'sidebar') ? (
-				<TaskRelationships task={task}/>
+				<TaskMenuButton icon="list-tree" label={i18n.t('gantt.actions', { name: task.description })}/>
 			) : null}
 		</div>
 	);

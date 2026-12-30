@@ -264,7 +264,7 @@
 }
 @container (max-width: 215px) {
 	[data-task-table] .gc-task-card__progress progress, [data-task-table] .gc-tree-status progress { display:none; }
-	[data-task-table] [data-table-title] button.gc-task-card__relationships { display:none; }
+	[data-table-title] { gap: 3px; padding-right: 2px; }
 }
 [data-table-row] > [role=cell] {
 	overflow: hidden;

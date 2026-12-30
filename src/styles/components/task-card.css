@@ -537,10 +537,7 @@ button.gc-task-card__reveal:hover {
 	color: var(--text-muted);
 	opacity: 0;
 }
-[data-table-title]:focus-within button.gc-task-card__relationships,
-[data-table-title] button.gc-task-card__relationships:hover,
-.gc-task-card:hover button.gc-task-card__relationships,
-.gc-task-card:focus-within button.gc-task-card__relationships { opacity: 1; }
+:is(.gc-task-card, [data-table-title]):is(:hover, :focus-within) button.gc-task-card__relationships { opacity: 1; }
 :is(.gc-task-card, [data-table-title]) button.gc-task-card__relationships:hover { background: var(--background-modifier-hover); }
 @media (pointer: coarse) {
 	:is(.gc-task-card, [data-table-title]) button.gc-task-card__relationships { opacity: 1; flex-basis: 32px; height: 32px; }

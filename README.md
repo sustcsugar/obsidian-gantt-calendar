@@ -30,7 +30,7 @@ In Home, Task list, Week, Month and Gantt, choose **Project** to filter the curr
 
 The standalone **Task list** always uses a table. If you previously used cards, your column layouts, filters, sort order and tree settings carry over. The row numbers and task names stay pinned as you scroll. In splits narrower than 276 px, the name column scrolls so you can still reach the other fields. Use **Columns and layouts** to show fields, reorder or resize columns, choose 32, 40 or 48 px rows, or save a named layout. Five presets cover daily work, projects, scheduling, completion review and vault cleanup. Layouts leave sorting and filters unchanged.
 
-Show the **Status** column to see each status name and icon in your configured theme colors. A custom checkbox symbol uses its configured name and the bookmark icon. Hovering over a task name highlights the row and keeps the text in place.
+Show the **Status** column to see each status name and icon in your configured theme colors. A custom checkbox symbol uses its configured name and the bookmark icon. Hovering over a task name highlights the row and keeps the text in place. Hover over or focus an editable task name and choose **… (Task settings)** to open the same menu as a right-click.
 
 The table uses the same priority arrows and colored tag pills as task cards. Normal priority has no arrow. Click a cell to edit it, including a blank priority cell. In a narrow column, **+N** counts the remaining tags. Open the cell to see them all. Turning off Priority, Tags or Project for Task View in **Task Card and Table Display** temporarily hides that column without changing your saved layouts.
 

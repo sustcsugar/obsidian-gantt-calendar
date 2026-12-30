@@ -94,6 +94,22 @@ try {
 	await name.hover();
 	await frame();
 	assert.deepEqual(await name.boundingBox(),before);
+	const settings = rows.nth(1).locator('[data-table-title] button[aria-haspopup=menu]');
+	assert.equal(await settings.count(),1);
+	assert.equal(await settings.getAttribute('aria-label'),'设置任务');
+	assert.equal(await settings.getAttribute('title'),'设置任务');
+	assert.equal(await settings.locator('[data-gc-icon]').getAttribute('data-gc-icon'),'ellipsis');
+	assert.equal(await settings.evaluate(el=>getComputedStyle(el).opacity),'1');
+	await page.mouse.move(0,0);
+	await name.focus();
+	assert.equal(await settings.evaluate(el=>getComputedStyle(el).opacity),'1');
+	await page.keyboard.press('Tab');
+	assert.ok(await settings.evaluate(el=>el===document.activeElement));
+	await page.keyboard.press('Enter');
+	await page.locator('[data-menu-key=edit]').waitFor();
+	await page.keyboard.press('Escape');
+	await name.hover();
+	await frame();
 	assert.ok(await name.evaluate(el=>{
 		const style = getComputedStyle(el);
 		return !el.closest('[title]') && style.backgroundColor==='rgba(0, 0, 0, 0)' && style.boxShadow==='none'
