@@ -95,6 +95,15 @@ try {
 		assert.equal((await toolbar.boundingBox()).height,taskHeight,view);
 		const group = toolbar.locator('[data-date-navigation]');
 		assert.equal(await group.locator('button').count(),3);
+		// Keep each segment independently clickable even when the SVG viewport
+		// extends beyond its visible strokes.
+		assert.ok(await group.evaluate(el=>{
+			const keys = Array.from(el.querySelectorAll('button'));
+			return el.offsetWidth<=72 && keys.every(button=>{
+				const {left,right,y,height} = button.getBoundingClientRect();
+				return [left+1,right-1].every(x=>button.contains(document.elementFromPoint(x,y+height/2)));
+			});
+		}),view);
 		assert.ok(await group.evaluate(el=>{
 			const buttons = Array.from(el.querySelectorAll('button'));
 			return getComputedStyle(el).boxShadow.includes('inset') && buttons.every((button,i)=>
@@ -507,6 +516,19 @@ try {
 	assert.equal(await scroll.count(),1);
 	assert.ok(!('mode' in (await saved()).task.table));
 	assert.deepEqual((await saved()).task.table.layout,prefs.task.table.layout);
+	await page.keyboard.press('Escape');
+	await page.locator('[data-table-tabs]').waitFor({state:'hidden'});
+	for (const view of ['day','gantt']) {
+		await page.evaluate(v=>window.state().setViewType(v),view);
+		await frame();
+		const keys = toolbar.locator('[data-date-navigation] button');
+		assert.equal(await keys.nth(1).textContent(),'Today');
+		assert.ok(await keys.evaluateAll(buttons=>buttons.every((button,i)=>{
+			const {left,y,width,height} = button.getBoundingClientRect();
+			return width>=24 && height>=34 && (i!==1 || button.scrollWidth<=button.clientWidth) &&
+				button.contains(document.elementFromPoint(left+width/2,y+height/2));
+		})));
+	}
 	assert.deepEqual(errors,[]);
 	console.log(browser.version(),output);
 } finally {await browser.close();}
