@@ -676,6 +676,7 @@ describe('显式清空筛选后逐视图操作', () => {
 		const selector='[data-query-condition='+field+'] [data-choice=query-value]';
 		if (!queryButton(selector)) {
 			await click(queryButton('[data-choice=query-filter]'));
+			await click(queryButton(field==='tags'?'[data-menu-key=project]':'[data-menu-key=description]'));
 			await click(queryButton('[data-choice-menu=query-filter] [data-value='+field+']'));
 		}
 		await click(queryButton(selector));

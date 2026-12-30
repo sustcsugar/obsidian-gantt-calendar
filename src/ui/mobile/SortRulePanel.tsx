@@ -4,7 +4,7 @@ import { choiceAlignment } from './useChoicePosition';
 import { ChoiceMenu } from './MobileChoice';
 import { i18n } from '../../i18n/i18n';
 import type { SortOrder } from '../../types';
-import { fieldLabel as sharedLabel, copy } from '../views/taskTable/query/labels';
+import { sortOptions, fieldLabel as sharedLabel, copy } from '../views/taskTable/query/labels';
 import { ExpressionEditor } from '../views/taskTable/query/ExpressionEditor';
 import type { QueryControls } from '../views/taskTable/query/controller';
 import { taskSortFields, type TaskSortField, type TaskSortRule } from '../views/taskTable/query/preferences';
@@ -42,9 +42,9 @@ function SortFieldMenu({ value, fields, used, trigger, alignment, onSelect, onCl
 	return <ChoiceMenu kind="sort" label={i18n.t('mobile.sortFieldTitle')} value={value}
 		trigger={trigger} alignment={alignment} className={mobile('sort-field-menu')} onClose={onClose}
 		onSelect={field => onSelect(field as TaskSortField)}
-		options={fields.map(field => ({
-			value: field, label: fieldLabel(field), disabled: used.has(field),
-			hint: used.has(field) ? i18n.t('mobile.sortUsed') : undefined,
+		options={sortOptions(fields).map(option => ({
+			...option, disabled: used.has(option.value as TaskSortField),
+			hint: used.has(option.value as TaskSortField) ? i18n.t('mobile.sortUsed') : undefined,
 		}))}/>;
 }
 

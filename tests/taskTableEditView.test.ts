@@ -625,6 +625,7 @@ it('TaskView exposes old filters once and OR can recover a completed task outsid
 		expect(document.querySelectorAll('[data-table-row]')).toHaveLength(0);
 		await click('[data-query-join=or]');
 		await click('[data-choice=query-filter]');
+		await click('[data-menu-key=description]');
 		await click('[data-choice-menu=query-filter] [data-value=description]');
 		await type('[data-query-condition=description] input','Beta');
 		expect(document.querySelectorAll('[data-table-row]')).toHaveLength(3);

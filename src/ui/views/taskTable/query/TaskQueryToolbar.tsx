@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, TextInput } from '../../../components/Controls';
 import { Icon } from '../../../components/Icon';
+import { sortOptions } from './labels';
 import { MobileChoice } from '../../../mobile/MobileChoice';
 import type { Panel, QueryControls } from './controller';
 import { copy, direction, fieldLabel, fieldOption, operatorLabel, summarize } from './labels';
@@ -44,7 +45,7 @@ export function SortPanel({query,visibleFields,rows,full}:Props) {
 					<small data-query-position>{index+1}</small>
 					{field==='expression'?<strong>{label}</strong>:<>
 						<MobileChoice compact kind="query-sort-field" label={copy('排序属性','Sort property')} value={field}
-							options={[field,...unused].map(fieldOption)} onSelect={value=>{
+							options={sortOptions([field,...unused])} onSelect={value=>{
 								const next=unused.find(option=>option===value);
 								if(next) replace(index,{field:next,order});
 							}}/>
@@ -63,7 +64,7 @@ export function SortPanel({query,visibleFields,rows,full}:Props) {
 		})}
 		<div data-query-line>
 			{!rows && !!unused.length && <MobileChoice compact kind="query-sort" label={copy('添加排序','Add sort')}
-				options={unused.map(fieldOption)} onSelect={value=>{
+				options={sortOptions(unused)} onSelect={value=>{
 					const field=unused.find(option=>option===value);
 					if (field) query.clickSort(field,true);
 				}}/>}

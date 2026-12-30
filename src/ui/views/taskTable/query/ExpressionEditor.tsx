@@ -5,7 +5,7 @@ import { DayPicker } from '../../../components/DateTimePicker';
 import { Icon } from '../../../components/Icon';
 import { MobileChoice, type Choice } from '../../../mobile/MobileChoice';
 import type { QueryControls } from './controller';
-import { copy, conditionName, fieldOption, operand, opLabel, summarize, valueOptions } from './labels';
+import { copy, conditionName, conditionOptions, operand, opLabel, summarize, valueOptions } from './labels';
 import {
 	conditionIssue, emptyExpression, isDateField, maxDepth, maxNodes, multiOperator, nodeCount,
 	numericField, operatorsFor, taskSortFields, unaryOperator, validBound,
@@ -187,11 +187,7 @@ function Group({group,change,query,fields,depth,full}:GroupProps) {
 }
 
 export function ExpressionEditor({query,group,change}:Pick<GroupProps,'query'|'group'|'change'>) {
-	const fields:Choice[]=[
-		...taskSortFields.map(fieldOption),
-		{value:'anchor',label:copy('排期日期','Planned date'),icon:'calendar'},
-		...query.metadata.map(key=>({value:'metadata:'+key,label:copy('属性 · ','Property · ')+key,icon:'braces'})),
-	];
+	const fields=conditionOptions(query.metadata);
 	const summary=summarize(query,group);
 	return <>
 		<Group {...{query,group,change,fields}} depth={1} full={nodeCount(group)>=maxNodes}/>

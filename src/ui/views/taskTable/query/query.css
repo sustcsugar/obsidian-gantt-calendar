@@ -322,3 +322,11 @@ button[data-query-group] [data-gc-icon] {
 	flex-basis: 100%;
 }
 .gc-mobile__popover[data-query-panel] [data-sort-drag] { padding: 0; }
+
+.gc-dropdown-menu[data-choice-menu] [data-menu-key][aria-current=true] { color: var(--text-accent); }
+.gc-dropdown-menu[data-choice-menu] [data-menu-key][aria-expanded=true] { background: var(--background-modifier-hover); }
+.gc-dropdown-menu[data-choice-menu][data-gc-submenu-popup] {
+	width: 232px;
+	max-height: min(60vh, 100vh - 16px);
+	overflow-y: auto;
+}

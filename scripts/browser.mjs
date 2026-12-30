@@ -790,6 +790,7 @@ async function homeCheck(widths) {
 			assert.equal(await page.locator('[data-choice=project]').count(),0);
 			await page.locator('[data-query-panel-toggle=filters]').click();
 			await page.locator('[data-choice=query-filter]').click();
+			await page.locator('[data-menu-key=project]').click();
 			await page.locator('[data-choice-menu=query-filter] [data-value=project]').click();
 			await page.locator('[data-choice=query-value]').click();
 			await page.locator('[data-choice-menu=query-value] [data-value=none]').click();
@@ -947,6 +948,7 @@ async function mobileWorkspaceCheck() {
 			await page.evaluate(() => window.setSampleLanguage('en'));
 			const trigger = panel.locator('[data-sort-field-trigger="0"]');
 			await trigger.tap();
+			await page.locator('[data-menu-key=createdDate]').tap();
 			await page.locator('[data-sort-field-option="completionDate"]').tap();
 			await trigger.getByText('Completion Date').waitFor();
 			assert(await trigger.locator('span:first-child').first().evaluate(el =>
@@ -955,6 +957,7 @@ async function mobileWorkspaceCheck() {
 			assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
 			await page.screenshot({ path: `${dir}/mobile-completion-sort-${width}.png` });
 			await trigger.tap();
+			await page.locator('[data-menu-key=createdDate]').tap();
 			await page.locator('[data-sort-field-option="dueDate"]').tap();
 			await page.evaluate(() => window.setSampleLanguage('zh'));
 			console.log('mobile sort passed', width);

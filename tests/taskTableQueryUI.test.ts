@@ -65,8 +65,13 @@ function input(selector: string, value: string) {
 		node.dispatchEvent(new Event('input', { bubbles: true }));
 	});
 }
+function enterGroup(value:string) {
+	const group=value.startsWith('metadata:')?'custom':value==='project'?'project':value==='dueDate'?'createdDate':'description';
+	click('[data-menu-key="'+group+'"]');
+}
 const choose = (kind: string, value: string) => {
 	click('[data-choice="' + kind + '"]');
+	if(kind==='query-sort'||kind==='query-filter') enterGroup(value);
 	click('[data-choice-menu="' + kind + '"] [data-value="' + value + '"]');
 };
 
@@ -163,6 +168,7 @@ test('nested filter, negation, copying to a rank, Shift and clearing each side r
 	const group='[data-query-expression="2"]';
 	const chooseAt=(scope:string,kind:string,value:string)=>{
 		click(scope+' [data-choice=query-'+kind+']');
+		if(kind==='filter') enterGroup(value);
 		click('[data-choice-menu=query-'+kind+'] [data-value="'+value+'"]');
 	};
 	click('[data-query-panel-toggle=filters]');
@@ -249,4 +255,51 @@ test('opening a query in another host closes the first even for a keyboard click
 	expect(document.querySelectorAll('[data-query-panel]')).toHaveLength(1);
 	expect(buttons[0].getAttribute('aria-expanded')).toBe('false');
 	expect(buttons[1].getAttribute('aria-expanded')).toBe('true');
+});
+
+test('condition menus group full field names and preserve custom keys and selection', () => {
+	click('[data-query-panel-toggle=filters]');
+	click('[data-choice=query-filter]');
+	const menu = document.querySelector('[data-choice-menu=query-filter]')!;
+	expect(Array.from(menu.querySelectorAll('[data-menu-key]'), n=>n.textContent)).toEqual([
+		'Task information','Classification and hierarchy','Dates and recurrence','Source and diagnostics','Custom properties',
+	]);
+	expect(menu.querySelector('[data-value]')).toBeNull();
+	enterGroup('dueDate');
+	expect(document.querySelector('[data-value=scheduledDate]')?.textContent).toBe('Scheduled date');
+	expect(document.querySelector('[data-value=anchor]')?.textContent).toBe('Effective schedule date');
+	enterGroup('metadata:reviewer');
+	expect(document.querySelector('[data-value="metadata:reviewer"]')?.textContent).toBe('reviewer');
+	enterGroup('status');
+	click('[data-choice-menu=query-filter] [data-value=status]');
+	click('[data-choice=query-field]');
+	expect(document.querySelector('[data-menu-key=description]')?.getAttribute('aria-current')).toBe('true');
+	enterGroup('status');
+	expect(document.querySelector('[data-choice-menu=query-field] [aria-checked=true]')?.textContent).toBe('Task status');
+});
+
+test('sort menus keep allowed keys and conditional ranks use filter fields', () => {
+	click('[data-query-panel-toggle=sort]');
+	click('[data-choice=query-sort]');
+	enterGroup('dueDate');
+	expect(document.querySelector('[data-choice-menu] [data-value=dueDate]')).toBeNull();
+	expect(document.querySelector('[data-choice-menu] [data-value=anchor]')).toBeNull();
+	enterGroup('metadata:reviewer');
+	click('[data-choice-menu] [data-value="meta:reviewer"]');
+	expect(query.rules[1].field).toBe('meta:reviewer');
+	click('[data-query-rule="meta:reviewer"] [data-choice=query-sort-field]');
+	enterGroup('metadata:reviewer');
+	expect(document.querySelector('[data-choice-menu] [aria-checked=true]')?.textContent).toBe('reviewer');
+	enterGroup('status');
+	click('[data-choice-menu] [data-value=status]');
+	expect(query.rules[1].field).toBe('status');
+	click('[data-query-action=boolean]');
+	click('[data-query-rule=expression] [data-choice=query-filter]');
+	enterGroup('dueDate');
+	click('[data-choice-menu] [data-value=anchor]');
+	expect(query.rules[2]).toMatchObject({field:'expression',expression:{children:[{field:'anchor'}]}});
+	click('[data-query-rule=expression] [data-choice=query-field]');
+	enterGroup('metadata:reviewer');
+	click('[data-choice-menu] [data-value="metadata:reviewer"]');
+	expect(query.rules[2]).toMatchObject({expression:{children:[{field:'metadata',key:'reviewer'}]}});
 });

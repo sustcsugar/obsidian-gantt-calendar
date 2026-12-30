@@ -177,6 +177,7 @@ try {
 	assert.equal(await head('tags').getAttribute('aria-sort'),'descending');
 	await page.locator('.gc-toolbar [data-query-panel-toggle=sort]').click();
 	await page.locator('[data-query-rule=tags] [data-choice=query-sort-field]').click();
+	await page.locator('[data-menu-key=project]').click();
 	assert.equal(await page.locator('[data-choice-menu=query-sort-field] [data-value=tags]').getAttribute('aria-checked'),'true');
 	await page.locator('[data-choice-menu=query-sort-field] [data-value=project]').click();
 	assert.equal(await head('project').getAttribute('aria-sort'),'descending');
@@ -406,6 +407,7 @@ try {
 	assert.equal(await toggle('search').getAttribute('data-active'),'false');
 	await toggle('filters').tap();
 	await page.locator('[data-choice=query-filter]').tap();
+	await page.locator('[data-menu-key=project]').click();
 	await page.locator('[data-choice-menu=query-filter] [data-value=project]').tap();
 	await page.locator('[data-choice=query-value]').tap();
 	const now=()=>page.evaluate(()=>performance.now());

@@ -330,8 +330,7 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
   expect(host.querySelectorAll('[data-sort-rule]')).toHaveLength(1);
   expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'dueDate',order:'asc'}]);
   await click('[data-sort-field-trigger="0"]');
-  expect(Array.from(document.querySelectorAll('[data-sort-field-option]'),o=>o.getAttribute('data-value')))
-   .toEqual(expect.arrayContaining(['dueDate','priority','description','createdDate','scheduledDate','startDate','completionDate','project','progress','status','tags']));
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-menu-key=description]')!.click());
   await act(async()=>document.querySelector<HTMLButtonElement>('[data-sort-field-option="priority"]')!.click());
   expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'asc'}]);
   await click('[data-sort-direction="0"]');
@@ -529,7 +528,10 @@ test('mobile sort rule panel adds, edits, limits and clears rules with live sort
   expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'dueDate',order:'asc'},{field:'priority',order:'desc'}]);
   expect(rows()).toEqual(['SoonHigh','SoonLow','Late']);
   await click('[data-sort-field-trigger="0"]');
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-menu-key=createdDate]')!.click());
   const due=Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sort-field-option]')).find(o=>o.dataset.sortFieldOption==='dueDate')!;
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-choice-back]')!.click());
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-menu-key=description]')!.click());
   const priority=Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sort-field-option]')).find(o=>o.dataset.sortFieldOption==='priority')!;
   expect(due.disabled).toBe(false);
   expect(due.getAttribute('aria-checked')).toBe('true');
@@ -904,6 +906,7 @@ test('mobile library keeps siblings under their cross-file parent and remembers 
   await act(async()=>host.querySelector<HTMLButtonElement>('[data-title-action=sort]')!.click());
   await act(async()=>host.querySelector<HTMLButtonElement>('[data-sort-add]')!.click());
   await act(async()=>host.querySelector<HTMLButtonElement>('[data-sort-field-trigger="0"]')!.click());
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-menu-key=description]')!.click());
   await act(async()=>document.querySelector<HTMLButtonElement>('[data-sort-field-option="priority"]')!.click());
   await act(async()=>host.querySelector<HTMLButtonElement>('[data-sort-direction="0"]')!.click());
   expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'desc'}]);
@@ -1592,8 +1595,9 @@ test('Done list switches its visible date and order when replacing Due Date with
   await click('[data-sort-add]');
   expect(dates()).toEqual(['2025-12-31','2026-01-01','2026-01-02']);
   await click('[data-sort-field-trigger="0"]');
+  await act(async()=>document.querySelector<HTMLButtonElement>('[data-menu-key=createdDate]')!.click());
   expect(Array.from(document.querySelectorAll('[data-sort-field-option]'),el=>el.textContent)).toEqual(
-   expect.arrayContaining(['Due Date','Start Date','Scheduled Date','Created Date','Completion Date']));
+   expect.arrayContaining(['Due date','Start date','Scheduled date','Creation date','Completion date']));
   await act(async()=>document.querySelector<HTMLButtonElement>('[data-sort-field-option="completionDate"]')!.click());
   expect(dates()).toEqual(['2026-02-01','2026-02-02']);
   expect(rowContaining(host,'Task 2').querySelector('time [data-icon="check-circle"]')).toBeTruthy();

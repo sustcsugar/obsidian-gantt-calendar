@@ -120,7 +120,54 @@ export function operand(query:QueryControls,field:string,value:string) {
 	if (field==='priority') return getPriorityOptions().find(o=>o.value===value)?.label ?? value;
 	return value;
 }
-export const conditionName=(rule:TaskQueryCondition)=>rule.field==='metadata' ? rule.key! : rule.field==='anchor'?copy('排期日期','Planned date'):fieldLabel(rule.field);
+function conditionLabel(field:TaskSortField | 'anchor') {
+	switch (field) {
+		case 'status': return copy('任务状态','Task status');
+		case 'priority': return copy('任务优先级','Task priority');
+		case 'progress': return copy('任务进度','Task progress');
+		case 'project': return copy('所属项目','Assigned project');
+		case 'tags': return copy('任务标签','Task tags');
+		case 'parent': return copy('父任务','Parent task');
+		case 'createdDate': return copy('创建日期','Creation date');
+		case 'startDate': return copy('开始日期','Start date');
+		case 'scheduledDate': return copy('计划日期','Scheduled date');
+		case 'dueDate': return copy('截止日期','Due date');
+		case 'completionDate': return copy('完成日期','Completion date');
+		case 'cancelledDate': return copy('取消日期','Cancellation date');
+		case 'anchor': return copy('排期日期','Effective schedule date');
+		case 'repeat': return copy('重复规则','Recurrence rule');
+		case 'lineNumber': return copy('所在行号','Line number');
+		case 'format': return copy('任务格式','Task format');
+		case 'warning': return copy('任务警告','Task warnings');
+		default: return fieldLabel(field);
+	}
+}
+
+export function conditionOptions(metadata:readonly string[]):Choice[] {
+	const group=(heading:string,...fields:(TaskSortField | 'anchor')[])=>fields.map(value=>({
+		value, group:{key:fields[0],label:heading}, label:conditionLabel(value),
+		icon:value==='anchor' ? 'calendar' : fieldOption(value).icon,
+	}));
+	return [
+		...group(copy('任务信息','Task information'),'description','status','priority','progress'),
+		...group(copy('分类与层级','Classification and hierarchy'),'project','tags','parent'),
+		...group(copy('日期与重复','Dates and recurrence'),'createdDate','startDate','scheduledDate','dueDate',
+			'completionDate','cancelledDate','anchor','repeat'),
+		...group(copy('来源与诊断','Source and diagnostics'),'fileName','filePath','lineNumber','format','warning'),
+		...metadata.map((key)=>({value:'metadata:'+key,label:key,icon:'braces',
+			group:{key:'custom',label:copy('自定义属性','Custom properties')}})),
+	];
+}
+
+export function sortOptions(fields:readonly TaskSortField[]):Choice[] {
+	const metadata=fields.filter(isMetadataField).map(field=>field.slice(5));
+	const allowed=new Set<string>(fields);
+	return conditionOptions(metadata).map(option=>({
+		...option, value:option.value.replace('metadata:', 'meta:'),
+	})).filter(option=>allowed.has(option.value));
+}
+
+export const conditionName=(rule:TaskQueryCondition)=>rule.field==='metadata' ? rule.key! : conditionLabel(rule.field);
 export function summarize(query:QueryControls,group:TaskExpression) {
 	let active=0,issues=0;
 	function describe(node:TaskExpression|TaskQueryCondition):string {

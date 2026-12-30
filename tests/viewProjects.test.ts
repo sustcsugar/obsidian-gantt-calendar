@@ -29,6 +29,7 @@ test('project conditions distinguish paths, preserve OR and restore focus across
 	const click=async(selector:string)=>act(async()=>document.querySelector<HTMLButtonElement>(selector)!.click());
 	const choose=async(kind:string,value:string)=>{
 		await click('[data-choice=query-'+kind+']');
+		if(kind==='filter') await click('[data-menu-key=project]');
 		await click('[data-choice-menu=query-'+kind+'] [data-value="'+value+'"]');
 	};
 	try {
