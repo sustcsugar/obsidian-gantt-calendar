@@ -174,6 +174,26 @@ test('scope allows only context across projects and no hidden out-of-scope child
 	expect(result.count).toBe(1);
 });
 
+test('the flat-mode depth menu uses filtered ancestors and previews without an extra visible tree', () => {
+	const parent = task(1, 'Parent', {filePath:'B/Plan.md'});
+	const hit = task(2, 'Hit', {filePath:'A/Plan.md', parentTid:'1', repeat:'every day'});
+	const excluded = task(3, 'Elsewhere', {filePath:'B/Plan.md', parentTid:'2'});
+	const tasks = [parent, hit, excluded];
+	const flat = run(tasks, {}, {scope:'gpu', flat:true});
+	expect(titles(flat)).toEqual(['Hit']);
+	expect(flat.branches).toHaveLength(0);
+	expect(flat.treeLevels().maxDepth).toBe(1);
+	expect(flat.treeLevels().collapsedAt(1)).toEqual(new Set(['1']));
+	const preview = {...hit, dueDate:day(16)};
+	virtualTaskMetadata.set(preview, {sourceTask:hit, sourceTaskId:'A/Plan.md:2', occurrenceDate:day(16)});
+	const input = {scope:'gpu', search:'Hit', filtered:[...tasks, preview]};
+	const levels = run(tasks, {}, {...input, flat:true}).treeLevels();
+	expect(levels.maxDepth).toBe(2);
+	expect(levels.collapsedAt(2)).toEqual(new Set(['2']));
+	expect(titles(run(tasks, {}, {...input, collapsed:levels.collapsedAt(2)}))).toEqual(['Parent', 'Hit']);
+	expect(run(tasks, {groupBy:'project'}, input).treeLevels().maxDepth).toBe(0);
+});
+
 test('synthetic Markdown custom properties, search reveal bounds and read-only context', () => {
 	const lines = [
 		'- [ ] Plan %%[tid:: aaa00001]%% %%[owner:: Ada]%%',

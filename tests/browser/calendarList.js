@@ -36,14 +36,16 @@ window.measureCalendar=async n=>{
  flushSync(()=>root.render(h(PluginContext.Provider,{value:plugin},h(ModalProvider,null,h(TooltipProvider,null,h(TaskView))))));
  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
  const mount=performance.now()-start;
- const result={mount,cards:host.querySelectorAll('.gc-task-card').length,dom:host.querySelectorAll('*').length,
+ const result={mount,cards:host.querySelectorAll('[data-table-row], .gc-task-card').length,dom:host.querySelectorAll('*').length,
  hierarchy:stats(()=>buildTaskHierarchy(tasks)),sort:stats(()=>applySort(tasks.slice(),{field:'dueDate',order:'asc'})),
  search:stats(()=>tasks.filter(t=>t.description.includes('99'))),
  month:stats(()=>buildMonthTimelineModel(dense,weeks,'startDate','dueDate',3)),
  day:stats(()=>buildMonthTimelineModel(single,weeks,'startDate','dueDate',3)),
  heap:performance.memory?.usedJSHeapSize};
- const list=host.querySelector('.gc-tree-scroll');
+ const list=host.querySelector('[data-task-table], .gc-tree-scroll');
  if(list && n===10000){
+  // The comparison run may use a source snapshot from before the controls were merged.
+  const mode=host.querySelector('[data-task-list-mode]');
   const frame=()=>new Promise(r=>requestAnimationFrame(r));
   for(const op of ['single','batch','order']){
    const times=[];
@@ -51,9 +53,10 @@ window.measureCalendar=async n=>{
     const t=performance.now();
     if(op==='single') host.querySelector('.gc-tree-arrow').click();
     if(op==='batch'){
-     host.querySelector('[data-choice=levels]').click();
+     (mode ?? host.querySelector('[data-choice=levels]')).click();
      await Promise.resolve();
-     document.querySelector('[data-choice-menu=levels] [data-value='+(i%2?'all':'collapse')+']').click();
+     const key=mode?'[data-menu-key=list-'+(i%2?'expand':'collapse')+']':'[data-choice-menu=levels] [data-value='+(i%2?'all':'collapse')+']';
+     document.querySelector(key).click();
     }
     if(op==='order')store.setSort('task',{field:'dueDate',order:i%2?'asc':'desc'});
     await frame();

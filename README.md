@@ -38,7 +38,9 @@ Use the magnifying glass in the top toolbar to search. Esc clears the search and
 
 Click a heading to sort, click again to reverse it, or Shift-click another heading to add a sort key. **Sort** lets you reorder keys, place empty values first or last, and add a conditional sort or copy the current filter. For example, filtering by (overdue OR high priority) AND NOT done shows only matching tasks and their tree context. Sorting by the same condition keeps all tasks and puts matches first or last. Later keys break ties. Tree mode sorts siblings together. Flat mode sorts across the list.
 
-Use **Group by** to group by project, status, priority, due date or tag. A task can appear in several tag groups. Filters, sorting and grouping are saved for the table. Search text and collapsed groups last for the current session.
+Open **List mode** and choose **Flat** or **Hierarchical**. Switching back to **Hierarchical** restores your previous folds. You can also choose a level, **Expand all** or **Collapse all** directly from the flat list. Level 1 shows only root tasks. Folds made during a search last only for that search.
+
+Use **Group by** to group by project, status, priority, due date or tag. A task can appear in several tag groups. Grouping temporarily displays a flat list and disables **List mode**. Choose **No grouping** to restore your previous mode and folds. Filters, sorting and grouping are saved for the table. Search text and collapsed groups last for the current session.
 
 Double-click a name or press F2 to edit it. Enter saves and Esc cancels. Select a status, priority, date, tag or recurrence cell to edit that field. Click row numbers to select tasks, Ctrl/Cmd-click to toggle them and Shift-click to select a range. Filtering or folding removes hidden tasks from the selection. Batch changes apply once per task. Review any conflicts in the source note and retry only failed items. Context rows and recurring previews are read-only.
 

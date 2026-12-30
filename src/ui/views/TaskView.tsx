@@ -19,6 +19,7 @@ import { TaskTable } from './table/TaskTable';
 import { TableTools } from './table/TableTools';
 import { ToolbarSlot } from '../components/ToolbarSlot';
 import { TaskTitle } from './table/TaskTitle';
+import { TaskListMode } from './table/TaskListMode';
 import { i18n } from '../../i18n/i18n';
 import { generateVirtualInstances } from '../../tasks/virtualTaskGenerator';
 import { Logger } from '../../utils/logger';
@@ -81,7 +82,7 @@ export function TaskView(): JSX.Element {
 	}
 
 	const tree: ComponentProps<typeof TreeList> = {
-		view:'task', showModeToggle:false, tasks, filtered:viewData, query:'', className:VIEW_CLASS,
+		view:'task', showControls:false, tasks, filtered:viewData, query:'', className:VIEW_CLASS,
 		empty:<div className={TaskViewClasses.elements.empty}>{i18n.t('views.taskView.noTasks')}</div>,
 		renderLeading:row => (
 			<span className={TaskViewClasses.elements.index}>
@@ -105,24 +106,32 @@ function TableList({tree,tools,context,preferences,dates,now}: {
 	context: CellContext;
 }) {
 	const plugin = usePlugin();
-	const {prefs,flat,setPrefs} = useListMode('task');
+	const {enabled,prefs,flat,setPrefs} = useListMode('task');
 	const {table,fields,save} = tools;
 	const filter = useCalendarStore(s=>s.viewFilters.task);
 	const refresh = useCalendarStore(s=>s.refreshTasks);
 	const onChange = useCalendarStore(s=>s.setTaskQuery);
 	const [local,setLocal] = useState<string[]>([]);
 	const collapsed = useMemo(()=>new Set([...(prefs?.collapsed ?? []),...local]),[prefs?.collapsed,local]);
+	function saveTree(next: Set<string>) {
+		setLocal([...next].filter(id=>id.startsWith('~')));
+		setPrefs({flat:false, collapsed:[...next].filter(id=>!id.startsWith('~'))});
+	}
 	const query = useTaskQuery({
 		tasks:tree.tasks, filtered:tree.filtered, ...context, filter, preferences, dates, now, flat, collapsed, onChange,
-		onCollapsedChange: next=>{
-			setLocal([...next].filter(id=>id.startsWith('~')));
-			setPrefs({collapsed:[...next].filter(id=>!id.startsWith('~'))});
-		},
+		onCollapsedChange:saveTree,
 	});
+	function changeMode(nextFlat: boolean, folds?: Set<string>) {
+		if (folds && !query.search.trim()) return saveTree(folds);
+		// Search folds belong to the current search. A mode switch alone keeps all stored folds.
+		if (folds) query.setCollapsed(folds);
+		setPrefs({flat:nextFlat});
+	}
 	return <>
 		<ToolbarSlot>
 			<TableTools {...tools}/>
 			<TaskQueryToolbar query={query} visibleFields={visibleColumns(table.layout,fields).map(c=>c.id)}/>
+			{enabled && <TaskListMode query={query} change={changeMode}/>}
 			{plugin.projects && <DropdownMenu sections={[{items:[
 				{key:'manage',title:label('manage'),icon:'folder-cog',onClick:()=>openPicker(plugin,'manage')},
 				{key:'newProject',title:label('newProject'),icon:'folder-plus',onClick:()=>openPicker(plugin,'newProject')},

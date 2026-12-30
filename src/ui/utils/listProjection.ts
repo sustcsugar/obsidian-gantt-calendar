@@ -26,6 +26,14 @@ export interface ListRow {
 	last: boolean;
 }
 
+/** Level 1 shows the roots. Include branches hidden below a folded parent. */
+export function branchLevels(branches: ListRow[]) {
+	return {
+		maxDepth: branches.reduce((max, row) => Math.max(max, row.depth + 1), 0),
+		collapsedAt: (level: number) => new Set(branches.filter(row => row.depth >= level - 1).map(row => row.id)),
+	};
+}
+
 export function matchingField(t: GCTask, search: string) {
 	return [t.description, t.filePath, ...(t.tags ?? []).map((tag) => '#' + tag)].find((v) =>
 		v?.toLowerCase().includes(search),

@@ -23,7 +23,7 @@ import { usePlugin } from '../pluginContext';
 import { i18n, isChineseLanguage } from '../../i18n/i18n';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
 import { useCalendarStore } from '../store/calendarStore';
-import { projectList, visibleSearchHit, type ListRow } from '../utils/listProjection';
+import { branchLevels, projectList, visibleSearchHit, type ListRow } from '../utils/listProjection';
 import { WindowList } from './WindowList';
 import { Icon } from './Icon';
 
@@ -228,7 +228,7 @@ export function TreeList({
 		}
 		return {...result,headings};
 	},[index,tasks,filtered,search,collapsed,shown,flat,projects,grouped,scope,projection]);
-	const maxDepth = branches.reduce((m, r) => Math.max(m, r.depth + 1), 0);
+	const { maxDepth, collapsedAt } = useMemo(() => branchLevels(branches), [branches]);
 	useEffect(() => {
 		onCount?.(count);
 	}, [count, onCount]);
@@ -289,7 +289,7 @@ export function TreeList({
 		save(next);
 	}
 	function depth(n: number) {
-		save(new Set(branches.filter((r) => r.depth >= n - 1).map((r) => r.id)));
+		save(collapsedAt(n));
 	}
 	const depthRef = useRef(depth);
 	depthRef.current = depth;

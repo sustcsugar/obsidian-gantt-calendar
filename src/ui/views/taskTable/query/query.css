@@ -1,6 +1,7 @@
 /* Toolbar controls stay in the existing view-tools slot. The popup belongs to its window's body. */
 [data-task-query],
 [data-task-query] button,
+button[data-task-list-mode],
 button[data-task-projects],
 button[data-query-header],
 button[data-query-group],
@@ -19,6 +20,7 @@ button[data-query-header] [data-query-rank] {
 }
 
 [data-task-query] button,
+button[data-task-list-mode],
 button[data-task-projects],
 button[data-query-header],
 button[data-query-group] {
@@ -31,6 +33,7 @@ button[data-query-group] {
 }
 
 .gc-toolbar [data-task-query] button,
+.gc-toolbar button[data-task-list-mode],
 .gc-toolbar button[data-task-projects] {
 	min-height: 28px;
 	height: 28px;
@@ -56,6 +59,7 @@ button[data-query-header][data-active=true] [data-query-rank] { color: var(--tex
 
 .gc-toolbar [data-task-query] button[aria-expanded=true],
 .gc-toolbar [data-task-query] button:hover,
+button[data-task-list-mode]:enabled:is(:hover,[aria-expanded=true]),
 button[data-task-projects]:hover,
 button[data-query-header]:hover,
 button[data-query-group]:hover {
@@ -69,7 +73,10 @@ button[data-query-group]:hover {
 	row-gap: 4px;
 }
 
-.gc-toolbar [data-task-query] [data-gc-icon] { --icon-s: 16px; }
+.gc-toolbar [data-task-query] [data-gc-icon],
+.gc-toolbar [data-task-list-mode] [data-gc-icon] { --icon-s: 16px; }
+.gc-toolbar button[data-task-list-mode] { white-space: nowrap; }
+.gc-toolbar button[data-task-list-mode]:disabled { opacity: .6; cursor: default; }
 @container (max-width: 1080px) {
 	[data-query-button-label] { display: none; }
 }

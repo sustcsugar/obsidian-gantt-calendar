@@ -557,19 +557,28 @@ describe('显式清空筛选后逐视图操作', () => {
 		expect(rest).toEqual(before.split('\n').slice(1));
 	});
 
-	test('层级与平铺切换位于任务视图工具栏和侧栏筛选栏，列表控件行不再重复', async () => {
+	const listMode = () => document.querySelector<HTMLButtonElement>('.' + ToolbarClasses.block + ' [data-task-list-mode]')!;
+	const listAction = (key: string) => document.querySelector<HTMLButtonElement>('[data-menu-key="list-' + key + '"]')!;
+	async function chooseMode(key: string) {
+		await click(listMode());
+		await click(listAction(key));
+	}
+
+	test('任务视图只提供一个列表模式菜单，侧栏仍独立切换', async () => {
 		await switchTo('task');
 		const treeLabel = i18n.t('views.listMode.tree');
 		const flatLabel = i18n.t('views.listMode.flat');
 		const toggle = (root: ParentNode) => Array.from(root.querySelectorAll<HTMLButtonElement>('button'))
 			.find((b) => b.getAttribute('aria-label') === treeLabel || b.getAttribute('aria-label') === flatLabel)!;
-		const toolbarToggle = () => toggle(document.querySelector('.' + ToolbarClasses.block)!);
-		expect(toolbarToggle().getAttribute('aria-pressed')).toBe('true');
-		expect(document.getElementsByClassName(TreeClasses.controls)[0].textContent).not.toContain(treeLabel);
+		expect(toggle(document.querySelector('.' + ToolbarClasses.block)!)).toBeUndefined();
+		expect(document.querySelectorAll('[data-task-list-mode]')).toHaveLength(1);
+		expect(document.querySelector('[data-choice=levels], .' + TreeClasses.controls)).toBeNull();
 		expect(document.getElementsByClassName(TreeClasses.arrow).length).toBeGreaterThan(0);
-		await click(toolbarToggle());
-		expect(toolbarToggle().getAttribute('aria-label')).toBe(flatLabel);
-		expect(toolbarToggle().getAttribute('aria-pressed')).toBe('false');
+		await click(listMode());
+		expect(listAction('tree').getAttribute('aria-checked')).toBe('true');
+		expect(listAction('flat').getAttribute('aria-checked')).toBe('false');
+		await click(listAction('flat'));
+		expect(listMode().getAttribute('aria-expanded')).toBe('false');
 		expect(useCalendarStore.getState().listPrefs.task?.flat).toBe(true);
 		expect(document.getElementsByClassName(TreeClasses.arrow).length).toBe(0);
 		const sidebar = new GCSidebarView({} as WorkspaceLeaf, plugin);
@@ -585,10 +594,46 @@ describe('显式清空筛选后逐视图操作', () => {
 			await click(sidebarToggle());
 			expect(useCalendarStore.getState().listPrefs.sidebar?.flat).toBe(true);
 			expect(sidebar.contentEl.getElementsByClassName(TreeClasses.arrow).length).toBe(0);
-			expect(toolbarToggle().getAttribute('aria-label')).toBe(flatLabel);
+			expect(useCalendarStore.getState().listPrefs.task.flat).toBe(true);
+			await chooseMode('tree');
+			expect(useCalendarStore.getState().listPrefs.sidebar.flat).toBe(true);
 		} finally {
 			await act(() => sidebar.onClose());
 		}
+	});
+
+	test('平铺可直达当前筛选的层级、全部展开或全部折叠，单独切模式不改折叠偏好', async () => {
+		plugin.settings.taskViewDateRangeMode = 'all';
+		await switchTo('task');
+		const state = () => useCalendarStore.getState();
+		const prefs = () => state().listPrefs.task;
+		const before = state().viewFilters.task;
+		const visible = () => document.querySelectorAll('[data-table-row]').length;
+		expect(visible()).toBe(3);
+		await chooseMode('flat');
+		expect(visible()).toBe(2);
+		await click(listMode());
+		expect(listAction('flat').getAttribute('aria-checked')).toBe('true');
+		expect(listAction('level-3')).toBeNull();
+		await click(listAction('level-2'));
+		expect(prefs()).toMatchObject({flat:false, collapsed:['bbbbbbbb']});
+		expect(visible()).toBe(2);
+		expect(card('复核')).toBeUndefined();
+		await chooseMode('flat');
+		expect(card('复核')).toBeDefined();
+		await chooseMode('tree');
+		expect(card('复核')).toBeUndefined();
+		expect(prefs().collapsed).toEqual(['bbbbbbbb']);
+		await chooseMode('flat');
+		await chooseMode('expand');
+		expect(prefs()).toMatchObject({flat:false, collapsed:[]});
+		expect(visible()).toBe(3);
+		await chooseMode('flat');
+		await chooseMode('collapse');
+		expect(visible()).toBe(1);
+		expect(prefs()).toMatchObject({flat:false, collapsed:['aaaaaaaa','bbbbbbbb']});
+		expect(state().viewFilters.task).toEqual(before);
+		expect(host.notes).toEqual(initial);
 	});
 
 	test('V03 甘特改挂后月卡提示同步，解除再撤销恢复分支', async () => {
@@ -1256,9 +1301,6 @@ describe('显式清空筛选后逐视图操作', () => {
 		plugin.settings.taskViewDateRangeMode = 'all';
 		await switchTo('task');
 		const branch = () => document.querySelector<HTMLElement>('.gc-tree-task .gc-tree-arrow')!;
-		const modeLabels = [i18n.t('views.listMode.tree'), i18n.t('views.listMode.flat')];
-		const mode = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.' + ToolbarClasses.block + ' button'))
-			.find((b) => modeLabels.includes(b.getAttribute('aria-label') ?? ''))!;
 		const contextButton = document.querySelector('.gc-tree-context')!;
 		expect(contextButton.textContent).toContain('编写说明');
 		expect(contextButton.parentElement?.classList.contains('gc-tree-context-row')).toBe(true);
@@ -1273,9 +1315,9 @@ describe('显式清空筛选后逐视图操作', () => {
 		await click(branch());
 		expect(card('复核')).toBeUndefined();
 		expect(useCalendarStore.getState().listPrefs.task.collapsed).toEqual(['aaaaaaaa']);
-		await click(mode());
+		await chooseMode('flat');
 		expect(card('复核')).toBeDefined();
-		await click(mode());
+		await chooseMode('tree');
 		await switchTo('gantt');
 		expectAligned(5);
 		await switchTo('task');

@@ -4,7 +4,7 @@ import { getParentNode, type TaskHierarchyIndex } from '../../../../tasks/hierar
 import { getVirtualMetadata } from '../../../../tasks/virtualTaskGenerator';
 import type { GCTask } from '../../../../types';
 import type { ViewFilterState } from '../../../store/calendarStore';
-import { projectList, type ListRow } from '../../../utils/listProjection';
+import { branchLevels, projectList, type ListRow } from '../../../utils/listProjection';
 import { compileExpression, taskExpression, type QuickDates } from './expressions';
 import { queryFields, statusOf, tagText } from './fields';
 import { resolveTaskSort, type TaskGroupField, type TaskQueryPreferences } from './preferences';
@@ -148,9 +148,16 @@ export function prepareTaskQuery(input: Omit<TaskQueryInput, 'collapsedGroups'>)
 		branches.forEach(mark);
 	}
 	const visible = groupRows(rows, groupBy, fields.project);
+	// Flat rows have no branch IDs. Resolve them only when the user opens List mode,
+	// reusing the same filtered hits, ancestors and previews without sorting again.
+	function treeLevels() {
+		if (!flat || groupBy !== 'none') return branchLevels(branches);
+		const candidates = search || predicate ? [...withAncestors(allowed, hierarchy)] : tasks;
+		return branchLevels(projectList(hierarchy, candidates, hits, '', collapsed, revealed, false).branches);
+	}
 	return (collapsedGroups?: ReadonlySet<string>) => ({
 		...visible(collapsedGroups),
-		branches, count: hits.length, rules, flat, expression,
+		branches, count: hits.length, rules, flat, expression, treeLevels,
 	});
 }
 
