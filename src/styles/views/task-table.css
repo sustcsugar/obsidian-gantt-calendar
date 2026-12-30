@@ -479,11 +479,4 @@
 		background: var(--table-row-bg, var(--background-secondary));
 	}
 	[data-table-row] .gc-tree-actions { width: var(--table-title); }
-	[data-task-table-tools] .gc-toolbar__right,
-	[data-task-table-tools] .gc-toolbar__right [data-view-tools] {
-		flex-wrap: nowrap;
-		justify-content: flex-start;
-		max-width: 100%;
-		overflow-x: auto;
-	}
 }

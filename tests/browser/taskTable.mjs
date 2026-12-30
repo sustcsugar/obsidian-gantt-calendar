@@ -61,8 +61,28 @@ try {
 	const numbers = () => page.locator('[data-table-row] [role=rowheader]').allTextContents();
 	const saved = () => page.evaluate(()=>window.state().listPrefs);
 	const frame = ()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+	async function checkToolbar() {
+		const right = page.locator('.gc-toolbar__right');
+		assert.ok(await right.locator('[data-view-tools] button').count());
+		assert.ok(await right.locator('.gc-toolbar__nav-buttons button').count());
+		const heights = await right.locator('button:visible').evaluateAll(buttons=>buttons.map(button=>{
+			const style = getComputedStyle(button);
+			if (!style.boxShadow.includes('inset') || style.backgroundColor === 'rgba(0, 0, 0, 0)')
+				throw Error('Missing recessed surface on '+button.getAttribute('aria-label'));
+			return button.offsetHeight;
+		}));
+		assert.equal(new Set(heights).size,1);
+		assert.ok(await right.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
+		assert.ok(await right.locator('button:visible').evaluateAll(buttons=>buttons.every(button=>{
+			const {x,y,width,height} = button.getBoundingClientRect();
+			return button.contains(document.elementFromPoint(x + width/2, y + height/2));
+		})), 'each action must have an unobstructed hit target');
+		assert.ok(await right.locator('.gc-toolbar__nav-buttons').evaluateAll(groups=>
+			groups.every(group=>getComputedStyle(group).boxShadow==='none')));
+	}
 	// An Obsidian leaf can report the whole content height before its flex layout settles.
 	await fixture(410,'zh');
+	await checkToolbar();
 	await scroll.evaluate(el=>{el.style.flex='none'; el.style.height=el.scrollHeight+'px';});
 	await frame();
 	assert.ok(await scroll.evaluate(el=>el.clientHeight>innerHeight*5));
@@ -74,6 +94,8 @@ try {
 	assert.equal((await numbers()).at(-1),'410');
 	// A very narrow editor split can fit only the number column. Restore both pins on expansion.
 	await page.setViewportSize({width:242,height:640});
+	await frame();
+	await checkToolbar();
 	await scroll.evaluate(el=>{el.scrollLeft=el.scrollWidth;});
 	await frame();
 	assert.equal((await rows.first().locator('[role=rowheader]').boundingBox()).x,(await scroll.boundingBox()).x);
@@ -365,6 +387,8 @@ try {
 	console.log('10000 rows, 60 animation frames, ms',JSON.stringify({mountMs,...stats}));
 	await page.setViewportSize({width:375,height:550});
 	await page.evaluate(()=>document.body.classList.add('theme-dark'));
+	await frame();
+	await checkToolbar();
 	await scroll.evaluate(el=>{el.scrollLeft=300;el.scrollTop=el.scrollHeight;});
 	await page.waitForSelector('[data-window-row="9999"]');
 	assert.ok(await rows.count()<60);

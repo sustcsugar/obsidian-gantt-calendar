@@ -92,84 +92,93 @@
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-/* BEM: 导航按钮组 - 工具栏凹陷底座效果 */
+/* Both static actions and ToolbarSlot portals live here. Menus render outside
+   the toolbar. Group wrappers only space buttons, including date navigation. */
 .gc-toolbar__nav-buttons {
 	display: flex;
 	align-items: center;
-	gap: 1px;
-	padding: 1px;
-	border-radius: 8px;
-	background-color: color-mix(in srgb, var(--background-secondary) 35%, var(--text-muted, #888888) 5%);
-	box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+	gap: 3px;
 }
 
-/* BEM: 通用工具栏按钮 */
-.gc-toolbar__btn {
-	padding: 2px 6px;
-	border: 1px solid var(--background-modifier-border);
-	/* 半透明底色；不带 backdrop-filter（现行 DOM 中本类的按钮全部位于
-	   .gc-toolbar__nav-buttons 内，该作用域本就覆盖为 none） */
-	background-color: color-mix(in srgb, var(--background-primary) 30%, transparent);
-	border-radius: var(--gc-radius-sm);
-	cursor: pointer;
-	font-size: var(--gc-font-xs);
-	color: var(--text-muted);
-	transition: background-color var(--gc-dur-fast) var(--gc-ease-out),
-		color var(--gc-dur-fast) var(--gc-ease-out),
-		border-color var(--gc-dur-fast) var(--gc-ease-out),
-		box-shadow var(--gc-dur-fast) var(--gc-ease-out),
-		transform var(--gc-dur-fast) var(--gc-ease-out);
-	min-width: 24px;
-	text-align: center;
-	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+.gc-toolbar > .gc-toolbar__right {
+	--gc-action-size: 30px;
 }
 
-.gc-toolbar__btn:hover {
-	background-color: color-mix(in srgb, var(--background-primary) 30%, transparent);
-	color: var(--text-normal);
-	border-color: var(--interactive-normal);
-	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+@media (max-width: 520px), (pointer: coarse) {
+	.gc-toolbar > .gc-toolbar__right {
+		--gc-action-size: 34px;
+	}
 }
 
-/* 按压反馈 */
-.gc-toolbar__btn:active {
-	transform: scale(0.97);
-}
-
-/* 导航按钮内的按钮 - 覆盖通用样式，适配凹陷底座 */
-.gc-toolbar__nav-buttons .gc-toolbar__btn {
-	padding: 4px 2px;
-	border: none;
-	background-color: transparent;
-	color: var(--text-normal);
-	cursor: pointer;
-	font-size: var(--gc-font-sm);
-	min-width: 20px;
-	text-align: center;
-	box-shadow: none;
-	display: flex;
+.gc-toolbar > .gc-toolbar__right :is([data-view-tools], .gc-toolbar__nav-buttons) button[data-gc-control="button"] {
+	--gc-action-fill: color-mix(in srgb, var(--text-normal) 6%, var(--background-primary));
+	--gc-action-shade: 15%;
+	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-}
-
-/* 只含图标的按钮（左右箭头）- 稍大一点以容纳图标 */
-.gc-toolbar__nav-buttons .gc-toolbar__btn--icon {
-	min-width: 24px;
-	padding: 4px 4px;
-}
-
-/* 导航按钮内的按钮 - 简单悬停效果 */
-.gc-toolbar__nav-buttons .gc-toolbar__btn:hover {
-	background-color: var(--background-modifier-hover);
+	box-sizing: border-box;
+	min-width: var(--gc-action-size);
+	min-height: var(--gc-action-size);
+	height: var(--gc-action-size);
+	padding: 0 var(--gc-action-padding, 7px);
+	border: none;
+	border-radius: 7px;
+	background: var(--gc-action-fill);
 	color: var(--text-normal);
-	border-color: transparent;
-	box-shadow: none;
-}
+	font-size: var(--font-ui-small);
+	box-shadow:
+		inset 0 1px 2px rgb(0 0 0 / var(--gc-action-shade)),
+		inset 0 -1px 0 rgb(255 255 255 / 12%);
+	transition: background-color var(--gc-dur-fast) ease, box-shadow var(--gc-dur-fast) ease;
 
-/* 导航按钮激活状态 */
-.gc-toolbar__nav-buttons .gc-toolbar__btn.active {
-	background-color: var(--interactive-accent);
-	color: var(--text-on-accent);
+	&:where(:enabled:hover) {
+		--gc-action-shade: 22%;
+		--gc-action-fill: color-mix(in srgb, var(--text-normal) 11%, var(--background-primary));
+	}
+
+	&:is([aria-pressed=true], [aria-expanded=true], [data-active=true]) {
+		--gc-action-fill: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+		color: color-mix(in srgb, var(--text-accent) 68%, var(--text-normal));
+	}
+
+	&[aria-expanded=true] {
+		--gc-action-fill: color-mix(in srgb, var(--interactive-accent) 19%, var(--background-primary));
+	}
+
+	/* The count already sits on two accent tints. Keep the trigger's contrast. */
+	& small {
+		color: inherit;
+	}
+
+	&[data-intent=primary] {
+		--gc-action-fill: var(--interactive-accent);
+		color: var(--text-on-accent);
+	}
+
+	&[data-intent=primary]:enabled:hover {
+		--gc-action-fill: var(--interactive-accent-hover);
+	}
+
+	& [data-gc-icon] {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	&:enabled:active {
+		--gc-action-shade: 36%;
+		transform: none;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--interactive-accent);
+		outline-offset: -2px;
+	}
+
+	&:disabled {
+		opacity: .55;
+		cursor: default;
+	}
 }
 
 .gc-toolbar__title-display {
@@ -354,12 +363,6 @@
 	/* 标题字体缩小 */
 	.gc-toolbar__title-display {
 		font-size: var(--gc-font-sm);
-	}
-
-	/* 导航按钮缩小（修复：原 .gc-nav__btn 为不存在的类名，规则从未生效） */
-	.gc-toolbar__nav-buttons .gc-toolbar__btn {
-		padding: 4px 8px;
-		font-size: var(--gc-font-xs);
 	}
 }
 
@@ -689,12 +692,6 @@
 	.gc-toolbar__right {
 		flex-shrink: 1;
 		min-width: 0;
-	}
-
-	/* 触控目标加大（导航按钮实际类名 gc-toolbar__btn，挂在 gc-toolbar__nav-buttons 组内） */
-	.gc-toolbar__nav-buttons .gc-toolbar__btn {
-		min-height: 34px;
-		min-width: 34px;
 	}
 }
 

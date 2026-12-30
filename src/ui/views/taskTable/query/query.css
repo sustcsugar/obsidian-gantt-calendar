@@ -87,12 +87,13 @@ button[data-query-group]:hover {
 	}
 	[data-task-table-tools] .gc-toolbar__right [data-view-tools] { gap: 2px; }
 	[data-task-table-tools] .gc-toolbar__right { gap: 3px; }
-	[data-task-table-tools] .gc-toolbar__right [data-task-query] button { padding-inline: 4px; }
+	[data-task-table-tools] .gc-toolbar__right [data-task-query] { --gc-action-padding: 4px; }
 	[data-task-table-tools] [data-query-term] { max-width: 3em; }
 }
 
 @container (max-width: 525px) {
-	[data-task-table-tools] .gc-toolbar__right [data-view-tools] { display: contents; }
+	[data-task-table-tools] .gc-toolbar__right [data-view-tools],
+	[data-task-table-tools] .gc-toolbar__right [data-task-query] { display: contents; }
 	[data-task-table-tools] .gc-toolbar__right { width: 100%; justify-content: flex-start; }
 }
 
