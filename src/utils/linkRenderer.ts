@@ -1,5 +1,5 @@
 import { notifyTask } from '../ui/mobile/feedback';
-import { type App } from 'obsidian';
+import { type App, setTooltip } from 'obsidian';
 import { RegularExpressions } from './RegularExpressions';
 import { i18n } from '../i18n/i18n';
 import { openFileInExistingLeaf } from './fileOpener';
@@ -74,7 +74,7 @@ export class LinkRenderer {
 				const displayText = m.groups[2] || notePath; // 优先使用别名
 				const link = container.createEl('a', { text: displayText, cls: 'gc-link gc-link--obsidian' });
 				link.setAttr('data-href', notePath);
-				link.setAttr('title', `打开：${notePath}`);
+				setTooltip(link, `${i18n.t('common.open')}: ${notePath}`);
 				link.href = 'javascript:void(0)';
 				link.addEventListener('click', (e) => {
 					e.preventDefault();
@@ -106,7 +106,7 @@ export class LinkRenderer {
 				link.href = url;
 				link.setAttr('target', '_blank');
 				link.setAttr('rel', 'noopener noreferrer');
-				link.setAttr('title', url);
+				setTooltip(link, url);
 				link.addEventListener('click', (e) => {
 					e.stopPropagation();
 				});
@@ -116,7 +116,7 @@ export class LinkRenderer {
 				link.href = url;
 				link.setAttr('target', '_blank');
 				link.setAttr('rel', 'noopener noreferrer');
-				link.setAttr('title', url);
+				setTooltip(link, url);
 				link.addEventListener('click', (e) => {
 					e.stopPropagation();
 				});

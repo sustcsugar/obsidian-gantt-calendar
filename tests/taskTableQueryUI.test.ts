@@ -71,7 +71,7 @@ const choose = (kind: string, value: string) => {
 };
 
 test('real header clicks, Shift, hidden key, direction, reorder, remove, clear, reset and column menu', () => {
-	expect(document.querySelector('[data-query-hidden-sort]')?.closest('button')?.title).toContain('Due');
+	expect(document.querySelector('[data-query-hidden-sort]')?.closest('button')?.getAttribute('aria-label')).toContain('Due');
 	click('[data-query-panel-toggle="sort"]');
 	expect(document.querySelector('[data-query-rule="dueDate"]')?.textContent).toContain('Hidden');
 	click('[data-query-header="priority"]', true);

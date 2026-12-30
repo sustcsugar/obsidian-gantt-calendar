@@ -308,7 +308,7 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 					{({ onClick }) => (
 						<Button
 							className={`clickable-icon${hasStatusFilter ? ' has-active-filter' : ''}`}
-							title={i18n.t('sidebar.taskList.filterBar.statusFilter')}
+							tooltip={i18n.t('sidebar.taskList.filterBar.statusFilter')}
 							onClick={onClick}
 						>
 							<Icon icon="filter" />
@@ -320,7 +320,7 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 					{({ onClick }) => (
 						<Button
 							className={`clickable-icon${priorityFilter !== 'all' ? ' has-active-filter' : ''}`}
-							title={i18n.t('sidebar.taskList.filterBar.priorityFilter')}
+							tooltip={i18n.t('sidebar.taskList.filterBar.priorityFilter')}
 							onClick={onClick}
 						>
 							<Icon icon="flame" />
@@ -350,7 +350,7 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 					{({ onClick }) => (
 						<Button
 							className={`clickable-icon${hasTagFilter ? ' has-active-filter' : ''}`}
-							title={i18n.t('sidebar.taskList.filterBar.tagFilter')}
+							tooltip={i18n.t('sidebar.taskList.filterBar.tagFilter')}
 							onClick={onClick}
 						>
 							<Icon icon="tags" />
@@ -367,7 +367,7 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 					{({ onClick }) => (
 						<Button
 							className="clickable-icon"
-							title={i18n.t('sidebar.taskList.filterBar.sort')}
+							tooltip={i18n.t('sidebar.taskList.filterBar.sort')}
 							onClick={onClick}
 						>
 							<Icon icon="arrow-up-down" />
@@ -379,7 +379,7 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 					{({ onClick }) => (
 						<Button
 							className={`clickable-icon${hasDateFilter ? ' has-active-filter' : ''}`}
-							title={i18n.t('sidebar.taskList.filterBar.dateFilter')}
+							tooltip={i18n.t('sidebar.taskList.filterBar.dateFilter')}
 							onClick={onClick}
 						>
 							<Icon icon="calendar" />
@@ -390,7 +390,6 @@ export function TaskListPanel({ active = true }: { active?: boolean } = {}): JSX
 				{listMode.enabled && (
 					<Button
 						className="clickable-icon"
-						title={listMode.label}
 						aria-label={listMode.label}
 						aria-pressed={listMode.tree}
 						onClick={listMode.toggle}

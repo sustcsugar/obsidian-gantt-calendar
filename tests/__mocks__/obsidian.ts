@@ -59,6 +59,9 @@ export class Modal {
 export const addIcon = (_id: string, _svg: string) => {};
 export const removeIcon = (_id: string) => {};
 export function setIcon(_el: HTMLElement, _icon: string): void {}
+export function setTooltip(el: HTMLElement, tooltip: string): void {
+	el.setAttribute('aria-label',tooltip);
+}
 export function getLanguage(): string { return 'en'; }
 export class Notice {
 	noticeEl: HTMLElement = { appendChild: () => {} } as unknown as HTMLElement;

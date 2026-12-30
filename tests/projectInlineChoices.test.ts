@@ -22,7 +22,8 @@ test('choose an active or paused project directly, distinguish same names and sk
 		expect(host.querySelector('[data-project-id=c]')).toBeNull();
 		const button = host.querySelector<HTMLButtonElement>('[data-project-id=b]')!;
 		expect(button.textContent).toBe('Launch');
-		expect(button.title).toContain('B/Launch.md');
+		expect(button.hasAttribute('title')).toBe(false);
+		expect(button.getAttribute('aria-label')).toContain('B/Launch.md');
 		button.click();
 		expect(pick).toHaveBeenCalledWith(paused);
 		host.querySelector<HTMLButtonElement>('[data-project-id=none]')!.click();

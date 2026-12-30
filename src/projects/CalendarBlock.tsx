@@ -1,3 +1,4 @@
+import { Tooltip } from '../ui/components/Tooltip';
 import { MemoEmbed } from '../memo/Embed';
 import { Button } from '../ui/components/Controls';
 import { MarkdownRenderChild } from 'obsidian';
@@ -112,7 +113,7 @@ export function CalendarBlock({plugin,sourcePath,config}:Props){
 	if(!all)return <small role="status">{label(failed?'failed':'loading')}</small>;
 	return <section className={block()} data-embed-view={view}>
 		<header>
-			<strong title={project?.path}><Icon icon={project?'folder':'calendar'}/>{project?.path.split('/').pop()?.slice(0,-3)??label('scope')}</strong>
+			<Tooltip text={project?.path}><strong><Icon icon={project?'folder':'calendar'}/>{project?.path.split('/').pop()?.slice(0,-3)??label('scope')}</strong></Tooltip>
 			{view!=='pomodoro'&&(!project||writable(project))&&<Button data-add onClick={()=>create(plugin,id,view==='calendar'?date:undefined)}>
 				<Icon icon="plus"/>{label('create')}
 			</Button>}

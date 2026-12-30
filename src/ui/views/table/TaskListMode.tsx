@@ -41,7 +41,7 @@ export function TaskListMode({query, change}: Props) {
 	});
 	return <DropdownMenu sections={sections} onOpen={()=>setOpen(true)} onClose={()=>setOpen(false)}>
 		{trigger=><Button {...trigger} data-task-list-mode aria-haspopup="menu" disabled={grouped}
-			title={title} aria-label={grouped ? title : label} aria-description={grouped ? undefined : current}
+			tooltip={title} aria-label={grouped ? title : label} aria-description={grouped ? undefined : current}
 			onKeyDown={event=>{
 				if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
 					event.preventDefault();

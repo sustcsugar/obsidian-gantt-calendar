@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type JSX, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type JSX, type ReactNode } from 'react';
 import { EditTaskModalClasses, setCssProps } from '../../utils/bem';
 
 interface Props {
@@ -28,7 +28,8 @@ export function AttributeDialog({ title, anchor, children, actions, onClose }: P
 		return () => { observer.disconnect(); el.close(); };
 	}, [anchor]);
 	const ui = EditTaskModalClasses.elements;
-	return <dialog ref={ref} className={ui.popup} aria-label={title}
+	const labelId = useId();
+	return <dialog ref={ref} className={ui.popup} aria-labelledby={labelId}
 		onKeyDown={e => {
 			if (e.key === 'Escape') {
 				e.stopPropagation();
@@ -42,7 +43,7 @@ export function AttributeDialog({ title, anchor, children, actions, onClose }: P
 			const r = e.currentTarget.getBoundingClientRect();
 			if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose();
 		}}>
-		<div className={ui.popupBar}><strong>{title}</strong>{actions}</div>
+		<div className={ui.popupBar}><strong id={labelId}>{title}</strong>{actions}</div>
 		<div className={ui.scrollContainer}>{children}</div>
 	</dialog>;
 }

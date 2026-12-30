@@ -1,3 +1,4 @@
+import { Tooltip } from '../components/Tooltip';
 import { useEffect, useMemo, useState } from 'react';
 import { getTodayInTimezone } from '../../dateUtils/timezone';
 import { i18n, isChineseLanguage } from '../../i18n/i18n';
@@ -62,7 +63,7 @@ export function DayOverview({ day, model, availability, jump, refresh }: Overvie
 		<nav data-day-hours aria-label={i18n.t('mobile.timeline')}>
 			{plan.hours.map((state, hour) => {
 				const label = formatMinutes(hour * 60) + ' · ' + load[state];
-				return <Button key={hour} data-plan-hour={hour} data-load={state} aria-label={label} title={label}
+				return <Button key={hour} data-plan-hour={hour} data-load={state} aria-label={label}
 					aria-current={isToday && Math.floor(minute / 60) === hour ? 'time' : undefined}
 					onClick={() => jump(hour * 60)}>{hour % 3 === 0 ? String(hour).padStart(2, '0') : ''}</Button>;
 			})}
@@ -73,13 +74,13 @@ export function DayOverview({ day, model, availability, jump, refresh }: Overvie
 				<span>{next.block.task.description}</span>
 			</Button>}
 			{day >= today && <div data-day-gap>
-				<span title={zh ? '在 08:00–20:00 内查找空档' : 'Find a slot between 08:00 and 20:00'}>
+				<Tooltip text={zh ? '在 08:00–20:00 内查找空档' : 'Find a slot between 08:00 and 20:00'}><span>
 					{zh ? '空档' : 'Free slot'}
-				</span>
+				</span></Tooltip>
 				{[30, 60].map(length => <Button key={length} aria-pressed={length === duration}
 					onClick={() => setDuration(length)}>{length}m</Button>)}
 				{slot === null ? <small>{zh ? '20:00 前无空档' : 'Full until 20:00'}</small> :
-					<Button data-book-slot title={i18n.t('project.create')} onClick={() => create(slot)}>
+					<Button data-book-slot aria-label={formatMinutes(slot)+'–'+formatMinutes(slot+duration)} tooltip={i18n.t('project.create')} onClick={() => create(slot)}>
 						<Icon icon="plus"/>{formatMinutes(slot)}–{formatMinutes(slot + duration)}
 					</Button>}
 			</div>}

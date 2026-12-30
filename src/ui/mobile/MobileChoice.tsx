@@ -1,3 +1,4 @@
+import { Tooltip } from '../components/Tooltip';
 import { useSettingEscape } from '../components/useSettingEscape';
 import { navigateMenu } from '../components/useMenuDismiss';
 import { Button } from '../components/Controls';
@@ -55,7 +56,7 @@ export function ChoiceMenu({ kind, compact, label, value, options, onSelect, onC
 		},
 	});
 	return createPortal(
-		<div ref={ref} role="menu" aria-label={label} data-mobile={!compact} data-choice-menu={kind}
+		<Tooltip><div ref={ref} role="menu" aria-label={label} data-mobile={!compact} data-choice-menu={kind}
 			data-sort-field-menu={kind === 'sort' || undefined}
 			className={[menu.container, className].filter(Boolean).join(' ')}
 			style={{ position:'fixed', opacity: position ? 1 : 0, ...position }}>
@@ -73,7 +74,7 @@ export function ChoiceMenu({ kind, compact, label, value, options, onSelect, onC
 					{checked && <Icon icon="check" className={menu.itemCheck}/>}
 				</Button>;
 			})}
-		</div>, trigger.closest('dialog[open]') ?? doc.body,
+		</div></Tooltip>, trigger.closest('dialog[open]') ?? doc.body,
 	);
 }
 
@@ -85,7 +86,6 @@ export function MobileChoice(props: ChoiceProps) {
 		<Button type="button" className={bem(BLOCKS.MOBILE,'choice')} data-choice={props.kind} data-compact={props.compact||undefined}
 			data-tree-batch={props.kind === 'levels' || undefined}
 			aria-haspopup="menu" aria-expanded={!!anchor}
-			title={props.kind === 'project' ? name : props.compact || props.triggerLabel ? selected?.label : undefined}
 			onKeyDown={e => {
 				if ((!props.compact && !props.triggerLabel) || anchor || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
 				e.preventDefault();

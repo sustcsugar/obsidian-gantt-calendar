@@ -7,6 +7,7 @@ import { TaskDataAdapter } from '../src/gantt/adapters/taskDataAdapter';
 import { orderTasksWithHierarchy } from '../src/gantt/adapters/hierarchyOrder';
 import { makeGanttTasks, mountGantt } from './harness/ganttHarness';
 import { GanttClasses } from '../src/utils/bem';
+import { TooltipManager } from '../src/utils/tooltipManager';
 import { initializeI18n } from '../src/i18n/i18n';
 import type { GanttChartTask } from '../src/gantt/types';
 
@@ -157,8 +158,14 @@ it('筛掉父项后复用原行，悬浮、定位与菜单都使用新父链和�
 		mounted.renderer.updateTasks([{ ...promoted, lineNumber: 29, getAncestorNames: () => ['新分支'] }]);
 		expect(check(B)).toBe(sameInput);
 		const cell = row(B).querySelector<HTMLElement>(`.${GanttClasses.elements.taskContentCell}`)!;
-		cell.dispatchEvent(new MouseEvent('mouseenter'));
+		const title = cell.querySelector<HTMLElement>(`.${GanttClasses.elements.taskTitle}`)!;
+		expect(title.closest('[title],[aria-label]')).toBeNull();
+		title.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));
 		jest.advanceTimersByTime(500);
+		expect(document.querySelector('.gc-task-tooltip--visible')).toBeTruthy();
+		sameInput.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));
+		jest.advanceTimersByTime(500);
+		expect(document.querySelector('.gc-task-tooltip--visible')).toBeNull();
 		expect(document.body.textContent).not.toContain('父任务已被筛选隐藏');
 		expect(document.body.textContent).not.toContain('新分支');
 		cell.querySelector<HTMLElement>(`.${GanttClasses.elements.taskTitle}`)!.click();
@@ -169,6 +176,8 @@ it('筛掉父项后复用原行，悬浮、定位与菜单都使用新父链和�
 		expect(menu).toContain('新分支');
 	} finally {
 		mounted.dispose();
+		expect(document.querySelector('.gc-task-tooltip')).toBeNull();
+		TooltipManager.reset();
 		jest.useRealTimers();
 	}
 });

@@ -135,7 +135,7 @@ export function DayExecutionJournalQuickMemoSlot({ context, journal }: SlotProps
 			<div data-day-journal-slot-head>
 				<span data-day-journal-slot-title><Icon icon="notebook-pen"/>{text.quickMemo}</span>
 				<span data-day-journal-count>{memos.length} {text.memoCount}</span>
-				<Button data-day-journal-open aria-label={text.openJournal} title={text.openJournal}
+				<Button data-day-journal-open aria-label={text.openJournal}
 					onClick={() => context.openJournal()}>
 					<Icon icon="book-open"/>
 				</Button>

@@ -129,11 +129,11 @@ function StatusCard({ controller, view, elapsedMs, label, copy, unverified }: St
 				<span data-day-focus-elapsed role="timer">{formatFocusElapsed(elapsedMs)}</span>
 				<div data-day-focus-actions>
 					{view.paused
-						? <Button data-day-focus-action="resume" intent="primary" aria-label={copy.resume} title={copy.resume}
+						? <Button data-day-focus-action="resume" intent="primary" aria-label={copy.resume}
 							onClick={() => controller.resume()}><Icon icon="play"/>{copy.resume}</Button>
-						: <Button data-day-focus-action="pause" intent="primary" aria-label={copy.pause} title={copy.pause}
+						: <Button data-day-focus-action="pause" intent="primary" aria-label={copy.pause}
 							onClick={() => controller.pause()}><Icon icon="pause"/>{copy.pause}</Button>}
-					<Button data-day-focus-action="stop" aria-label={copy.stop} title={copy.stop}
+					<Button data-day-focus-action="stop" aria-label={copy.stop}
 						onClick={() => controller.stop()}><Icon icon="square"/>{copy.stop}</Button>
 				</div>
 			</div>
@@ -253,24 +253,24 @@ export function DayExecutionFocusTaskControls({
 			{mine && (
 				<div data-day-focus-actions>
 					{view.paused
-						? <Button data-day-focus-action="resume" intent="primary" aria-label={copy.resume} title={copy.resume}
+						? <Button data-day-focus-action="resume" intent="primary" aria-label={copy.resume}
 							disabled={busy} onClick={() => controller.resume()}><Icon icon="play"/>{copy.resume}</Button>
-						: <Button data-day-focus-action="pause" intent="primary" aria-label={copy.pause} title={copy.pause}
+						: <Button data-day-focus-action="pause" intent="primary" aria-label={copy.pause}
 							disabled={busy} onClick={() => controller.pause()}><Icon icon="pause"/>{copy.pause}</Button>}
-					<Button data-day-focus-action="stop" aria-label={copy.stop} title={copy.stop}
+					<Button data-day-focus-action="stop" aria-label={copy.stop}
 						disabled={busy} onClick={() => controller.stop()}><Icon icon="square"/>{copy.stop}</Button>
 				</div>
 			)}
 			{other && <p data-day-focus-busy role="status">{copy.busy(focusLabel(context, view, copy))}</p>}
 			{!active && (
 				<div data-day-focus-actions>
-					<Button data-day-focus-action="start" intent="primary" aria-label={copy.start} title={copy.start}
+					<Button data-day-focus-action="start" intent="primary" aria-label={copy.start}
 						disabled={busy || virtual || inactive} onClick={start}><Icon icon="play"/>{copy.start}</Button>
 				</div>
 			)}
 			{showComplete && (
 				<div data-day-focus-actions>
-					<Button data-day-focus-action="complete" aria-label={copy.complete} title={copy.complete}
+					<Button data-day-focus-action="complete" aria-label={copy.complete}
 						disabled={busy || virtual || inactive} onClick={() => void complete()}>
 						<Icon icon="check"/>{copy.complete}
 					</Button>

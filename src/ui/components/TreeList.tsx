@@ -1,3 +1,4 @@
+import { Tooltip } from './Tooltip';
 import type { TaskQueryController } from '../views/taskTable/query';
 import { ToolbarSlot } from './ToolbarSlot';
 import { Button } from './Controls';
@@ -323,7 +324,6 @@ export function TreeList({
 					else arrowRefs.current.delete(row.key);
 				}}
 				className={TreeClasses.arrow + ' clickable-icon'}
-				title={label}
 				aria-label={label}
 				aria-expanded={expanded}
 				onPointerDown={(e) => {
@@ -431,7 +431,7 @@ export function TreeList({
 				<div role={renderTable ? 'cell' : undefined} data-field={renderTable ? 'description' : undefined} className={TreeClasses.content}>
 					{/* 每行固定留出箭头槽位：父项箭头与子项占位同宽，子项内容因此比父项缩进一级 */}
 					{!compactTree && <span className={TreeClasses.slot}>{arrow}</span>}
-					<div className={TreeClasses.body} title={!renderTable && row.depth ? path(row) : undefined}>
+					<div className={TreeClasses.body} aria-description={!renderTable && row.depth ? path(row) : undefined}>
 						{row.context ? (
 							compactTree ? (
 								<div className={bem(BLOCKS.MOBILE, 'row') + ' ' + TreeClasses.compactContext}>
@@ -454,24 +454,20 @@ export function TreeList({
 										{t.description}
 									</Button>
 									{row.stats && (
-										<span
-											className={TreeClasses.status}
-											title={i18n.t('views.listMode.progress', {
+										<span className={TreeClasses.status}>
+											<Tooltip text={i18n.t('views.listMode.progress', {
 												done: row.stats.leafDone,
 												total: row.stats.leafTotal,
-											})}
-										>
-											<progress max={row.stats.leafTotal} value={row.stats.leafDone} />
+											})}>
+												<progress max={row.stats.leafTotal} value={row.stats.leafDone} />
+											</Tooltip>
 											<span>
 												{row.stats.leafDone}/{row.stats.leafTotal}
 											</span>
 										</span>
 									)}
 									{row.warning && (
-										<span
-											className={TreeClasses.warning}
-											title={i18n.t('views.listMode.relationWarning')}
-										>
+										<span className={TreeClasses.warning}>
 											<Icon icon="alert-triangle" aria-label={i18n.t('views.listMode.relationWarning')}/>
 										</span>
 									)}
@@ -532,7 +528,7 @@ export function TreeList({
 							</Button>
 						</div>
 					)}
-				</div>
+					</div>
 				</div>
 			</div>
 		);
@@ -546,7 +542,7 @@ export function TreeList({
 			{showControls && enabled && (
 				<div className={TreeClasses.controls}>
 					{showModeToggle && (
-						<Button aria-pressed={tree} title={modeLabel} onClick={toggleMode}>
+						<Button aria-pressed={tree} tooltip={modeLabel} onClick={toggleMode}>
 							{modeLabel}
 						</Button>
 					)}

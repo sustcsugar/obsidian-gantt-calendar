@@ -30,7 +30,7 @@ In Home, Task list, Week, Month and Gantt, choose **Project** to filter the curr
 
 The standalone **Task list** always uses a table. If you previously used cards, your column layouts, filters, sort order and tree settings carry over. Row numbers and task descriptions stay pinned as you scroll. In splits narrower than 276 px, the description column scrolls so you can still reach the other fields. Use **Columns and layouts** to show fields, reorder or resize columns, choose 32, 40 or 48 px rows, or save a named layout. Five presets cover daily work, projects, scheduling, completion review and vault cleanup. Layouts leave sorting and filters unchanged.
 
-Show the **Status** column to see each status name and icon in your configured theme colors. A custom checkbox symbol uses its configured name and the bookmark icon. Hovering over a task description highlights the row and keeps the text in place. Hover over or focus an editable task description and choose **… (Task settings)** to open the same menu as a right-click.
+Show the **Status** column to see each status name and icon in your configured theme colors. A custom checkbox symbol uses its configured name and the bookmark icon. The table below the toolbar shows no hover tips. Hovering over a task description highlights the row and keeps the text in place. Hover over or focus an editable task description and choose **… (Task settings)** to open the same menu as a right-click.
 
 The table uses the same priority arrows and colored tag pills as task cards. Normal priority has no arrow. Click a cell to edit it, including a blank priority cell. In a narrow column, **+N** counts the remaining tags. Open the cell to see them all. Turning off Priority, Tags or Project for Task View in **Task Card and Table Display** temporarily hides that column without changing your saved layouts.
 
@@ -41,6 +41,8 @@ Click a heading to sort, click again to reverse it, or Shift-click another headi
 Open **List mode** and choose **Flat** or **Hierarchical**. Switching back to **Hierarchical** restores your previous folds. You can also choose a level, **Expand all** or **Collapse all** directly from the flat list. Level 1 shows only root tasks. Folds made during a search last only for that search.
 
 Use **Group by** to group by project, status, priority, due date or tag. A task can appear in several tag groups. Grouping temporarily displays a flat list and disables **List mode**. Choose **No grouping** to restore your previous mode and folds. Filters, sorting and grouping are saved for the table. Search text and collapsed groups last for the current session.
+
+Toolbar controls and other views use a single tooltip. When a task detail shows a project in a folder, the path appears alongside its name.
 
 Click the text or blank space in **Task description** to edit it. You can also focus the description and press Enter or F2. Enter saves and Esc cancels. Links open their targets. Click a status, priority, date, tag or recurrence cell to edit that field.
 

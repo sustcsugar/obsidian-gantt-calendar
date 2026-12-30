@@ -66,9 +66,10 @@ export class TooltipManager {
 		return TooltipManager.instance;
 	}
 
-	private ensureTooltip(): HTMLElement {
-		if (!this.tooltip || !activeDocument.body.contains(this.tooltip)) {
-			this.tooltip = activeDocument.body.createDiv(TooltipClasses.block);
+	private ensureTooltip(owner: Document): HTMLElement {
+		if (!this.tooltip || !owner.body.contains(this.tooltip)) {
+			this.tooltip?.remove();
+			this.tooltip = owner.body.createDiv(TooltipClasses.block);
 			setCssProps(this.tooltip, { opacity: '0' });
 
 			this.cachedElements.description = this.tooltip.createDiv(TooltipClasses.elements.description);
@@ -127,7 +128,7 @@ export class TooltipManager {
 
 	private showInternal(task: GCTask, card: HTMLElement): void {
 		if (!card.isConnected) return;
-		const tooltip = this.ensureTooltip();
+		const tooltip = this.ensureTooltip(card.ownerDocument);
 		claimExclusiveTooltip(this.coordinatorCancel);
 		this.updateContent(task);
 		this.updatePosition(card);
@@ -203,7 +204,6 @@ export class TooltipManager {
 		if (isFileLocation) {
 			valueEl.addClass(TooltipClasses.elements.fileLocation);
 		}
-		if (row.title) valueEl.title = row.title;
 		if (row.valueClass) {
 			valueEl.addClass(row.valueClass);
 		}
@@ -218,6 +218,8 @@ export class TooltipManager {
 
 		const { left, top } = computeTooltipPosition({
 			anchorRect: card.getBoundingClientRect(),
+			viewportWidth: card.ownerDocument.defaultView?.innerWidth,
+			viewportHeight: card.ownerDocument.defaultView?.innerHeight,
 			mouse: this.mousePosition,
 			width: this.tooltip.offsetWidth || 300,
 			height: this.tooltip.offsetHeight || 160,
@@ -279,5 +281,11 @@ export class TooltipManager {
 			TooltipManager.instance.destroy();
 			TooltipManager.instance = null;
 		}
+	}
+
+	/** A view switch must not leave a detached task's details in the document. */
+	static release(container: HTMLElement): void {
+		const anchor = TooltipManager.instance?.currentCard;
+		if (anchor && (!anchor.isConnected || container.contains(anchor))) TooltipManager.reset();
 	}
 }

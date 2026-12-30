@@ -120,7 +120,7 @@ export function DescriptionSegments({ segments, app, interactive }: {
 							key={i}
 							className={LinkClasses.modifiers.obsidian}
 							href={'#' + encodeURIComponent(link.href)}
-							title={link.title}
+							aria-description={link.title}
 							onClick={(e) => {
 								e.preventDefault();
 								e.stopPropagation();
@@ -145,7 +145,7 @@ export function DescriptionSegments({ segments, app, interactive }: {
 						href={link.href}
 						target="_blank"
 						rel="noopener noreferrer"
-						title={link.title}
+						aria-description={link.title}
 						onClick={(e) => e.stopPropagation()}
 					>
 						{link.text}

@@ -29,7 +29,7 @@ export function IndexingTasks({ tasks, todayOnly = false }: { tasks: GCTask[]; t
 				: 'Indexing… Partial results. Select a task to open its source.'}</small>
 			<div>
 				{items.slice(0, 8).map(({ task, timeLabel }) =>
-					<Button key={taskKey(task)} data-record title={label('source') + ' · ' + task.filePath}
+					<Button key={taskKey(task)} data-record aria-label={task.description || label('untitled')} tooltip={label('source') + ' · ' + task.filePath}
 						onClick={() => void openFileInExistingLeaf(app, task.filePath, task.lineNumber)}>
 						<Icon icon="file-text" />
 						<span><strong>{task.description || label('untitled')}</strong><small>{task.filePath} · {task.lineNumber}</small></span>

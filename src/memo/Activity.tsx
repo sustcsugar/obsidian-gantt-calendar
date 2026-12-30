@@ -1,3 +1,4 @@
+import { Tooltip } from '../ui/components/Tooltip';
 import { useMemo, useState } from 'react';
 import { formatDate } from '../dateUtils/dateUtilsIndex';
 import { i18n } from '../i18n/i18n';
@@ -134,7 +135,7 @@ export function MemoActivity({items, day, goal, onSelect, rail}: Props) {
 				<Button disabled={year <= 1000} aria-label={tr('上一年','Previous year')} onClick={()=>switchYear(year - 1)}>
 					<Icon icon="chevron-left"/>
 				</Button>
-				<Button title={tr('返回所选年份','Return to selected year')} onClick={()=>switchYear()}>{year}</Button>
+				<Button aria-label={String(year)} tooltip={tr('返回所选年份','Return to selected year')} onClick={()=>switchYear()}>{year}</Button>
 				<Button disabled={year >= 9999} aria-label={tr('下一年','Next year')} onClick={()=>switchYear(year + 1)}>
 					<Icon icon="chevron-right"/>
 				</Button>
@@ -156,8 +157,8 @@ export function MemoActivity({items, day, goal, onSelect, rail}: Props) {
 					onClick={()=>setMonth(month === index ? undefined : index)}>
 					<span>{labels[index]}<b>{sum}</b></span>
 					<span data-memo-cells aria-hidden="true">
-						{days.map(({date,count,day,level}) => <i key={date} data-memo-level={level} title={date + ' · ' + count}
-							style={day === 1 ? {gridColumnStart:lead(weekday)} : undefined}/>)}
+						{days.map(({date,count,day,level}) => <Tooltip key={date} text={date + ' · ' + count}><i data-memo-level={level}
+							style={day === 1 ? {gridColumnStart:lead(weekday)} : undefined}/></Tooltip>)}
 					</span>
 				</Button>)}
 		</div>}

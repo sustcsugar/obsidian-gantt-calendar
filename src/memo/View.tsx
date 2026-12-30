@@ -148,7 +148,7 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
  const compactMenu=!isMobileWorkspace();
  function selectDay(value:string){start(value);end(value);pick('');}
  function button(icon:string,label:string,click:()=>void,pressed?:boolean){
-  return <Button data-memo-shuffle={icon==='shuffle'?true:undefined} aria-label={label} title={label} aria-pressed={pressed} onClick={click}><Icon icon={icon}/></Button>;
+  return <Button data-memo-shuffle={icon==='shuffle'?true:undefined} aria-label={label} aria-pressed={pressed} onClick={click}><Icon icon={icon}/></Button>;
  }
  const filters=local.filters??[];
  async function saveFilter(){
@@ -238,7 +238,7 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
       }}/>
      {!!query&&!masked&&button('bookmark',tr('保存搜索','Save search'),saveQuery,local.queries.includes(query))}
     </div>
-    <Button data-memo-filter-toggle aria-expanded={filter} aria-label={tr('筛选','Filters')} title={tr('筛选','Filters')}
+    <Button data-memo-filter-toggle aria-expanded={filter} aria-label={tr('筛选','Filters')}
      onClick={()=>{
       if(railScroll.current)railScroll.current.scrollTop=0;
       showFilter(!filter);
@@ -319,7 +319,7 @@ export function MemoView({sidebar=false}:{sidebar?:boolean}){
   <div data-memo-body inert={nav.overlay&&nav.open}>
   <div data-memo-top>
    <div data-memo-tools data-memo-heading>
-    <Button ref={nav.trigger} data-memo-rail-toggle aria-label={tr('随想侧栏','Memo sidebar')} title={tr('随想侧栏','Memo sidebar')}
+    <Button ref={nav.trigger} data-memo-rail-toggle aria-label={tr('随想侧栏','Memo sidebar')}
      aria-expanded={nav.open} onClick={nav.toggle}><Icon icon={nav.open?'panel-left-close':'panel-left-open'}/></Button>
     <strong>{page==='all'?tr('随想','Memo'):pages.find(p=>p.value===page)?.label}</strong>
     <small>{loading?tr('读取中…','Loading…'):results.length}</small>

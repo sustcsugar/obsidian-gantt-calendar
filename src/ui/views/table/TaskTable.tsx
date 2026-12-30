@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type CSSProperties } from 'react';
+import { useCallback, useId, useMemo, type CSSProperties } from 'react';
 import type { TaskTableField } from '../../../types';
 import { canEditRow, plainClick, TableEditCell, TableRowMenu, useTableEdit } from '../taskTable/edit';
 import { TaskSortHeader, taskColumnActions, TaskGroupHeading, type TaskQueryController, type TaskQueryItem } from '../taskTable/query';
@@ -53,7 +53,7 @@ function estimateWidth(field: Field, rows: ListRow[], context: CellContext, root
 }
 
 function TagPills({tags,width}: {tags: string[]; width: number}) {
-	// Keep a single line in virtual rows. The cell title and editor retain every tag.
+	// Keep a single line in virtual rows. The accessible name and editor retain every tag.
 	const available = width - tagCellPadding;
 	const limit = Math.max(1,Math.floor((available - (tags.length*tagSpace > available ? 20 : 0)) / tagSpace));
 	return <span className={TaskCardClasses.elements.tags}>
@@ -69,7 +69,7 @@ function Cell({row, id, width, context}: {row: ListRow; id: TaskTableField; widt
 	const text = project?.name ?? cellText(task,id,context);
 	return <div role="cell" data-field={id} data-empty={!text || undefined}
 		data-warning={project?.warning || (id === 'warning' && !!text) || undefined}
-		style={{width,...taskPaletteStyle(status)}} title={project?.path ?? (text || undefined)}>
+		style={{width,...taskPaletteStyle(status)}} aria-description={project?.path}>
 		<TableEditCell row={row} field={id === 'fileName' || id === 'filePath' || id === 'lineNumber' ? 'source' : id}>
 			{id === 'priority' ? <span className={TaskCardClasses.elements.priority}>{taskPriorityBadge(task.priority)}</span>
 				: id === 'status' && status ? <span data-table-status>
@@ -83,6 +83,7 @@ function Cell({row, id, width, context}: {row: ListRow; id: TaskTableField; widt
 
 export function TaskTable({rows, render, scrollRef, className, empty, fields, context, layout, change, query}: Props) {
 	const edit = useTableEdit();
+	const labelId = useId();
 	const {preview, handlers, suppress} = useColumns(scrollRef,layout,change);
 	const map = useMemo(()=>new Map(fields.map(f=>[f.id,f])),[fields]);
 	const columns = visibleColumns(layout,fields).map(c=>preview?.id === c.id && 'width' in preview ? {...c,width:preview.width} : c);
@@ -109,7 +110,9 @@ export function TaskTable({rows, render, scrollRef, className, empty, fields, co
 	}
 
 	const header = <div role="row" aria-rowindex={1} data-table-head>
-		<div role="columnheader" data-field="number" aria-label={copy('序号','Number')}>#</div>
+		<div role="columnheader" data-field="number" aria-labelledby={labelId}>
+			<span hidden id={labelId}>{copy('序号','Number')}</span>#
+		</div>
 		{columns.map((column,index)=>{
 			const {id,width} = column;
 			const field = map.get(id)!;
@@ -125,9 +128,9 @@ export function TaskTable({rows, render, scrollRef, className, empty, fields, co
 						<Icon icon="chevron-down"/>
 					</Button>}
 				</DropdownMenu>
-				<span role="separator" tabIndex={0} aria-label={field.label+' '+copy('列宽','width')}
+				<span role="separator" tabIndex={0} aria-labelledby={labelId+'-'+index}
 					aria-valuemin={minWidth(id)} aria-valuemax={720} aria-valuenow={width} aria-orientation="vertical"
-					title={copy('拖动调整，双击适应内容','Drag to resize, double-click to fit')}
+					aria-description={copy('拖动调整，双击适应内容','Drag to resize, double-click to fit')}
 					{...handlers(column,'resize')} onDoubleClick={()=>fit(field)}
 					onKeyDown={event=>{
 						if (event.key === 'Enter') fit(field);
@@ -135,7 +138,9 @@ export function TaskTable({rows, render, scrollRef, className, empty, fields, co
 						else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') resize(id,width+(event.key === 'ArrowLeft' ? -8 : 8));
 						else return;
 						event.preventDefault();
-					}}/>
+					}}>
+					<span hidden id={labelId+'-'+index}>{field.label+' '+copy('列宽','width')}</span>
+				</span>
 				{preview?.id === id && 'width' in preview && <output>{width}px</output>}
 			</div>;
 		})}
@@ -164,7 +169,7 @@ export function TaskTable({rows, render, scrollRef, className, empty, fields, co
 							const target = event.target as Element;
 							if (description !== 'editable' || !event.currentTarget.contains(target) ||
 								!target.closest('[data-field=description]') || !plainClick(event) ||
-								target.closest('button,input,a,[data-gc-table-edit],progress,[title],[data-gc-icon],mark')) return;
+								target.closest('button,input,a,[data-gc-table-edit],[data-task-indicator],[data-gc-icon],mark')) return;
 							edit.startTitle(row);
 						}}>
 						{render(row)}

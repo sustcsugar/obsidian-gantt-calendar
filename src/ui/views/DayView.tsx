@@ -339,20 +339,18 @@ export function DayView(): JSX.Element {
 				</Button>
 				{/* R07-06 · TSK-219：缩放与跟随。仅时间线模式显示，与画布共用同一 hourPx。 */}
 				{!agenda && <div data-day-zoom role="group" aria-label={zh ? '时间线缩放' : 'Timeline zoom'}>
-					<Button data-zoom-out aria-label={zh ? '缩小时间线' : 'Zoom out the timeline'} title={zh ? '缩小时间线' : 'Zoom out the timeline'}
+					<Button data-zoom-out aria-label={zh ? '缩小时间线' : 'Zoom out the timeline'}
 						disabled={hourPx <= 64} onClick={zoomOut}><Icon icon="minus"/></Button>
 					<span data-hour-px-label>{hourPx}<small> px/h</small></span>
-					<Button data-zoom-in aria-label={zh ? '放大时间线' : 'Zoom in the timeline'} title={zh ? '放大时间线' : 'Zoom in the timeline'}
+					<Button data-zoom-in aria-label={zh ? '放大时间线' : 'Zoom in the timeline'}
 						disabled={hourPx >= 160} onClick={zoomIn}><Icon icon="plus"/></Button>
 					<Button data-follow-now aria-pressed={following} aria-label={zh ? '回到现在' : 'Back to now'}
-						title={following ? (zh ? '正在跟随当前时间' : 'Following the current time') : (zh ? '恢复跟随当前时间' : 'Resume following the current time')}
+						tooltip={following ? (zh ? '正在跟随当前时间' : 'Following the current time') : (zh ? '恢复跟随当前时间' : 'Resume following the current time')}
 						disabled={mode !== 'execution'} onClick={resume}><Icon icon="target"/></Button>
 				</div>}
-				{enableDailyNote && <Button data-toggle-journal aria-pressed={panelContent === 'journal' && panelOpen}
-					title={i18n.t('common.dailyNote')} aria-label={i18n.t('common.dailyNote')}
+				{enableDailyNote && <Button data-toggle-journal aria-pressed={panelContent === 'journal' && panelOpen} aria-label={i18n.t('common.dailyNote')}
 					onClick={toggleJournal}><Icon icon="notebook-pen"/></Button>}
-				<Button ref={panelTriggerRef} data-toggle-panel aria-expanded={panelOpen && panelContent === 'execution'}
-					title={zh ? '执行面板' : 'Execution panel'} aria-label={zh ? '执行面板' : 'Execution panel'}
+				<Button ref={panelTriggerRef} data-toggle-panel aria-expanded={panelOpen && panelContent === 'execution'} aria-label={zh ? '执行面板' : 'Execution panel'}
 					onClick={togglePanel}><Icon icon="panel-right"/></Button>
 			</header>
 			<div className={DayViewClasses.elements.alldaySection} {...allDayDropProps}>
@@ -371,7 +369,7 @@ export function DayView(): JSX.Element {
 			{agenda ? <div data-day-agenda>
 				{model.blocks.length === 0 && <small>{i18n.t('common.noTasks')}</small>}
 				{model.blocks.map(({ block, seg }) => <div key={taskKey(block.task)}>
-					<Button onClick={() => jumpTo(seg.startMin)} title={i18n.t('mobile.timeline')}>
+					<Button onClick={() => jumpTo(seg.startMin)} aria-label={formatMinutes(seg.startMin)+'–'+formatMinutes(seg.endMin)} tooltip={i18n.t('mobile.timeline')}>
 						{formatMinutes(seg.startMin)}<small>{formatMinutes(seg.endMin)}</small>
 					</Button>
 					<TaskCard task={block.task} config={timelineConfig} targetDate={normalized} onRefresh={handleCardRefresh}/>

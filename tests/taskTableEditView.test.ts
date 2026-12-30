@@ -34,6 +34,39 @@ function Body({ mounted }: {mounted: TableEditRow[]}) {
 }
 
 const get = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+const nameOf = (element: HTMLElement) => document.getElementById(element.getAttribute('aria-labelledby') ?? '')?.textContent;
+
+it('keeps host and native hover triggers out of the whole task table, including links and editors',async()=>{
+	const {files,mountView,close} = await fixture();
+	try {
+		files.a += ' ⏫ 📅 2026-09-11 11:40 %%[tid:: aaaaaaaa]%%';
+		files.b += ' [[Notes|Read me]] %%[parent:: aaaaaaaa]%%';
+		await mountView();
+		const quiet = () => {
+			const table = get('[data-table-frame]');
+			expect(table.closest('[title],[aria-label]')).toBeNull();
+			expect(table.querySelector('[title],[aria-label],[data-tooltip-position],[role=tooltip],svg title')).toBeNull();
+			for (const el of table.querySelectorAll('[aria-labelledby]')) {
+				expect(document.getElementById(el.getAttribute('aria-labelledby')!)?.textContent).toBeTruthy();
+			}
+		};
+		quiet();
+		expect(nameOf(get('[data-task-table]'))).toBe('Tasks');
+		expect(nameOf(get('[data-table-row="s:a"] [data-gc-table-edit=dueDate]'))).toContain('2026-09-11 11:40');
+		expect(nameOf(get('.gc-tree-arrow'))).toContain('Alpha');
+		expect(get('[data-table-title] a').textContent).toBe('Read me');
+		await click('[data-table-title] progress + span');
+		expect(get('[data-editing]')).toBeNull();
+		await click('[data-gc-table-edit=index]');
+		expect(get('[data-gc-table-batch]').querySelector('[title],[aria-label]')).toBeNull();
+		await click('[data-gc-table-edit=description]');
+		quiet();
+		await key('[data-editing] input','Escape');
+		await click('[data-gc-table-edit=dueDate]');
+		expect(get('[data-gc-table-panel]').closest('[title],[aria-label]')).toBeNull();
+		expect(get('[data-gc-table-panel]').querySelector('[title],[aria-label]')).toBeNull();
+	} finally { close(); }
+});
 const click = (selector: string, options: MouseEventInit = {}) =>
 	act(async () => { get(selector).dispatchEvent(new MouseEvent('click',{bubbles:true,...options})); });
 const key = (selector: string, name: string) =>
@@ -112,7 +145,7 @@ it('opens one editor on description text or blank space, not on controls, links 
 		await click(trigger);
 		expect(get(input)).toBe(document.activeElement);
 		expect(get(trigger).closest('[data-table-row]')?.getAttribute('data-description')).toBe('editing');
-		expect(get(input).getAttribute('aria-label')).toBe('Edit task description');
+		expect(nameOf(get(input))).toBe('Edit task description');
 		await type(input,'草稿');
 		for (const key of ['Enter','Escape']) await act(async()=>{
 			get(input).dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,isComposing:true}));
@@ -510,8 +543,8 @@ it.each(['a','c'])('opens the original menu for task %s from one settings button
 		const button = '[data-table-row="s:'+id+'"] [data-table-title] button[aria-haspopup=menu]';
 		expect(get('[data-table-row="s:a"] .gc-tree-arrow')).toBeTruthy();
 		expect(document.querySelectorAll(button)).toHaveLength(1);
-		expect(get(button).getAttribute('aria-label')).toBe('Task settings');
-		expect(get(button).title).toBe('Task settings');
+		expect(nameOf(get(button))).toBe('Task settings');
+		expect(get(button).hasAttribute('title')).toBe(false);
 		expect(get(button+' [data-gc-icon]').dataset.gcIcon).toBe('ellipsis');
 		await click(button);
 		expect(get('[data-menu-key=edit]')).toBeTruthy();

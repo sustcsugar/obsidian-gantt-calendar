@@ -136,7 +136,7 @@ function TableList({tree,tools,context,preferences,dates,now}: {
 				{key:'manage',title:label('manage'),icon:'folder-cog',onClick:()=>openPicker(plugin,'manage')},
 				{key:'newProject',title:label('newProject'),icon:'folder-plus',onClick:()=>openPicker(plugin,'newProject')},
 			]}]}>
-				{props=><Button {...props} data-task-projects aria-label={label('manage')} title={label('manage')} aria-haspopup="menu">
+				{props=><Button {...props} data-task-projects aria-label={label('manage')} aria-haspopup="menu">
 					<Icon icon="folder-cog"/>
 				</Button>}
 			</DropdownMenu>}

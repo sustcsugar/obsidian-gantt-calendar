@@ -1,3 +1,4 @@
+import { Tooltip } from '../ui/components/Tooltip';
 import { Button } from '../ui/components/Controls';
 import { ToolbarSlot, ToolbarTarget } from '../ui/components/ToolbarSlot';
 import { useContext, useMemo, useState, useSyncExternalStore } from 'react';
@@ -19,9 +20,9 @@ export function ProjectBadge({task,plugin}:{task:GCTask;plugin:IPluginContext}){
 	if(id==='none'||!plugin.projects)return null;
 	const name=projectName(index,id);
 	const path=id.startsWith(':')?undefined:projectPath(index,id);
-	return <span data-project-badge title={path??name} data-warning={id.startsWith(':')||undefined}>
+	return <Tooltip text={path??name}><span data-project-badge data-warning={id.startsWith(':')||undefined}>
 		<Icon icon={id.startsWith(':')?'alert-triangle':'folder'}/><span>{name}</span>
-	</span>;
+	</span></Tooltip>;
 }
 export function useViewProjects(plugin:IPluginContext, tasks:GCTask[]){
 	const target=useContext(ToolbarTarget);
@@ -54,7 +55,7 @@ export function ProjectScope({plugin,index,scope,change,grouped,toggle,manage}:{
 	return <div data-project-scope data-view-project={!!scope}>
 		<MobileChoice kind="project" label={label('filterByProject')} value={scope} options={choices}
 			triggerLabel={scope ? projectName(index,scope) : label('project')} onSelect={change}/>
-		{toggle&&<Button data-group-project aria-pressed={grouped} onClick={toggle} title={label('group')} aria-label={label('group')}><Icon icon="group"/></Button>}
-		{manage&&<Button title={label('manage')} aria-label={label('manage')} onClick={()=>openPicker(plugin,'manage')}><Icon icon="folder-cog"/></Button>}
+		{toggle&&<Button data-group-project aria-pressed={grouped} onClick={toggle} aria-label={label('group')}><Icon icon="group"/></Button>}
+		{manage&&<Button aria-label={label('manage')} onClick={()=>openPicker(plugin,'manage')}><Icon icon="folder-cog"/></Button>}
 	</div>;
 }

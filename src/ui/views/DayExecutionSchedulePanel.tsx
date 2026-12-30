@@ -263,20 +263,20 @@ export function DayExecutionSchedulePanel({ context, now: externalNow, onComplet
 									{readonly
 										? <span className={C.elements.itemTitle}>{task.description}</span>
 										: <button type="button" className={C.elements.itemTitle} data-schedule-action="open"
-											aria-label={text.openDetail} title={text.openDetail}
+											aria-label={text.openDetail}
 											onClick={() => context.openItem(task)}>{task.description}</button>}
 									<span className={C.elements.itemStatus}>
 										{readonly ? text.readonlyTask : text.overdueBy(overdueMin)}
 									</span>
 									<span className={C.elements.actions}>
 										<Button data-schedule-action="complete" disabled={readonly || completing === key}
-											aria-label={text.complete} title={text.complete}
+											aria-label={text.complete}
 											onClick={() => void complete(task)}><Icon icon="check" />{text.complete}</Button>
 										<Button data-schedule-action="reschedule" disabled={readonly}
-											aria-label={text.reschedule} title={text.reschedule}
+											aria-label={text.reschedule}
 											onClick={() => open('reschedule', task)}><Icon icon="clock-3" />{text.reschedule}</Button>
 										<Button data-schedule-action="extend" disabled={readonly}
-											aria-label={text.extend} title={text.extend}
+											aria-label={text.extend}
 											onClick={() => open('extend', task)}><Icon icon="plus" />{text.extend}</Button>
 									</span>
 								</li>

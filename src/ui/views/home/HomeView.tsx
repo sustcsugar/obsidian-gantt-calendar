@@ -57,7 +57,7 @@ function Pager({ title, change, nextDisabled }: { title: string; change: (n: num
 			<Button aria-label={label('previous')} onClick={() => change(-1)}>
 				<Icon icon="chevron-left" />
 			</Button>
-			<Button onClick={() => change(0)} title={label('current')}>
+			<Button onClick={() => change(0)} aria-label={title} tooltip={label('current')}>
 				{title}
 			</Button>
 			<Button aria-label={label('next')} disabled={nextDisabled} onClick={() => change(1)}>
@@ -178,7 +178,8 @@ export function History({
 					renderItem={(t) => (
 						<Button
 							data-record
-							title={label('source') + ' · ' + t.filePath}
+							aria-label={t.description || label('untitled')}
+							tooltip={label('source') + ' · ' + t.filePath}
 							onClick={() => void openFileInExistingLeaf(app, t.filePath, t.lineNumber)}
 						>
 							<Icon icon="check-circle" />

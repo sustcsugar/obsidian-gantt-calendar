@@ -1,6 +1,6 @@
 import { Button, TextInput } from './Controls';
 import { usePickerPortal, usePickerDismiss } from './usePickerPortal';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useImperativeHandle, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { endpoint, ordinal, parseClock, pickDate, replaceDate, timed, type Selection } from './taskDateRange';
@@ -196,7 +196,8 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 		return mobile && (!current || isSameDay(current, now)) ? Math.min(1435,Math.ceil((now.getHours()*60+now.getMinutes())/5)*5) : 540;
 	};
 	const controls = DateTimePickerClasses.elements;
-	const pickerTitle = <strong>{dayTrigger?.label ?? i18n.t('modals.dateTimePicker.title')}</strong>;
+	const labelId = useId();
+	const pickerTitle = <strong id={labelId}>{dayTrigger?.label ?? i18n.t('modals.dateTimePicker.title')}</strong>;
 	const quick = [i18n.t('modals.dateTimePicker.relToday'), i18n.t('modals.dateTimePicker.relTomorrow'),
 		i18n.t('modals.dateTimePicker.relDayAfterTomorrow'), '+7'];
 	const tabs = [
@@ -272,7 +273,7 @@ export function DateTimePicker({ selection, value, onChange, placeholder, openRe
 			{open ? createPortal(
 				<div
 					className={DateTimePickerClasses.elements.popover} data-mobile={mobile}
-					data-gc-date-popup role="dialog" aria-label={dayTrigger?.label ?? i18n.t('modals.dateTimePicker.title')} data-day-only={!!dayTrigger || undefined}
+					data-gc-date-popup role="dialog" aria-labelledby={labelId} data-day-only={!!dayTrigger || undefined}
 					ref={popoverRef}
 					style={{
 						position: 'fixed',

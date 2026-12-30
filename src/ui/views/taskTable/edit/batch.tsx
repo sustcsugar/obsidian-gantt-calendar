@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { i18n } from '../../../../i18n/i18n';
 import { Button } from '../../../components/Controls';
 import { Icon } from '../../../components/Icon';
@@ -9,12 +10,14 @@ import { panelLabel } from './panel';
 
 export function TableBatchBar() {
 	const edit = useTableEdit();
+	const labelId = useId();
 	const {selectedRows:rows, busy, outcome} = edit;
 	const result = outcome?.result;
 	const priorities = getPriorityOptions();
 	if (!rows.length && !outcome) return null;
 	return <div data-gc-table-batch aria-busy={busy} onClick={e => e.stopPropagation()}>
-		{!!rows.length && <div role="group" aria-label={tr('批量操作','Bulk actions')}>
+		{!!rows.length && <div role="group" aria-labelledby={labelId}>
+			<span hidden id={labelId}>{tr('批量操作','Bulk actions')}</span>
 			<strong>{tr('已选 ','Selected ') + rows.length}</strong>
 			<Button data-gc-batch-action="done" disabled={busy} onClick={()=>void edit.submit(rows,{kind:'completed',value:true},true)}>
 				<Icon icon="check-circle"/>{tr('完成','Complete')}

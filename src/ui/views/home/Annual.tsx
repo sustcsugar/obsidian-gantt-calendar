@@ -1,3 +1,4 @@
+import { Tooltip } from '../../components/Tooltip';
 import { Button } from '../../components/Controls';
 import { TagTimeline } from './Insights';
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -32,7 +33,7 @@ function PlannedList({ tasks, tag, clear, monthly }: {
 		<header><h3>{label(monthly?'monthPlans':'planned')}</h3><small>{label('count',{count:rows.length})}</small></header>
 		{tag && <Button className={home('chip')} data-clear-tag onClick={clear}>#{tag}<Icon icon="x" aria-label={label('clear')}/></Button>}
 		{rows.length ? <WindowList items={rows} itemKey={row=>taskKey(row.task)} className={home('records')}
-			renderItem={({task:t,date})=><Button data-record title={label('source')+' · '+t.filePath}
+			renderItem={({task:t,date})=><Button data-record aria-label={t.description || label('untitled')} tooltip={label('source')+' · '+t.filePath}
 				onClick={()=>void openFileInExistingLeaf(app,t.filePath,t.lineNumber)}>
 				<Icon icon={isVirtualTask(t)?'repeat':t.completed?'check-circle':'circle'}/>
 				<span><strong>{t.description||label('untitled')}</strong>
@@ -155,7 +156,7 @@ export function Annual({card,index,tasks,today,annualFirst,embedded,selection,se
 				<h3><Icon icon="calendar-range"/>{label('portrait')}</h3>
 				<div className={home('pager')}>
 					<Button aria-label={label('previousYear')} onClick={()=>change(year-1,planned)}><Icon icon="chevron-left"/></Button>
-					<Button data-year-reset title={label('thisYear')} onClick={()=>change(undefined,planned)}>{year}</Button>
+					<Button data-year-reset aria-label={String(year)} tooltip={label('thisYear')} onClick={()=>change(undefined,planned)}>{year}</Button>
 					<Button data-year-next aria-label={label('nextYear')} onClick={()=>change(year+1,planned)}><Icon icon="chevron-right"/></Button>
 				</div>
 				{!embedded && <div className={home('segments')}>
@@ -184,8 +185,7 @@ export function Annual({card,index,tasks,today,annualFirst,embedded,selection,se
 					{heat && <span className={home('activity')} aria-hidden="true">
 						{counts.map((count,i)=>{
 							const date=key+'-'+String(i+1).padStart(2,'0');
-							return <i key={date} data-level={level(count)} data-today={todayKey===date}
-								title={describe(date,count)} style={i===0?{gridColumnStart:lead+1}:undefined}/>;
+							return <Tooltip key={date} text={describe(date,count)}><i data-level={level(count)} data-today={todayKey===date} style={i===0?{gridColumnStart:lead+1}:undefined}/></Tooltip>;
 						})}
 					</span>}
 				</Button>)}

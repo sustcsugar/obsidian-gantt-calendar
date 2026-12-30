@@ -31,9 +31,9 @@ export function TaskTitle({row, showCheckbox, searchHit, onRevealHidden}: TreeRe
 			</div>
 		</TaskHeading>
 		{(preview || task.repeat) && <Icon icon={preview ? 'calendar-clock' : 'repeat'} aria-label={task.repeat}/>}
-		{task.warning && <span className={TaskCardClasses.elements.warning} title={task.warning}>
+		{task.warning && <span className={TaskCardClasses.elements.warning} data-task-indicator>
 			<Icon icon="alert-triangle" aria-label={task.warning}/>
 		</span>}
-		{canEditRow(row) && <TaskMenuButton icon="ellipsis" label={menuLabel} title={menuLabel}/>}
+		{canEditRow(row) && <TaskMenuButton icon="ellipsis" label={menuLabel}/>}
 	</div>;
 }

@@ -1,3 +1,4 @@
+import { Tooltip } from '../components/Tooltip';
 import { Button } from '../components/Controls';
 import { membership } from '../../projects/model';
 import { ProjectBadge, useProjectIndex } from '../../projects/Scope';
@@ -141,10 +142,10 @@ function rowDates(task: GCTask, selected?: Date, sortField?: SortField) {
   const range = field === 'dueDate' && fields[index - 1] === 'startDate';
   return <Fragment key={field}>
    {range && <span> – </span>}
-   <time dateTime={formatDate(value, timed ? 'yyyy-MM-ddTHH:mm' : 'yyyy-MM-dd')} title={name}>
+   <Tooltip text={name}><time dateTime={formatDate(value, timed ? 'yyyy-MM-ddTHH:mm' : 'yyyy-MM-dd')}>
     <span role="img" aria-label={name}><Icon icon={icon}/></span>
     {text}
-   </time>
+   </time></Tooltip>
   </Fragment>;
  });
 }
@@ -218,7 +219,7 @@ export function MobileRow({
   if(badge)compactInfo.push(badge);
   if(stats)compactInfo.push(<span key="stats" data-tree-stats>{stats.leafDone}/{stats.leafTotal}</span>);
   if(warning)compactInfo.push(
-   <span key="warning" role="img" aria-label={i18n.t('views.listMode.relationWarning')} title={i18n.t('views.listMode.relationWarning')}><Icon icon="alert-triangle"/></span>
+   <span key="warning" role="img" aria-label={i18n.t('views.listMode.relationWarning')}><Icon icon="alert-triangle"/></span>
   );
   if(searchHit)compactInfo.push(<span key="hit" className={mobile('hit')}><mark>{searchHit}</mark></span>);
  }
@@ -249,10 +250,10 @@ export function MobileRow({
     >+{hidden}</Button>
    )}
    {hasStatus&&<span className={mobile('status')}>
-    {progress&&<span className={mobile('stats')} title={i18n.t('views.listMode.progress',{done:progress.leafDone,total:progress.leafTotal})}>
+    {progress&&<Tooltip text={i18n.t('views.listMode.progress',{done:progress.leafDone,total:progress.leafTotal})}><span className={mobile('stats')}>
      <progress max={progress.leafTotal} value={progress.leafDone}/><small>{progress.leafDone}/{progress.leafTotal}</small>
-    </span>}
-    {relationWarning&&<span className={mobile('warning')} role="img" aria-label={i18n.t('views.listMode.relationWarning')} title={i18n.t('views.listMode.relationWarning')}><Icon icon="alert-triangle"/></span>}
+    </span></Tooltip>}
+    {relationWarning&&<span className={mobile('warning')} role="img" aria-label={i18n.t('views.listMode.relationWarning')}><Icon icon="alert-triangle"/></span>}
     {searchHit&&<span className={mobile('hit')}><mark>{searchHit}</mark></span>}
     {revealCount>0&&onRevealHidden&&<Button type="button" className={mobile('reveal')} aria-label={i18n.t('views.listMode.showHidden',{count:revealCount})}
       onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();onRevealHidden();}}>+{revealCount}</Button>}

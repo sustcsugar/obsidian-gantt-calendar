@@ -1,6 +1,7 @@
 import {
 	createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode,
 } from 'react';
+import { NoTooltips } from '../../../components/Tooltip';
 import { usePlugin } from '../../../pluginContext';
 import { refreshAfterSave } from '../../../../tasks/refreshAfterSave';
 import { canEditRow, emptySelection, reconcileSelection, sameProjectedRow, selectionOf, selectRow, type TableEditRow } from './selection';
@@ -141,7 +142,7 @@ export function TableEditProvider({rows, children, onRefresh}: TableEditProvider
 			}
 		},
 	};
-	return <EditContext.Provider value={controller}>
+	return <EditContext.Provider value={controller}><NoTooltips>
 		{children}
 		{panel && <AttributePanel {...panel} busy={busy} allTasks={taskCache.getAllTasks('taskTable.edit')}
 			onClose={() => { if (!lock.current) setPanel(undefined); }}
@@ -150,5 +151,5 @@ export function TableEditProvider({rows, children, onRefresh}: TableEditProvider
 				const result = await submit(panel.rows,action,panel.batch);
 				if (result && (panel.batch || !result.failed.length)) setPanel(undefined);
 			}}/>}
-	</EditContext.Provider>;
+	</NoTooltips></EditContext.Provider>;
 }

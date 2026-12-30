@@ -50,7 +50,7 @@ test('selected project and destination appear once above the description', async
 			app: Object.assign(new App(), { vault: {} }), plugin, mode: 'create', project, onSuccess: jest.fn(), onClose: jest.fn(),
 		})));
 		expect(document.querySelector('[data-project-id=launch]')?.getAttribute('aria-pressed')).toBe('true');
-		expect(document.querySelector('[data-project-fields] [data-project-target]')?.getAttribute('title')).toContain('Launch');
+		expect(document.querySelector('[data-project-fields] [data-project-target]')?.getAttribute('aria-label')).toContain('Launch');
 		expect(document.querySelector('[data-project-preview]')).toBeNull();
 	} finally {
 		await act(async () => root.unmount());

@@ -1,3 +1,4 @@
+import { NoTooltips, Tooltip } from './Tooltip';
 import { Button, TextInput } from './Controls';
 import { getPriorityOptions, priorityIcons, mobileDateFields } from '../mobile/choiceIcons';
 import { buildTaskMenuSections } from './taskMenuSections';
@@ -81,10 +82,7 @@ type HeadingProps = Pick<ReactTaskCardProps, 'progress' | 'relationWarning' | 's
 /** Keep progress, warnings and reveal actions adjacent to the title in both cards and table rows. */
 export function TaskHeading({children, progress, relationWarning, searchHit, hiddenCount, onRevealHidden}: HeadingProps & {children: ReactNode}) {
 	const relationWarningBadge = relationWarning ? (
-		<span
-			className={TaskCardClasses.elements.relationWarning}
-			title={i18n.t('views.listMode.relationWarning')}
-		>
+		<span className={TaskCardClasses.elements.relationWarning} data-task-indicator>
 			<Icon icon="alert-triangle" aria-label={i18n.t('views.listMode.relationWarning')}/>
 		</span>
 	) : null;
@@ -113,8 +111,10 @@ export function TaskHeading({children, progress, relationWarning, searchHit, hid
 		<div className={TaskCardClasses.elements.heading}>
 			{children}
 			{progress ? (
-				<span className={TaskCardClasses.elements.progress} title={i18n.t('views.listMode.progress', { done: progress.leafDone, total: progress.leafTotal })}>
-					<progress max={progress.leafTotal} value={progress.leafDone} />
+				<span className={TaskCardClasses.elements.progress} data-task-indicator>
+					<Tooltip text={i18n.t('views.listMode.progress', { done: progress.leafDone, total: progress.leafTotal })}>
+						<progress max={progress.leafTotal} value={progress.leafDone} />
+					</Tooltip>
 					<span>{progress.leafDone}/{progress.leafTotal}</span>
 				</span>
 			) : null}
@@ -125,9 +125,9 @@ export function TaskHeading({children, progress, relationWarning, searchHit, hid
 	) : children;
 }
 
-export function TaskMenuButton({icon, label, title}: {icon: string; label: string; title?: string}) {
+export function TaskMenuButton({icon, label}: {icon: string; label: string}) {
 	return (
-		<Button type="button" aria-label={label} title={title}
+		<Button type="button" aria-label={label}
 			className={TaskCardClasses.elements.relationships} aria-haspopup="menu"
 			onPointerDown={e => e.stopPropagation()}
 			onClick={e => {
@@ -359,7 +359,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 	) : null;
 
 	const warning = config.showWarning && task.warning ? (
-		<span className={TaskCardClasses.elements.warning} title={task.warning}>
+		<span className={TaskCardClasses.elements.warning}>
 			<Icon icon="alert-triangle" aria-label={task.warning}/>
 		</span>
 	) : null;
@@ -385,54 +385,59 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 			onDragEnd={dragProps.onDragEnd}
 			onMouseEnter={(e) => {
 				if (config.enableTooltip && !isTouchNow()) {
-					tooltip.show(task, e.currentTarget, config.tooltipFollowMouse ? { x: e.clientX, y: e.clientY } : undefined);
+					const notes = [relationWarning && i18n.t('views.listMode.relationWarning'),
+						config.showWarning && task.warning].filter(Boolean);
+					tooltip.show(task, e.currentTarget, config.tooltipFollowMouse ? { x: e.clientX, y: e.clientY } : undefined,
+						notes.join(' · '));
 				}
 			}}
 			onMouseLeave={() => tooltip.hide()}
 			onContextMenu={() => tooltip.cancel()}
 		>
-			{config.showCheckbox ? (
-				<TextInput
-					type="checkbox"
-					className={TaskCardClasses.elements.checkbox}
-					checked={task.completed}
-					onChange={(e) => {
-						e.stopPropagation();
-						if (virtual) {
-							void (async () => {
-								const meta = getVirtualMetadata(task);
-								if (meta?.sourceTaskId) {
-									const [filePath, lineStr] = meta.sourceTaskId.split(':');
-									await openFileInExistingLeaf(app, filePath, parseInt(lineStr));
-								}
-							})();
-							return;
-						}
-						handleCheckboxChange(e.target.checked);
-					}}
-					onClick={(e) => e.stopPropagation()}
-				/>
-			) : null}
-			<TaskHeading progress={progress} relationWarning={relationWarning} searchHit={searchHit}
-				hiddenCount={hiddenCount} onRevealHidden={onRevealHidden}>
-				{description}
-			</TaskHeading>
-			{config.showTicktick ? (
-				<>
-					{task.ticktick ? <div className={TaskCardClasses.elements.ticktick}>{task.ticktick}</div> : null}
-					{metadataBlock}
-				</>
-			) : null}
-			{task.repeat ? <span className={TaskCardClasses.elements.repeatIndicator}>🔁</span> : null}
-			{config.showProject !== false ? <ProjectBadge plugin={plugin} task={task}/> : null}
-			{tags}
-			{priority}
-			{timeBadges}
-			{fileLocation}
-			{warning}
-			{hasQuickActions && (disableLongPressMenu || config.viewModifier === 'sidebar') ? (
-				<TaskMenuButton icon="list-tree" label={i18n.t('gantt.actions', { name: task.description })}/>
-			) : null}
+			<NoTooltips enabled={config.enableTooltip}>
+				{config.showCheckbox ? (
+					<TextInput
+						type="checkbox"
+						className={TaskCardClasses.elements.checkbox}
+						checked={task.completed}
+						onChange={(e) => {
+							e.stopPropagation();
+							if (virtual) {
+								void (async () => {
+									const meta = getVirtualMetadata(task);
+									if (meta?.sourceTaskId) {
+										const [filePath, lineStr] = meta.sourceTaskId.split(':');
+										await openFileInExistingLeaf(app, filePath, parseInt(lineStr));
+									}
+								})();
+								return;
+							}
+							handleCheckboxChange(e.target.checked);
+						}}
+						onClick={(e) => e.stopPropagation()}
+					/>
+				) : null}
+				<TaskHeading progress={progress} relationWarning={relationWarning} searchHit={searchHit}
+					hiddenCount={hiddenCount} onRevealHidden={onRevealHidden}>
+					{description}
+				</TaskHeading>
+				{config.showTicktick ? (
+					<>
+						{task.ticktick ? <div className={TaskCardClasses.elements.ticktick}>{task.ticktick}</div> : null}
+						{metadataBlock}
+					</>
+				) : null}
+				{task.repeat ? <span className={TaskCardClasses.elements.repeatIndicator}>🔁</span> : null}
+				{config.showProject !== false ? <ProjectBadge plugin={plugin} task={task}/> : null}
+				{tags}
+				{priority}
+				{timeBadges}
+				{fileLocation}
+				{warning}
+				{hasQuickActions && (disableLongPressMenu || config.viewModifier === 'sidebar') ? (
+					<TaskMenuButton icon="list-tree" label={i18n.t('gantt.actions', { name: task.description })}/>
+				) : null}
+			</NoTooltips>
 		</div>
 	);
 

@@ -185,7 +185,7 @@ export function TableEditCell(props: CellProps) {
 	const writable = canEditRow(row);
 	if (field === 'source' || (field === 'description' && row.preview)) {
 		const source = getVirtualMetadata(task)?.sourceTask ?? task;
-		return <Button data-gc-table-edit={field} disabled={edit.busy} title={field === 'source' ? source.filePath + ':' + source.lineNumber : undefined}
+		return <Button data-gc-table-edit={field} disabled={edit.busy} aria-description={field === 'source' ? source.filePath + ':' + source.lineNumber : undefined}
 			onClick={e => {e.stopPropagation(); void edit.submit([row],{kind:'open'});}}>
 			{children ?? source.fileName + ':' + source.lineNumber}
 		</Button>;

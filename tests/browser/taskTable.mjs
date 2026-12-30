@@ -103,8 +103,8 @@ try {
 	assert.ok(await name.evaluate(el=>el===document.activeElement));
 	const settings = rows.nth(1).locator('[data-table-title] button[aria-haspopup=menu]');
 	assert.equal(await settings.count(),1);
-	assert.equal(await settings.getAttribute('aria-label'),'设置任务');
-	assert.equal(await settings.getAttribute('title'),'设置任务');
+	assert.match(await settings.ariaSnapshot(),/设置任务/);
+	assert.equal(await page.locator('[data-table-frame] :is([title],[aria-label],[role=tooltip])').count(),0);
 	assert.equal(await settings.locator('[data-gc-icon]').getAttribute('data-gc-icon'),'ellipsis');
 	assert.equal(await settings.evaluate(el=>getComputedStyle(el).opacity),'1');
 	await page.mouse.move(0,0);
@@ -127,7 +127,7 @@ try {
 	const statusLabel = statusCell.locator('[data-table-status] > span:last-child');
 	assert.equal(await statusCell.locator('[data-gc-icon]').getAttribute('data-gc-icon'),'bookmark');
 	assert.ok(await statusLabel.evaluate(el=>el.scrollWidth>el.clientWidth && el.clientWidth>=39 && getComputedStyle(el).textOverflow==='ellipsis'));
-	assert.match(await statusCell.locator('button').getAttribute('aria-label'),/waiting-for-an-external-review/);
+	assert.match(await statusCell.locator('button').ariaSnapshot(),/waiting-for-an-external-review/);
 	await statusCell.locator('[data-gc-icon]').tap();
 	await page.locator('[data-choice-menu=table-status]').waitFor();
 	await page.keyboard.press('Escape');
@@ -137,8 +137,8 @@ try {
 	const tagCell = rows.first().locator('[data-field=tags]');
 	const longLabel = rows.nth(1).locator('[data-field=tags] .gc-tag__label');
 	assert.equal(await tagCell.locator('[data-table-more-tags]').innerText(),'+4');
-	assert.match(await tagCell.getAttribute('title'),/#原型/);
-	assert.match(await tagCell.locator('button').getAttribute('aria-label'),/#原型/);
+	assert.equal(await tagCell.getAttribute('title'),null);
+	assert.match(await tagCell.locator('button').ariaSnapshot(),/#原型/);
 	assert.equal(await longLabel.evaluate(el=>el.scrollWidth>el.clientWidth && getComputedStyle(el).textOverflow==='ellipsis'),true);
 	assert.equal(await rows.locator('[data-field=tags] button button').count(),0);
 	assert.ok(await rows.evaluateAll(els=>els.every(row=>{
@@ -200,7 +200,8 @@ try {
 	const mode = page.locator('.gc-toolbar [data-task-list-mode]');
 	const modeAction = key=>page.locator('[data-menu-key="list-'+key+'"]');
 	assert.equal(await mode.count(),1);
-	assert.equal(await mode.getAttribute('aria-label'),'列表模式');
+	assert.match(await mode.ariaSnapshot(),/button "列表模式"/);
+	assert.match(await mode.getAttribute('aria-label'),/列表模式 · /);
 	assert.equal(await page.locator('[data-choice=levels],.gc-toolbar button[aria-label="层级列表"]').count(),0);
 	await mode.press('ArrowDown');
 	assert.ok(await modeAction('tree').evaluate(el=>el===document.activeElement));
@@ -220,8 +221,8 @@ try {
 	const folds = (await saved()).task.collapsed;
 	await choose('query-group','project');
 	assert.ok(await mode.isDisabled());
-	assert.match(await mode.getAttribute('title'),/取消分组/);
-	assert.equal(await mode.getAttribute('aria-label'),await mode.getAttribute('title'));
+	assert.match(await mode.getAttribute('aria-label'),/取消分组/);
+	assert.equal(await mode.getAttribute('title'),null);
 	assert.equal(await page.locator('[data-query-group]').count(),2);
 	assert.equal((await numbers()).at(-1),'10');
 	await page.screenshot({path:resolve(output,'grouped.png')});
@@ -384,7 +385,7 @@ try {
 	assert.equal(await page.locator('[data-project-panel=bind] [aria-pressed=true]').count(),1);
 	await page.keyboard.press('Escape');
 	await frame();
-	assert.equal(await mode.getAttribute('aria-label'),'List mode');
+	assert.match(await mode.ariaSnapshot(),/button "List mode"/);
 	await mode.tap();
 	const popup = modeAction('tree').locator('xpath=ancestor::*[@role="menu"]').first();
 	const bounds = await popup.boundingBox();

@@ -167,7 +167,7 @@ function Toggle({query,kind,visibleFields}: Props & {kind:NonNullable<Panel>}) {
 	const title=[panelName(kind),summary].filter(Boolean).join(' · ');
 	return <>
 		<Button ref={setTrigger} data-query-panel-toggle={kind} aria-expanded={expanded} aria-haspopup="dialog"
-			data-active={active} title={title} aria-label={title} onClick={()=>setPanel(expanded?null:kind)}>
+			data-active={active} aria-label={title} onClick={()=>setPanel(expanded?null:kind)}>
 			<Icon icon={kind==='search'?'search':kind==='sort'?'arrow-down-up':'filter'}/>
 			{kind!=='search' && <span data-query-button-label>{panelName(kind)}</span>}
 			{count>0 && <small>{count}</small>}

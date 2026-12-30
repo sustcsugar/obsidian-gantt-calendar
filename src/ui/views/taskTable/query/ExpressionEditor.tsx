@@ -18,7 +18,7 @@ type Change<T> = (value:T)=>void;
 export function Action({label,icon,action,onClick,disabled,pressed}:{
 	label:string; icon:string; action:string; onClick:()=>void; disabled?:boolean; pressed?:boolean;
 }) {
-	return <Button data-query-action={action} title={label} aria-label={label} disabled={disabled}
+	return <Button data-query-action={action} aria-label={label} disabled={disabled}
 		aria-pressed={pressed} onClick={onClick}><Icon icon={icon}/></Button>;
 }
 
@@ -167,7 +167,7 @@ function Group({group,change,query,fields,depth,full}:GroupProps) {
 					change={next=>replace(index,next)}/>:
 					<Condition query={query} rule={item} fields={fields} change={next=>replace(index,next)}/>}
 				<div data-query-node-actions>
-					{!nested && <Button data-query-not="rule" title={copy('取反','Negate')} aria-pressed={!!item.not}
+					{!nested && <Button data-query-not="rule" tooltip={copy('取反','Negate')} aria-pressed={!!item.not}
 						onClick={()=>replace(index,{...item,not:!item.not})}>{copy('非','NOT')}</Button>}
 					<RowActions index={index} length={children.length} label={label}
 						move={offset=>change({...group,children:rearrange(children,index,offset)})} remove={()=>replace(index)}/>

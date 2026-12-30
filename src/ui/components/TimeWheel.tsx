@@ -1,3 +1,4 @@
+import { Tooltip } from './Tooltip';
 import { Button } from './Controls';
 import { useLayoutEffect, useRef, type JSX } from 'react';
 import { DateTimePickerClasses as css } from '../../utils/bem';
@@ -24,7 +25,7 @@ export function TimeWheel({ unit, value, onPick }: Props): JSX.Element {
 		}
 		lastScroll.current = null;
 	}, [index, count, value]);
-	return <div className={css.elements.timeColumn} ref={ref} role="spinbutton" tabIndex={0}
+	return <Tooltip><div className={css.elements.timeColumn} ref={ref} role="spinbutton" tabIndex={0}
 		aria-label={unit === 'h' ? i18n.t('modals.dateTimePicker.hour') : i18n.t('modals.dateTimePicker.minute')}
 		aria-valuenow={value} aria-valuemin={0} aria-valuemax={unit === 'h' ? 23 : 59}
 		onWheel={() => { scrolling.current = true; }}
@@ -60,5 +61,5 @@ export function TimeWheel({ unit, value, onPick }: Props): JSX.Element {
 				className={n === value ? css.elements.timeCell + ' ' + css.modifiers.timeCellSelected : css.elements.timeCell}
 				onClick={() => { scrolling.current = false; onPick(n); }}>{String(n).padStart(2, '0')}</Button>;
 		})}
-	</div>;
+	</div></Tooltip>;
 }

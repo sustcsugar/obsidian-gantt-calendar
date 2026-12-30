@@ -1133,6 +1133,7 @@ describe('显式清空筛选后逐视图操作', () => {
 			expect(sidebar.contentEl.querySelector('.gc-tree-info')).toBeNull();
 			const sideParent = side.find((e) => e.textContent?.includes('发布 1.7'))!;
 			expect(sideParent.querySelector('.' + TaskCardClasses.elements.progress)?.textContent).toBe('2/3');
+			expect(sideParent.querySelector('.gc-task-card [aria-label], [title]')).toBeNull();
 		} finally {
 			await act(() => sidebar.onClose());
 		}
@@ -1152,7 +1153,9 @@ describe('显式清空筛选后逐视图操作', () => {
 		expect(orphan).toBeDefined();
 		const warning = orphan.querySelector('.gc-task-card__relation-warning');
 		expect(warning).not.toBeNull();
-		expect(warning?.getAttribute('title')).toBe(i18n.t('views.listMode.relationWarning'));
+		expect(warning?.hasAttribute('title')).toBe(false);
+		const warningName = warning?.querySelector('[role=img]')?.getAttribute('aria-labelledby');
+		expect(document.getElementById(warningName!)?.textContent).toBe(i18n.t('views.listMode.relationWarning'));
 		expect(document.querySelector('.gc-tree-info')).toBeNull();
 		expect(orphan.parentElement?.querySelector('.gc-tree-info')).toBeNull();
 
@@ -1197,7 +1200,8 @@ describe('显式清空筛选后逐视图操作', () => {
 			const reveal = parentCard.querySelector<HTMLButtonElement>('.gc-task-card__reveal')!;
 			expect(reveal).not.toBeNull();
 			expect(reveal.textContent).toBe('+2');
-			expect(reveal.getAttribute('aria-label')).toBe(i18n.t('views.listMode.showHidden', { count: 2 }));
+			expect(document.getElementById(reveal.getAttribute('aria-labelledby')!)?.textContent)
+				.toBe(i18n.t('views.listMode.showHidden', { count: 2 }));
 			expect(parentCard.closest('.' + TreeClasses.entry)?.querySelector('.gc-tree-info')).toBeNull();
 			await act(async () => { reveal.click(); await jest.advanceTimersByTimeAsync(200); });
 			expect(sideCards().some((el) => el.textContent?.includes('检索子项甲'))).toBe(true);

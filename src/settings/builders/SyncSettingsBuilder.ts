@@ -1,7 +1,7 @@
 import { bindSettingControls } from '../bindSettingControls';
 import { addSettingChoice, addSettingSwitch, addSettingRange, addSettingDay } from '../settingChoice';
 import { notifyTask } from '../../ui/mobile/feedback';
-import { Setting, SettingGroup, Platform, setIcon } from 'obsidian';
+import { Setting, SettingGroup, Platform, setIcon, setTooltip } from 'obsidian';
 import { showConfirmDialog } from '../../ui/modals/ConfirmDialog';
 import { BaseBuilder } from './BaseBuilder';
 import type { BuilderConfig, SyncConfiguration } from '../types';
@@ -332,7 +332,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			// Test write
 			const testBtn = btnRow.createEl('button');
 			testBtn.textContent = i18n.t('settings.sync.taskListCards.testWrite');
-			testBtn.title = i18n.t('settings.sync.taskListCards.testWriteTitle');
+			setTooltip(testBtn, i18n.t('settings.sync.taskListCards.testWriteTitle'));
 			testBtn.onclick = () => {
 				this.runAsync(async () => {
 					await this.testSyncToTasklist(tl.guid, tl.name);
@@ -342,7 +342,7 @@ export class SyncSettingsBuilder extends BaseBuilder {
 			// Clear tasks
 			const clearBtn = btnRow.createEl('button');
 			clearBtn.textContent = i18n.t('settings.sync.taskListCards.clearTasks');
-			clearBtn.title = i18n.t('settings.sync.taskListCards.clearTasksTitle');
+			setTooltip(clearBtn, i18n.t('settings.sync.taskListCards.clearTasksTitle'));
 			clearBtn.className = 'mod-warning';
 			bindSettingControls(btnRow);
 			clearBtn.onclick = () => {

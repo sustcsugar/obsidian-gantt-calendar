@@ -20,7 +20,7 @@ export function TaskSortHeader({ query, field, children, gestures, suppressClick
 	const order = query.rules[index]?.order;
 	const hint = copy('单击排序，按住 Shift 添加或反转排序条件', 'Click to sort. Shift-click to add or reverse a rule.');
 	const label = [fieldLabel(field), order && direction(order), order && String(index + 1), hint].filter(Boolean).join(' · ');
-	return <Button {...gestures} data-sort data-query-header={field} data-active={!!order} title={label} aria-label={label}
+	return <Button {...gestures} data-sort data-query-header={field} data-active={!!order} aria-label={label}
 		onClick={event => {
 			event.stopPropagation();
 			if (!event.detail || !suppressClick?.()) query.clickSort(field, event.shiftKey);

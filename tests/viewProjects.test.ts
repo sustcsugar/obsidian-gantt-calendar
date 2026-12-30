@@ -22,8 +22,8 @@ test('project menu distinguishes paths, keeps the prefiltered pool and restores 
 	const root=createRoot(host);
 	await act(async()=>root.render(h(ToolbarTarget.Provider,{value:toolbar},h(View))));
 	const button=toolbar.querySelector('button')!;
-	expect(button.title).toBe('Filter by project · All projects');
-	expect(button.getAttribute('aria-label')).toBe(button.title);
+	expect(button.getAttribute('aria-label')).toBe('Filter by project · All projects');
+	expect(button.hasAttribute('title')).toBe(false);
 	const open=()=>act(async()=>button.click());
 	const select=async(id:string)=>{
 		await open();
@@ -34,7 +34,7 @@ test('project menu distinguishes paths, keeps the prefiltered pool and restores 
 	await act(async()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));});
 	expect(document.activeElement).toBe(button);
 	await select('b');
-	expect(button.title).toContain('b/Plan');
+	expect(button.getAttribute('aria-label')).toContain('b/Plan');
 	expect(button.closest('[data-view-project=true]')).toBeTruthy();
 	expect(host.textContent).toBe('b/Plan.md');
 	await select('empty');

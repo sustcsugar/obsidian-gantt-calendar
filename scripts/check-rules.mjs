@@ -2,6 +2,13 @@ import { ESLint } from 'eslint';
 import assert from 'node:assert/strict';
 const lint = new ESLint();
 for (const [path, code, expected] of [
+	['src/ui/views/DayView.tsx', 'const x = <div title="hint"/>, y = <Button title="hint"/>', ['tooltip','tooltip']],
+	['src/ui/views/DayView.tsx', 'const attrs = { title:"hint" }; const x = <span {...attrs}/>', ['tooltip']],
+	['src/ui/views/DayView.tsx', 'const x = <Modal title="New"/>, y = <Button tooltip="Save"/>', []],
+	['src/TaskStore.ts', `const el = document.createElement('span'); const key = 'title';
+		el.title = 'hint'; el[key] = 'hint'; el.setAttr('title','a'); el.setAttribute(key,'b');
+		el.setAttrs({title:'hint'}); el.createEl('a',{attr:{title:'hint'}});`, Array(6).fill('tooltip')],
+	['src/TaskStore.ts', "const note = {title:'a'}; note.title = 'b'; modal.setTitle(note.title)", []],
 	['src/ui/views/DayView.tsx', 'const x = <div className="gc-example__item" />', ['bem']],
 	[
 		'src/ui/views/DayView.tsx',

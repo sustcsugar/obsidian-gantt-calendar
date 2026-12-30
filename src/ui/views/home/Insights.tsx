@@ -1,3 +1,4 @@
+import { Tooltip } from '../../components/Tooltip';
 import { Button } from '../../components/Controls';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { GCTask } from '../../../types';
@@ -57,7 +58,7 @@ export function FocusHistory({clock,scope,today,projects,range,filterDate}:{filt
 				<Button key={p} aria-pressed={p===period} onClick={()=>{setPeriod(p);shift(0);}}>{homeText(p)}</Button>)}</div>
 		<div className={home('pager')}>
 			<Button aria-label={homeText('previous')} onClick={()=>shift(-1)}><Icon icon="chevron-left"/></Button>
-			<Button title={dates[0]+' – '+dates.at(-1)} onClick={()=>shift(0)}>{period==='month'?dates[0].slice(0,7):dates[0].slice(5)+' – '+dates[6].slice(5)}</Button>
+			<Button tooltip={dates[0]+' – '+dates.at(-1)} onClick={()=>shift(0)}>{period==='month'?dates[0].slice(0,7):dates[0].slice(5)+' – '+dates[6].slice(5)}</Button>
 			<Button aria-label={homeText('next')} disabled={end>today} onClick={()=>shift(1)}><Icon icon="chevron-right"/></Button>
 		</div>
 		</header>
@@ -135,13 +136,13 @@ export function ProjectBoard({tasks, projects, scope, today,filter}: {
 				const progress = label('progress', {done, total});
 				return <article key={p.id} data-project-row={p.id} aria-label={p.path}>
 					<header>
-						{filter?<Button data-project-name title={p.path} onClick={()=>filter(p.id)}><span>{name}</span></Button>:<strong title={p.path}>{name}</strong>}
+						{filter?<Button data-project-name tooltip={p.path} onClick={()=>filter(p.id)}><span>{name}</span></Button>:<Tooltip text={p.path}><strong>{name}</strong></Tooltip>}
 						{writable(p) && <Button data-project-add aria-label={label('addIn')+' · '+name}
 							onClick={() => openCreateTaskModal({app:plugin.app, plugin, project:p, onSuccess:()=>{}})}>
 							<Icon icon="plus"/>
 						</Button>}
 					</header>
-					<progress aria-label={name} aria-valuetext={progress} title={progress} value={done} max={total || 1}/>
+					<Tooltip text={progress}><progress aria-label={name} aria-valuetext={progress} value={done} max={total || 1}/></Tooltip>
 					<footer>
 						<small>{done} / {total}</small>
 						<Button aria-label={label('editProject')+' · '+name}
@@ -164,9 +165,8 @@ export function TagTimeline({groups,pick}: {
 	if(!groups.length)return null;
 	return <details data-tag-timeline><summary>{label('monthTags')}</summary>
 		{groups.slice(0,all?groups.length:8).map(({tag,months,count})=><div key={tag}>
-			<small title={tag}>#{tag} · {count}</small>
-			{months.map((n,i)=><Button key={i} disabled={!n} aria-label={tag+' · '+label('monthCount',{month:i+1,count:n})}
-				title={label('monthCount',{month:i+1,count:n})} onClick={()=>pick(tag,i+1)}>
+			<Tooltip text={tag}><small>#{tag} · {count}</small></Tooltip>
+			{months.map((n,i)=><Button key={i} disabled={!n} aria-label={tag+' · '+label('monthCount',{month:i+1,count:n})} onClick={()=>pick(tag,i+1)}>
 				<i style={{height:Math.max(3,100*n/Math.max(...months))+'%'}}/></Button>)}
 		</div>)}
 		{groups.length>8&&<Button onClick={()=>show(!all)}>{all?label('showLess'):label('seeAll',{count:groups.length})}</Button>}

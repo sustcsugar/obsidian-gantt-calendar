@@ -1,3 +1,4 @@
+import { Tooltip } from '../../components/Tooltip';
 import { useState } from 'react';
 import type { TaskTableField } from '../../../types';
 import { Button, TextInput } from '../../components/Controls';
@@ -32,7 +33,7 @@ function Layouts({fields, table, save}: Props) {
 		</Button>)}
 		<strong>{copy('我的布局','My layouts')}</strong>
 		{table.saved.map(item=><div key={item.name} data-saved-layout>
-			<Button title={item.name} aria-pressed={table.active === item.name}
+			<Button tooltip={item.name} aria-pressed={table.active === item.name}
 				onClick={()=>{save({...table,active:item.name,layout:item.layout}); setName(item.name);}}>
 				<Icon icon="table"/><span>{item.name}</span>
 			</Button>
@@ -96,11 +97,11 @@ function Columns({fields,table,save}: Props) {
 					onDragEnd={()=>{start(undefined);target(undefined);}}>
 					<Icon icon={pinned?'lock':'grip-vertical'}/>
 				</span>
-				<label title={field.label}>
+				<Tooltip text={field.label}><label>
 					<TextInput type="checkbox" disabled={pinned || field.hiddenBySetting} checked={c.visible && !field.hiddenBySetting}
 						onChange={e=>change(patchColumn(layout,c.id,{visible:e.currentTarget.checked}))}/>
 					<span>{field.label}</span>
-				</label>
+				</label></Tooltip>
 				<TextInput type="number" key={c.width} min={minWidth(c.id)} max={720} defaultValue={c.width}
 					aria-label={label('列宽','Width')}
 					onKeyDown={e=>{
@@ -112,11 +113,11 @@ function Columns({fields,table,save}: Props) {
 						e.currentTarget.value = String(c.width);
 						if (Number.isFinite(width) && width !== c.width) change(patchColumn(layout,c.id,{width}));
 					}}/>
-				<Button disabled={pinned || !previous || previous.id === 'description'} title={label('上移','Move up')} aria-label={label('上移','Move up')}
+				<Button disabled={pinned || !previous || previous.id === 'description'} aria-label={label('上移','Move up')}
 					onClick={()=>change(moveColumn(layout,c.id,previous.id))}><Icon icon="arrow-up"/></Button>
-				<Button disabled={pinned || !next} title={label('下移','Move down')} aria-label={label('下移','Move down')}
+				<Button disabled={pinned || !next} aria-label={label('下移','Move down')}
 					onClick={()=>change(moveColumn(layout,c.id,after(next)))}><Icon icon="arrow-down"/></Button>
-				<Button title={label('恢复原位和列宽','Restore position and width')} aria-label={label('恢复原位和列宽','Restore position and width')}
+				<Button aria-label={label('恢复原位和列宽','Restore position and width')}
 					onClick={()=>{
 						const before = columns.filter(x=>x !== c)[field.i]?.id;
 						change(patchColumn(moveColumn(layout,c.id,before),c.id,{width:field.width}));
@@ -149,7 +150,7 @@ export function TableTools(props: Props) {
 	const columns = copy('列与布局','Columns and layouts');
 	return <div data-table-tools>
 		<DropdownMenu panelStyle={{width:390}} content={close=><Panel {...props} close={close}/>}>
-			{trigger=><Button data-columns-button {...trigger} title={columns} aria-label={columns} aria-haspopup="dialog">
+			{trigger=><Button data-columns-button {...trigger} aria-label={columns} aria-haspopup="dialog">
 				<Icon icon="columns-3"/>
 			</Button>}
 		</DropdownMenu>

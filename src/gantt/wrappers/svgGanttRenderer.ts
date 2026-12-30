@@ -864,7 +864,7 @@ export class SvgGanttRenderer {
 			cell.createEl('label', { cls: classes.checkTarget }).appendChild(this.createTaskCheckbox(task));
 		}
 		const title = cell.createDiv(classes.taskTitle);
-		if (!task.noBarReason && !task.isVirtual) title.setAttribute('aria-label', i18n.t('gantt.locate') + ' · ' + name);
+		if (!task.noBarReason && !task.isVirtual) title.setAttribute('aria-description', i18n.t('gantt.locate'));
 		const filter = this.plugin.settings.showGlobalFilterInTaskText && this.plugin.settings.globalTaskFilter?.trim();
 		this.renderTaskDescriptionWithLinks(title, filter ? `${filter} ${name}` : name);
 		title.addEventListener('click', e => {
@@ -875,7 +875,14 @@ export class SvgGanttRenderer {
 			if (current && !current.noBarReason && !current.isVirtual) this.locateTask(id);
 			else open();
 		});
-		cell.addEventListener('mouseenter', event => {
+		// Links and row controls use the host's short hint. Switching targets inside a row
+		// must also cancel a pending task tooltip, without waiting for the row to be left.
+		cell.addEventListener('mouseover', event => {
+			const control = (event.target as Element).closest('[aria-label]');
+			if (control && cell.contains(control)) {
+				this.hidePopup();
+				return;
+			}
 			const latest = this.currentTask(id);
 			if (latest && !isTouchNow()) this.showPopup(latest, cell, { x: event.clientX, y: event.clientY });
 		});
@@ -1327,7 +1334,7 @@ export class SvgGanttRenderer {
 		this.rowLayer = this.barLayer = this.columnLayer = undefined;
 		this.mountedTasks.clear();
 		this.chartResize?.disconnect();
-		this.hidePopup();
+		TooltipManager.release(this.container);
 
 		// Detach document-level listeners: destroying the view during an active
 		// drag/resize would otherwise keep this renderer alive forever.

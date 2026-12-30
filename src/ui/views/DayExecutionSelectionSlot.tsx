@@ -147,25 +147,26 @@ function ItemRow(props: {
 	const isNext = role === 'next';
 	return (
 		<div data-des-row data-des-role={role}>
-			<Button data-des-open onClick={() => props.onOpen(item.task)} title={copy.openItem}>
+			<Button data-des-open onClick={() => props.onOpen(item.task)} tooltip={copy.openItem}
+				aria-label={item.task.description+' · '+copy.span(item.startMin, item.endMin)}>
 				<span data-des-name>{item.task.description}</span>
 				<small data-des-span>{copy.span(item.startMin, item.endMin)}</small>
 			</Button>
-			{isNext && <Button data-des-next-jump onClick={() => props.onJump(item.startMin)} title={copy.jumpTo}>
+			{isNext && <Button data-des-next-jump onClick={() => props.onJump(item.startMin)} tooltip={copy.jumpTo}>
 				<Icon icon="target"/>
 			</Button>}
 		{role === 'overlap' && props.onPin && !props.pinned && (
-			<Button data-des-pin={item.key} onClick={() => props.onPin?.(item.task)} title={copy.pin}>
+			<Button data-des-pin={item.key} onClick={() => props.onPin?.(item.task)} tooltip={copy.pin}>
 				<Icon icon="pin"/>
 			</Button>
 		)}
 		{role === 'overlap' && props.pinned && props.onUnpin && (
-			<Button data-des-unpin onClick={() => props.onUnpin?.()} title={copy.unpin}>
+			<Button data-des-unpin onClick={() => props.onUnpin?.()} tooltip={copy.unpin}>
 				<Icon icon="pin-off"/>
 			</Button>
 		)}
 		{role === 'current' && props.pinned && props.onUnpin && (
-			<Button data-des-unpin onClick={() => props.onUnpin?.()} title={copy.unpin}>
+			<Button data-des-unpin onClick={() => props.onUnpin?.()} tooltip={copy.unpin}>
 				<Icon icon="pin-off"/>
 			</Button>
 		)}
@@ -214,13 +215,13 @@ function CurrentCard(props: {
 				</div>
 			)}
 			<div data-des-actions>
-				<Button data-des-open onClick={() => props.onOpen(item.task)} title={copy.openItem}>
+				<Button data-des-open onClick={() => props.onOpen(item.task)} tooltip={copy.openItem}>
 					<Icon icon="square-pen"/>{copy.openItem}
 				</Button>
 				{current.kind === 'pinned'
-					? <Button data-des-unpin onClick={props.onUnpin} title={copy.unpin}><Icon icon="pin-off"/>{copy.unpin}</Button>
+					? <Button data-des-unpin onClick={props.onUnpin} tooltip={copy.unpin}><Icon icon="pin-off"/>{copy.unpin}</Button>
 					: current.kind !== 'focus' && (
-						<Button data-des-pin={item.key} onClick={() => props.onPin(item.task)} title={copy.pin}>
+						<Button data-des-pin={item.key} onClick={() => props.onPin(item.task)} tooltip={copy.pin}>
 							<Icon icon="pin"/>{copy.pin}
 						</Button>
 					)}

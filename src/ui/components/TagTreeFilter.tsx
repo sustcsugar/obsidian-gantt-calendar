@@ -1,3 +1,4 @@
+import { Tooltip } from './Tooltip';
 import { Button } from './Controls';
 /**
  * 标签树形筛选器（Linear 风格）
@@ -245,15 +246,13 @@ export function TagTreeFilter({
 							{i18n.t('toolbar.tagFilter.staleTags')}
 						</div>
 						{staleTags.map((tag) => (
-							<div
-								key={`stale-${tag}`}
+							<Tooltip key={`stale-${tag}`} text={i18n.t('toolbar.tagFilter.staleTags')}><div
 								role="option"
 								tabIndex={0}
 								onKeyDown={(e) => {
 									if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(tag); }
 								}}
 								onClick={() => onToggle(tag)}
-								title={i18n.t('toolbar.tagFilter.staleTags')}
 								style={{
 									display: 'flex', alignItems: 'center', gap: '4px',
 									padding: '3px 6px', cursor: 'pointer', borderRadius: '6px',
@@ -268,7 +267,7 @@ export function TagTreeFilter({
 									{tag}
 								</span>
 								<Icon icon="x" />
-							</div>
+							</div></Tooltip>
 						))}
 					</div>
 				) : null}

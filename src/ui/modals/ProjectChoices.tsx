@@ -20,7 +20,7 @@ export function ProjectChoices({ index, value, inherited, disabled, pick, search
 		.sort((a, b) => a.name.localeCompare(b.name)), [index, value]);
 	const searchLabel = label('search') + ' · ' + label('newProject');
 	return <div data-project-choices role="group" aria-label={label('assign')}>
-		<Button data-project-target title={searchLabel} aria-label={searchLabel} onClick={search} disabled={disabled}>
+		<Button data-project-target aria-label={searchLabel} onClick={search} disabled={disabled}>
 			<Icon icon="folder-search"/>
 		</Button>
 		<div data-project-options>
@@ -28,7 +28,7 @@ export function ProjectChoices({ index, value, inherited, disabled, pick, search
 			<Button data-project-id="none" disabled={disabled} aria-pressed={value === 'none' && !inherited}
 				onClick={() => pick('none')}>{label('none')}</Button>
 			{items.map(({ project, name }) => <Button key={project.id} data-project-id={project.id}
-				data-project-target disabled={disabled || !writable(project)} title={project.path}
+				data-project-target disabled={disabled || !writable(project)}
 				aria-label={name + ' · ' + project.path} aria-pressed={project.id === value}
 				onClick={() => pick(project)}>{name}</Button>)}
 			<Button disabled={disabled} aria-pressed={inherited}

@@ -1,3 +1,4 @@
+import { Tooltip } from '../components/Tooltip';
 import { Button, TextArea } from '../components/Controls';
 import { choiceAlignment } from '../mobile/useChoicePosition';
 import { MobileChoice } from '../mobile/MobileChoice';
@@ -739,8 +740,7 @@ export function TaskFormModal({
 			ref={name === 'priority' ? priorityTrigger : undefined}
 			type="button" data-action={name} className={ui.attribute} onClick={e => openAttribute(name, e)}
 			aria-haspopup={name === 'priority' ? 'menu' : undefined}
-			aria-expanded={name === 'priority' ? !!priorityMenu : undefined}
-			title={labels[name]} aria-label={labels[name] + (value ? ' ' + value : '')}>
+			aria-expanded={name === 'priority' ? !!priorityMenu : undefined} aria-label={labels[name] + (value ? ' ' + value : '')}>
 			<Icon icon={icon} />
 			{expanded && <span>{labels[name]}</span>}
 			<strong>{value || (expanded ? '—' : labels[name])}</strong>
@@ -801,15 +801,15 @@ export function TaskFormModal({
 						search={() => setChoosing('assignment')}/>}
 					{context?.projects&&<div data-project-fields>
 						{!isEdit?<Button type="button" className={ui.source} data-project-target disabled={busy}
-							title={projectLabel('saveIn')+' · '+target} onClick={()=>setChoosing('location')}>
+							tooltip={projectLabel('saveIn')+' · '+target} onClick={()=>setChoosing('location')}>
 							<Icon icon={location==='daily'||(!location&&!owner)?'calendar':'file-text'}/>
 							<span>{!location?projectLabel('automatic')+' · ':''}{destinationName}</span><Icon icon="chevron-down"/>
 						</Button>:task&&<Button type="button" className={ui.source} data-project-target disabled={busy||dirty}
-							title={projectLabel(dirty?'saveFirst':'move')} onClick={()=>void beginMove(context,task,()=>{setOpen(false);onSuccess();})}>
+							tooltip={projectLabel(dirty?'saveFirst':'move')} onClick={()=>void beginMove(context,task,()=>{setOpen(false);onSuccess();})}>
 							<Icon icon="folder-input"/><span>{projectLabel('move')}</span>
 						</Button>}
 					</div>}
-					{task && !mobile && <small className={ui.source} title={task.filePath}><Icon icon="file-text" />{task.filePath} · {task.lineNumber}</small>}
+					{task && !mobile && <Tooltip text={task.filePath}><small className={ui.source}><Icon icon="file-text" />{task.filePath} · {task.lineNumber}</small></Tooltip>}
 					<div className={ui.headline}>
 						{!mobile && statusChoice}
 						{!isEdit || allowEditContent ? <TextArea ref={descriptionRef} rows={multiline?5:1}
@@ -921,7 +921,7 @@ export function TaskFormModal({
 					{discard ? discardActions : <>
 						{!mobile && !isEdit && expandButton}
 						{!mobile && cancelButton}
-						{showContinue && <Button data-action="continue" title="Ctrl / ⌘ + Enter" aria-pressed={continueMode} disabled={busy || (!mobile&&!description.trim())} onClick={() => mobile?setContinueMode(!continueMode):void saveTask(true)}>
+						{showContinue && <Button data-action="continue" aria-label={i18n.t('taskForm.continue')} tooltip="Ctrl / ⌘ + Enter" aria-pressed={continueMode} disabled={busy || (!mobile&&!description.trim())} onClick={() => mobile?setContinueMode(!continueMode):void saveTask(true)}>
 							{i18n.t('taskForm.continue')}
 						</Button>}
 						{!mobile && saveButton}

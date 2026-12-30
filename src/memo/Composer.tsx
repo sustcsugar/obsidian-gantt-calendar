@@ -109,7 +109,7 @@ export function Composer({day,initial,finish,tags=[],onEdit,focusRequest=0}:{foc
   <EditorField text={text} busy={busy}
    tags={tags} dialog={!!finish} focus={focusRequest||(!finish&&config.autoFocus)} config={config}
    save={save} attach={attach} change={change}>
-   <Button data-memo-submit intent="primary" disabled={busy||!text.trim()||!result.path||over} title={!text.trim()?tr('请输入正文','Enter memo text'):undefined} onClick={()=>void save()}>{config.saveIcon&&<Icon icon={config.saveIcon}/>}{config.saveLabel||tr('保存','Save')}</Button>
+   <Button data-memo-submit aria-label={config.saveLabel||tr('保存','Save')} intent="primary" disabled={busy||!text.trim()||!result.path||over} tooltip={!text.trim()?tr('请输入正文','Enter memo text'):undefined} onClick={()=>void save()}>{config.saveIcon&&<Icon icon={config.saveIcon}/>}{config.saveLabel||tr('保存','Save')}</Button>
   </EditorField>
   <div data-memo-tools>
    {!finish&&config.collapsedEditor&&<Button aria-label={tr('收起','Collapse')} onClick={()=>collapse(true)}><Icon icon="chevron-up"/></Button>}

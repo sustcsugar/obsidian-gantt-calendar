@@ -21,7 +21,6 @@ import { computeNodeStats } from '../../tasks/hierarchy/aggregate';
 export interface TooltipPropRow {
 	label: string;
 	value: string;
-	title?: string;
 	icon?:string;
 	valueClass?: string;
 	isOverdue?: boolean;
@@ -66,8 +65,8 @@ function buildProjectSection(project: TooltipProjectContext): TooltipSection {
 		rows: [{
 			label: i18n.t('taskCard.project'),
 			icon: 'folder',
-			value: project.name,
-			title: project.path,
+			// Show the disambiguating path in the existing tooltip, never in a nested hint.
+			value: project.path && project.path !== project.name ? project.name + ' · ' + project.path : project.name,
 			valueClass: project.warning ? TooltipClasses.modifiers.propertyValueMissing : undefined,
 		}],
 	};

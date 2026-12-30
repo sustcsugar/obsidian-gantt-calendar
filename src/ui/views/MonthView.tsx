@@ -362,8 +362,7 @@ export function MonthView({ preview }: { preview?: GCTask[] } = {}): JSX.Element
 									<div className={MonthViewClasses.elements.dayHeader}>
 										<div className={MonthViewClasses.elements.dayNumber}>{day.day.toString()}</div>
 										{lunarEl}
-										{layout.hidden > 0 && <Button type="button" className={MonthViewClasses.elements.taskMore}
-											title={label} aria-label={label} aria-expanded={panel?.date.getTime() === day.date.getTime()}
+										{layout.hidden > 0 && <Button type="button" className={MonthViewClasses.elements.taskMore} aria-label={label} aria-expanded={panel?.date.getTime() === day.date.getTime()}
 											onClick={e => {
 												e.stopPropagation();
 												const anchor = e.currentTarget;

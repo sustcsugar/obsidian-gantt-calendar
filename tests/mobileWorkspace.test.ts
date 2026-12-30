@@ -1498,7 +1498,7 @@ test('mobile compact row omits source filenames while preserving inline status a
   expect(rows[0].querySelector('[data-tree-source]')).toBeNull();
   const warning = rows[0].querySelector<HTMLElement>('[role=img]')!;
   expect(warning.getAttribute('aria-label')).toBeTruthy();
-  expect(warning.getAttribute('title')).toBeTruthy();
+  expect(warning.hasAttribute('title')).toBe(false);
   expect(small.querySelector('mark')?.textContent).toBe('Child');
   rows[0].querySelector<HTMLElement>('.gc-mobile__text')!.addEventListener('click', firstClick);
   const revealButton = rows[1].querySelector<HTMLButtonElement>('.gc-mobile__reveal')!;

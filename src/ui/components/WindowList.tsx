@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 const LIMIT = 200;
 const ESTIMATE = 60;
@@ -124,8 +124,9 @@ export function WindowList<T>({ items, itemKey, renderItem, className, scrollRef
 		return () => observer.disconnect();
 	}, [ref, virtual, keys, first, end, focused, offsets, fixedHeight]);
 
+	const labelId = useId();
 	return <div className={className} data-windowed={virtual || undefined} ref={ref}
-		role={tableLabel ? 'table' : undefined} aria-label={tableLabel} data-task-table={tableLabel ? true : undefined}
+		role={tableLabel ? 'table' : undefined} aria-labelledby={tableLabel ? labelId : undefined} data-task-table={tableLabel ? true : undefined}
 		aria-rowcount={tableLabel ? keys.length + 1 : undefined}
 		onScroll={virtual || fixedHeight ? e => {
 			const { scrollTop } = e.currentTarget;
@@ -134,6 +135,7 @@ export function WindowList<T>({ items, itemKey, renderItem, className, scrollRef
 			if (virtual) setViewport(old=>old.top === scrollTop && old.height === height
 				? old : {top: scrollTop, height});
 		} : undefined} style={{overflowY:'auto',minHeight:0,overflowAnchor:virtual || fixedHeight?'none':undefined}}>
+		{tableLabel && <span hidden id={labelId}>{tableLabel}</span>}
 		{header}
 		{virtual || fixedHeight ? <div data-window-body style={{position:'relative', height: offsets[keys.length], flexShrink:0, width:'100%'}}>
 			{indices.map(i => <div key={keys[i]} data-window-row={i}

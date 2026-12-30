@@ -8,7 +8,6 @@ export interface ReactTagPillProps {
 	colorIndex?: number;
 	className?: string;
 	style?: CSSProperties;
-	title?: string;
 }
 
 /**
@@ -21,7 +20,6 @@ export function TagPillSpan({
 	colorIndex,
 	className,
 	style,
-	title,
 }: ReactTagPillProps): JSX.Element {
 	// 类名与文本格式化均复用 TagPill 静态方法（单一来源）
 	const classes = TagPill.buildClassList(
@@ -30,7 +28,7 @@ export function TagPillSpan({
 	);
 
 	return (
-		<span className={classes.join(' ')} data-tag={label} style={style} title={title}>
+		<span className={classes.join(' ')} data-tag={label} style={style}>
 			<span className={TagClasses.elements.label}>{TagPill.formatLabel(label, showHash)}</span>
 		</span>
 	);

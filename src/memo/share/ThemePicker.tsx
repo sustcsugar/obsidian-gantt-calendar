@@ -35,7 +35,7 @@ export function ThemePicker({value,onChange,disabled}:{value:ThemeId;onChange:(t
       const swatch=themeSwatches[id];
       const checked=id===value;
       return <Button key={id} role="radio" aria-checked={checked} aria-pressed={checked} data-memo-theme={id}
-        data-gc-initial-focus={checked||undefined} disabled={disabled} title={labels[id]}
+        data-gc-initial-focus={checked||undefined} disabled={disabled} tooltip={labels[id]}
         style={{'--theme-paper':swatch.paper,'--theme-ink':swatch.ink,'--theme-accent':swatch.accent??swatch.ink} as React.CSSProperties}
         onClick={()=>onChange(id)}>
         <span data-memo-theme-card={id} data-serif={swatch.serif||undefined} aria-hidden="true">

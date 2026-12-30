@@ -35,12 +35,13 @@ import {
 interface TooltipState {
 	task: GCTask;
 	anchor: HTMLElement;
+	warning?: string;
 	/** 悬停入口的光标位置（提供时鼠标优先锚定；未提供时仅作锚点无尺寸的回退） */
 	mouse: { x: number; y: number } | null;
 }
 
 interface TooltipContextValue {
-	show: (task: GCTask, anchor: HTMLElement, pos?: { x: number; y: number }) => void;
+	show: (task: GCTask, anchor: HTMLElement, pos?: { x: number; y: number }, warning?: string) => void;
 	hide: () => void;
 	cancel: () => void;
 }
@@ -84,11 +85,12 @@ export function TooltipProvider({ children }: { children: ReactNode }): JSX.Elem
 	// 注册到跨实例互斥协调器：其他宿主（甘特图单例/别的 React root）弹出时立即隐藏本实例
 	useEffect(() => registerTooltipHolder(cancel), [cancel]);
 
-	const show = useCallback((task: GCTask, anchor: HTMLElement, pos?: { x: number; y: number }) => {
+	const show = useCallback<TooltipContextValue['show']>((task, anchor, pos, warning) => {
 		clearTimers();
 		showTimer.current = window.setTimeout(() => {
+			if (!anchor.isConnected) return;
 			claimExclusiveTooltip(cancel);
-			setState({ task, anchor, mouse: pos ?? null });
+			setState({ task, anchor, mouse: pos ?? null, warning });
 		}, SHOW_DELAY);
 	}, [clearTimers, cancel]);
 
@@ -132,6 +134,8 @@ function TooltipContent({ state, onClose }: { state: TooltipState; onClose: () =
 		if (!el) return;
 		const { left, top } = computeTooltipPosition({
 			anchorRect: anchor.getBoundingClientRect(),
+			viewportWidth: anchor.ownerDocument.defaultView?.innerWidth,
+			viewportHeight: anchor.ownerDocument.defaultView?.innerHeight,
 			mouse,
 			// 调用方传入光标坐标即视为鼠标优先锚定（月视图等场景）
 			preferMouse: mouse !== null,
@@ -170,6 +174,7 @@ function TooltipContent({ state, onClose }: { state: TooltipState; onClose: () =
 		>
 			<div className={TooltipClasses.elements.description}>
 				<strong>{task.description || ''}</strong>
+				{state.warning && <div><Icon icon="alert-triangle"/> {state.warning}</div>}
 			</div>
 			<div className={TooltipClasses.elements.properties}>
 				{sections.map((section: TooltipSection, idx: number) => (
@@ -194,7 +199,6 @@ function TooltipContent({ state, onClose }: { state: TooltipState; onClose: () =
 									<div key={i} className={TooltipClasses.elements.propertyRow}>
 										<div className={TooltipClasses.elements.propertyLabel}>{row.label}</div>
 										<div
-											title={row.title}
 											className={[
 												TooltipClasses.elements.propertyValue,
 												row.valueClass,
@@ -211,6 +215,6 @@ function TooltipContent({ state, onClose }: { state: TooltipState; onClose: () =
 				))}
 			</div>
 		</motion.div>,
-		document.body
+		anchor.ownerDocument.body
 	);
 }

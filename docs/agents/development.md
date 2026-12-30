@@ -62,7 +62,7 @@ Node 24 下先执行 `npm ci` 和 `npm run build`，再执行 `npm run scan`。�
 | 类名与样式 | 类名集中到 [BEM](../../src/utils/bem.ts)。检查覆盖 JSX 属性、类名赋值和选择器等语境。人工核查动态类名与废弃选择器 |
 | 正则 | 字面量、RegExp 调用与构造集中到[正则模块](../../src/utils/RegularExpressions.ts)。检查别名调用和跨文件数据流 |
 | 界面与宿主 | React 业务 UI 用声明式组件。检查 TSX 手写 DOM 与事件注册。Icon、Modal 负责宿主桥接，测试装置可模拟宿主。命令式 SVG 限甘特渲染层，人工核查 TypeScript 实现与资源释放 |
-| 悬浮内容 | 复用[悬浮管理器](../../src/utils/tooltipManager.ts)与[共享内容组件](../../src/components/tooltip/)，检查跨视图展示和卸载清理 |
+| 悬浮内容 | 短提示走 [Tooltip](../../src/ui/components/Tooltip.tsx)、控件的 `tooltip` 参数或命令式宿主 `setTooltip`。禁止向 DOM 写入原生 `title`，检查属性透传。任务表格用 `NoTooltips` 和 `aria-labelledby` 提供读屏名称，保留工具栏的短提示。任务详情复用[悬浮管理器](../../src/utils/tooltipManager.ts)与[共享内容组件](../../src/components/tooltip/)，检查锚点窗口、单份展示和卸载清理 |
 
 [历史基线](../../scripts/lint-debt.json)按文件、表达式与次数限定旧债。修复时同步删除或下调对应项，新增豁免需人工审查。
 
