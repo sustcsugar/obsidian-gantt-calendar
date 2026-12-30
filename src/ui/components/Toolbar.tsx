@@ -124,7 +124,7 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 	const isPhone = useIsNarrow();
 
 	return (
-		<div className={ToolbarClasses.block} data-task-table-tools={taskTable || undefined} data-project-tools={targetRef && (isCalendar || viewType === 'gantt' || viewType === 'home' || viewType === 'task') || undefined}>
+		<div className={ToolbarClasses.block} data-task-table-tools={taskTable || undefined}>
 			<div className={ToolbarClasses.elements.left}>
 				<div className={`${ToolbarClasses.components.viewSelectorGroup.group}${showButtonText ? '' : ` ${ToolbarClasses.components.viewSelectorGroup.iconOnly}`}`}>
 					{VIEW_BUTTONS.filter(btn => availableViews(plugin.settings).some(view => view === btn.type)).map((btn) => (
@@ -157,7 +157,7 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 				<Fragment key={active}>
 				{isCalendar && (
 					<>
-						<div className={ToolbarClasses.components.navButtons.group}>
+						<div className={ToolbarClasses.components.navButtons.group} data-date-navigation>
 							<ToolbarBtn
 								icon="chevron-left"
 								label={i18n.t('toolbar.nav.previous')}
@@ -179,7 +179,7 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 
 				{viewType === 'gantt' && (
 					<>
-						<div className={ToolbarClasses.components.navButtons.group}>
+						<div className={ToolbarClasses.components.navButtons.group} data-date-navigation>
 							<ToolbarBtn
 								icon="chevrons-left"
 								label={i18n.t('toolbar.ganttScroll.scrollLeft')}
@@ -195,6 +195,8 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 								label={i18n.t('toolbar.ganttScroll.scrollRight')}
 								onClick={() => requestGanttScroll('right')}
 							/>
+						</div>
+						<div className={ToolbarClasses.components.navButtons.group}>
 							<ToolbarBtn icon="search" label={i18n.t('gantt.search')} onClick={() => requestGanttScroll('search')} />
 						</div>
 					</>

@@ -66,19 +66,13 @@ button[data-query-group]:hover {
 	color: var(--text-normal);
 }
 
-.gc-toolbar[data-task-table-tools] {
-	padding-block: 7px;
-	margin-bottom: 6px;
-	row-gap: 4px;
-}
-
 .gc-toolbar [data-task-query] [data-gc-icon],
 .gc-toolbar [data-task-list-mode] [data-gc-icon] { --icon-s: 16px; }
 .gc-toolbar button[data-task-list-mode] { white-space: nowrap; }
 .gc-toolbar button[data-task-list-mode]:disabled { opacity: .6; cursor: default; }
 @container (max-width: 780px) {
 	[data-task-table-tools] .gc-toolbar__right [data-view-tools] { gap: 2px; }
-	[data-task-table-tools] .gc-toolbar__right { gap: 3px; }
+	[data-task-table-tools] .gc-toolbar__right { column-gap: 3px; }
 	[data-task-table-tools] .gc-toolbar__right [data-task-query] { --gc-action-padding: 4px; }
 	[data-task-table-tools] [data-query-term] { max-width: 3em; }
 }
@@ -86,7 +80,7 @@ button[data-query-group]:hover {
 @container (max-width: 525px) {
 	[data-task-table-tools] .gc-toolbar__right [data-view-tools],
 	[data-task-table-tools] .gc-toolbar__right [data-task-query] { display: contents; }
-	[data-task-table-tools] .gc-toolbar__right { width: 100%; justify-content: flex-start; }
+	[data-task-table-tools] .gc-toolbar__right { justify-content: flex-start; }
 }
 
 [data-query-panel] {

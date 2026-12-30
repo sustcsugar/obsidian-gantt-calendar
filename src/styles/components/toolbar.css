@@ -93,7 +93,7 @@
 }
 
 /* Both static actions and ToolbarSlot portals live here. Menus render outside
-   the toolbar. Group wrappers only space buttons, including date navigation. */
+   the toolbar. Only the date stepper shares one surface. */
 .gc-toolbar__nav-buttons {
 	display: flex;
 	align-items: center;
@@ -180,6 +180,24 @@
 		opacity: .55;
 		cursor: default;
 	}
+}
+
+.gc-toolbar__right [data-date-navigation] {
+	flex: none;
+	gap: 0;
+	border-radius: 7px;
+	background: color-mix(in srgb, var(--text-normal) 6%, var(--background-primary));
+	box-shadow:
+		inset 0 1px 2px rgb(0 0 0 / 15%),
+		inset 0 -1px 0 rgb(255 255 255 / 12%);
+}
+
+.gc-toolbar > .gc-toolbar__right [data-date-navigation] button[data-gc-control="button"] {
+	background: transparent;
+	box-shadow: none;
+
+	&:enabled:hover { background: var(--background-modifier-hover); }
+	&:enabled:active { background: color-mix(in srgb, var(--text-normal) 18%, transparent); }
 }
 
 .gc-toolbar__title-display {
@@ -323,8 +341,7 @@
 }
 
 /* 保持原有的媒体查询作为后备方案（针对窗口宽度的响应） */
-/* 中等屏幕 (< 900px) - 视图按钮只显示图标 */
-@media (max-width: 900px) {
+@container (max-width: 900px) {
 	.gc-toolbar__view-selector-group button.gc-toolbar__view-selector-btn {
 		padding: 6px 8px;
 		min-width: 32px;
@@ -355,7 +372,7 @@
 }
 
 /* 极小屏幕 (< 550px) - 进一步优化 */
-@media (max-width: 550px) {
+@container (max-width: 550px) {
 	/* 激活按钮也只显示图标 */
 	.gc-toolbar__view-selector-group button.gc-toolbar__view-selector-btn--active .gc-toolbar__view-selector-label {
 		display: none;
@@ -730,4 +747,11 @@
 	box-shadow: var(--shadow-s);
 }
 
-.gc-toolbar[data-project-tools] {container-type:inline-size}
+.gc-toolbar { container-type: inline-size; }
+
+/* Put actions on a common row before individual titles start forcing wraps. */
+@container (max-width: 740px) {
+	.gc-toolbar__right { flex-basis: 100%; }
+	.gc-toolbar__center { flex-basis: 0; }
+	.gc-toolbar__left { min-width: 0; overflow-x: auto; }
+}

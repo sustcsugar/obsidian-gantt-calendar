@@ -82,6 +82,35 @@ try {
 	}
 	// An Obsidian leaf can report the whole content height before its flex layout settles.
 	await fixture(410,'zh');
+	const toolbar = page.locator('.gc-toolbar');
+	const taskHeight = (await toolbar.boundingBox()).height;
+	await page.setViewportSize({width:680,height:680});
+	await frame();
+	const wrappedHeight = (await toolbar.boundingBox()).height;
+	assert.ok(wrappedHeight > taskHeight);
+	await page.setViewportSize({width:1240,height:680});
+	for (const view of ['day','week','month','gantt']) {
+		await page.evaluate(v=>window.state().setViewType(v),view);
+		await frame();
+		assert.equal((await toolbar.boundingBox()).height,taskHeight,view);
+		const group = toolbar.locator('[data-date-navigation]');
+		assert.equal(await group.locator('button').count(),3);
+		assert.ok(await group.evaluate(el=>{
+			const buttons = Array.from(el.querySelectorAll('button'));
+			return getComputedStyle(el).boxShadow.includes('inset') && buttons.every((button,i)=>
+				getComputedStyle(button).boxShadow==='none' &&
+				getComputedStyle(button).backgroundColor==='rgba(0, 0, 0, 0)' &&
+				(!i || button.offsetLeft===buttons[i-1].offsetLeft+buttons[i-1].offsetWidth));
+		}));
+		await page.setViewportSize({width:680,height:680});
+		await frame();
+		assert.equal((await toolbar.boundingBox()).height,wrappedHeight,view);
+		assert.equal(await group.evaluate(el=>el.offsetHeight===el.firstElementChild.offsetHeight),true);
+		await page.setViewportSize({width:1240,height:680});
+		if (view==='gantt') assert.ok(await group.locator('+ div button').first().evaluate(el=>getComputedStyle(el).boxShadow.includes('inset')));
+	}
+	await page.evaluate(()=>window.state().setViewType('task'));
+	await frame();
 	await checkToolbar();
 	await scroll.evaluate(el=>{el.style.flex='none'; el.style.height=el.scrollHeight+'px';});
 	await frame();
