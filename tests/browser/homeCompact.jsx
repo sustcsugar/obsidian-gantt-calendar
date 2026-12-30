@@ -1,4 +1,5 @@
 import React from 'react';
+import { ToolbarTarget } from '../../src/ui/components/ToolbarSlot';
 import { createRoot } from 'react-dom/client';
 import { initializeI18n } from '../../src/i18n/i18n';
 import { projectIndex } from '../../src/projects/model';
@@ -63,7 +64,9 @@ initializeI18n(document.documentElement.lang).then(() => {
 	initModalHost();
 	createRoot(document.querySelector('main')).render(
 		<PluginContext.Provider value={plugin}>
-			<HomeView />
+			<ToolbarTarget.Provider value={document.querySelector('[data-fixture-toolbar]')}>
+				<HomeView />
+			</ToolbarTarget.Provider>
 		</PluginContext.Provider>,
 	);
 });

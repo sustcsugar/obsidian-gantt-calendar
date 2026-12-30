@@ -25,11 +25,15 @@ export async function checkPagination(page, dir, mode) {
 	const checkDock = async () => {
 		const [edge, clear] = await el('[data-layout-panel]').evaluate((panel) => {
 			const rect = panel.getBoundingClientRect();
-			const grid = document.querySelector('[data-layout-grid]').getBoundingClientRect();
-			const view = panel.closest('.calendar-content').getBoundingClientRect();
-			return [innerWidth - rect.right, grid.right <= rect.left + 0.1 || rect.bottom <= view.top];
+			const grid = panel.closest('[data-dashboard]').querySelector('[data-layout-grid]').getBoundingClientRect();
+			const leaf = panel.closest('.calendar-content');
+			const view = leaf.getBoundingClientRect();
+			return [
+				view.left + leaf.clientLeft + leaf.clientWidth - rect.right,
+				grid.right <= rect.left + 0.1 || rect.bottom <= view.top,
+			];
 		});
-		assert.equal(edge, 12);
+		assert(Math.abs(edge - 8) < 1);
 		assert(clear);
 	};
 	const geo = () =>

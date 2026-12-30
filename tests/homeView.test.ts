@@ -49,6 +49,11 @@ test.each([true,false])('open Home, drill into records, open source, return (mob
   await act(async()=>useCalendarStore.setState({tasksReady:true}));
   await click('[data-home-edit]');
   expect(host.querySelectorAll('[data-home-dots]')).toHaveLength(mobile?0:1);
+  if(!mobile){
+   const pattern=host.querySelector('[data-home-dots] pattern')!;
+   expect(pattern.getAttribute('width')).toBe('24');
+   expect(pattern.getAttribute('height')).toBe('24');
+  }
   const options=host.querySelectorAll('[data-add-card]');
   expect(options).toHaveLength(7);
   for(const option of options){

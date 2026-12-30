@@ -323,16 +323,17 @@
 .gc-home [data-dashboard] {position:relative;overflow-x:clip}
 .gc-home [data-home-dots] {
  position:absolute;pointer-events:none;left:0;top:0;height:100%;width:calc(100% - var(--home-inset,0px) + var(--grid-gap));
- color:var(--text-muted);opacity:0.32
+ color:var(--text-muted);opacity:0.29
 }
 .gc-home [data-editing=true] [data-layout-grid][data-single=false] {min-height:55vh}
 .gc-home [data-editing=true] [data-widget] {background:var(--background-primary)}
 .gc-home [data-layout-grid][data-single=true],.gc-home [data-single=true] [data-widget] {margin-right:0}
 .gc-home [data-dashboard] [data-layout-panel][popover] {
- position:fixed;inset:var(--home-panel-top) 12px auto auto;margin:0;padding:0;color:inherit;
- width:min(288px,100vw - 24px)
+ position:fixed;inset:var(--home-panel-top) auto auto var(--home-panel-left);margin:0;padding:0;color:inherit;
+ width:var(--home-panel-width);max-height:min(var(--home-panel-room),640px)
 }
-.gc-home [data-dashboard] [data-layout-panel][popover][data-picker=true] {width:min(248px,100vw - 24px)}
+.gc-home [data-layout-panel][popover] [data-panel-actions] {cursor:grab;touch-action:none;user-select:none}
+.gc-home [data-layout-panel][popover] [data-panel-actions][data-dragging] {cursor:grabbing}
 .gc-home [data-dashboard] [data-layout-panel][popover]:not(:popover-open) {display:none}
 /* Fixed tracks separate the visual height of neighbours. The observer only
    reserves the measured span; it never sizes the observed element. */
@@ -500,7 +501,6 @@
 .gc-home[data-mobile=true] [data-editing=true] {padding-bottom:44vh}
 
 @container home (max-width: 770px) {
- .gc-home [data-home-dots] {display:none}
  .gc-home [data-layout-grid],.gc-home [data-widget] {margin-right:0}
  .gc-home [data-layout-grid] {display:flex;flex-direction:column;gap:12px;align-items:stretch}
  .gc-home [data-widget] {min-height:min-content}

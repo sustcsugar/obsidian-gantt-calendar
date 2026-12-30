@@ -1,5 +1,6 @@
+import { attachHomePanel, type PanelPoint } from './homePanel';
 import { useHomeDrag } from './useHomeDrag';
-import { columns, gap, step, projectBoxes, resizePatch } from './geometry';
+import { columns, gap, projectBoxes, resizePatch } from './geometry';
 import { ToolbarSlot } from '../../components/ToolbarSlot';
 import { ToolbarClasses } from '../../../utils/bem';
 import { Icon } from '../../components/Icon';
@@ -220,6 +221,7 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 	const rendered = visible.map((c) => (mobile ? c : fitWidth(c, extent)));
 	const boxes = projectBoxes(rendered, heights);
 	const current = visible.find((c) => c.id === selected);
+	const position = useRef<PanelPoint | undefined>(undefined);
 	const panelRef = useRef<HTMLElement>(null);
 	const toggleRef = useRef<HTMLButtonElement>(null);
 	const opener = useRef<HTMLButtonElement | null>(null);
@@ -229,48 +231,7 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 	useLayoutEffect(() => {
 		const node = panelRef.current;
 		if (!node) return;
-		const viewport = mobile ? null : node.closest<HTMLElement>('.calendar-content');
-		let owner = node.ownerDocument;
-		const anchor = node.parentElement!;
-		const dashboard = anchor.parentElement!;
-		// Keep the panel in this leaf's React tree but escape clipping and container transforms.
-		const dock = viewport && typeof node.showPopover === 'function';
-		if (dock) node.popover = 'manual';
-		let observer: ResizeObserver | undefined;
-		let reserved = 0;
-		const fit = () => {
-			if (!dock || !node.isConnected) return;
-			// Obsidian can adopt the existing leaf into a popout without remounting React.
-			if (owner !== node.ownerDocument) {
-				observer?.unobserve(owner.body);
-				owner = node.ownerDocument;
-				observer?.observe(owner.body);
-			}
-			const win = owner.defaultView;
-			if (!win) return;
-			const bounds = dashboard.getBoundingClientRect();
-			if (!bounds.width) {
-				if (node.matches(':popover-open')) node.hidePopover();
-				return;
-			}
-			if (!node.matches(':popover-open')) node.showPopover();
-			const width = Math.min(current ? 288 : 248, win.innerWidth - 24);
-			const overlap = Math.max(0, bounds.right + width + 24 - win.innerWidth);
-			const stack = bounds.width - overlap < Math.min(bounds.width, 400);
-			const rect = viewport.getBoundingClientRect();
-			const top = rect.top - reserved + 10;
-			const room = Math.max(76, rect.bottom - top - 10);
-			reserved = stack ? Math.min(240, Math.floor(room * 0.44)) + 16 : 0;
-			viewport.toggleAttribute('data-home-reserved', reserved > 0);
-			viewport.setCssProps({ '--home-reserved': reserved + 'px' });
-			dashboard.setCssProps({ '--home-inset': (stack ? 0 : overlap) + 'px' });
-			node.toggleAttribute('data-short-panel', room < 116);
-			node.setCssProps({
-				'--home-panel-top': top + 'px',
-				'--home-panel-room': (stack ? reserved - 16 : room) + 'px',
-			});
-		};
-		fit();
+		const detach = mobile ? undefined : attachHomePanel(node, position);
 		const target = current
 			? '[data-panel-back]'
 			: lastKind.current
@@ -283,17 +244,7 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 			const bottom = button.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
 			if (bottom > 0) list.scrollTop += bottom + 6;
 		}
-		if (!dock || typeof ResizeObserver === 'undefined') return;
-		observer = new ResizeObserver(fit);
-		observer.observe(viewport);
-		observer.observe(viewport.parentElement!);
-		observer.observe(owner.body);
-		return () => {
-			observer?.disconnect();
-			viewport.toggleAttribute('data-home-reserved', false);
-			viewport.style.removeProperty('--home-reserved');
-			dashboard.style.removeProperty('--home-inset');
-		};
+		return detach;
 	}, [editing, panel, current?.id, mobile]);
 	function closePanel() {
 		openPanel(false);
@@ -322,6 +273,7 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 	const drag = useHomeDrag(editing, mobile, cards, visible, rendered, set);
 	if (annualFirst && !draft) visible.sort((a, b) => Number(b.kind === 'annual') - Number(a.kind === 'annual'));
 	const start = () => {
+		position.current = undefined;
 		lastKind.current = null;
 		opener.current = null;
 		set(cards);
@@ -505,15 +457,8 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 			{editing && !mobile && (
 				<svg data-home-dots aria-hidden="true" focusable="false">
 					<defs>
-						<pattern
-							id={pattern}
-							patternUnits="userSpaceOnUse"
-							width={100 / columns + '%'}
-							height={step}
-							x="-1"
-							y="-1"
-						>
-							<circle cx="1" cy="1" r="0.82" fill="currentColor" />
+						<pattern id={pattern} patternUnits="userSpaceOnUse" width={24} height={24} x="-1" y="-1">
+							<circle cx="1" cy="1" r="1" fill="currentColor" />
 						</pattern>
 					</defs>
 					<rect width="100%" height="100%" fill={'url(#' + pattern + ')'} />
