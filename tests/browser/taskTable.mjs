@@ -94,6 +94,13 @@ try {
 	await name.hover();
 	await frame();
 	assert.deepEqual(await name.boundingBox(),before);
+	assert.equal(await name.evaluate(el=>getComputedStyle(el).cursor),'pointer');
+	assert.match(await head('description').textContent(),/任务描述/);
+	await name.click();
+	const editing = rows.nth(1).locator('[data-editing] input');
+	assert.equal(await editing.evaluate(el=>getComputedStyle(el).cursor),'text');
+	await editing.press('Escape');
+	assert.ok(await name.evaluate(el=>el===document.activeElement));
 	const settings = rows.nth(1).locator('[data-table-title] button[aria-haspopup=menu]');
 	assert.equal(await settings.count(),1);
 	assert.equal(await settings.getAttribute('aria-label'),'设置任务');
@@ -228,7 +235,7 @@ try {
 	assert.equal(await page.locator('[data-table-row][aria-selected=true]').count(),2);
 	assert.equal(await page.locator('[data-gc-table-batch] strong').textContent(),'已选 1');
 	const secondCopy = page.locator('[data-table-row][aria-selected=true]').last();
-	await secondCopy.locator('[data-gc-table-edit=description]').dblclick();
+	await secondCopy.locator('[data-gc-table-edit=description]').click();
 	assert.equal(await rows.locator('[data-editing] input').count(),1);
 	await secondCopy.locator('[data-editing] input').press('Escape');
 	await secondCopy.locator('[data-gc-table-edit=index]').press('Escape');
@@ -368,6 +375,15 @@ try {
 	assert.equal((await numbers()).at(-1),'10000');
 	await frame();
 	await page.screenshot({path:resolve(output,'narrow.png')});
+	assert.match(await head('description').textContent(),/Task description/);
+	await last.locator('button[data-gc-table-edit=description]').tap();
+	const narrowEditor = last.locator('[data-editing] input');
+	assert.ok((await narrowEditor.boundingBox()).width>=64);
+	await narrowEditor.press('Escape');
+	await last.locator('button[data-gc-table-edit=project]').tap();
+	assert.equal(await page.locator('[data-project-panel=bind] [aria-pressed=true]').count(),1);
+	await page.keyboard.press('Escape');
+	await frame();
 	assert.equal(await mode.getAttribute('aria-label'),'List mode');
 	await mode.tap();
 	const popup = modeAction('tree').locator('xpath=ancestor::*[@role="menu"]').first();

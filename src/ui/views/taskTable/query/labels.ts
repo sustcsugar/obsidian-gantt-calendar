@@ -13,7 +13,7 @@ export function fieldLabel(field: TaskSortField) {
 	if (isMetadataField(field)) return field.slice(5);
 	if (isDateField(field)) return mobileDateFields[field].label();
 	switch (field) {
-		case 'description': return copy('任务名称', 'Title');
+		case 'description': return copy('任务描述', 'Task description');
 		case 'priority': return copy('优先级', 'Priority');
 		case 'status': return copy('状态', 'Status');
 		case 'project': return copy('项目', 'Project');

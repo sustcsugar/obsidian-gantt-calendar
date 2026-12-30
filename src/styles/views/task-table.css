@@ -243,6 +243,27 @@
 	padding: 0 6px 0 2px;
 }
 [data-table-title] .gc-task-card__text { min-width: 0; white-space: nowrap; }
+[data-table-title] button[data-gc-table-edit=description]:enabled { user-select: text; }
+[data-table-row][data-description=editing] .gc-task-card__text { flex: 1; }
+/* Reserve the width for the input and both actions even at deep indentation. */
+[data-table-row][data-description=editing] .gc-tree-content {
+	padding-inline-start: clamp(0px, var(--tree-indent), var(--table-title) - 184px);
+}
+[data-table-row][data-description=editing] .gc-tree-line { visibility: hidden; }
+[data-table-row][data-description=editable] [data-field=description],
+[data-table-row] [data-field=description] button[data-gc-table-edit=description]:enabled,
+[data-table-row] button[data-gc-table-edit=project]:enabled { cursor: pointer; }
+[data-linked-description] { position: relative; display: block; }
+[data-linked-description] button { position: absolute; inset: 0; }
+[data-linked-description] > span {
+	display: block;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	pointer-events: none;
+}
+[data-linked-description] a { pointer-events: auto; position: relative; }
+[data-table-row][data-completed] [data-linked-description] > span,
 [data-table-row][data-completed] [data-table-title] button[data-gc-table-edit=description] { text-decoration: line-through; }
 [data-table-row]:is([data-completed],[data-preview]) [data-table-title] { opacity: .7; }
 [data-table-row] :is(button[data-gc-table-edit=description], button.gc-tree-context):hover {
@@ -265,6 +286,10 @@
 @container (max-width: 215px) {
 	[data-task-table] .gc-task-card__progress progress, [data-task-table] .gc-tree-status progress { display:none; }
 	[data-table-title] { gap: 3px; padding-right: 2px; }
+	[data-table-row][data-description=editing] [data-table-title] > :not(.gc-task-card__text,.gc-task-card__heading),
+	[data-table-row][data-description=editing] .gc-task-card__heading > :not(.gc-task-card__text) {
+		display: none;
+	}
 }
 [data-table-row] > [role=cell] {
 	overflow: hidden;
@@ -284,6 +309,8 @@
 }
 [data-table-row] [data-gc-table-edit=description]:not([data-editing]) { white-space: nowrap; }
 [data-table-row] > [data-field=dueDate] { color: var(--text-normal); }
+[data-table-row] > [data-field=project] { padding-inline: 0; }
+[data-table-row] [data-field=project] [data-gc-table-edit=project] { padding-inline: 10px; }
 [data-table-row] > [data-warning] { color: var(--color-red); }
 [data-table-row] > [data-empty] { color: var(--text-faint); }
 [data-table-row] > [data-field=status] { padding-inline: 6px; container-type: inline-size; }

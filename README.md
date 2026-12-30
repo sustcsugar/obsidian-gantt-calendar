@@ -28,9 +28,9 @@ Right-click a task card and choose **Schedule**. Postponing adds days to the exi
 
 In Home, Task list, Week, Month and Gantt, choose **Project** to filter the current view. Choose **All projects** to keep your other filters and clear only the project selection. Leaving Week, Month or Gantt resets its project selection. Task list retains project grouping. Manage projects from Home or use the command palette to manage or create projects.
 
-The standalone **Task list** always uses a table. If you previously used cards, your column layouts, filters, sort order and tree settings carry over. The row numbers and task names stay pinned as you scroll. In splits narrower than 276 px, the name column scrolls so you can still reach the other fields. Use **Columns and layouts** to show fields, reorder or resize columns, choose 32, 40 or 48 px rows, or save a named layout. Five presets cover daily work, projects, scheduling, completion review and vault cleanup. Layouts leave sorting and filters unchanged.
+The standalone **Task list** always uses a table. If you previously used cards, your column layouts, filters, sort order and tree settings carry over. Row numbers and task descriptions stay pinned as you scroll. In splits narrower than 276 px, the description column scrolls so you can still reach the other fields. Use **Columns and layouts** to show fields, reorder or resize columns, choose 32, 40 or 48 px rows, or save a named layout. Five presets cover daily work, projects, scheduling, completion review and vault cleanup. Layouts leave sorting and filters unchanged.
 
-Show the **Status** column to see each status name and icon in your configured theme colors. A custom checkbox symbol uses its configured name and the bookmark icon. Hovering over a task name highlights the row and keeps the text in place. Hover over or focus an editable task name and choose **… (Task settings)** to open the same menu as a right-click.
+Show the **Status** column to see each status name and icon in your configured theme colors. A custom checkbox symbol uses its configured name and the bookmark icon. Hovering over a task description highlights the row and keeps the text in place. Hover over or focus an editable task description and choose **… (Task settings)** to open the same menu as a right-click.
 
 The table uses the same priority arrows and colored tag pills as task cards. Normal priority has no arrow. Click a cell to edit it, including a blank priority cell. In a narrow column, **+N** counts the remaining tags. Open the cell to see them all. Turning off Priority, Tags or Project for Task View in **Task Card and Table Display** temporarily hides that column without changing your saved layouts.
 
@@ -42,7 +42,11 @@ Open **List mode** and choose **Flat** or **Hierarchical**. Switching back to **
 
 Use **Group by** to group by project, status, priority, due date or tag. A task can appear in several tag groups. Grouping temporarily displays a flat list and disables **List mode**. Choose **No grouping** to restore your previous mode and folds. Filters, sorting and grouping are saved for the table. Search text and collapsed groups last for the current session.
 
-Double-click a name or press F2 to edit it. Enter saves and Esc cancels. Select a status, priority, date, tag or recurrence cell to edit that field. Click row numbers to select tasks, Ctrl/Cmd-click to toggle them and Shift-click to select a range. Filtering or folding removes hidden tasks from the selection. Batch changes apply once per task. Review any conflicts in the source note and retry only failed items. Context rows and recurring previews are read-only.
+Click the text or blank space in **Task description** to edit it. You can also focus the description and press Enter or F2. Enter saves and Esc cancels. Links open their targets. Click a status, priority, date, tag or recurrence cell to edit that field.
+
+Click a **Project** cell, including an empty one, to search for and select a project. **No project** explicitly opts the task out. **Inherit from note** removes the explicit link and uses the project of the source note, if any. The task stays in its original note. If a task has multiple project links, check the source note before editing its project.
+
+Click row numbers to select tasks, Ctrl/Cmd-click to toggle them and Shift-click to select a range. Filtering or folding removes hidden tasks from the selection. Batch changes apply once per task. Review any conflicts in the source note and retry only failed items. Context rows and recurring previews are read-only.
 
 When the desktop sidebar’s daily timeline has more than 200 all-day tasks, scroll inside the all-day section to browse the full list.
 

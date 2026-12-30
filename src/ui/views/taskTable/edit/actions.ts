@@ -1,5 +1,7 @@
 import type { DateFieldType } from '../../../../settings/types';
 import type { GCTask } from '../../../../types';
+import type { Project } from '../../../../projects/model';
+import type { Assignment } from '../../../../projects/routing';
 import { parseRepeatRule } from '../../../../tasks/recurrenceCalculator';
 import type { TaskUpdates } from '../../../../tasks/taskSerializer';
 import { extractTags, extractTaskDescription, normalizeSpaces } from '../../../../tasks/taskParser/utils';
@@ -9,6 +11,7 @@ import type { FailureReason } from './labels';
 
 export type TableAction =
 	| { kind: 'description' | 'status'; value: string }
+	| { kind: 'project'; value: Assignment; inherited?: Project }
 	| { kind: 'priority'; value: NonNullable<TaskUpdates['priority']> }
 	| { kind: 'tags' | 'addTags' | 'removeTags'; value: string[] }
 	| { kind: 'repeat'; value: string | null }
@@ -56,8 +59,8 @@ function datePatch(task: GCTask, action: Extract<TableAction, { kind:'date' }>, 
 	return { ...status, [field]: value, datePrecision: { [field]: precision } };
 }
 
-/** No arbitrary TaskUpdates from a cell: hierarchy, projects and sync metadata are never editable. */
-export function tablePatch(task: GCTask, action: Exclude<TableAction, {kind:'delete' | 'open'}>, now: Date): TaskUpdates | null {
+/** Assignment needs a live project index and approval. Never turn unverified choices into a patch here. */
+export function tablePatch(task: GCTask, action: Exclude<TableAction, {kind:'delete' | 'open' | 'project'}>, now: Date): TaskUpdates | null {
 	switch (action.kind) {
 		case 'completed':
 			return task.completed === action.value ? null : statusPatch(task, action.value ? 'done' : 'todo', now);

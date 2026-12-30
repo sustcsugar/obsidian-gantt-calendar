@@ -1,5 +1,5 @@
 import { Scope } from 'obsidian';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { formatDate } from '../../../../dateUtils/dateUtilsIndex';
 import { i18n } from '../../../../i18n/i18n';
 import { statusOf } from '../query/fields';
@@ -9,6 +9,9 @@ import { Button, TextInput } from '../../../components/Controls';
 import { createNoteFromTask } from '../../../../contextMenu/commands/createNoteFromTask';
 import { createNoteFromTaskAlias } from '../../../../contextMenu/commands/createNoteFromTaskAlias';
 import { projectActions } from '../../../../projects/actions';
+import { Picker } from '../../../../projects/Picker';
+import { label as projectLabel, membership, type ProjectIndex } from '../../../../projects/model';
+import { projectValues } from '../../../../tasks/taskUpdater';
 import { hierarchyActions } from '../../../modals/HierarchyActions';
 import { buildTaskMenuSections } from '../../../components/taskMenuSections';
 import { ContextMenuTrigger } from '../../../components/ContextMenu';
@@ -22,21 +25,31 @@ import { useTableEdit } from './provider';
 import { panelLabel, type PanelField } from './panel';
 import { tr } from './labels';
 
-export type TableEditField = 'index' | 'checkbox' | 'description' | 'status' | 'priority' | 'source'
+export type TableEditField = 'index' | 'checkbox' | 'description' | 'status' | 'priority' | 'project' | 'source'
 	| Exclude<PanelField,'addTags' | 'removeTags'>;
 
 interface CellProps {
 	row: TableEditRow;
 	field: string;
 	number?: number;
+	linked?: boolean;
 	children?: ReactNode;
 }
 
-function NameCell({row,children}: CellProps) {
+export function plainClick(event: MouseEvent) {
+	if (event.defaultPrevented || event.button !== 0 || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return false;
+	const selection = event.currentTarget.ownerDocument.getSelection();
+	return !selection || selection.isCollapsed || !selection.rangeCount ||
+		!selection.getRangeAt(0).intersectsNode(event.currentTarget);
+}
+
+function NameCell({row,children,linked}: CellProps) {
 	const edit = useTableEdit();
-	const draft = edit.draft?.row.key === row.key && edit.draft.row.slotKey === row.slotKey ? edit.draft : undefined;
+	const labelId = useId();
+	const draft = edit.draftFor(row);
 	const ref = useRef<HTMLButtonElement>(null);
 	const input = useRef<HTMLInputElement>(null);
+	const composing = useRef(false);
 	const wasEditing = useRef(false);
 	const {app} = usePlugin();
 	const [focused,setFocused] = useState(false);
@@ -46,7 +59,7 @@ function NameCell({row,children}: CellProps) {
 		if (!focused || !button || !app.keymap) return;
 		const scope = new Scope(app.scope);
 		scope.register([], 'F2', event => {
-			if (button.disabled || event.isComposing || button.ownerDocument.activeElement !== button ||
+			if (button.disabled || event.isComposing || event.repeat || button.ownerDocument.activeElement !== button ||
 				(event.view && event.view.document !== button.ownerDocument)) return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
@@ -57,29 +70,40 @@ function NameCell({row,children}: CellProps) {
 		return () => app.keymap.popScope(scope);
 	},[app,focused,edit,row]);
 	useLayoutEffect(() => {
+		composing.current = false;
 		if (draft) {
 			input.current?.focus({preventScroll:true});
 			input.current?.select();
 		} else if (wasEditing.current) ref.current?.focus({preventScroll:true});
 		wasEditing.current = !!draft;
 	}, [draft]);
-	const label = tr('编辑任务名称','Edit task name');
-	if (!draft) return <Button ref={ref} data-gc-table-edit="description" aria-description={label} aria-keyshortcuts="Enter F2" disabled={edit.busy}
-		onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
-		onClick={e => e.stopPropagation()} onDoubleClick={e => { e.stopPropagation(); edit.startTitle(row); }}
-		onKeyDown={e => {
-			if ((e.key === 'Enter' || e.key === 'F2') && !e.nativeEvent.isComposing) {
-				e.stopPropagation(); e.preventDefault(); edit.startTitle(row);
-			}
-		}}>{children ?? row.task.description}</Button>;
-	const save = () => { void edit.submit([draft.row],{kind:'description',value:draft.text}); };
+	const label = tr('编辑任务描述','Edit task description');
+	if (!draft) {
+		const trigger = <Button ref={ref} data-gc-table-edit="description" aria-description={label} aria-keyshortcuts="Enter F2"
+			aria-labelledby={linked ? labelId : undefined} disabled={edit.busy}
+			onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
+			onClick={e => { e.stopPropagation(); if (plainClick(e)) edit.startTitle(row); }}
+			onKeyDown={e => {
+				if ((e.key === 'Enter' || e.key === 'F2') && !e.nativeEvent.isComposing) {
+					e.stopPropagation(); e.preventDefault();
+					if (!e.repeat) edit.startTitle(row);
+				}
+			}}>{linked ? null : children ?? row.task.description}</Button>;
+		// A link is a sibling of the keyboard trigger, never a second control inside a button.
+		return linked ? <span data-linked-description>{trigger}<span id={labelId}>{children}</span></span> : trigger;
+	}
+	const save = () => {
+		if (!composing.current) void edit.submit([draft.row],{kind:'description',value:draft.text});
+	};
 	return <span data-gc-table-edit="description" data-editing
 		onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()} onContextMenu={e => e.stopPropagation()}>
 		<TextInput ref={input} aria-label={label} defaultValue={draft.text} readOnly={edit.busy}
+			onCompositionStart={()=>{composing.current = true;}}
+			onCompositionEnd={()=>{composing.current = false;}}
 			onChange={e => { draft.text = e.currentTarget.value; }}
 			onKeyDown={e => {
 				e.stopPropagation();
-				if (e.nativeEvent.isComposing || edit.busy) return;
+				if (e.nativeEvent.isComposing || composing.current || e.repeat || edit.busy) return;
 				if (e.key === 'Escape') { e.preventDefault(); edit.cancelTitle(); }
 				if (e.key === 'Enter') { e.preventDefault(); save(); }
 			}}/>
@@ -119,6 +143,29 @@ function ChoiceCell({row,field,children}: CellProps) {
 	</>;
 }
 
+function ProjectCell({row,children}: CellProps) {
+	const plugin = usePlugin();
+	const {busy,submit} = useTableEdit();
+	const [target,setTarget] = useState<{row:TableEditRow; index:ProjectIndex}>();
+	const registry = plugin.projects;
+	if (!registry) return <span data-gc-table-edit="project" data-readonly>{children}</span>;
+	const inherited = target?.index.byPath.get(target.row.task.filePath);
+	const owner = target && membership(target.row.task,target.index);
+	const explicit = target && projectValues(target.row.task).length > 0;
+	return <>
+		<Button data-gc-table-edit="project" disabled={busy || registry.ready === false}
+			aria-haspopup="dialog" aria-expanded={!!target} aria-description={projectLabel('assign')}
+			onClick={e=>{
+				e.stopPropagation();
+				if (!plainClick(e)) return;
+				setTarget({row,index:registry.snapshot()});
+			}}>{children ?? projectLabel('none')}</Button>
+		{target && <Picker plugin={plugin} mode="bind" clear current={owner ? target.index.byId.get(owner) : undefined} inheritedPath={inherited?.path}
+			assignment={owner === 'none' ? 'none' : explicit ? 'explicit' : 'inherit'}
+			close={()=>setTarget(undefined)} pick={value=>void submit([target.row],{kind:'project',value,inherited})}/>}
+	</>;
+}
+
 function isPanelField(field: string): field is Exclude<PanelField,'addTags'|'removeTags'> {
 	return ['tags','repeat','dueDate','startDate','scheduledDate','createdDate','completionDate','cancelledDate'].includes(field);
 }
@@ -154,6 +201,7 @@ export function TableEditCell(props: CellProps) {
 	}
 	if (writable) {
 		if (field === 'description') return <NameCell {...props}/>;
+		if (field === 'project') return <ProjectCell {...props}/>;
 		if (field === 'checkbox') return <TextInput type="checkbox" data-gc-table-edit={field} checked={task.completed}
 			disabled={edit.busy} aria-label={tr('切换完成状态','Toggle completion') + ' · ' + task.description}
 			onClick={e => e.stopPropagation()} onChange={e => {void edit.submit([row],{kind:'completed',value:e.currentTarget.checked});}}

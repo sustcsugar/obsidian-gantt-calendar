@@ -2,5 +2,5 @@ export { canEditRow, emptySelection, selectRow, reconcileSelection, type TableEd
 export { dateShortcut, tablePatch, type DateShortcut, type TableAction } from './actions';
 export { applyTableAction, type TableEditHost, type TableEditResult } from './write';
 export { TableEditProvider, useTableEdit, type TableEditProviderProps } from './provider';
-export { TableEditCell, TableRowMenu, type TableEditField } from './cells';
+export { TableEditCell, TableRowMenu, plainClick, type TableEditField } from './cells';
 export { TableBatchBar } from './batch';

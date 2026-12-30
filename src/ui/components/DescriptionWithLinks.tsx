@@ -99,20 +99,27 @@ export function parseDescriptionSegments(text: string): DescriptionSegment[] {
  */
 export function DescriptionWithLinks({ text, app }: { text: string; app: App }): JSX.Element {
 	const segments = useMemo(() => parseDescriptionSegments(text), [text]);
+	// Cards handle the click on the entire task. Keep their existing plain display text.
+	return <DescriptionSegments segments={segments} app={app}/>;
+}
 
+/** Only opt into independent links outside other interactive controls. */
+export function DescriptionSegments({ segments, app, interactive }: {
+	segments: DescriptionSegment[]; app: App; interactive?: boolean;
+}): JSX.Element {
 	return (
 		<Fragment>
 			{segments.map((seg, i) => {
-				if ('text' in seg) {
+				if (!interactive || !('type' in seg)) {
 					return <Fragment key={i}>{seg.text}</Fragment>;
 				}
-				const link = seg as LinkSegment;
+				const link = seg;
 				if (link.type === 'obsidian') {
 					return (
 						<a
 							key={i}
 							className={LinkClasses.modifiers.obsidian}
-							href="javascript:void(0)"
+							href={'#' + encodeURIComponent(link.href)}
 							title={link.title}
 							onClick={(e) => {
 								e.preventDefault();

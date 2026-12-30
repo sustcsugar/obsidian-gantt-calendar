@@ -5,6 +5,8 @@ import { bindCompletionSettlement } from '../src/tasks/completionSettlement';
 import { virtualTaskMetadata } from '../src/tasks/virtualTaskGenerator';
 import { taskUndo } from '../src/tasks/taskUndo';
 import { taskKey } from '../src/ui/utils/taskKey';
+import type { IPluginContext } from '../src/types';
+import { membership, projectIndex } from '../src/projects/model';
 import {
 	applyTableAction, emptySelection, selectRow, reconcileSelection, dateShortcut, type TableEditRow,
 } from '../src/ui/views/taskTable/edit';
@@ -41,6 +43,55 @@ function vault(files: Record<string, string>) {
 	const host = { app, formats: ['tasks', 'dataview'], refresh, confirmDelete };
 	return { host, rows, files, parse, writes, before, fail };
 }
+
+function projectVault(body: string) {
+	const original = {id:'atlas',path:'Atlas.md',status:'active'};
+	const other = {id:'beta',path:'Beta.md',status:'active'};
+	const file = (id:string) => '---\ngc-project-id: '+id+'\n---\n';
+	const fixture = vault({[original.path]:file(original.id)+body,[other.path]:file(other.id)});
+	const {app} = fixture.host;
+	Object.assign(app.vault,{getFileByPath:(path:string)=>app.vault.getAbstractFileByPath(path)});
+	const index = projectIndex([original,other]);
+	const plugin = {app,projects:{snapshot:()=>index,ready:true}} as unknown as IPluginContext;
+	return {...fixture,host:{...fixture.host,plugin},original,other,index};
+}
+
+it('overrides a project without moving notes and distinguishes no project from inherited ownership', async()=>{
+	const line = '- [ ] Stay #one  📅 2027-01-03 %%[tid:: 12345678]%% %%[custom:: keep]%%';
+	const {host,original,other,index,parse,files,writes} = projectVault(line);
+	const file = original.path;
+	const task = () => parse(file)[0];
+	expect(membership(task(),index)).toBe(original.id);
+	for (const [value,id] of [[other,'beta'],['none','none'],[undefined,'atlas']] as const) {
+		const row = {key:'row',task:task()};
+		const result = await applyTableAction(host,[row,row],{kind:'project',value,inherited:original});
+		expect(result.failed).toEqual([]);
+		expect(membership(task(),index)).toBe(id);
+		expect(files[file]).toContain(line);
+	}
+	expect(files[file]).toBe('---\ngc-project-id: atlas\n---\n'+line);
+	expect(writes).toEqual([file,file,file]);
+});
+
+it('rejects duplicate ownership, stale sources, changed projects and read-only project edits',async()=>{
+	for(const scenario of ['multiple','source','inherit','target','index','readonly','preview','locked']){
+		const {host,original,other,index,files,rows,before,writes,fail} = projectVault('- [ ] Keep %%[gc-project:: atlas]%%'+
+			(scenario==='multiple'?' %%[gc-project:: beta]%%':''));
+		const row = {...rows[0],context:scenario==='readonly',preview:scenario==='preview'};
+		if(scenario==='target')files[other.path]=files[other.path].replace('beta','changed');
+		if(scenario==='locked')fail.add(original.path);
+		before.mockImplementation(path=>{
+			if(scenario==='source')files[path]+=' #external';
+			if(scenario==='inherit')files[path]=files[path].replace('id: atlas','id: changed');
+			if(scenario==='index')index.byId.delete(other.id);
+		});
+		const result = await applyTableAction(host,[row],{kind:'project',value:scenario==='inherit'?undefined:other,inherited:original});
+		const reason = row.context||row.preview?'readonly':scenario==='locked'?'write':scenario==='multiple'?'projects':'conflict';
+		expect(result.failed).toEqual([{row,reason}]);
+		expect(writes).toEqual([]);
+		expect(host.refresh).not.toHaveBeenCalled();
+	}
+});
 
 it('selects by key through reordered projections, skips context and previews and forgets hidden rows', () => {
 	const [a,b,c,d,e] = vault({ a: '- [ ] A\n- [ ] B\n- [ ] C\n- [ ] D\n- [ ] E' }).rows;

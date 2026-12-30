@@ -45,7 +45,7 @@ button[data-gc-table-edit] [data-gc-icon] {
 }
 
 button[data-gc-table-edit="description"] {
-	cursor: text;
+	cursor: pointer;
 }
 
 button[data-gc-table-edit="index"] {
@@ -81,6 +81,7 @@ button[data-gc-table-edit][aria-pressed="true"] {
 }
 
 [data-gc-table-edit][data-editing] input {
+	cursor: text;
 	flex: 1;
 	min-width: 0;
 	width: 0;

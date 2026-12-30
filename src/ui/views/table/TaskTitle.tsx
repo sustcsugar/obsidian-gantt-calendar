@@ -1,6 +1,7 @@
+import { useMemo } from 'react';
 import { TaskCardClasses } from '../../../utils/bem';
 import { TextInput } from '../../components/Controls';
-import { DescriptionWithLinks } from '../../components/DescriptionWithLinks';
+import { DescriptionSegments, parseDescriptionSegments } from '../../components/DescriptionWithLinks';
 import { Icon } from '../../components/Icon';
 import { TaskHeading, TaskMenuButton } from '../../components/TaskCard';
 import type { TreeRenderMeta } from '../../components/TreeList';
@@ -12,6 +13,8 @@ import { copy } from './layout';
 export function TaskTitle({row, showCheckbox, searchHit, onRevealHidden}: TreeRenderMeta & {row: ListRow; showCheckbox: boolean}) {
 	const {app, settings} = usePlugin();
 	const {task, preview} = row;
+	const segments = useMemo(()=>parseDescriptionSegments(task.description),[task.description]);
+	const linked = canEditRow(row) && segments.some(segment=>'type' in segment);
 	const prefix = settings.showGlobalFilterInTaskText && settings.globalTaskFilter?.trim();
 	const menuLabel = copy('设置任务','Task settings');
 	return <div data-table-title>
@@ -21,9 +24,9 @@ export function TaskTitle({row, showCheckbox, searchHit, onRevealHidden}: TreeRe
 		<TaskHeading progress={row.stats} relationWarning={row.warning} searchHit={searchHit}
 			hiddenCount={row.hidden} onRevealHidden={onRevealHidden}>
 			<div className={TaskCardClasses.elements.text}>
-				<TableEditCell row={row} field="description">
+				<TableEditCell row={row} field="description" linked={linked}>
 					{prefix ? prefix + ' ' : ''}
-					<DescriptionWithLinks text={task.description} app={app}/>
+					<DescriptionSegments segments={segments} app={app} interactive={linked}/>
 				</TableEditCell>
 			</div>
 		</TaskHeading>

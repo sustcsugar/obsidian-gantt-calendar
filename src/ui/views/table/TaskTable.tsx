@@ -1,6 +1,6 @@
 import { useCallback, useMemo, type CSSProperties } from 'react';
 import type { TaskTableField } from '../../../types';
-import { TableEditCell, TableRowMenu, useTableEdit } from '../taskTable/edit';
+import { canEditRow, plainClick, TableEditCell, TableRowMenu, useTableEdit } from '../taskTable/edit';
 import { TaskSortHeader, taskColumnActions, TaskGroupHeading, type TaskQueryController, type TaskQueryItem } from '../taskTable/query';
 import { projectSummary } from '../../../projects/model';
 import { Button } from '../../components/Controls';
@@ -154,10 +154,19 @@ export function TaskTable({rows, render, scrollRef, className, empty, fields, co
 					<div role="cell" aria-colspan={columns.length+1}><TaskGroupHeading query={query} group={item}/></div>
 				</div>;
 				const {row} = item;
+				const editable = canEditRow(row) && !edit.busy;
+				const description = edit.draftFor(row) ? 'editing' : editable ? 'editable' : undefined;
 				return <TableRowMenu row={row}>
 					<div data-table-row={row.key} data-context={row.context || undefined} data-preview={row.preview || undefined}
-						data-completed={row.task.completed || undefined}
-						role="row" aria-rowindex={index+2} aria-selected={edit.selectedKeys.has(row.key)}>
+						data-completed={row.task.completed || undefined} data-description={description}
+						role="row" aria-rowindex={index+2} aria-selected={edit.selectedKeys.has(row.key)}
+						onClick={event=>{
+							const target = event.target as Element;
+							if (description !== 'editable' || !event.currentTarget.contains(target) ||
+								!target.closest('[data-field=description]') || !plainClick(event) ||
+								target.closest('button,input,a,[data-gc-table-edit],progress,[title],[data-gc-icon],mark')) return;
+							edit.startTitle(row);
+						}}>
 						{render(row)}
 						{columns.slice(1).map(c=><Cell key={c.id} id={c.id} width={c.width} row={row} context={context}/>)}
 					</div>

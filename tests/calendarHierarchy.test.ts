@@ -449,9 +449,7 @@ describe('显式清空筛选后逐视图操作', () => {
 		});
 		const row = card('复核')!.closest('[data-table-row]')!;
 		await click(row.querySelector<HTMLElement>('[data-gc-table-edit=index]')!);
-		await act(async () => {
-			row.querySelector('[data-gc-table-edit=description]')!.dispatchEvent(new MouseEvent('dblclick', {bubbles:true}));
-		});
+		await click(row.querySelector<HTMLElement>('[data-gc-table-edit=description]')!);
 		const input = row.querySelector<HTMLInputElement>('[data-editing] input')!;
 		input.value = '草稿';
 		await act(async () => { useCalendarStore.getState().bumpSettings(); });

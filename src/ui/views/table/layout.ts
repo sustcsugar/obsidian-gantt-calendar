@@ -27,7 +27,7 @@ export interface TablePreferences {
 }
 
 const definitions: [TaskTableField, number, string, string][] = [
-	['description', 300, '任务名称', 'Task'],
+	['description', 300, '任务描述', 'Task description'],
 	['priority', 88, '优先级', 'Priority'],
 	['dueDate', 144, '截止', 'Due'],
 	['project', 128, '项目', 'Project'],

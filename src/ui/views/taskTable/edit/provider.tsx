@@ -26,7 +26,7 @@ interface Controller {
 	onBlankClick: (event: MouseEvent) => void;
 	onRefresh?: () => void;
 	busy: boolean;
-	draft?: Draft;
+	draftFor: (row: TableEditRow) => Draft | undefined;
 	startTitle: (row: TableEditRow) => void;
 	cancelTitle: () => void;
 	showPanel: (field: PanelField, target: HTMLElement, row?: TableEditRow) => void;
@@ -46,7 +46,8 @@ export function useTableEdit() {
 }
 
 export function TableEditProvider({rows, children, onRefresh}: TableEditProviderProps) {
-	const { app, settings, taskCache } = usePlugin();
+	const plugin = usePlugin();
+	const { app, settings, taskCache } = plugin;
 	const [selection, setSelection] = useState(emptySelection);
 	const [draft, setDraft] = useState<Draft>();
 	const [panel, setPanel] = useState<Panel>();
@@ -72,6 +73,8 @@ export function TableEditProvider({rows, children, onRefresh}: TableEditProvider
 	}, [byKey,current,selection,draft,panel,rows]);
 
 	const clearSelection = () => setSelection(emptySelection);
+	// A task may be visible in multiple tag groups. Only the clicked occurrence hosts the editor.
+	const draftFor = (row:TableEditRow) => draft?.row.key === row.key && draft.row.slotKey === row.slotKey ? draft : undefined;
 	const dismiss = () => setOutcome(undefined);
 	const cancelTitle = () => {
 		setDraft(undefined);
@@ -83,7 +86,7 @@ export function TableEditProvider({rows, children, onRefresh}: TableEditProvider
 		setBusy(true);
 		try {
 			const result = await applyTableAction({
-				app, formats:settings.enabledTaskFormats ?? ['tasks'], onRefresh, ownerDocument,
+				app, plugin, formats:settings.enabledTaskFormats ?? ['tasks'], onRefresh, ownerDocument,
 				isCurrent:row => available(row,visible.current),
 				refresh:async path => {
 					if (!await refreshAfterSave(taskCache,path)) throw new Error('Refresh failed');
@@ -105,7 +108,7 @@ export function TableEditProvider({rows, children, onRefresh}: TableEditProvider
 	const retryRows = outcome?.result.failed.map(item => item.row) ?? [];
 	const retryable = !!retryRows.length && retryRows.every(row => outcome?.action.kind === 'open' || available(row));
 	const controller: Controller = {
-		selectedKeys: current.keys, selectedRows, busy, onRefresh, draft, cancelTitle, submit, outcome, dismiss, retryable,
+		selectedKeys: current.keys, selectedRows, busy, onRefresh, draftFor, cancelTitle, submit, outcome, dismiss, retryable,
 		retry: () => {
 			if (!outcome || !retryable) return;
 			const action = draft && outcome.action.kind === 'description'
@@ -124,6 +127,7 @@ export function TableEditProvider({rows, children, onRefresh}: TableEditProvider
 				!target.closest('[role="row"],tr,button,input,a,dialog,[data-gc-table-edit],[data-gc-table-batch]')) clearSelection();
 		},
 		startTitle: row => {
+			if (draftFor(row)) return;
 			if (!lock.current && available(row)) {
 				dismiss();
 				setDraft({row,text:row.task.description});

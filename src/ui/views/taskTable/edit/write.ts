@@ -1,12 +1,15 @@
 import { TFile, type App } from 'obsidian';
-import type { GCTask } from '../../../../types';
+import type { GCTask, IPluginContext } from '../../../../types';
+import { approveAssignment } from '../../../../projects/actions';
+import { readProject } from '../../../../projects/model';
+import { assertCurrent } from '../../../../projects/routing';
 import { resolveAnchorDateField } from '../../../../types';
 import { prepareRecurringCompletion } from '../../../../tasks/recurringTaskCompleter';
 import { settleCompletedTask } from '../../../../tasks/completionSettlement';
 import { taskUndo } from '../../../../tasks/taskUndo';
 import { getVirtualMetadata } from '../../../../tasks/virtualTaskGenerator';
 import {
-	latestTaskInFile, processTaskFile, readLatestTask, refreshTaskView, TaskConflictError, updateTaskProperties,
+	latestTaskInFile, processTaskFile, projectValues, readLatestTask, refreshTaskView, TaskConflictError, updateTaskProperties,
 } from '../../../../tasks/taskUpdater';
 import { openFileInExistingLeaf } from '../../../../utils/fileOpener';
 import { showConfirmDialog } from '../../../modals/ConfirmDialog';
@@ -17,6 +20,7 @@ import { tr, type FailureReason } from './labels';
 
 export interface TableEditHost {
 	app: App;
+	plugin?: IPluginContext;
 	formats: string[];
 	refresh?: (path: string) => Promise<void>;
 	onRefresh?: () => void;
@@ -66,6 +70,39 @@ async function remove(host: TableEditHost, row: TableEditRow) {
 	}, tr('任务已删除','Task deleted'));
 }
 
+/** A binding edits only gc-project. The file path, note declaration and other tasks stay untouched. */
+async function assign(host: TableEditHost, row: TableEditRow, action: Extract<TableAction,{kind:'project'}>) {
+	const {plugin,app,formats} = host;
+	const {task} = row;
+	const {value,inherited} = action;
+	const registry = plugin?.projects;
+	if (!plugin || !registry || registry.ready === false) throw new TableEditError('readonly');
+	const links = projectValues(task);
+	if (links.length > 1) throw new TableEditError('projects');
+	const updates = {projectLink:value === 'none' ? 'none' : value?.id ?? null};
+	if (updates.projectLink === (links[0] ?? null)) return;
+	const owner = value ?? inherited;
+	if (!await approveAssignment(plugin,owner)) return {cancelled:true} as const;
+	await updateTaskProperties(app,task,updates,formats,(latest,lines)=>{
+		requireCurrent(host,row);
+		verifySource(app,task,latest,lines);
+		const index = registry.snapshot();
+		if (typeof owner === 'object') assertCurrent(index,owner);
+		// The source frontmatter can change while the picker or the paused-project prompt is open.
+		if (!links.length || value === undefined) {
+			const current = index.byPath.get(task.filePath);
+			const declared = readProject(task.filePath,[...lines]);
+			if (current?.id !== inherited?.id || current?.status !== inherited?.status ||
+				declared?.id !== inherited?.id || declared?.status !== inherited?.status) throw new TableEditError('conflict');
+		}
+		// The updater checks both the old link and the exact parsed link after the narrow replacement.
+		return {updates};
+	});
+	return {undo:()=>taskUndo.registerProperty({
+		app, oldTask:task, updates, enabledFormats:formats, onRefresh:host.onRefresh ?? (() => {}),
+	},tr('任务已更新','Task updated'))};
+}
+
 async function change(host: TableEditHost, row: TableEditRow, action: TableAction, now: Date) {
 	const { app, formats } = host;
 	const { task } = row;
@@ -78,6 +115,7 @@ async function change(host: TableEditHost, row: TableEditRow, action: TableActio
 	if (action.kind === 'delete') {
 		return {undo: await remove(host, row)};
 	}
+	if (action.kind === 'project') return assign(host,row,action);
 	const updates = tablePatch(task, action, now);
 	let inserted = false;
 	const saved = await updateTaskProperties(app, task, updates ?? {}, formats, (latest, lines) => {
@@ -137,7 +175,12 @@ export async function applyTableAction(
 		if (action.kind !== 'open') group.sort((a,b) => b.task.lineNumber - a.task.lineNumber);
 		for (const row of group) {
 			try {
+				if (action.kind === 'project' && targets.length !== 1) throw new TableEditError('invalid');
 				const receipt = await change(host,row,action,now);
+				if (receipt && 'cancelled' in receipt) {
+					result.cancelled = true;
+					return result;
+				}
 				if (receipt) paths.add(path);
 				result.succeeded.push(row.key);
 				// The shared undo service has one slot. Never claim it covers a multi-row edit.

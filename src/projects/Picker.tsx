@@ -45,9 +45,12 @@ interface Props {
 	current?:Project;
 	pick?:(p:Assignment)=>void;
 	clear?:boolean;
+	/** When assigning from a cell, distinguish an explicit link from the source note's project. */
+	assignment?:'none'|'inherit'|'explicit';
+	inheritedPath?:string;
 	close:()=>void;
 }
-export function Picker({plugin,mode,current,pick,clear,close}:Props){
+export function Picker({plugin,mode,current,pick,clear,assignment,inheritedPath,close}:Props){
 	const registry=plugin.projects!;
 	const index=useSyncExternalStore(registry.subscribe,registry.snapshot);
 	const [q,search]=useState('');
@@ -142,22 +145,27 @@ export function Picker({plugin,mode,current,pick,clear,close}:Props){
 				<Button data-danger onClick={()=>void save(true)}>{label('unmark')}</Button>
 			</fieldset>:<>
 				{screen==='manage'&&<Recovery plugin={plugin}/>}
-				<TextInput type="search" aria-label={label('search')} placeholder={label('search')} value={q}
+				<TextInput type="search" data-gc-initial-focus={assignment ? true : undefined}
+					aria-label={label('search')} placeholder={label('search')} value={q}
 					onChange={e=>search(e.target.value)} onKeyDown={e=>{
 						if(!e.nativeEvent.isComposing&&e.key==='Enter'&&choices.length===1&&screen!=='manage')finish(choices[0]);
 					}}/>
-				{screen!=='openProject'&&<Button data-project-new onClick={()=>{setTitle(q.trim());setDates({});show('newProject');}}>
+				{!assignment&&screen!=='openProject'&&<Button data-project-new onClick={()=>{setTitle(q.trim());setDates({});show('newProject');}}>
 					<Icon icon="plus"/>{label('newProject')}</Button>}
 				{clear&&<>
-					<Button onClick={()=>{pick?.('none');close();}}><Icon icon="circle-off"/>{label('none')}</Button>
-					<Button onClick={()=>{pick?.(undefined);close();}}><Icon icon="file-symlink"/>{label('inherit')}</Button>
+					<Button data-project-choice="none" aria-pressed={assignment && assignment==='none'} onClick={()=>{pick?.('none');close();}}>
+						<Icon icon={assignment==='none'?'check':'circle-off'}/>{label('none')}</Button>
+					<Button data-project-choice="inherit" aria-pressed={assignment && assignment==='inherit'} onClick={()=>{pick?.(undefined);close();}}>
+						<Icon icon={assignment==='inherit'?'check':'file-symlink'}/>{label('inherit')}
+						{inheritedPath&&<small>{inheritedPath}</small>}</Button>
 				</>}
-				{choices.map(p=><Button key={p.path} disabled={busy||!p.id} data-project-id={p.id} onClick={()=>{
+				{choices.map(p=><Button key={p.path} disabled={busy||!p.id} data-project-id={p.id}
+					aria-pressed={assignment && assignment==='explicit' && p.id===current?.id} onClick={()=>{
 					if(index.duplicates.has(p.id))return void convert(p.path,p);
 					if(screen!=='manage')return finish(p);
 					setEditing(p);setDates({start:p.start,due:p.due});setGoal(p.goal??'');setStatus(p.status);show('editProject');
 				}}>
-					<Icon icon={p.id===current?.id?'check':'folder'}/><span>{p.path}</span>
+					<Icon icon={p.id===current?.id&&assignment!=='inherit'?'check':'folder'}/><span>{p.path}</span>
 					<small>{index.byId.has(p.id)?stateName(p.status):label(p.id?'repair':'conflict')}</small>
 				</Button>)}
 				{!choices.length&&<small>{label('noProjects')}</small>}
