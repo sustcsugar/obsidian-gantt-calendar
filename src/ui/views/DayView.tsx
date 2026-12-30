@@ -1,3 +1,4 @@
+import { useViewQuery } from './viewQuery';
 import { MemoStrip } from '../components/MemoStrip';
 import { formatDate } from '../../dateUtils/dateUtilsIndex';
 import { DayOverview } from './DayOverview';
@@ -12,18 +13,16 @@ import type { DailyNoteIndex } from '../../utils/dailyNoteSettingsBridge';
 import { DayViewClasses, EmbeddedEditorClasses, withModifiers } from '../../utils/bem';
 import { DayViewConfig } from '../../components/TaskCard';
 import { usePlugin, useApp } from '../pluginContext';
-import { useCalendarStore, selectViewFilter } from '../store/calendarStore';
+import { useCalendarStore } from '../store/calendarStore';
 import { useDayDrawerDismiss } from './useDayDrawerDismiss';
 import { useDayFollowZoom } from './useDayFollowZoom';
 import { useLeafNarrow } from './useLeafNarrow';
 import { useViewDocument } from './useViewDocument';
 import { isPhoneNow } from '../utils/platform';
-import { applyStatusFilter, applyTagFilter } from '../utils/taskFilters';
 import { TaskCard } from '../components/TaskCard';
 import { Icon } from '../components/Icon';
 import { useDropTarget } from '../utils/useDragAndDrop';
 import { updateTaskProperties } from '../../tasks/taskUpdater';
-import { sortTasks } from '../../tasks/taskSorter';
 import { generateDayVirtualInstances } from './dayVirtualInstances';
 import { EmbeddedNoteEditor } from '../../views/EmbeddedNoteEditor';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
@@ -62,7 +61,6 @@ export function DayView(): JSX.Element {
 	const app = useApp();
 	const currentDate = useCalendarStore((s) => s.currentDate);
 	const tasks = useCalendarStore((s) => s.tasks);
-	const filter = useCalendarStore((s) => selectViewFilter(s, 'day'));
 	const refreshTasks = useCalendarStore((s) => s.refreshTasks);
 	// 桌面日视图不再靠重挂载读取新设置（App.tsx 对 day 不用 settingsVersion 作 key，R07 · D5）：
 	// 订阅该版本，设置变更时重渲染即可读到最新 plugin.settings。
@@ -118,20 +116,22 @@ export function DayView(): JSX.Element {
 	const dragLookupTasks = useMemo(() => tasks.filter((t) => !t.cancelled), [tasks]);
 
 	// ===== 任务数据：视图筛选 + 虚拟周期实例（锚定回退链解析）→ 单日连续画布模型 =====
-	const { model, availability } = useMemo(() => {
+	const candidates = useMemo(() => {
 		const instances = generateDayVirtualInstances(tasks, normalized, startField, endField,
 			plugin.settings.recurringTaskDisplayLimit ?? 5);
 		const dayEnd = new Date(normalized);
 		dayEnd.setDate(dayEnd.getDate() + 1);
-		const candidates = [...tasks, ...instances].filter(task =>
+		return [...tasks, ...instances].filter(task =>
 			!task.cancelled && taskTouchesRange(task, normalized, dayEnd, startField, endField));
-		const visible = applyTagFilter(applyStatusFilter(candidates, filter.status), filter.tag);
-		const model = buildDayTimelineModel(sortTasks(visible, filter.sort), normalized, startField, endField);
+	}, [tasks, normalized, startField, endField, plugin.settings.recurringTaskDisplayLimit]);
+	const {rows:visible,control} = useViewQuery('day', tasks, candidates);
+	const { model, availability } = useMemo(() => {
+		const model = buildDayTimelineModel(visible, normalized, startField, endField);
 		// Hidden meetings still occupy time when proposing a new slot.
 		const availability = visible.length === candidates.length ? model :
 			buildDayTimelineModel(candidates, normalized, startField, endField);
 		return { model, availability };
-	}, [tasks, filter, normalized, startField, endField, plugin.settings.recurringTaskDisplayLimit]);
+	}, [visible, candidates, normalized, startField, endField]);
 
 	const [agenda, setAgenda] = useState(false);
 	// R07-01：宽窗默认展开执行面板，折叠后主区扩展；窄 leaf 默认收起，打开为抽屉。
@@ -388,6 +388,7 @@ export function DayView(): JSX.Element {
 	const classes = DayViewClasses.elements;
 	return (
 		<div ref={viewRef} className="gc-view gc-view--day" data-day-planner data-day-mode={mode}>
+			{control}
 			<DayOverview day={normalized} model={model} availability={availability} jump={jumpTo} refresh={handleCardRefresh}/>
 			<MemoStrip day={formatDate(normalized)}/>
 			<div data-day-workspace data-panel={panelContent} data-panel-open={panelOpen} data-drawer={drawer}>

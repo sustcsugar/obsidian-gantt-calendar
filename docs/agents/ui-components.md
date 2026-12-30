@@ -36,7 +36,7 @@
 | 下拉和右键 | 工具栏假设宽 200px，甘特行调用宿主 Menu，右键和下拉分别渲染 | [MenuSections](../../src/ui/components/MenuSections.tsx) 统一命令项、选中、禁用和图标。[键盘与关闭](../../src/ui/components/useMenuDismiss.ts) 支持方向键、Home、End、Esc。甘特行用 [ChoiceMenu](../../src/ui/mobile/MobileChoice.tsx)。[定位](../../src/ui/mobile/useChoicePosition.ts) 按锚点、内容、滚动、视口与余量选边。右键以指针为锚，手机长按保留底部操作区。自定义树和搜索内容自行处理键盘。 |
 | 单选、树深度、重复和设置 | 系统 select、单选框、设置下拉、滑杆与插件单选并存 | 统一由 MobileChoice 和 ChoiceMenu 展示。桌面紧凑，触屏保留大点击区。[设置适配](../../src/settings/settingChoice.ts) 对离散数值使用步进选项，开关保留 switch 语义。标签树为多选，父任务和项目含搜索，保留各自数据和键盘行为。 |
 | 输入和日期面板 | 文本、系统日期、颜色组件多种实现 | 文本走 TextInput 和 TextArea。单日用 DayPicker，任务日期和时间区间用 [DateTimePicker](../../src/ui/components/DateTimePicker.tsx)。[属性子面板](../../src/ui/modals/AttributeDialog.tsx) 由插件渲染，使用 dialog 顶层与焦点隔离，内部日历和菜单挂在同层。手机卡片和自定义状态弹窗使用[色板与十六进制输入](../../src/settings/components/statusColor.ts)。[桌面状态卡片](../../src/settings/components/TaskStatusCard.ts) 最多三列，背景和文字各有两排常显色块，圆形色样打开原生取色器。 |
-| 消息、撤销和进度 | 桌面直接 Notice 与手机提示并行，简单合并会覆盖刷新失败提示 | [FeedbackHost](../../src/ui/mobile/MobileFeedbackHost.tsx) 按消息、撤销和同步分组。桌面右上保留最近三条不同普通消息，手机保留最近一条。仅最近一次撤销有效，8 秒后过期，关系变更显示专用文案。同步单独更新和停止。详细同步结果保留可读对话框，任务预览仍由 TooltipProvider 负责。 |
+| 消息、撤销和进度 | 桌面直接 Notice 与手机提示并行，简单合并会覆盖刷新失败提示 | [FeedbackHost](../../src/ui/mobile/MobileFeedbackHost.tsx) 按消息、撤销和同步分组。桌面右上保留最近三条不同普通消息，手机保留最近一条。仅最近一次撤销有效，8 秒后过期，关系变更显示专用文案。同步单独更新和停止。详细同步结果保留可读对话框，任务卡片通过 TooltipProvider 请求预览，与甘特条共用按文档隔离的 TooltipManager。 |
 | 视图特有交互 | 各种图表、行、拖柄、提示和状态承担不同操作 | Home、日、周、月、列表、甘特、侧栏、项目嵌入复用按钮、输入、图标、菜单、颜色和反馈。保留热力图、虚拟滚动、画布拖放、时间滚轮、行内校验、骨架屏和空状态各自的交互与布局。 |
 
 ## 可复核的重复实现和边界

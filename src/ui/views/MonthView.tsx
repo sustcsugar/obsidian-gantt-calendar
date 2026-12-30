@@ -1,4 +1,4 @@
-import { useViewProjects } from '../../projects/Scope';
+import { useViewQuery } from './viewQuery';
 import { Button } from '../components/Controls';
 import { Fragment, useMemo, useCallback, useEffect, useRef, useState, useLayoutEffect, type JSX } from 'react';
 import { AnimatePresence, motion, type Variants } from 'motion/react';
@@ -12,8 +12,7 @@ import { resolveAnchorDateField, getTaskDateField } from '../../types';
 import { MonthViewConfig } from '../../components/TaskCard';
 import { MonthViewClasses, setCssProps } from '../../utils/bem';
 import { usePlugin, useApp } from '../pluginContext';
-import { useCalendarStore, selectViewFilter } from '../store/calendarStore';
-import { applyStatusFilter, applyTagFilter } from '../utils/taskFilters';
+import { useCalendarStore } from '../store/calendarStore';
 import { TaskCard } from '../components/TaskCard';
 import { updateTaskProperties } from '../../tasks/taskUpdater';
 import { toISOStringLocal } from '../../dateUtils/timezone';
@@ -21,7 +20,6 @@ import { createMonthWheelStep, shiftMonth, getMonthKey, monthTravelDir } from '.
 import { MOTION, easeOutTransition } from '../motion';
 import { generateVirtualInstances } from '../../tasks/virtualTaskGenerator';
 import { buildMonthTimelineModel, getTaskInterval, clampSingleFieldWrite, taskTouchesRange } from './week/timelineModel';
-import { sortTasks } from '../../tasks/taskSorter';
 import { i18n } from '../../i18n/i18n';
 import { Logger } from '../../utils/logger';
 import type { DateFieldType } from '../../settings/types';
@@ -57,7 +55,6 @@ export function MonthView({ preview }: { preview?: GCTask[] } = {}): JSX.Element
 	const settingsVersion = useCalendarStore((s) => s.settingsVersion);
 	const currentDate = useCalendarStore((s) => s.currentDate);
 	const tasks = useCalendarStore((s) => preview ?? s.tasks);
-	const filter = useCalendarStore((s) => selectViewFilter(s, 'month'));
 	const setCurrentDate = useCalendarStore((s) => s.setCurrentDate);
 	const setViewType = useCalendarStore((s) => s.setViewType);
 	const refreshTasks = useCalendarStore((s) => s.refreshTasks);
@@ -128,12 +125,6 @@ export function MonthView({ preview }: { preview?: GCTask[] } = {}): JSX.Element
 		return generateMonthCalendar(currentDate.getFullYear(), currentDate.getMonth() + 1, startOnMonday);
 	}, [currentDate, startOnMonday]);
 
-	// 全局筛选（先不排序：只有与月网格相交的候选才参与排序与建模）
-	const {visible, control} = useViewProjects(plugin, tasks);
-	const scoped = useMemo(() => (
-		applyTagFilter(applyStatusFilter(visible, filter.status), filter.tag)
-	), [visible, filter]);
-
 	// 预生成整月虚拟周期实例（锚定回退链解析）
 	const virtualInstances = useMemo(() => {
 		if (!monthData) return [];
@@ -143,16 +134,16 @@ export function MonthView({ preview }: { preview?: GCTask[] } = {}): JSX.Element
 		const monthEnd = new Date(allDays[allDays.length - 1].date);
 		monthEnd.setHours(0, 0, 0, 0);
 		return generateVirtualInstances(
-			scoped,
+			tasks,
 			monthStart,
 			monthEnd,
 			undefined,
 			plugin.settings.recurringTaskDisplayLimit ?? 5
 		);
-	}, [scoped, monthData, plugin.settings.recurringTaskDisplayLimit]);
+	}, [tasks, monthData, plugin.settings.recurringTaskDisplayLimit]);
 
 	// 月视图时间线模型：跨日横跨条 + 格内任务（锚日语义）；横跨条行数受 taskLimit 上限
-	const sortedCandidates = useMemo(() => {
+	const candidates = useMemo(() => {
 		if (!monthData) return [];
 		const firstDay = new Date(monthData.days[0].date);
 		firstDay.setHours(0, 0, 0, 0);
@@ -160,10 +151,10 @@ export function MonthView({ preview }: { preview?: GCTask[] } = {}): JSX.Element
 		lastDay.setHours(0, 0, 0, 0);
 		const rangeEnd = new Date(lastDay);
 		rangeEnd.setDate(rangeEnd.getDate() + 1);
-		const candidates = [...scoped, ...virtualInstances]
+		return [...tasks, ...virtualInstances]
 			.filter((t) => !t.cancelled && taskTouchesRange(t, firstDay, rangeEnd, startField, endField));
-		return sortTasks(candidates, filter.sort);
-	}, [scoped, virtualInstances, monthData, filter.sort, startField, endField]);
+	}, [tasks, virtualInstances, monthData, startField, endField]);
+	const {rows:sortedCandidates, control} = useViewQuery('month', tasks, candidates);
 	const monthModel = useMemo(() => monthData
 		? buildMonthTimelineModel(sortedCandidates, monthData.weeks, startField, endField, taskLimit)
 		: [], [sortedCandidates, monthData, startField, endField, taskLimit]);

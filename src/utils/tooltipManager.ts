@@ -1,291 +1,210 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
 import type { IPluginContext, GCTask } from '../types';
 import { TooltipClasses, setCssProps } from './bem';
-import { TagPill } from '../components/tagPill';
-import {
-	buildTooltipSections,
-	type TooltipHierarchyContext,
-	type TooltipPropRow,
-} from '../components/tooltip/tooltipSections';
-import { projectSummary } from '../projects/model';
+import { TooltipContent } from '../ui/components/TooltipContent';
 import { useCalendarStore } from '../ui/store/calendarStore';
 import { computeTooltipPosition } from '../components/tooltip/tooltipPosition';
-import {
-	registerTooltipHolder,
-	claimExclusiveTooltip,
-} from '../components/tooltip/tooltipCoordinator';
-
-interface TooltipConfig {
-	showDelay?: number;
-	hideDelay?: number;
-}
 
 export interface MousePosition {
 	x: number;
 	y: number;
 }
 
-/**
- * Tooltip 单例管理器（甘特图 SVG 渲染器专用）
- *
- * 内容构建与定位算法同 React TooltipProvider 共享（components/tooltip），
- * 分组展示：时间 → 优先级 → 标签 → 元数据 → 文件位置。
- */
+interface Request {
+	source: TooltipManager;
+	anchor: HTMLElement;
+	task: GCTask;
+	mouse?: MousePosition;
+	warning?: string;
+	id: string | undefined;
+}
+
+const documents = new Map<Document, DocumentTooltip>();
+
+/** A lightweight request owner per provider or SVG renderer, never per card. */
 export class TooltipManager {
-	private static instance: TooltipManager | null = null;
-	private tooltip: HTMLElement | null = null;
-	private currentCard: HTMLElement | null = null;
-	private currentTask: GCTask | null = null;
-	private mousePosition: MousePosition | null = null;
+	constructor(readonly plugin: IPluginContext | null, readonly preferMouse = false) {}
 
-	private showTimeout: number | null = null;
-	private hideTimeout: number | null = null;
-
-	private readonly config: Required<TooltipConfig>;
-
-	private cachedElements: {
-		description?: HTMLElement;
-		properties?: HTMLElement;
-	} = {};
-
-	/** 跨实例互斥协调器注销句柄（绑定本实例的 cancel） */
-	private readonly coordinatorCancel = () => this.cancel();
-	private unregisterCoordinator: (() => void) | null = null;
-
-	private constructor(private plugin: IPluginContext, config: TooltipConfig = {}) {
-		this.config = {
-			showDelay: config.showDelay ?? 400,
-			hideDelay: config.hideDelay ?? 100
-		};
-		this.unregisterCoordinator = registerTooltipHolder(this.coordinatorCancel);
+	show(task: GCTask, anchor: HTMLElement, mouse?: MousePosition, warning?: string): void {
+		const doc = anchor.ownerDocument;
+		if (!anchor.isConnected || anchor.closest('[inert]') || doc.hidden || !doc.defaultView) return;
+		let host = documents.get(doc);
+		if (!host) {
+			host = new DocumentTooltip(doc, doc.defaultView);
+			documents.set(doc, host);
+		}
+		host.show({ source: this, task, anchor, mouse, warning, id: anchor.dataset.taskId });
 	}
 
-	static getInstance(plugin: IPluginContext, config?: TooltipConfig): TooltipManager {
-		if (!TooltipManager.instance) {
-			TooltipManager.instance = new TooltipManager(plugin, config);
-		}
-		return TooltipManager.instance;
-	}
-
-	private ensureTooltip(owner: Document): HTMLElement {
-		if (!this.tooltip || !owner.body.contains(this.tooltip)) {
-			this.tooltip?.remove();
-			this.tooltip = owner.body.createDiv(TooltipClasses.block);
-			setCssProps(this.tooltip, { opacity: '0' });
-
-			this.cachedElements.description = this.tooltip.createDiv(TooltipClasses.elements.description);
-			this.cachedElements.properties = this.tooltip.createDiv(TooltipClasses.elements.properties);
-
-			this.cachedElements.properties.addClass('gc-u-hidden');
-		}
-		return this.tooltip;
-	}
-
-	show(task: GCTask, card: HTMLElement, mousePosition?: MousePosition): void {
-		if (this.hideTimeout) {
-			window.clearTimeout(this.hideTimeout);
-			this.hideTimeout = null;
-		}
-
-		this.mousePosition = mousePosition || null;
-
-		if (this.currentTask === task && this.currentCard === card) {
-			const isVisible = this.tooltip &&
-							 this.tooltip.classList.contains(TooltipClasses.modifiers.visible) &&
-							 this.tooltip.style.opacity !== '0';
-
-			if (isVisible) {
-				this.updatePosition(card);
-				return;
-			}
-		}
-
-		const isDifferentTask = this.currentTask !== task || this.currentCard !== card;
-		const isVisible = this.tooltip &&
-						 this.tooltip.classList.contains(TooltipClasses.modifiers.visible) &&
-						 this.tooltip.style.opacity !== '0';
-
-		if (isDifferentTask && isVisible) {
-			if (this.tooltip) {
-				this.tooltip.removeClass(TooltipClasses.modifiers.visible);
-				setCssProps(this.tooltip, { opacity: '0' });
-			}
-		}
-
-		this.currentTask = task;
-		this.currentCard = card;
-
-		if (this.config.showDelay > 0) {
-			if (this.showTimeout) {
-				window.clearTimeout(this.showTimeout);
-			}
-			this.showTimeout = window.setTimeout(() => {
-				this.showInternal(task, card);
-			}, this.config.showDelay);
-		} else {
-			this.showInternal(task, card);
-		}
-	}
-
-	private showInternal(task: GCTask, card: HTMLElement): void {
-		if (!card.isConnected) return;
-		const tooltip = this.ensureTooltip(card.ownerDocument);
-		claimExclusiveTooltip(this.coordinatorCancel);
-		this.updateContent(task);
-		this.updatePosition(card);
-		setCssProps(tooltip, { opacity: '1' });
-		tooltip.addClass(TooltipClasses.modifiers.visible);
-	}
-
-	/**
-	 * 层级上下文：索引由 store 统一构建，这里只读快照。
-	 * 取不到（尚未首扫完成）时返回 undefined，父子区块不渲染。
-	 */
-	private buildHierarchyContext(): TooltipHierarchyContext | undefined {
-		try {
-			if (this.plugin?.settings?.enableTaskHierarchy === false) return undefined;
-			const hierarchy = useCalendarStore.getState().hierarchy;
-			return hierarchy ? { index: hierarchy } : undefined;
-		} catch {
-			return undefined;
-		}
-	}
-
-	/**
-	 * 渲染共享构建的分组内容（与 React TooltipProvider 同源）
-	 */
-	private updateContent(task: GCTask): void {
-		if (!this.cachedElements.description) return;
-
-		// === 描述 ===
-		this.cachedElements.description.empty();
-		const strongEl = this.cachedElements.description.createEl('strong');
-		strongEl.setText(task.description || '');
-
-		const sections = buildTooltipSections(task, this.buildHierarchyContext(), projectSummary(task, this.plugin?.projects?.snapshot?.()));
-
-		if (this.cachedElements.properties) {
-			this.cachedElements.properties.empty();
-
-			if (sections.length > 0) {
-				let isFirst = true;
-
-				for (const section of sections) {
-					if (!isFirst) {
-						this.cachedElements.properties.createDiv(TooltipClasses.elements.propertyDivider);
-					}
-					isFirst = false;
-
-					const sectionEl = this.cachedElements.properties.createDiv(TooltipClasses.elements.propertySection);
-
-					if (section.key === 'tags') {
-						const tagsRow = sectionEl.createDiv(TooltipClasses.elements.tags);
-						TagPill.createMultiple(task.tags!, tagsRow, { showHash: true });
-					} else if (section.key === 'file') {
-						this.appendPropertyRow(sectionEl, section.rows[0], true);
-					} else {
-						for (const row of section.rows) {
-							this.appendPropertyRow(sectionEl, row);
-						}
-					}
-				}
-
-				this.cachedElements.properties.removeClass('gc-u-hidden');
-			} else {
-				this.cachedElements.properties.addClass('gc-u-hidden');
-			}
-		}
-	}
-
-	private appendPropertyRow(container: HTMLElement, row: TooltipPropRow, isFileLocation = false): void {
-		const rowEl = container.createDiv(TooltipClasses.elements.propertyRow);
-		const labelEl = rowEl.createDiv(TooltipClasses.elements.propertyLabel);
-		labelEl.setText(row.label);
-		const valueEl = rowEl.createDiv(TooltipClasses.elements.propertyValue);
-		if (isFileLocation) {
-			valueEl.addClass(TooltipClasses.elements.fileLocation);
-		}
-		if (row.valueClass) {
-			valueEl.addClass(row.valueClass);
-		}
-		if (row.isOverdue) {
-			valueEl.addClass(TooltipClasses.modifiers.propertyValueOverdue);
-		}
-		valueEl.setText(row.value);
-	}
-
-	private updatePosition(card: HTMLElement): void {
-		if (!this.tooltip) return;
-
-		const { left, top } = computeTooltipPosition({
-			anchorRect: card.getBoundingClientRect(),
-			viewportWidth: card.ownerDocument.defaultView?.innerWidth,
-			viewportHeight: card.ownerDocument.defaultView?.innerHeight,
-			mouse: this.mousePosition,
-			width: this.tooltip.offsetWidth || 300,
-			height: this.tooltip.offsetHeight || 160,
-		});
-		setCssProps(this.tooltip, { left: `${left}px`, top: `${top}px` });
+	hide(anchor?: Element): void {
+		if (anchor) documents.get(anchor.ownerDocument)?.hide(this, anchor);
+		else for (const host of documents.values()) host.hide(this);
 	}
 
 	cancel(): void {
-		if (this.showTimeout) {
-			window.clearTimeout(this.showTimeout);
-			this.showTimeout = null;
-		}
-		if (this.hideTimeout) {
-			window.clearTimeout(this.hideTimeout);
-			this.hideTimeout = null;
-		}
-		if (this.tooltip) {
-			this.tooltip.removeClass(TooltipClasses.modifiers.visible);
-			setCssProps(this.tooltip, { opacity: '0' });
-		}
+		for (const host of documents.values()) host.cancelSource(this);
 	}
 
-	hide(): void {
-		if (this.showTimeout) {
-			window.clearTimeout(this.showTimeout);
-			this.showTimeout = null;
-		}
-		if (this.hideTimeout) window.clearTimeout(this.hideTimeout);
-		this.hideTimeout = window.setTimeout(() => {
-			if (this.tooltip) {
-				this.tooltip.removeClass(TooltipClasses.modifiers.visible);
-				setCssProps(this.tooltip, { opacity: '0' });
-			}
-		}, this.config.hideDelay);
+	static changeLeaf(doc?: Document): void {
+		if (doc) return documents.get(doc)?.cancel();
+		for (const host of documents.values()) host.cancel();
 	}
 
-	destroy(): void {
-		if (this.showTimeout) {
-			window.clearTimeout(this.showTimeout);
-			this.showTimeout = null;
-		}
-		if (this.hideTimeout) {
-			window.clearTimeout(this.hideTimeout);
-			this.hideTimeout = null;
-		}
-		if (this.tooltip) {
-			this.tooltip.remove();
-			this.tooltip = null;
-		}
-		this.cachedElements = {};
-		this.currentTask = null;
-		this.currentCard = null;
-		this.unregisterCoordinator?.();
-		this.unregisterCoordinator = null;
+	static release(doc: Document): void {
+		documents.get(doc)?.destroy();
+		documents.delete(doc);
 	}
 
 	static reset(): void {
-		if (TooltipManager.instance) {
-			TooltipManager.instance.destroy();
-			TooltipManager.instance = null;
-		}
+		for (const doc of documents.keys()) TooltipManager.release(doc);
+	}
+}
+
+class DocumentTooltip {
+	private active?: Request;
+	private timer?: number;
+	private shell?: HTMLElement;
+	private root?: Root;
+	private mounted = false;
+	private observer?: MutationObserver;
+	private readonly unsubscribe: () => void;
+
+	constructor(private doc: Document, private win: Window & typeof globalThis) {
+		win.addEventListener('pagehide', this.release);
+		win.addEventListener('blur', this.cancel);
+		win.addEventListener('resize', this.cancel);
+		doc.addEventListener('visibilitychange', this.cancel);
+		doc.addEventListener('pointerdown', this.outside, true);
+		doc.addEventListener('scroll', this.scroll, true);
+		this.unsubscribe = useCalendarStore.subscribe((next, prev) => {
+			if (next.viewType !== prev.viewType || next.currentDate !== prev.currentDate) this.cancel();
+		});
 	}
 
-	/** A view switch must not leave a detached task's details in the document. */
-	static release(container: HTMLElement): void {
-		const anchor = TooltipManager.instance?.currentCard;
-		if (anchor && (!anchor.isConnected || container.contains(anchor))) TooltipManager.reset();
+	private release = () => TooltipManager.release(this.doc);
+
+	private outside = (event: Event) => {
+		if (this.active && (!this.shell || !event.composedPath().includes(this.shell))) this.cancel();
+	};
+
+	private scroll = (event: Event) => {
+		if (this.active && event.target instanceof this.win.Node && event.target.contains(this.active.anchor)) {
+			this.cancel();
+		}
+	};
+
+	private clearTimer(): void {
+		if (this.timer !== undefined) this.win.clearTimeout(this.timer);
+		this.timer = undefined;
+	}
+
+	show(request: Request): void {
+		const current = this.active;
+		if (current && current.source === request.source && current.anchor === request.anchor &&
+			current.task === request.task && current.warning === request.warning && current.id === request.id) {
+			if (this.shell?.isConnected) this.clearTimer();
+			return;
+		}
+		this.cancel();
+		this.active = request;
+		this.timer = this.win.setTimeout(() => {
+			if (this.active !== request) return;
+			this.timer = undefined;
+			if (!this.valid(request)) return this.cancel();
+			this.present(request);
+		}, 400);
+	}
+
+	private valid({ anchor, id }: Request): boolean {
+		return anchor.isConnected && anchor.ownerDocument === this.doc && anchor.dataset.taskId === id &&
+			!this.doc.hidden && !anchor.closest('[inert], [hidden], [aria-hidden="true"]') &&
+			(!anchor.checkVisibility || anchor.checkVisibility({ visibilityProperty: true }));
+	}
+
+	private present(request: Request): void {
+		const { anchor, source, task, mouse, warning } = request;
+		// Watch only the active path. Removal need not dispatch mouseleave.
+		this.observer = new this.win.MutationObserver(records => {
+			if (this.active !== request) return;
+			// Ignore sibling insertions (including our own mount) without reading layout.
+			if (records.some(record => record.type === 'attributes' || record.removedNodes.length) &&
+				(!this.shell?.isConnected || !this.valid(request))) this.cancel();
+		});
+		for (let node: HTMLElement | null = anchor; node; node = node.parentElement) {
+			this.observer.observe(node, {
+				childList: true,
+				attributeFilter: ['inert', 'hidden', 'aria-hidden', 'data-task-id', 'class', 'style'],
+			});
+		}
+		if (!this.shell) {
+			this.shell = this.doc.createElement('div');
+			this.shell.className = TooltipClasses.block;
+			this.root = createRoot(this.shell);
+		}
+		const shell = this.shell;
+		this.doc.body.append(shell);
+		this.mounted = true;
+		const position = () => {
+			if (this.active !== request) return;
+			const { left, top } = computeTooltipPosition({
+				anchorRect: anchor.getBoundingClientRect(),
+				viewportWidth: this.win.innerWidth,
+				viewportHeight: this.win.innerHeight,
+				mouse, preferMouse: source.preferMouse && !!mouse,
+				width: shell.offsetWidth || 300,
+				height: shell.offsetHeight || 160,
+			});
+			setCssProps(shell, { left: left + 'px', top: top + 'px' });
+			shell.classList.add(TooltipClasses.modifiers.visible);
+		};
+		// Commit once from the delay callback, before measuring in the layout effect.
+		flushSync(() => this.root?.render(createElement(TooltipContent, {
+			task, warning, plugin: source.plugin, position,
+		})));
+	}
+
+	hide(source: TooltipManager, anchor?: Element): void {
+		const current = this.active;
+		if (current?.source !== source || (anchor && anchor !== current.anchor)) return;
+		if (!this.shell?.isConnected) return this.cancel();
+		if (this.timer !== undefined) return;
+		const timer = this.win.setTimeout(() => {
+			if (this.active === current && this.timer === timer) this.cancel();
+		}, 100);
+		this.timer = timer;
+	}
+
+	cancelSource(source: TooltipManager): void {
+		if (this.active?.source === source) this.cancel();
+	}
+
+	cancel = () => {
+		if (!this.active) return;
+		this.active = undefined;
+		this.clearTimer();
+		this.observer?.disconnect();
+		this.observer = undefined;
+		if (this.shell && this.mounted) {
+			this.mounted = false;
+			this.shell.remove();
+			this.shell.classList.remove(TooltipClasses.modifiers.visible);
+			this.root?.render(null);
+		}
+	};
+
+	destroy(): void {
+		this.cancel();
+		this.win.removeEventListener('pagehide', this.release);
+		this.win.removeEventListener('blur', this.cancel);
+		this.win.removeEventListener('resize', this.cancel);
+		this.doc.removeEventListener('visibilitychange', this.cancel);
+		this.doc.removeEventListener('pointerdown', this.outside, true);
+		this.doc.removeEventListener('scroll', this.scroll, true);
+		this.unsubscribe();
+		this.root?.unmount();
+		this.shell = undefined;
+		this.root = undefined;
 	}
 }

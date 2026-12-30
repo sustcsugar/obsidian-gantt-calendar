@@ -391,7 +391,7 @@ export const TaskCard = memo(function TaskCard({ task, config, targetDate, onCli
 						notes.join(' · '));
 				}
 			}}
-			onMouseLeave={() => tooltip.hide()}
+			onMouseLeave={e => tooltip.hide(e.currentTarget)}
 			onContextMenu={() => tooltip.cancel()}
 		>
 			<NoTooltips enabled={config.enableTooltip}>

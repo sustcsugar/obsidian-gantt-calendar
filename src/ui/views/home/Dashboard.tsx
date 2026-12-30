@@ -1,3 +1,4 @@
+import type { GCTask } from '../../../types';
 import { IndexingTasks } from '../../components/IndexingTasks';
 import {
 	memo,
@@ -11,8 +12,13 @@ import {
 	type ReactNode,
 } from 'react';
 import { tr } from '../../../memo/model';
-import { membership, projectName } from '../../../projects/model';
-import { ProjectScope, useProjectIndex } from '../../../projects/Scope';
+import { label } from '../../../projects/model';
+import { openPicker } from '../../../projects/Picker';
+import { Icon } from '../../components/Icon';
+import { cardState, singleProject, selectHomeProject } from './cardQuery';
+import { projectView, useViewQuery } from '../viewQuery';
+import { QueryToolbar } from '../taskTable/query/TaskQueryToolbar';
+import { useProjectIndex } from '../../../projects/Scope';
 import { availableViews } from '../../../settings/views';
 import { formatDate } from '../../../dateUtils/dateUtilsIndex';
 import { TaskRows } from './TaskRows';
@@ -76,7 +82,12 @@ type Props = { mobile: boolean; annualFirst: boolean; today: Date };
 export function Dashboard({ today, mobile, annualFirst }: Props) {
 	const plugin = usePlugin(),
 		projects = useProjectIndex(plugin.projects);
-	const filters = useCalendarStore((s) => s.homeFilters) ?? empty;
+	const drill = useCalendarStore((s) => s.homeFilters) ?? empty;
+	const tasks = useCalendarStore(s=>s.tasks);
+	const hierarchy = useCalendarStore(s=>s.hierarchy);
+	const {rows,controls,predicate,now} = useViewQuery('home', tasks);
+	const project=singleProject(controls.expression);
+	const filters=useMemo(()=>({...drill,project}),[drill,project]);
 	const section = useCalendarStore((s) => s.homeSection);
 	const root = useRef<HTMLDivElement>(null);
 	const [detail, show] = useState<Card>();
@@ -100,7 +111,9 @@ export function Dashboard({ today, mobile, annualFirst }: Props) {
 	const ready = useCalendarStore((s) => s.tasksReady);
 	const cache = plugin.taskCache;
 	const preview = useSyncExternalStore(cache?.subscribePreview ?? noop, cache?.getPreview ?? none);
-	const props = { today, annualFirst, filters, reveal };
+	const props = { today, annualFirst, filters, reveal, rows, now, predicate,
+		selectProject:(id:string)=>controls.changeFilter(selectHomeProject(controls.expression,id)),
+	};
 	const layout = readLayout(plugin.settings, mobile);
 	const hasCards = layout.cards.some((c) => !c.off);
 	const hasTasks = layout.cards.some((c) => !c.off && c.kind === 'tasks');
@@ -108,21 +121,15 @@ export function Dashboard({ today, mobile, annualFirst }: Props) {
 		<div ref={root}>
 			{hasCards && (
 				<ToolbarSlot inline={mobile}>
-					<ProjectScope manage
-						plugin={plugin}
-						index={projects}
-						scope={filters.project ?? ''}
-						change={(project) => change({ project })}
-					/>
+					{layout.cards.some(c=>!c.off && c.kind!=='memo' && c.follow) &&
+						<QueryToolbar query={controls} sortable={false}/>}
+					{plugin.projects && <Button data-task-projects aria-label={label('manage')} onClick={()=>openPicker(plugin,'manage')}>
+						<Icon icon="folder-cog"/>
+					</Button>}
 				</ToolbarSlot>
 			)}
-			{hasCards && (filters.project || filters.date || filters.range) && (
+			{hasCards && (filters.date || filters.range) && (
 				<div data-home-filters>
-					{filters.project && (
-						<Button onClick={() => change({ project: undefined })}>
-							{projectName(projects, filters.project)} ×
-						</Button>
-					)}
 					{filters.date && (
 						<Button onClick={() => change({ date: undefined, tag: undefined })}>
 							{filters.date} {filters.tag} ×
@@ -167,13 +174,8 @@ export function Dashboard({ today, mobile, annualFirst }: Props) {
 						return card.kind === 'tasks' && Array.isArray(preview) ? (
 							<IndexingTasks
 								tasks={filterRows(
-									preview.filter(
-										(t) =>
-											(!card.project || membership(t, projects) === card.project) &&
-											(!card.follow ||
-												!filters.project ||
-												membership(t, projects) === filters.project),
-									),
+									projectView(card.follow && predicate ? preview.filter(predicate) : preview,
+										projects,hierarchy,cardState(card),false,today,plugin.settings.startOnMonday).rows,
 									card,
 									today,
 									filters,
@@ -200,31 +202,47 @@ type WidgetProps = {
 	today: Date;
 	annualFirst: boolean;
 	filters: Filters;
+	rows:GCTask[];
+	now:Date;
+	predicate?: (task:GCTask)=>boolean;
+	selectProject:(id:string)=>void;
 	card: Card;
 	reveal: (kind: Card['kind']) => void;
 };
 const Widget = memo(WidgetBody, (a, b) => {
-	if (a.filters !== b.filters || a.today !== b.today || a.annualFirst !== b.annualFirst || a.reveal !== b.reveal)
+	if (a.now !== b.now || a.rows !== b.rows || a.filters !== b.filters || a.today !== b.today || a.annualFirst !== b.annualFirst || a.reveal !== b.reveal)
 		return false;
 	const keys = new Set([...Object.keys(a.card), ...Object.keys(b.card)] as (keyof Card)[]);
 	return Array.from(keys).every((key) => ['x', 'y', 'w', 'h'].includes(key) || a.card[key] === b.card[key]);
 });
-function WidgetBody({ today, annualFirst, filters, card, reveal }: WidgetProps) {
+function WidgetBody({ today, annualFirst, filters, card, reveal, rows:following, selectProject, now, predicate }: WidgetProps) {
 	useCalendarStore((s) => s.settingsVersion);
 	const plugin = usePlugin(),
 		projects = useProjectIndex(plugin.projects);
-	const pool = useCalendarStore((s) => s.tasks);
+	const tasks = useCalendarStore((s) => s.tasks);
+	const hierarchy = useCalendarStore(s=>s.hierarchy);
+	const pool = card.follow?following:tasks;
+	const state = useMemo(()=>cardState(card),[card]);
+	const fixed = singleProject(state.expression);
 	const { settings, pomodoro } = plugin;
 	const [local, setLocal] = useState<Selection>(card.period === 'all' ? 'all' : 'period');
-	const scope = card.project || (card.follow && filters.project) || '';
+	const scope = fixed || (card.follow && filters.project) || '';
 	const range = card.follow ? filters.range : undefined;
 	const date = card.follow ? filters.date : undefined;
+	const projection = useMemo(()=>projectView(pool,projects,hierarchy,state,false,now,settings.startOnMonday),
+		[pool,projects,hierarchy,state,now,settings.startOnMonday]);
+	const planFilter = useMemo(()=>{
+		const home = card.follow ? predicate : undefined;
+		const local = projection.predicate;
+		if (!home || !local) return home ?? local;
+		return (task:GCTask)=>home(task) && local(task);
+	},[card.follow,predicate,projection.predicate]);
 	const rows = useMemo(() => {
-		const scoped = scope ? pool.filter((t) => membership(t, projects) === scope) : pool;
+		const scoped = projection.rows;
 		if (date && ['review', 'focus'].includes(card.kind))
 			return filterRows(scoped, { ...card, limit: scoped.length }, today, filters, settings.startOnMonday);
 		return scoped;
-	}, [pool, scope, projects, date, card.kind, filters, today, settings.startOnMonday]);
+	}, [projection, date, card, filters, today, settings.startOnMonday]);
 	const taskRows = useMemo(
 		() => (card.kind === 'tasks' ? filterRows(rows, card, today, filters, settings.startOnMonday) : []),
 		[rows, card, today, filters, settings.startOnMonday],
@@ -268,7 +286,7 @@ function WidgetBody({ today, annualFirst, filters, card, reveal }: WidgetProps) 
 	}
 	if (scope && !projects.byId.has(scope) && !['none', ':missing', ':conflict'].includes(scope))
 		return <p>{tr('项目失效，请重新选择', 'Project unavailable. Select another project.')}</p>;
-	if (card.project && card.follow && filters.project && card.project !== filters.project)
+	if (fixed && card.follow && filters.project && fixed !== filters.project)
 		return <p>{tr('没有匹配项目', 'No matching project')}</p>;
 	switch (card.kind) {
 		case 'review':
@@ -314,6 +332,8 @@ function WidgetBody({ today, annualFirst, filters, card, reveal }: WidgetProps) 
 					tasks={rows}
 					today={today}
 					annualFirst={annualFirst}
+					planSources={tasks}
+					planFilter={planFilter}
 					embedded={false}
 					selection={selection}
 					select={choose}
@@ -327,13 +347,13 @@ function WidgetBody({ today, annualFirst, filters, card, reveal }: WidgetProps) 
 				<ProjectBoard
 					tasks={
 						date
-							? filterRows(pool, { ...card, limit: pool.length }, today, filters, settings.startOnMonday)
-							: pool
+							? filterRows(rows, { ...card, limit: rows.length }, today, filters, settings.startOnMonday)
+							: rows
 					}
 					projects={projects}
 					scope={scope}
 					today={today}
-					filter={(project) => change({ project })}
+					filter={selectProject}
 				/>
 			) : (
 				<p>{tr('项目服务不可用', 'Projects unavailable')}</p>

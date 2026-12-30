@@ -1,6 +1,6 @@
 /* ==================== Task Tooltip ==================== */
-/* 任务悬浮卡片（React TooltipProvider 与命令式 TooltipManager 共用）
-   进出场参数与 ui/motion.ts 的 tooltipVariants 对齐：
+/* 任务卡片与甘特条共用每个文档的详情容器
+   仅在入场时过渡，锚点失效时立即移除：
    120ms / --gc-ease-out / translateY(-3px)，仅动 opacity+transform */
 /* BEM命名: gc-task-tooltip */
 .gc-task-tooltip {

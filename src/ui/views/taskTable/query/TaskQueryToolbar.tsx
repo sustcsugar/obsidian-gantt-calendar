@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, TextInput } from '../../../components/Controls';
 import { Icon } from '../../../components/Icon';
 import { MobileChoice } from '../../../mobile/MobileChoice';
-import type { Panel, TaskQueryController } from './controller';
+import type { Panel, QueryControls } from './controller';
 import { copy, direction, fieldLabel, fieldOption, operatorLabel, summarize } from './labels';
 import {
 	emptyExpression, isDateField, maxNodes, nodeCount, taskGroupFields, taskSortFields,
@@ -13,8 +13,13 @@ import { Action, ExpressionEditor, rearrange, RowActions } from './ExpressionEdi
 import { useQueryPopup } from './useQueryPopup';
 
 interface Props {
-	query: TaskQueryController;
+	query: QueryControls;
 	visibleFields?: readonly string[];
+	sortable?:boolean;
+	table?:boolean;
+	compact?:boolean;
+	rows?:ReactNode;
+	full?:boolean;
 }
 
 const booleanName=()=>copy('条件排序','Conditional sort');
@@ -23,7 +28,7 @@ const orderName=(rule:TaskSortRule)=>rule.field==='expression'
 	? rule.order==='asc'?copy('匹配优先','Matches first'):copy('不匹配优先','Non-matches first')
 	: direction(rule.order);
 
-function SortPanel({query,visibleFields}:Props) {
+export function SortPanel({query,visibleFields,rows,full}:Props) {
 	const {rules,preferences,setRules}=query;
 	const fields:TaskSortField[]=[...taskSortFields,...query.metadata.map(key=>'meta:'+key as `meta:${string}`)];
 	const unused=fields.filter(field=>!rules.some(r=>r.field===field));
@@ -31,7 +36,7 @@ function SortPanel({query,visibleFields}:Props) {
 	const append=(expression:TaskExpression)=>setRules([...rules,{field:'expression',order:'asc',expression}]);
 	const empty=preferences.emptyLast?'last':preferences.emptyFirst?'first':'auto';
 	return <>
-		{rules.map((rule,index)=>{
+		{rows ?? rules.map((rule,index)=>{
 			const {field,order}=rule;
 			const label=sortName(rule);
 			return <div data-query-rule={field} key={index}>
@@ -57,15 +62,15 @@ function SortPanel({query,visibleFields}:Props) {
 			</div>;
 		})}
 		<div data-query-line>
-			{!!unused.length && <MobileChoice compact kind="query-sort" label={copy('添加排序','Add sort')}
+			{!rows && !!unused.length && <MobileChoice compact kind="query-sort" label={copy('添加排序','Add sort')}
 				options={unused.map(fieldOption)} onSelect={value=>{
 					const field=unused.find(option=>option===value);
 					if (field) query.clickSort(field,true);
 				}}/>}
-			<Button data-query-action="boolean" onClick={()=>append(emptyExpression())}>
+			<Button disabled={full} data-query-action="boolean" onClick={()=>append(emptyExpression())}>
 				<Icon icon="list-filter-plus"/>{copy('添加条件排序','Add conditional sort')}
 			</Button>
-			{!!summarize(query,query.expression).active && <Button data-query-action="use-filter" onClick={()=>append(query.expression)}>
+			{!!summarize(query,query.expression).active && <Button disabled={full} data-query-action="use-filter" onClick={()=>append(query.expression)}>
 				<Icon icon="copy"/>{copy('复制筛选条件','Copy filter conditions')}
 			</Button>}
 		</div>
@@ -81,7 +86,7 @@ function SortPanel({query,visibleFields}:Props) {
 	</>;
 }
 
-function Filters({query}:Props) {
+export function Filters({query}:Props) {
 	const {expression,changeFilter}=query;
 	const quick=['today','week','month','overdue'] as const;
 	const index=expression.children.findIndex(n=>!('join' in n) && !n.not && isDateField(n.field) &&
@@ -110,7 +115,7 @@ function panelName(kind:NonNullable<Panel>) {
 	return kind==='filters'?copy('筛选','Filters'):kind==='search'?copy('搜索任务','Search tasks'):copy('排序','Sort');
 }
 
-function Popup({query,visibleFields,trigger,kind}:Props & {trigger:HTMLButtonElement;kind:NonNullable<Panel>}) {
+function Popup({query,visibleFields,trigger,kind,table}:Props & {trigger:HTMLButtonElement;kind:NonNullable<Panel>}) {
 	const {setPanel,search,setSearch}=query;
 	function close(restore:boolean) {
 		setPanel(null);
@@ -141,7 +146,7 @@ function Popup({query,visibleFields,trigger,kind}:Props & {trigger:HTMLButtonEle
 			</div>
 			<div data-query-footer>
 				{kind==='filters'?<Button data-query-action="clearFilters" onClick={query.clearFilters}>
-					{copy('清除搜索与条件','Clear search and filters')}
+					{table?copy('清除搜索与条件','Clear search and filters'):copy('清除条件','Clear filters')}
 				</Button>:<>
 					<Button data-query-action="clearSort" disabled={!query.rules.length} onClick={()=>query.setRules([])}>
 						{copy('清除排序','Clear sort')}
@@ -154,7 +159,7 @@ function Popup({query,visibleFields,trigger,kind}:Props & {trigger:HTMLButtonEle
 	</div>,trigger.ownerDocument.body);
 }
 
-function Toggle({query,kind,visibleFields}: Props & {kind:NonNullable<Panel>}) {
+function Toggle({query,kind,visibleFields,table,compact}: Props & {kind:NonNullable<Panel>}) {
 	const [trigger,setTrigger]=useState<HTMLButtonElement|null>(null);
 	const {panel,setPanel,rules,expression,search}=query;
 	const expanded=panel===kind;
@@ -167,27 +172,32 @@ function Toggle({query,kind,visibleFields}: Props & {kind:NonNullable<Panel>}) {
 	const title=[panelName(kind),summary].filter(Boolean).join(' · ');
 	return <>
 		<Button ref={setTrigger} data-query-panel-toggle={kind} aria-expanded={expanded} aria-haspopup="dialog"
-			data-active={active} aria-label={title} onClick={()=>setPanel(expanded?null:kind)}>
+			data-title-action={compact?(kind==='filters'?'filter':kind):undefined}
+			aria-pressed={active} data-active={active} aria-label={compact?panelName(kind):title} tooltip={compact?panelName(kind):title} onClick={()=>setPanel(expanded?null:kind)}>
 			<Icon icon={kind==='search'?'search':kind==='sort'?'arrow-down-up':'filter'}/>
-			{kind!=='search' && <span data-query-button-label>{panelName(kind)}</span>}
-			{count>0 && <small>{count}</small>}
+			{!compact && kind!=='search' && <span data-query-button-label>{panelName(kind)}</span>}
+			{!compact && count>0 && <small>{count}</small>}
 			{!!filters?.issues && <Icon icon="alert-circle"/>}
 			{missing.length>0 && <span data-query-hidden-sort={missing[0].field}><Icon icon="eye-off"/></span>}
 			{kind==='search' && active && <span data-query-term>{search}</span>}
 		</Button>
-		{expanded && trigger && <Popup {...{query,visibleFields,kind,trigger}}/>}
+		{!compact && expanded && trigger && <Popup {...{query,visibleFields,kind,trigger,table}}/>}
 	</>;
 }
 
 export function TaskQueryToolbar(props:Props) {
+	return <QueryToolbar {...props} table/>;
+}
+
+export function QueryToolbar(props:Props) {
 	const {query}=props;
 	return <div data-task-query>
-		<Toggle {...props} kind="search"/>
+		{props.table && <Toggle {...props} kind="search"/>}
 		<Toggle {...props} kind="filters"/>
-		<Toggle {...props} kind="sort"/>
-		<MobileChoice compact kind="query-group" label={copy('分组','Group by')} value={query.preferences.groupBy}
+		{props.sortable!==false && <Toggle {...props} kind="sort"/>}
+		{props.table && <MobileChoice compact kind="query-group" label={copy('分组','Group by')} value={query.preferences.groupBy}
 			options={taskGroupFields.map(field=>field==='none'
 				? {value:field,label:copy('不分组','No grouping'),icon:'group'} : fieldOption(field))}
-			onSelect={value=>query.update({groupBy:taskGroupFields.find(field=>field===value)??'none'})}/>
+			onSelect={value=>query.update({groupBy:taskGroupFields.find(field=>field===value)??'none'})}/>}
 	</div>;
 }

@@ -2,7 +2,7 @@ import { isChineseLanguage } from '../../../../i18n/i18n';
 import { projectName, projectPath } from '../../../../projects/model';
 import { getPriorityOptions, mobileDateFields, statusIcon } from '../../../mobile/choiceIcons';
 import type { Choice } from '../../../mobile/MobileChoice';
-import type { TaskQueryController } from './controller';
+import type { QueryControls } from './controller';
 import { isDateField, isMetadataField, type TaskSortField, type TaskOperator, type TaskQueryCondition, type TaskExpression, conditionIssue, unaryOperator } from './preferences';
 import type { TaskQueryGroup } from './projection';
 
@@ -40,6 +40,11 @@ export function fieldOption(value: TaskSortField): Choice {
 
 export function operatorLabel(operator: TaskOperator) {
 	switch (operator) {
+		case 'incomplete': return copy('未完成','Incomplete');
+		case 'unscheduled': return copy('未排期','Unscheduled');
+		case 'late': return copy('逾期未完成','Past due and open');
+		case 'done': return copy('已完成','Completed');
+		case 'cancelled': return copy('已取消','Cancelled');
 		case 'contains': return copy('包含', 'Contains');
 		case 'equals': return copy('等于', 'Is');
 		case 'notEquals': return copy('不等于', 'Is not');
@@ -61,7 +66,7 @@ export function operatorLabel(operator: TaskOperator) {
 	}
 }
 
-function statusLabel(query: TaskQueryController, key: string) {
+function statusLabel(query: QueryControls, key: string) {
 	const configured = query.states.get(key);
 	if (configured) return configured;
 	switch (key) {
@@ -72,7 +77,7 @@ function statusLabel(query: TaskQueryController, key: string) {
 	}
 }
 
-export function valueOptions(query: TaskQueryController, field: string): Choice[] | undefined {
+export function valueOptions(query: QueryControls, field: string): Choice[] | undefined {
 	if (field === 'priority') return getPriorityOptions();
 	if (field === 'tags') return query.tags.map(value=>({value,label:'#'+value}));
 	if (field === 'format') return [{value:'tasks',label:'Tasks'}, {value:'dataview',label:'Dataview'}];
@@ -87,7 +92,7 @@ export function valueOptions(query: TaskQueryController, field: string): Choice[
 	}
 }
 
-export function groupLabel(query: TaskQueryController, group: TaskQueryGroup) {
+export function groupLabel(query: QueryControls, group: TaskQueryGroup) {
 	const { field, value } = group;
 	if (!value) return copy('无值', 'No value');
 	switch (field) {
@@ -108,15 +113,15 @@ export function opLabel(field: TaskQueryCondition['field'], op:TaskOperator) {
 	}
 	return operatorLabel(op);
 }
-export function operand(query:TaskQueryController,field:string,value:string) {
+export function operand(query:QueryControls,field:string,value:string) {
 	if (field==='tags') return '#'+value;
 	if (field==='project') return projectPath(query.projects,value) ?? projectName(query.projects,value);
 	if (field==='status') return statusLabel(query,value);
 	if (field==='priority') return getPriorityOptions().find(o=>o.value===value)?.label ?? value;
 	return value;
 }
-export const conditionName=(rule:TaskQueryCondition)=>rule.field==='metadata' ? rule.key! : fieldLabel(rule.field);
-export function summarize(query:TaskQueryController,group:TaskExpression) {
+export const conditionName=(rule:TaskQueryCondition)=>rule.field==='metadata' ? rule.key! : rule.field==='anchor'?copy('排期日期','Planned date'):fieldLabel(rule.field);
+export function summarize(query:QueryControls,group:TaskExpression) {
 	let active=0,issues=0;
 	function describe(node:TaskExpression|TaskQueryCondition):string {
 		const not=node.not?copy('非 ','NOT '):'';

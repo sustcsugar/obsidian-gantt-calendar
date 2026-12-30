@@ -35,7 +35,7 @@ it('plugin onload registers both day execution slots and onunload removes them',
 	const disk = { ...DEFAULT_SETTINGS, globalTaskFilter: '', enableDailyNote: true };
 	const file = Object.assign(new TFile(), { path: 'tasks.md', basename: 'tasks', extension: 'md', stat: { mtime: 1 } });
 	const host = {
-		workspace: { onLayoutReady: jest.fn(), getLeavesOfType: () => [] },
+		workspace: { on: jest.fn(), onLayoutReady: jest.fn(), getLeavesOfType: () => [] },
 		metadataCache: { getFileCache: () => ({ listItems: [] }) },
 		vault: {
 			getMarkdownFiles: () => [file], getAbstractFileByPath: () => file,
@@ -44,7 +44,7 @@ it('plugin onload registers both day execution slots and onunload removes them',
 	};
 	const plugin = new GanttCalendarPlugin(host as never, {} as never);
 	Object.assign(plugin, {
-		loadData: async () => disk, saveData: async () => {}, registerView: jest.fn(), addCommand: jest.fn(), addSettingTab: jest.fn(),
+		loadData: async () => disk, saveData: async () => {}, registerEvent: jest.fn(), registerView: jest.fn(), addCommand: jest.fn(), addSettingTab: jest.fn(),
 		addRibbonIcon: () => ({ addClass: jest.fn() }),
 	});
 	try {

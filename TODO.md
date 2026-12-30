@@ -9,6 +9,7 @@
 - [TSK-126 修复跨版本文档迁移基线](docs/tasks/TSK-126-migration-base.md) · P0 · partial · needs-regression
 - [TSK-211 跨文件任务移动中断恢复与项目写入保护](docs/tasks/TSK-211-project-recovery.md) · P0 · partial · needs-regression
 - [TSK-103 统一任务字段检测、提取与清理规则](docs/tasks/TSK-103-field-table.md) · P1 · partial · needs-regression
+- [TSK-121 评估统一 React 与命令式悬浮运行时](docs/tasks/TSK-121-tooltip-runtime.md) · P1 · partial · needs-regression
 - [TSK-138 创建和编辑任务共用紧凑日期时间与连续选区](docs/tasks/TSK-138-task-date-range.md) · P1 · partial · needs-regression
 - [TSK-139 重设计快速创建与完整编辑任务面板](docs/tasks/TSK-139-task-form.md) · P1 · partial · needs-regression
 - [TSK-140 统一飞书同步执行结果与统计](docs/tasks/TSK-140-feishu-outcome.md) · P1 · partial · needs-regression
@@ -147,6 +148,5 @@
 - [TSK-113 下拉菜单按实际尺寸避让视口边缘](docs/tasks/TSK-113-menu-position.md) · unknown · needs-triage · needs-regression
 - [TSK-114 核实链接片段与标签边界误判](docs/tasks/TSK-114-tag-boundary.md) · unknown · needs-triage · needs-regression
 - [TSK-120 评估大型模块拆分及设置与网络解耦](docs/tasks/TSK-120-module-scope.md) · unknown · needs-triage · unverified
-- [TSK-121 评估统一 React 与命令式悬浮运行时](docs/tasks/TSK-121-tooltip-runtime.md) · unknown · needs-triage · unverified
 - [TSK-124 核验远端 Verify 并校准 Linux 甘特性能预算](docs/tasks/TSK-124-linux-budgets.md) · unknown · needs-triage · needs-regression
 - [TSK-214 项目任务标题支持 Markdown 层级并统一预览与写入](docs/tasks/TSK-214-project-heading-level.md) · unknown · needs-triage · unverified

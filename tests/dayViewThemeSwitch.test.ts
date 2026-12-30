@@ -25,10 +25,11 @@ import { installObsidianDom } from './harness/obsidianDom';
 import type { GCTask, IPluginContext } from '../src/types';
 
 /**
- * 与 calendarHierarchy.test 同一桩：motion 在 jsdom 里没有动画帧，AnimatePresence(mode="wait") 的退场
+ * 与 calendarHierarchy.test 同一桩：motion 在 jsdom 里没有动画帧，AnimatePresence 的退场
  * 永不结束，换 key 后旧子树会一直挂着，掩盖真实的重挂载。按透传渲染后 key 变化即替换，与宿主一致。
  */
 jest.mock('motion/react', () => ({
+	useIsPresent: () => true,
 	AnimatePresence: ({ children }: { children: unknown }) => children,
 	motion: { div: ({ children, className, style }: { children?: unknown; className?: string; style?: unknown }) =>
 		jest.requireActual<typeof import('react')>('react').createElement('div', { className, style }, children as never) },

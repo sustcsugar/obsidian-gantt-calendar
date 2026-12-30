@@ -171,6 +171,8 @@ export default class GanttCalendarPlugin extends Plugin {
 		});
 
 		addIcon(REVEAL_ICON, REVEAL_SVG);
+		this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => TooltipManager.changeLeaf(leaf?.view.containerEl.ownerDocument)));
+		this.registerEvent(this.app.workspace.on('window-close', (_, win) => TooltipManager.release(win.document)));
 		this.registerView(GC_VIEW_ID, (leaf) => new GCMainView(leaf, this));
 		this.registerView(GC_SIDEBAR_VIEW_ID, (leaf) => new GCSidebarView(leaf, this));
 

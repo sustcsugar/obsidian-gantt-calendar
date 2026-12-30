@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
+// Main view, Home editor and sidebar may all be mounted in one window.
+const openInspector = new WeakMap<Document, () => void>();
+
 /** Keep a non-modal inspector in the owning Obsidian window. Nested pickers own their first Escape. */
 export function useQueryPopup(trigger:HTMLButtonElement, close:(escape:boolean)=>void) {
 	const ref=useRef<HTMLDivElement>(null);
@@ -11,6 +14,9 @@ export function useQueryPopup(trigger:HTMLButtonElement, close:(escape:boolean)=
 		const doc=trigger.ownerDocument;
 		const win=doc.defaultView;
 		if (!el || !win) return;
+		openInspector.get(doc)?.();
+		const dismiss=()=>latest.current(false);
+		openInspector.set(doc,dismiss);
 		const viewport=win.visualViewport;
 		const update=()=>{
 			const bounds=trigger.getBoundingClientRect();
@@ -31,6 +37,7 @@ export function useQueryPopup(trigger:HTMLButtonElement, close:(escape:boolean)=
 		el.querySelector<HTMLInputElement>('[data-query-search]')?.focus({preventScroll:true});
 		if (!el.contains(doc.activeElement)) el.focus({preventScroll:true});
 		return ()=>{
+			if (openInspector.get(doc)===dismiss) openInspector.delete(doc);
 			observer?.disconnect();
 			win.removeEventListener('resize',update);
 			viewport?.removeEventListener('resize',update);

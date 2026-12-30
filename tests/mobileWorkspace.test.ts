@@ -330,7 +330,8 @@ test('mobile library filters, sorts, changes hierarchy and keeps temporary layer
   expect(host.querySelectorAll('[data-sort-rule]')).toHaveLength(1);
   expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'dueDate',order:'asc'}]);
   await click('[data-sort-field-trigger="0"]');
-  expect(document.querySelectorAll('[data-sort-field-option]')).toHaveLength(7);
+  expect(Array.from(document.querySelectorAll('[data-sort-field-option]'),o=>o.getAttribute('data-value')))
+   .toEqual(expect.arrayContaining(['dueDate','priority','description','createdDate','scheduledDate','startDate','completionDate','project','progress','status','tags']));
   await act(async()=>document.querySelector<HTMLButtonElement>('[data-sort-field-option="priority"]')!.click());
   expect(useCalendarStore.getState().listPrefs.mobile.sortRules).toEqual([{field:'priority',order:'asc'}]);
   await click('[data-sort-direction="0"]');

@@ -263,8 +263,5 @@
   },
   "src/utils/taskFilter.ts": {
     "regex /\\\\/g": 2
-  },
-  "src/utils/tooltipManager.ts": {
-    "bem 'gc-u-hidden'": 3
   }
 }

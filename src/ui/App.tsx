@@ -4,8 +4,8 @@ import { ToolbarTarget } from './components/ToolbarSlot';
 import { usePlugin } from './pluginContext';
 import { resolveView } from '../settings/views';
 import { MemoView } from '../memo';
-import { type JSX } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { type ComponentProps, type JSX } from 'react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { useCalendarStore } from './store/calendarStore';
 import { ToolbarBar } from './components/Toolbar';
 import { MobileWorkspace } from './mobile/MobileWorkspace';
@@ -42,6 +42,12 @@ function renderView(viewType: CalendarViewType): JSX.Element {
 		case 'gantt':
 			return <GanttView />;
 	}
+}
+
+// Forward Motion's layout ref (React 19) and retire keyboard and pointer targets together.
+function ViewPane(props: ComponentProps<typeof motion.div>) {
+	const present = useIsPresent();
+	return <motion.div {...props} inert={!present} />;
 }
 
 /**
@@ -89,9 +95,9 @@ export function App(): JSX.Element {
 				>
 					<ToolbarBar targetRef={setTarget} />
 					<ToolbarTarget.Provider value={target}>
-					<AnimatePresence mode="wait" initial={false}>
-						{!isGantt ? (
-							<motion.div
+						{/* Commit incoming tools with navigation while the old pane finishes fading. */}
+						<AnimatePresence mode="popLayout" root={target?.ownerDocument.head} initial={false}>
+							<ViewPane
 								/*
 								 * 桌面日视图不随 settingsVersion 换 key（R07 · D5）：宿主切换明暗主题会经
 								 * ThemeManager → refreshAllViews → bumpSettings 改变该版本，换 key 会把整个日视图
@@ -102,7 +108,7 @@ export function App(): JSX.Element {
 								key={viewType === 'day' || viewType === 'month' || viewType === 'task' ? viewType : `${viewType}-${settingsVersion}`}
 								className={`calendar-content${isGantt ? ' gantt-mode' : ''}`}
 								style={{ overflow: isWaterfall ? 'visible' : undefined }}
-								initial={{ opacity: 0 }}
+								initial={isGantt ? false : { opacity: 0 }}
 								animate={{ opacity: 1 }}
 								exit={{ opacity: 0 }}
 								transition={easeOutTransition(MOTION.dur.normal)}
@@ -113,16 +119,8 @@ export function App(): JSX.Element {
 									<div role="status">{isChineseLanguage() ? '正在索引，仅显示部分任务' : 'Indexing… Showing partial results'}</div>
 									<MonthView preview={preview} />
 								</> : <CalendarSkeleton />}
-							</motion.div>
-						) : (
-							<div
-								key={`gantt-${settingsVersion}`}
-								className="calendar-content gantt-mode"
-							>
-								{tasksReady ? <GanttView /> : <CalendarSkeleton />}
-							</div>
-						)}
-					</AnimatePresence>
+							</ViewPane>
+						</AnimatePresence>
 					</ToolbarTarget.Provider>
 				</div>
 			</TooltipProvider>

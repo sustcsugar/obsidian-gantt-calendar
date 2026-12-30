@@ -22,6 +22,8 @@ import { label, mobile, priorityName, AgendaList } from './TaskRows';
 import { MobileAgenda } from './MobileAgenda';
 import { MobileLibrary, useMobileLibraryController } from './MobileLibrary';
 import { useMobileDismiss } from './useMobileDismiss';
+import { QueryToolbar, Filters, SortPanel } from '../views/taskTable/query/TaskQueryToolbar';
+import { MAX_MOBILE_SORT_RULES } from './model';
 import { SortRulePanel } from './SortRulePanel';
 import { MobileCompletionContext, useMobileCompletionController } from './MobileCompletion';
 
@@ -225,7 +227,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 	useMobileDismiss(!!popover || searchOpen, root, {
 		inside: (target) => {
 			if (target.closest('[data-popover]')) return true;
-			if (target.closest('[data-choice-menu]')) return true;
+			if (target.closest('[data-choice-menu],[data-gc-date-popup]')) return true;
 			if (target.closest('[data-day-trigger]')) return false;
 			if (searchOpen) return !!target.closest('[data-search-surface]');
 			return !!target.closest('[data-title-action]');
@@ -240,7 +242,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 		},
 		keyDown: (event) => {
 			if (event.key === 'Escape') {
-				if (activeDocument.querySelector('[data-sort-field-menu]')) return;
+				if (activeDocument.querySelector('[data-choice-menu],[data-gc-date-popup]')) return;
 				if (filterMenu) {
 					filterTriggerFocus.current = filterMenu;
 					setFilterMenu('');
@@ -422,26 +424,14 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 								</Button>
 								{library ? (
 									<>
-										<Button
-											type="button"
-											aria-label={label('filter')}
-											aria-pressed={libraryController.filterActive}
-											aria-expanded={popover === 'filter'}
-											data-title-action="filter"
-											onClick={() => togglePopover('filter')}
-										>
-											<Icon icon="filter" />
-										</Button>
-										<Button
-											type="button"
-											aria-label={label('sort')}
-											aria-pressed={libraryController.sortRules.length > 0}
-											aria-expanded={popover === 'sort'}
-											data-title-action="sort"
-										onClick={() => togglePopover('sort')}
-										>
-											<Icon icon="arrow-up-down" />
-										</Button>
+										<QueryToolbar compact query={{
+											...libraryController.controls,
+											panel:popover==='filter'?'filters':popover==='sort'?'sort':null,
+											setPanel:next=>{
+												if (next==='filters'||next==='sort') togglePopover(next==='filters'?'filter':'sort');
+												else closeTemporaryLayers();
+											},
+										}}/>
 										<Button
 											type="button"
 											aria-label={libraryController.tree ? label('treeMode') : label('flatMode')}
@@ -525,7 +515,7 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 				</div>
 			)}
 			{library && popover === 'filter' && (
-				<div className={mobile('popover')} data-popover="filter">
+				<div className={mobile('popover')} data-popover="filter" data-query-panel="filters">
 					<strong>{i18n.t('mobile.resultCount', { count: libraryController.count })}</strong>
 					<div className={mobile('filter-selects')} role="group" aria-label={label('filter')}>
 						{filterMenus.map((menu) => (
@@ -594,14 +584,17 @@ export function MobileWorkspace({ sidebar = false }: { sidebar?: boolean }) {
 					>
 						{label('reset')}
 					</Button>
+					<div data-query-content><Filters query={libraryController.controls}/></div>
 				</div>
 			)}
 			{library && popover === 'sort' && (
-				<SortRulePanel
-					rules={libraryController.sortRules}
-					onChange={libraryController.setSortRules}
-					onClear={libraryController.clearSort}
-				/>
+				<div className={mobile('popover')} data-popover="sort" data-query-panel="sort">
+					<div data-query-content>
+						<SortPanel query={libraryController.controls}
+							full={libraryController.controls.rules.length>=MAX_MOBILE_SORT_RULES}
+							rows={<SortRulePanel query={libraryController.controls}/>}/>
+					</div>
+				</div>
 			)}
 			{popover === 'more' && (
 				<div className={mobile('popover')} data-popover="more">

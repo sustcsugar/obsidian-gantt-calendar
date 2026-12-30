@@ -6,7 +6,7 @@ import { getHierarchyNode, getParentNode, type TaskHierarchyIndex } from '../../
 import { i18n } from '../../../../i18n/i18n';
 import { compareDescription, comparePriority } from '../../../../tasks/taskSorter';
 import { getVirtualMetadata, isVirtualTask } from '../../../../tasks/virtualTaskGenerator';
-import type { GCTask } from '../../../../types';
+import { resolveAnchorDateField, type GCTask } from '../../../../types';
 import { matchingField } from '../../../utils/listProjection';
 import { inferStatus } from '../../../utils/taskFilters';
 import { isCustomKey, isDateField, isMetadataField, numericField, type TaskQueryCondition, type TaskSortField, type TaskSortRule } from './preferences';
@@ -35,7 +35,8 @@ export function taskProgress(task: GCTask, hierarchy: TaskHierarchyIndex | null)
 }
 
 /** Cache only within one projection. A new project index or hierarchy always gets fresh values. */
-export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyIndex | null, now=new Date()) {
+export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyIndex | null, now=new Date(), monday=true,
+	statusPredicate?:(selected:string[])=>Predicate) {
 	const ids = new Map<GCTask, string>();
 	const names = new Map<string, string>();
 	function project(task: GCTask) {
@@ -57,7 +58,7 @@ export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyInde
 		return id !== 'none' && (id.toLowerCase().includes(text) || name(id).toLowerCase().includes(text));
 	}
 	function values(task: GCTask, { field, key }: TaskQueryCondition): string[] {
-		if (isDateField(field)) return [];
+		if (isDateField(field) || field==='anchor') return [];
 		switch (field) {
 			case 'metadata': return task.metadataFields?.filter(f => f.key === key).map(f => f.value) ?? [];
 			case 'tags': return task.tags ?? [];
@@ -70,6 +71,26 @@ export function queryFields(projects: ProjectIndex, hierarchy: TaskHierarchyInde
 	function condition(rule: TaskQueryCondition): Predicate {
 		const { operator, field, value, end } = rule;
 		if (isDateField(field)) return datePredicate(rule,field,now);
+		if (field==='anchor') {
+			const predicates=new Map<DateFieldType,Predicate>();
+			return task=>{
+				const key=resolveAnchorDateField(task);
+				if (!key) return false;
+				if (!predicates.has(key)) predicates.set(key,datePredicate(rule,key,now,monday));
+				return predicates.get(key)!(task);
+			};
+		}
+		if (field==='status') {
+			if (operator==='oneOf' && statusPredicate && rule.values?.length) return statusPredicate(rule.values);
+			if (operator==='incomplete') return t=>!t.completed&&!t.cancelled;
+			if (operator==='unscheduled') return t=>!t.completed&&!t.cancelled&&!t.dueDate&&!t.startDate&&!t.scheduledDate;
+			if (operator==='done') return t=>t.completed&&!t.cancelled;
+			if (operator==='cancelled') return t=>!!t.cancelled;
+			if (operator==='late') {
+				const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+				return t=>!t.completed&&!t.cancelled&&!!t.dueDate&&t.dueDate<today;
+			}
+		}
 		const exactId = field === 'project' || field === 'status';
 		const clean = (s:string) => exactId ? s : (field==='tags'?tagText(s):s.trim()).toLowerCase();
 		const wanted=clean(value ?? '');

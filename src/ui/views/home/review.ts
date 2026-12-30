@@ -74,10 +74,11 @@ export function anchorDate(task: GCTask) {
 	return field ? getTaskDateField(task, field) : undefined;
 }
 
-export function plannedYear(tasks: GCTask[], year: number, limit: number) {
+export function plannedYear(tasks: GCTask[], year: number, limit: number, matches?:(task:GCTask)=>boolean) {
 	const real = tasks.filter(t => !t.cancelled && !isVirtualTask(t));
 	const previews = generateVirtualInstances(real, new Date(year, 0, 1), new Date(year, 11, 31, 23, 59, 59, 999), undefined, limit);
-	return annualCounts([...real, ...previews], year, anchorDate);
+	const candidates=[...real,...previews];
+	return annualCounts(matches?candidates.filter(matches):candidates, year, anchorDate);
 }
 
 function annualCounts(tasks: GCTask[], year: number, dateOf: (task: GCTask) => Date | undefined) {

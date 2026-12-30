@@ -16,7 +16,7 @@ import { Button, TextInput } from '../../components/Controls';
 import { showConfirmDialog } from '../../modals/ConfirmDialog';
 import { usePlugin } from '../../pluginContext';
 import { useCalendarStore } from '../../store/calendarStore';
-import { ProjectScope, useProjectIndex } from '../../../projects/Scope';
+import { CardQuery } from './cardQuery';
 import { addCard, defaults, kinds, place, readLayout, type Kind, type Card } from './layout';
 
 const moduleIcons: Record<Kind, string> = {
@@ -41,8 +41,6 @@ export function name(kind: Kind) {
 	}[kind];
 }
 function Options({ card: c, change }: { card: Card; change: (patch: Partial<Card>) => void }) {
-	const plugin = usePlugin(),
-		index = useProjectIndex(plugin.projects);
 	const toggle = (key: keyof Card, title: string) => (
 		<Button aria-pressed={!!c[key]} onClick={() => change({ [key]: !c[key] })}>
 			{title}
@@ -89,44 +87,7 @@ function Options({ card: c, change }: { card: Card; change: (patch: Partial<Card
 			</label>
 			{toggle('hideTitle', tr('隐藏标题', 'Hide title'))}
 			{toggle('follow', tr('跟随首页', 'Follow Home'))}
-			{c.kind !== 'memo' && (
-				<>
-					<ProjectScope
-						plugin={plugin}
-						index={index}
-						scope={c.project ?? ''}
-						change={(project) => change({ project })}
-					/>
-				</>
-			)}
-			{c.kind === 'tasks' && (
-				<>
-					{choices(
-						'day',
-						['all', 'today', 'week', 'month'],
-						[
-							tr('全部日期', 'Any date'),
-							tr('今天', 'Today'),
-							tr('本周', 'This week'),
-							tr('本月', 'This month'),
-						],
-					)}
-					{choices(
-						'status',
-						['all', 'open', 'done'],
-						[tr('全部状态', 'Any status'), tr('未完成', 'Open'), tr('已完成', 'Done')],
-					)}
-					<label>
-						{tr('标签', 'Tag')}
-						<TextInput value={c.tag ?? ''} onChange={(e) => change({ tag: e.target.value })} />
-					</label>
-					{choices(
-						'sort',
-						['source', 'due', 'priority'],
-						[tr('原顺序', 'Source'), tr('截止日', 'Due'), tr('优先级', 'Priority')],
-					)}
-				</>
-			)}
+			{c.kind !== 'memo' && <CardQuery card={c} change={change}/>}
 			{['review', 'history', 'memo'].includes(c.kind) &&
 				choices('period', c.kind === 'review' ? ['week', 'month'] : ['week', 'month', 'all'], [
 					tr('周', 'Week'),

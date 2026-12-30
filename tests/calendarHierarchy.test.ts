@@ -26,6 +26,7 @@ jest.mock('obsidian', () => ({
 }));
 
 jest.mock('motion/react', () => ({
+	useIsPresent: () => true,
 	AnimatePresence: ({ children }: { children: unknown }) => children,
 	motion: { div: ({ children, className, style, ref }: ComponentProps<'div'>) =>
 		jest.requireActual<typeof import('react')>('react').createElement('div', { className, style, ref }, children) },
@@ -130,11 +131,12 @@ async function unmount() {
 
 // 模拟宿主重新打开笔记库，重扫内存文件。设置写盘另由 ganttSettings 覆盖。
 async function reopen() {
-	const { viewFilters, ganttCollapsedTids } = useCalendarStore.getState();
+	const { viewFilters, listPrefs, ganttCollapsedTids } = useCalendarStore.getState();
 	await unmount();
 	useCalendarStore.setState(useCalendarStore.getInitialState(), true);
 	const store = useCalendarStore.getState();
 	store.hydrateViewFilters(viewFilters);
+	useCalendarStore.setState({listPrefs});
 	store.hydrateGanttCollapsed(ganttCollapsedTids);
 	await mount();
 }
@@ -668,11 +670,19 @@ describe('显式清空筛选后逐视图操作', () => {
 		expect(host.notes[work].split('\n')[0]).toContain('[parent:: aaaaaaaa]');
 	});
 
-	async function tagFilter(name: string) {
-		await click(document.querySelector<HTMLElement>('button[aria-label="' + i18n.t('toolbar.tagFilter.ariaLabel') + '"]')!);
-		await click(Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(el => el.textContent?.includes(name))!);
-		await click(document.body);
+	const queryButton = (selector:string)=>document.querySelector<HTMLElement>(selector)!;
+	async function toggleFilter(field:'tags'|'status',value:string) {
+		await click(queryButton('[data-query-panel-toggle=filters]'));
+		const selector='[data-query-condition='+field+'] [data-choice=query-value]';
+		if (!queryButton(selector)) {
+			await click(queryButton('[data-choice=query-filter]'));
+			await click(queryButton('[data-choice-menu=query-filter] [data-value='+field+']'));
+		}
+		await click(queryButton(selector));
+		await click(queryButton('[data-choice-menu=query-value] [data-value="'+value+'"]'));
+		await click(queryButton('[data-query-action=done]'));
 	}
+	const tagFilter = (name:string)=>toggleFilter('tags',name);
 
 	test('V04 年视图只计锚定日，忽略折叠、关系和汇总范围，点击进入当日', async () => {
 		await switchTo('year');
@@ -697,11 +707,7 @@ describe('显式清空筛选后逐视图操作', () => {
 		expect(card('打包')).toBeDefined();
 	});
 
-	async function filterStatus(key: string) {
-		await click(document.querySelector<HTMLElement>('button[aria-label="' + i18n.t('toolbar.statusFilter.ariaLabel') + '"]')!);
-		await click(button(i18n.t('taskStatus.' + key)));
-		await click(document.body);
-	}
+	function filterStatus(key:string) { return toggleFilter('status',key); }
 
 	test('甘特待办按根任务收起整组，已完成子孙保留勾选，重开仍可恢复', async () => {
 		await filterStatus('todo');
@@ -1031,8 +1037,9 @@ describe('显式清空筛选后逐视图操作', () => {
 	// This scenario remounts the entire workspace after each of six edits.
 	test('G14 换父、改名、排序、折叠、展开后，逐步比对增量与全量重扫，再勾选改名项', async () => {
 		const changeSort = async () => {
-			await click(document.querySelector<HTMLElement>('button[aria-label="' + i18n.t('toolbar.sort.ariaLabel') + '"]')!);
-			await click(button(i18n.t('toolbar.sort.options.dueDate')));
+			await click(queryButton('[data-query-panel-toggle=sort]'));
+			await click(queryButton('[data-query-rule=dueDate] [data-query-action=reverse]'));
+			await click(queryButton('[data-query-action=done]'));
 		};
 		// E 获得标识后，将 D 从 B 移到同级的 E，再通过表单改挂 A。
 		const moveAtSameDepth = () => editWork(initial[work]

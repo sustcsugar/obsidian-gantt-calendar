@@ -1,5 +1,6 @@
-import { membership, projectName } from '../../projects/model';
-import { useViewProjects } from '../../projects/Scope';
+import { isVirtualTask } from '../../tasks/virtualTaskGenerator';
+import { summarize } from './taskTable/query/labels';
+import { useViewQuery } from './viewQuery';
 import { Button } from '../components/Controls';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { isChineseLanguage } from '../../i18n/i18n';
@@ -9,7 +10,6 @@ import { getAncestorChain, getParentNode, getTaskKey } from '../../tasks/hierarc
 import { searchGantt } from '../modals/HierarchyActions';
 import { openGanttRowMenu } from '../../gantt/ganttRowMenu';
 import { openFileInExistingLeaf } from '../../utils/fileOpener';
-import { sortTasks } from '../../tasks/taskSorter';
 import { GanttClasses, ToolbarClasses, ViewClasses } from '../../utils/bem';
 import { Logger } from '../../utils/logger';
 import { generateVirtualInstances } from '../../tasks/virtualTaskGenerator';
@@ -23,7 +23,7 @@ import {
 } from '../../gantt';
 import { i18n } from '../../i18n/i18n';
 import { usePlugin, useApp } from '../pluginContext';
-import { useCalendarStore, selectViewFilter } from '../store/calendarStore';
+import { useCalendarStore } from '../store/calendarStore';
 
 const GANTT_CONFIG: GanttChartConfig = {
 	view_mode: 'week',
@@ -43,12 +43,10 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 	const plugin = usePlugin();
 	const app = useApp();
 	const pool = useStore((s) => s.tasks);
-	const {visible: tasks, control, active, index} = useViewProjects(plugin, pool);
 	const hierarchyIndex = useStore((s) => s.hierarchy);
 	const collapsedTids = useStore((s) => s.ganttCollapsedTids);
 	const sessionCollapsed = useStore((s) => s.ganttSessionCollapsed);
 	const toggleCollapsed = useStore((s) => s.toggleGanttCollapsed);
-	const filter = useStore((s) => selectViewFilter(s, 'gantt'));
 	const ganttScroll = useStore((s) => s.ganttScroll);
 	const lastScroll = useRef(ganttScroll?.seq);
 	const hierarchyEnabled = plugin.settings.enableTaskHierarchy;
@@ -66,29 +64,22 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 
 	const handler = useMemo(() => new TaskUpdateHandler(app, plugin), [app, plugin]);
 
-	const filteredTasks = useMemo(() => {
-		const withAssigned = TaskDataAdapter.applyFilters(
-			tasks,
-			filter.status,
-			filter.tag.selectedTags,
-			filter.tag.operator,
-			hierarchy
-		);
-		return sortTasks(withAssigned, filter.sort);
-	}, [tasks, filter, hierarchy]);
-
 	// 重复任务：为甘特图生成虚拟实例
-	const tasksWithVirtuals = useMemo(() => {
+	const candidates = useMemo(() => {
 		const recurringLimit = plugin.settings.recurringTaskDisplayLimit ?? 5;
 		const ref = new Date();
 		const rangeStart = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
 		const rangeEnd = new Date(ref.getFullYear() + 1, ref.getMonth(), ref.getDate());
 		const virtuals = generateVirtualInstances(
-			filteredTasks, rangeStart, rangeEnd,
+			pool, rangeStart, rangeEnd,
 			startField, recurringLimit,
 		);
-		return [...filteredTasks, ...virtuals];
-	}, [filteredTasks, startField, plugin.settings.recurringTaskDisplayLimit]);
+		return [...pool, ...virtuals];
+	}, [pool, startField, plugin.settings.recurringTaskDisplayLimit]);
+
+	const {rows:tasksWithVirtuals, control:tools, controls, predicate} = useViewQuery('gantt', pool, candidates, useStore);
+	const control = useStore===useCalendarStore ? tools : null;
+	const filteredTasks = useMemo(()=>tasksWithVirtuals.filter(t=>!isVirtualTask(t)),[tasksWithVirtuals]);
 
 	const expandedRows = useMemo(() => {
 		// 关闭父子关系开关时回到改造前的平铺行为（可一键回退）
@@ -201,7 +192,7 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 
 	const revealNotice = revealTarget && !target && (
 		<div role="status" className={GanttClasses.elements.emptyHint}>
-			{(active && membership(revealTarget, index) !== active) || !TaskDataAdapter.applyFilters([revealTarget], filter.status, filter.tag.selectedTags, filter.tag.operator, hierarchy).length
+			{predicate && !predicate(revealTarget)
 				? i18n.t('gantt.createdFiltered') : i18n.t('gantt.createdUnscheduled')}
 			<Button type="button" onClick={() => {
 				void openFileInExistingLeaf(app, revealTarget.filePath, revealTarget.lineNumber);
@@ -227,18 +218,13 @@ export function GanttView({useStore=useCalendarStore}:{useStore?:typeof useCalen
 
 	const emptyReasons = useMemo(() => {
 		const reasons: string[] = [];
-		if (active) reasons.push(projectName(index, active));
-		if (filter.status.selectedStatuses.length > 0) {
-			reasons.push(i18n.t('views.ganttView.currentFilter', { count: filter.status.selectedStatuses.length }));
-		}
-		if (filter.tag.selectedTags.length > 0) {
-			reasons.push(i18n.t('views.ganttView.tagFilter', { tags: filter.tag.selectedTags.join(', ') }));
-		}
+		const summary = summarize(controls,controls.expression);
+		if (summary.active) reasons.push(summary.text);
 		if (!startField || !endField) {
 			reasons.push(i18n.t('views.ganttView.missingFieldConfig'));
 		}
 		return reasons;
-	}, [filter, startField, endField, active, index]);
+	}, [controls, startField, endField]);
 
 	if (!hasTasks) {
 		return (

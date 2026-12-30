@@ -222,8 +222,8 @@
 	/* 使用 Obsidian 变量确保主题兼容性 */
 	color: var(--text-normal);
 	cursor: pointer;
-	/* 分属性过渡，背景色快速，transform 中速，阴影慢速 */
-	transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease, font-weight 0.1s ease;
+	/* 强调色随选中项同步切换，凸起、阴影和字重继续过渡。 */
+	transition: box-shadow 0.2s ease, transform 0.15s ease, font-weight 0.1s ease;
 	font-size: var(--gc-font-sm);
 	font-weight: 500;
 	min-width: 0;
@@ -257,20 +257,25 @@
 	line-height: 1;
 }
 
-/* 悬停状态 - 复用激活按钮的凸起效果 */
+/* 悬停保留凸起反馈，只有选中项使用强调色。 */
 .gc-toolbar__view-selector-group button.gc-toolbar__view-selector-btn:hover:not(.gc-toolbar__view-selector-btn--active) {
-	/* 使用强调色混合半透明背景，避免使用 opacity 实现平滑过渡 */
-	background-color: color-mix(in srgb, var(--interactive-accent) 70%, transparent);
+	background-color: var(--background-modifier-hover);
 	/* 凸起阴影效果 */
 	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-	/* 白色文字 */
-	color: var(--text-on-accent);
+	color: var(--text-normal);
 	transform: translateY(-1px);
+}
+
+/* 仅新选中项加深强调色，避免两枚按钮同时呈现选中态。 */
+@keyframes gc-view-select {
+	from { background-color: color-mix(in srgb, var(--interactive-accent) 80%, var(--background-primary)); }
+	to { background-color: var(--interactive-accent); }
 }
 
 /* 激活状态 - 凸起效果 */
 /* 使用 button 元素选择器提高特异性 (0,2,1)，确保核心样式不被覆盖 */
 .gc-toolbar__view-selector-group button.gc-toolbar__view-selector-btn--active {
+	animation: gc-view-select var(--gc-dur-normal) ease;
 	/* 使用 Obsidian 强调色作为背景，使激活状态更明显 */
 	background-color: var(--interactive-accent);
 	/* 凸起阴影效果 */
@@ -698,7 +703,6 @@
 .gc-toolbar__right {margin-inline-start:auto;flex-wrap:wrap;min-width:0}
 .gc-toolbar__right [data-view-tools] {display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:100%}
 .gc-toolbar__right [data-view-tools]:empty {display:none}
-.gc-toolbar [data-view-tools] [data-project-scope] {padding:0;max-width:min(100%,224px)}
 .gc-toolbar [data-view-tools] .gc-tree-controls {padding:0;margin:0;gap:4px}
 .gc-toolbar__left {min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .gc-sidebar__tab-bar {flex-wrap:wrap}
@@ -729,12 +733,3 @@
 }
 
 .gc-toolbar[data-project-tools] {container-type:inline-size}
-.gc-toolbar [data-view-project=true] button[data-choice] {
-	background:color-mix(in srgb,var(--interactive-accent) 16%,var(--background-primary));
-	color:var(--text-accent);
-}
-@container (max-width:760px) {
-	.gc-toolbar [data-view-project] button[data-choice]>span:not(:first-child) {display:none}
-	.gc-toolbar [data-view-project=true] button[data-choice] {box-shadow:inset 0 -2px var(--interactive-accent)}
-}
-.gc-dropdown-menu[data-choice-menu=project] {z-index:max(101,calc(var(--layer-modal,50) + 2))}

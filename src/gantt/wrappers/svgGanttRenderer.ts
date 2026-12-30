@@ -61,6 +61,7 @@ export class SvgGanttRenderer {
 	private tasks: GanttChartTask[] = [];
 	private container: HTMLElement;
 	private plugin: IPluginContext;
+	private readonly tooltip: TooltipManager;
 	private app: App | null;  // Obsidian App 实例
 
 	// 时间颗粒度
@@ -142,6 +143,7 @@ export class SvgGanttRenderer {
 		this.container = container;
 		this.config = config;
 		this.plugin = plugin;
+		this.tooltip = new TooltipManager(plugin);
 		const width = plugin.settings.ganttColumnWidth;
 		if (Number.isFinite(width) && width >= 100) this.preferredWidth = width;
 		this.taskColumnWidth = this.preferredWidth;
@@ -886,7 +888,7 @@ export class SvgGanttRenderer {
 			const latest = this.currentTask(id);
 			if (latest && !isTouchNow()) this.showPopup(latest, cell, { x: event.clientX, y: event.clientY });
 		});
-		cell.addEventListener('mouseleave', () => this.hidePopup());
+		cell.addEventListener('mouseleave', () => this.hidePopup(cell));
 
 		const info = scheduleStatus(task);
 		const warning = task.hierarchyIssue || overruns(task).join(' ');
@@ -1167,7 +1169,7 @@ export class SvgGanttRenderer {
 					const latest = this.currentTask(id);
 					if (latest && !isTouchNow()) this.showPopup(latest, e.currentTarget as Element, { x: e.clientX, y: e.clientY });
 				});
-				group.addEventListener('mouseleave', () => this.hidePopup());
+				group.addEventListener('mouseleave', () => this.hidePopup(group));
 			}
 			this.barElements.set(id, group);
 			const old = previous.get(id);
@@ -1214,7 +1216,7 @@ export class SvgGanttRenderer {
 	}
 
 	/**
-	 * 显示弹窗（使用全局 TooltipManager）
+	 * 显示弹窗（按文档共享详情）
 	 * @param task - 甘特图任务
 	 * @param targetElement - 目标元素
 	 * @param mousePosition - 鼠标位置（可选）
@@ -1222,18 +1224,14 @@ export class SvgGanttRenderer {
 	private showPopup(task: GanttChartTask, targetElement: Element, mousePosition?: MousePosition): void {
 		if (!this.plugin || !task.filePath) return;
 
-		const tooltipManager = TooltipManager.getInstance(this.plugin);
-		tooltipManager.show(task.sourceTask ?? task as unknown as GCTask, targetElement as HTMLElement, mousePosition);
+		this.tooltip.show(task.sourceTask ?? task as unknown as GCTask, targetElement as HTMLElement, mousePosition);
 	}
 
 	/**
-	 * 隐藏弹窗（使用全局 TooltipManager）
+	 * 隐藏弹窗（按文档共享详情）
 	 */
-	private hidePopup(): void {
-		if (!this.plugin) return;
-
-		const tooltipManager = TooltipManager.getInstance(this.plugin);
-		tooltipManager.hide();
+	private hidePopup(anchor?: Element): void {
+		this.tooltip.hide(anchor);
 	}
 
 	/** 拖拽控制器 */
@@ -1334,7 +1332,7 @@ export class SvgGanttRenderer {
 		this.rowLayer = this.barLayer = this.columnLayer = undefined;
 		this.mountedTasks.clear();
 		this.chartResize?.disconnect();
-		TooltipManager.release(this.container);
+		this.tooltip.cancel();
 
 		// Detach document-level listeners: destroying the view during an active
 		// drag/resize would otherwise keep this renderer alive forever.

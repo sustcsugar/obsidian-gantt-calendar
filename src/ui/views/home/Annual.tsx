@@ -60,6 +60,8 @@ const thresholds=[0,1,2,5,10,20];
 const level=(count:number)=>thresholds.filter(n=>count>=n).length-1;
 
 interface Props {
+	planSources?:GCTask[];
+	planFilter?:(task:GCTask)=>boolean;
 	card?:import('./layout').Card;
 	index:ReturnType<typeof buildReview>;
 	tasks:GCTask[];
@@ -72,7 +74,7 @@ interface Props {
 	children:ReactNode;
 }
 
-export function Annual({card,index,tasks,today,annualFirst,embedded,selection,select,pick,children}:Props) {
+export function Annual({card,index,tasks,planSources,planFilter,today,annualFirst,embedded,selection,select,pick,children}:Props) {
 	const {settings}=usePlugin();
 	const current=useCalendarStore(s=>s.currentDate);
 	const canOpenDay = availableViews(settings).includes('day');
@@ -95,8 +97,8 @@ export function Annual({card,index,tasks,today,annualFirst,embedded,selection,se
 	const limit=settings.recurringTaskDisplayLimit??5;
 	const monday=!!settings.startOnMonday;
 	const heat=settings.yearHeatmapEnabled??true;
-	const data=useMemo(()=>planned ? plannedYear(tasks,year,limit) : portrait(index,year),
-		[planned,tasks,year,limit,index]);
+	const data=useMemo(()=>planned ? plannedYear(planSources??tasks,year,limit,planFilter) : portrait(index,year),
+		[planned,tasks,planSources,planFilter,year,limit,index]);
 	const planTasks = useMemo(() => {
 		if (!planned) return [];
 		if (month === undefined) return planTag ? data.byMonth.flat() : [];

@@ -64,7 +64,7 @@ function compareBySortRules(a: GCTask, b: GCTask, rules: MobileSortRule[]): numb
  return 0;
 }
 
-function compareDefaultDate(a: GCTask, b: GCTask): number {
+export function compareDefaultDate(a: GCTask, b: GCTask): number {
  const av = a.dueDate ?? a.scheduledDate ?? a.startDate;
  const bv = b.dueDate ?? b.scheduledDate ?? b.startDate;
  if (!av && !bv) return 0;

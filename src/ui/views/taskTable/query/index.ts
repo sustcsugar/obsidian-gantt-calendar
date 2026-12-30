@@ -1,5 +1,5 @@
 /**
- * Standalone TaskView table only. Include query.css in the host stylesheet.
+ * Shared controls live in controller and TaskQueryToolbar. Calendar and list adapters use viewQuery.
  *
  * Pass useTaskQuery the unmodified tasks, hierarchy and project index, viewFilters.task
  * as filter, and all unsorted tasks + previews as filtered. Hydrate preferences

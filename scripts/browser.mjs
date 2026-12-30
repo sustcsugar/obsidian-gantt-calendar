@@ -787,8 +787,13 @@ async function homeCheck(widths) {
 				await page.locator('[data-view=home]').tap();
 				await page.locator('[data-clock-action=pause]').waitFor();
 			}
-			await page.locator('[data-choice=project]').click();
-			await page.locator('[data-choice-menu=project] [data-value=none]').click();
+			assert.equal(await page.locator('[data-choice=project]').count(),0);
+			await page.locator('[data-query-panel-toggle=filters]').click();
+			await page.locator('[data-choice=query-filter]').click();
+			await page.locator('[data-choice-menu=query-filter] [data-value=project]').click();
+			await page.locator('[data-choice=query-value]').click();
+			await page.locator('[data-choice-menu=query-value] [data-value=none]').click();
+			await page.locator('[data-query-action=done]').click();
 			assert.equal(await page.locator('[data-record]').count(),0);
 			await page.evaluate(()=>window.projectDraft());
 			if(!mobile){

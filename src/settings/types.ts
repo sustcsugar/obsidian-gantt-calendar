@@ -1,5 +1,5 @@
 import type GanttCalendarPlugin from '../../main';
-import type { CalendarViewType, SortField, SortOrder, TagFilterOperator } from '../types';
+import type { CalendarViewType, SortState, SortField, SortOrder, TagFilterOperator } from '../types';
 import type { TaskStatus } from '../tasks/taskStatus';
 import type { FeishuTaskList } from '../data-layer/sources/api/providers/feishu/FeishuTypes';
 import type { ViewFilterState, ViewScope } from '../ui/store/calendarStore';
@@ -14,6 +14,7 @@ export interface ListPreferences {
 	sortRules?: MobileSortRule[];
 	table?: TablePreferences;
 	query?: TaskQueryPreferences;
+	querySort?: SortState;
 }
 
 /**

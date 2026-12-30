@@ -25,9 +25,9 @@ export function taskExpression(prefs:TaskQueryPreferences,filter:ViewFilterState
 	return root;
 }
 
-export function relativeDates(operator:'today'|'week'|'month',now:Date) {
+export function relativeDates(operator:'today'|'week'|'month',now:Date,monday=true) {
 	const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-	if (operator==='week') start.setDate(start.getDate()-(start.getDay()+6)%7);
+	if (operator==='week') start.setDate(start.getDate()-(start.getDay()+(monday?6:0))%7);
 	if (operator==='month') start.setDate(1);
 	const end=new Date(start);
 	if (operator==='week') end.setDate(end.getDate()+6);
@@ -58,9 +58,9 @@ export function previewRange(root:TaskExpression, fallback:DateFieldType,now:Dat
 
 const lower=(v:string)=>v.length===10?v+'T00:00':v;
 const upper=(v:string)=>v.length===10?v+'T23:59':v;
-export function datePredicate(rule:TaskQueryCondition,field:DateFieldType,now:Date) {
+export function datePredicate(rule:TaskQueryCondition,field:DateFieldType,now:Date,monday=true) {
 	const {operator,value,end}=rule;
-	const relative=relativeOperator(operator) && operator!=='overdue' ? relativeDates(operator,now) : undefined;
+	const relative=relativeOperator(operator) && operator!=='overdue' ? relativeDates(operator,now,monday) : undefined;
 	const min=relative ? formatDate(relative.start)+'T00:00' : value ? lower(value) : '';
 	const max=relative ? formatDate(relative.end)+'T23:59' : end ? upper(end) : '';
 	const through=value?upper(value):'';

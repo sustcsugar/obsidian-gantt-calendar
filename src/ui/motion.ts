@@ -49,10 +49,3 @@ export const overlayVariants: Variants = {
 	animate: { opacity: 1 },
 	exit: { opacity: 0 },
 };
-
-/** 工具提示：淡入 + 轻微位移 */
-export const tooltipVariants: Variants = {
-	initial: { opacity: 0, y: -3 },
-	animate: { opacity: 1, y: 0 },
-	exit: { opacity: 0, y: -2 },
-};

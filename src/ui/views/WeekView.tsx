@@ -1,12 +1,10 @@
-import { useViewProjects } from '../../projects/Scope';
+import { useViewQuery } from './viewQuery';
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 import { getWeekOfDate } from '../../dateUtils/dateUtilsIndex';
 import { WeekViewConfig } from '../../components/TaskCard';
 import { WeekViewClasses } from '../../utils/bem';
 import { usePlugin } from '../pluginContext';
-import { useCalendarStore, selectViewFilter } from '../store/calendarStore';
-import { applyStatusFilter, applyTagFilter } from '../utils/taskFilters';
-import { sortTasks } from '../../tasks/taskSorter';
+import { useCalendarStore } from '../store/calendarStore';
 import { generateVirtualInstances } from '../../tasks/virtualTaskGenerator';
 import { i18n } from '../../i18n/i18n';
 import { buildWeekTimelineModel, taskTouchesRange } from './week/timelineModel';
@@ -21,9 +19,7 @@ export function WeekView(): JSX.Element {
 	const plugin = usePlugin();
 	const currentDate = useCalendarStore((s) => s.currentDate);
 	const setCurrentDate = useCalendarStore((s) => s.setCurrentDate);
-	const pool = useCalendarStore((s) => s.tasks);
-	const {visible: tasks, control} = useViewProjects(plugin, pool);
-	const filter = useCalendarStore((s) => selectViewFilter(s, 'week'));
+	const tasks = useCalendarStore((s) => s.tasks);
 	const updateSeq = useCalendarStore((s) => s.updateSeq);
 	const refreshTasks = useCalendarStore((s) => s.refreshTasks);
 
@@ -61,26 +57,20 @@ export function WeekView(): JSX.Element {
 		return d;
 	}, [weekData]);
 
-	// 全局筛选（先不排序：只有落在本周的候选才需要参与排序与建模）
-	const scoped = useMemo(() => (
-		applyTagFilter(applyStatusFilter(tasks, filter.status), filter.tag)
-	), [tasks, filter]);
-
 	// 预生成整周的虚拟周期实例（锚定回退链解析）
 	const virtualInstances = useMemo(() => (
-		generateVirtualInstances(scoped, weekStart, weekEnd, undefined, recurringLimit)
-	), [scoped, weekStart, weekEnd, recurringLimit]);
+		generateVirtualInstances(tasks, weekStart, weekEnd, undefined, recurringLimit)
+	), [tasks, weekStart, weekEnd, recurringLimit]);
 
-	// 本周任务全集（真实 + 虚拟）：先按可见周裁剪，再只对候选排序。
-	// 全库 7000 条排序 ≈10ms，裁到窗口内几百条后 ≈0.3ms。
-	const combined = useMemo(() => {
+	// 本周任务全集（真实 + 虚拟）：按可见周裁剪，再交由时间线布置。
+	const candidates = useMemo(() => {
 		const weekEndExclusive = new Date(weekStart);
 		weekEndExclusive.setDate(weekEndExclusive.getDate() + 7);
-		const candidates = [...scoped, ...virtualInstances].filter((t) =>
+		return [...tasks, ...virtualInstances].filter((t) =>
 			taskTouchesRange(t, weekStart, weekEndExclusive, ganttStartField, ganttEndField)
 		);
-		return sortTasks(candidates, filter.sort);
-	}, [scoped, virtualInstances, weekStart, filter.sort, ganttStartField, ganttEndField]);
+	}, [tasks, virtualInstances, weekStart, ganttStartField, ganttEndField]);
+	const {rows:combined, control} = useViewQuery('week', tasks, candidates);
 
 	// 连续画布模型：时间块分段 + lane 布局 + 全天横跨条
 	const model = useMemo(() => (

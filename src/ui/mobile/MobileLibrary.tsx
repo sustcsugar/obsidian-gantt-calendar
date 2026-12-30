@@ -1,10 +1,15 @@
 import { Button } from '../components/Controls';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useCalendarStore } from '../store/calendarStore';
-import { dateId, library, normalizeSortRules, priorities, resolveMobileSortRules, type LibraryStatus, type MobileSortRule } from './model';
+import { dateId, priorities, type LibraryStatus, normalizeSortRules } from './model';
+import { useViewQuery } from '../views/viewQuery';
+import type { QueryControls } from '../views/taskTable/query/controller';
+import { maxNodes, nodeCount, statusOperator, type TaskQueryCondition } from '../views/taskTable/query/preferences';
 import type { GCTask } from '../../types';
 import { label, mobile, priorityName, MobileRow } from './TaskRows';
 import { useListMode, TreeList } from '../components/TreeList';
+
+const empty:GCTask[]=[];
 
 export interface MobileLibraryBatch {
 	maxDepth: number;
@@ -23,14 +28,11 @@ export interface MobileLibraryController {
 	setTag: (tag: string) => void;
 	priority: string;
 	setPriority: (priority: string) => void;
-	sortRules: MobileSortRule[];
-	setSortRules: (rules: MobileSortRule[]) => void;
-	clearSort: () => void;
+	controls:QueryControls;
 	tags: string[];
 	result: GCTask[];
 	count: number;
 	setCount: (count: number) => void;
-	filterActive: boolean;
 	resetFilters: () => void;
 	treeEnabled: boolean;
 	flat: boolean;
@@ -46,42 +48,39 @@ export function useMobileLibraryController(
 	today: Date,
 	active: boolean,
 ): MobileLibraryController {
-	const [status, setStatus] = useState<LibraryStatus>('all');
 	const [search, setSearch] = useState('');
-	const [tag, setTag] = useState('');
-	const [priority, setPriority] = useState('');
 	const [count, setCount] = useState(0);
 	const [batch, setBatch] = useState<MobileLibraryBatch | null>(null);
-	const mobilePrefs = useCalendarStore((s) => s.listPrefs.mobile);
-	const sortRules = useMemo(() => resolveMobileSortRules(mobilePrefs), [mobilePrefs]);
-	const setSortRules = useCallback(
-		(rules: MobileSortRule[]) => useCalendarStore.getState().updateListPrefs('mobile', { sortRules: normalizeSortRules(rules) }),
-		[],
-	);
-	const clearSort = useCallback(() => setSortRules([]), [setSortRules]);
+	const {controls,rows:result}=useViewQuery('mobile',active?tasks:empty);
 	const mode = useListMode('mobile');
-	const tags = useMemo(
-		() => (active ? [...new Set(tasks.flatMap((task) => task.tags ?? []))].sort() : []),
-		[tasks, active],
-	);
-	const result = useMemo(
-		() =>
-			active
-				? library(tasks, today, status, '', tag, priority, sortRules).map((row) => row.task)
-				: [],
-		[tasks, today, status, tag, priority, sortRules, active],
-	);
-	const filterActive = status !== 'all' || !!tag || !!priority;
-	const resetFilters = useCallback(() => {
-		setStatus('all');
-		setTag('');
-		setPriority('');
-	}, []);
+	const {expression,changeFilter,tags}=controls;
+	// Compact shortcuts edit the same root nodes as the full editor. Never pre-filter an OR group.
+	const shortcut=(field:'status'|'tags'|'priority')=>{
+		const index=expression.children.findIndex(item=>!('join' in item) && !item.not && item.field===field &&
+			(field==='status'?statusOperator(item.operator):item.operator==='equals'));
+		const current=expression.children[index] as TaskQueryCondition|undefined;
+		function change(next?:TaskQueryCondition) {
+			if (index<0 && next && nodeCount(expression)>=maxNodes) return;
+			const children=expression.children.slice();
+			if(index>=0) children.splice(index,1);
+			if(next) children.splice(index<0?children.length:index,0,next);
+			changeFilter({...expression,children});
+		}
+		return {current,change};
+	};
+	const quick=shortcut('status');
+	const status=quick.current?.operator??'all';
+	const setStatus=(value:LibraryStatus)=>quick.change(value==='all'?undefined:{field:'status',operator:value});
+	const priorityRule=shortcut('priority'),tagRule=shortcut('tags');
+	const priority=priorityRule.current?.value??'',tag=tagRule.current?.value??'';
+	const setPriority=(value:string)=>priorityRule.change(value?{field:'priority',operator:'equals',value}:undefined);
+	const setTag=(value:string)=>tagRule.change(value?{field:'tags',operator:'equals',value}:undefined);
+	const resetFilters=controls.clearFilters;
 	return {
 		active,
 		tasks,
 		today,
-		status,
+		status:status as LibraryStatus,
 		setStatus,
 		search,
 		setSearch,
@@ -89,14 +88,11 @@ export function useMobileLibraryController(
 		setTag,
 		priority,
 		setPriority,
-		sortRules,
-		setSortRules,
-		clearSort,
+		controls,
 		tags,
 		result,
 		count,
 		setCount,
-		filterActive,
 		resetFilters,
 		treeEnabled: mode.enabled,
 		flat: mode.flat,
@@ -148,7 +144,7 @@ export function MobileLibrary({
 				renderTask={(task, _index, row, meta) => (
 					<MobileRow
 						task={task}
-						sortField={controller.sortRules[0]?.field}
+						sortField={normalizeSortRules(controller.controls.rules.slice(0,1))[0]?.field}
 						row={row}
 						trailing={meta.trailing}
 						compact={compact}

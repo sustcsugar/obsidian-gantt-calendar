@@ -62,7 +62,7 @@ Node 24 下先执行 `npm ci` 和 `npm run build`，再执行 `npm run scan`。�
 | 类名与样式 | 类名集中到 [BEM](../../src/utils/bem.ts)。检查覆盖 JSX 属性、类名赋值和选择器等语境。人工核查动态类名与废弃选择器 |
 | 正则 | 字面量、RegExp 调用与构造集中到[正则模块](../../src/utils/RegularExpressions.ts)。检查别名调用和跨文件数据流 |
 | 界面与宿主 | React 业务 UI 用声明式组件。检查 TSX 手写 DOM 与事件注册。Icon、Modal 负责宿主桥接，测试装置可模拟宿主。命令式 SVG 限甘特渲染层，人工核查 TypeScript 实现与资源释放 |
-| 悬浮内容 | 短提示走 [Tooltip](../../src/ui/components/Tooltip.tsx)、控件的 `tooltip` 参数或命令式宿主 `setTooltip`。禁止向 DOM 写入原生 `title`，检查属性透传。任务表格用 `NoTooltips` 和 `aria-labelledby` 提供读屏名称，保留工具栏的短提示。任务详情复用[悬浮管理器](../../src/utils/tooltipManager.ts)与[共享内容组件](../../src/components/tooltip/)，检查锚点窗口、单份展示和卸载清理 |
+| 悬浮内容 | 短提示走 [Tooltip](../../src/ui/components/Tooltip.tsx)、控件的 `tooltip` 参数或命令式宿主 `setTooltip`。禁止向 DOM 写入原生 `title`，检查属性透传。任务表格用 `NoTooltips` 和 `aria-labelledby` 提供读屏名称，保留工具栏的短提示。卡片和甘特条共用[悬浮管理器](../../src/utils/tooltipManager.ts)与[详情组件](../../src/ui/components/TooltipContent.tsx)。按锚点文档延迟创建一个 React 根，来源只取消自己的请求。检查切页、锚点移除、失焦和卸载，见[回归测试](../../tests/taskHover.test.ts) |
 
 [历史基线](../../scripts/lint-debt.json)按文件、表达式与次数限定旧债。修复时同步删除或下调对应项，新增豁免需人工审查。
 
@@ -74,7 +74,7 @@ Node 24 下先执行 `npm ci` 和 `npm run build`，再执行 `npm run scan`。�
 
 按[实施规格](../plans/2026-12-19-calendar-list-spec.md)核对交互。月历从 MonthView 和 week/timelineModel 定位，卡片颜色从 taskPalette 定位，列表从 TreeList、listProjection 和 WindowList 定位。先构建，再运行 `node scripts/calendar-list-bench.mjs`，可追加改动前源码快照目录。使用本机 Chrome 和合成数据，窄窗结果不能替代手机触屏验收。
 
-独立任务列表只显示表格，从 [TaskView](../../src/ui/views/TaskView.tsx) 接入。[描述格](../../src/ui/views/table/TaskTitle.tsx)与共享卡片复用进度和层级操作，避免套用卡片外壳、悬浮样式或重复提示。[列表模式](../../src/ui/views/table/TaskListMode.tsx)通过工具栏插槽切换平铺和层级，按需从当前查询的命中项和祖先计算可展开层级。分组暂时禁用切换，搜索期间的折叠仅在会话中生效。状态列使用共享 `statusIcon` 和 `taskPaletteStyle`。[列与布局](../../src/ui/views/table/layout.ts)仅维护 `listPrefs.task.table`。[查询](../../src/ui/views/taskTable/query/index.ts)在原有筛选及重复预览之后执行一次投影，`item.key` 区分窗口位置，跨标签重复显示时选择和编辑仍用 `row.key`。[编辑](../../src/ui/views/taskTable/edit/index.ts)接收完整可见行，写入前在文件锁内复核来源。禁止把显示序号当作源行号。单击描述进入行内编辑，链接和其他控件单独响应。项目格复用 [Picker](../../src/projects/Picker.tsx) 与 approveAssignment，仅通过 updateTaskProperties 写入 projectLink。无项目写入 none，跟随所在笔记清除显式标记。列表回归运行 `node tests/browser/taskTable.mjs`，用 Chrome 挂载 TaskView 与工具栏，检查万条滚动、分组排序、选择、布局恢复和触摸模拟。截图保存到 `artifacts/task-table/`。宿主样式、实际写回应在隔离验收库中另验。
+独立任务列表只显示表格，从 [TaskView](../../src/ui/views/TaskView.tsx) 接入。[描述格](../../src/ui/views/table/TaskTitle.tsx)与共享卡片复用进度和层级操作，避免套用卡片外壳、悬浮样式或重复提示。[列表模式](../../src/ui/views/table/TaskListMode.tsx)通过工具栏插槽切换平铺和层级，按需从当前查询的命中项和祖先计算可展开层级。分组暂时禁用切换，搜索期间的折叠仅在会话中生效。状态列使用共享 `statusIcon` 和 `taskPaletteStyle`。[列与布局](../../src/ui/views/table/layout.ts)仅维护 `listPrefs.task.table`。[查询](../../src/ui/views/taskTable/query/index.ts)在重复预览加入候选后执行一次投影。日周月、甘特、首页、侧栏和手机通过[分视图查询](../../src/ui/views/viewQuery.tsx)复用同一个控件接口，以 listPrefs 的独立键保存。旧状态和标签只在缺少表达式时导入，禁止额外预筛项目。首页卡片查询随布局草稿保存，`item.key` 区分窗口位置，跨标签重复显示时选择和编辑仍用 `row.key`。[编辑](../../src/ui/views/taskTable/edit/index.ts)接收完整可见行，写入前在文件锁内复核来源。禁止把显示序号当作源行号。单击描述进入行内编辑，链接和其他控件单独响应。项目格复用 [Picker](../../src/projects/Picker.tsx) 与 approveAssignment，仅通过 updateTaskProperties 写入 projectLink。无项目写入 none，跟随所在笔记清除显式标记。列表回归运行 `node tests/browser/taskTable.mjs`，用 Chrome 挂载 TaskView 与工具栏，检查万条滚动、分组排序、选择、布局恢复和触摸模拟。截图保存到 `artifacts/task-table/`。宿主样式、实际写回应在隔离验收库中另验。
 
 ## 文档、提交与发布约定
 

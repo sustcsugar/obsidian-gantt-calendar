@@ -4,7 +4,7 @@ import { Button, TextInput } from '../../../components/Controls';
 import { DayPicker } from '../../../components/DateTimePicker';
 import { Icon } from '../../../components/Icon';
 import { MobileChoice, type Choice } from '../../../mobile/MobileChoice';
-import type { TaskQueryController } from './controller';
+import type { QueryControls } from './controller';
 import { copy, conditionName, fieldOption, operand, opLabel, summarize, valueOptions } from './labels';
 import {
 	conditionIssue, emptyExpression, isDateField, maxDepth, maxNodes, multiOperator, nodeCount,
@@ -41,6 +41,7 @@ export function rearrange<T>(rows:T[],index:number,offset:-1|1) {
 }
 
 function fieldChoice(value:string): TaskQueryCondition {
+	if (value==='anchor') return {field:'anchor',operator:'today'};
 	const field=taskSortFields.find(f=>f===value);
 	return field ? {field,operator:operatorsFor(field)[0]} :
 		{field:'metadata',key:value.slice('metadata:'.length),operator:'contains'};
@@ -63,7 +64,7 @@ function DateBound({value,change,label}:{value?:string;change:Change<string|unde
 }
 
 function ValueMenu({query,rule,options,change}:{
-	query:TaskQueryController; rule:TaskQueryCondition; options:Choice[]; change:Change<TaskQueryCondition>;
+	query:QueryControls; rule:TaskQueryCondition; options:Choice[]; change:Change<TaskQueryCondition>;
 }) {
 	const [find,search]=useState('');
 	const multi=multiOperator(rule.operator);
@@ -92,7 +93,7 @@ function ValueMenu({query,rule,options,change}:{
 }
 
 function Operand({query,rule,change}:{
-	query:TaskQueryController; rule:TaskQueryCondition; change:Change<TaskQueryCondition>;
+	query:QueryControls; rule:TaskQueryCondition; change:Change<TaskQueryCondition>;
 }) {
 	const {field,operator}=rule;
 	if (unaryOperator(operator)) return null;
@@ -110,7 +111,7 @@ function Operand({query,rule,change}:{
 }
 
 function Condition({query,rule,change,fields}:{
-	query:TaskQueryController;rule:TaskQueryCondition;change:Change<TaskQueryCondition>;fields:Choice[];
+	query:QueryControls;rule:TaskQueryCondition;change:Change<TaskQueryCondition>;fields:Choice[];
 }) {
 	const {field,operator}=rule;
 	const operators=operatorsFor(field);
@@ -139,7 +140,7 @@ function Condition({query,rule,change,fields}:{
 }
 
 interface GroupProps {
-	query:TaskQueryController;
+	query:QueryControls;
 	group:TaskExpression;
 	change:Change<TaskExpression>;
 	fields:Choice[];
@@ -188,6 +189,7 @@ function Group({group,change,query,fields,depth,full}:GroupProps) {
 export function ExpressionEditor({query,group,change}:Pick<GroupProps,'query'|'group'|'change'>) {
 	const fields:Choice[]=[
 		...taskSortFields.map(fieldOption),
+		{value:'anchor',label:copy('排期日期','Planned date'),icon:'calendar'},
 		...query.metadata.map(key=>({value:'metadata:'+key,label:copy('属性 · ','Property · ')+key,icon:'braces'})),
 	];
 	const summary=summarize(query,group);

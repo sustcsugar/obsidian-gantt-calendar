@@ -301,3 +301,24 @@ button[data-query-group] [data-gc-icon] {
 	flex: none;
 	display: inline-flex;
 }
+
+/* Phone overlays retain their own placement and title-row dismissal. */
+.gc-mobile__top [data-task-query] { display: contents; }
+.gc-mobile__popover[data-query-panel] {
+	--input-height: 44px;
+	position: absolute;
+	display: block;
+	width: auto;
+	overflow-y: auto;
+	z-index: 30;
+}
+.gc-mobile__popover[data-query-panel] [data-query-content] { padding: 6px 0; overflow: visible; }
+.gc-mobile__popover[data-query-panel] [data-sort-rule] { flex-direction: row; gap: 6px; }
+.gc-mobile__popover[data-query-panel] [data-query-rule=expression] { flex-wrap: wrap; }
+.gc-mobile__popover[data-query-panel] [data-query-node=group] > [data-query-expression] > [data-query-line]:first-child {
+	padding-inline-end: 144px;
+}
+.gc-mobile__popover[data-query-panel] [data-query-rule=expression] > :is([data-query-expression], [data-query-preview]) {
+	flex-basis: 100%;
+}
+.gc-mobile__popover[data-query-panel] [data-sort-drag] { padding: 0; }

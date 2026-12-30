@@ -18,6 +18,8 @@ export type Card = {
 	status?: string;
 	tag?: string;
 	sort?: string;
+	query?: import('../../../settings/types').ListPreferences['query'];
+	querySort?: import('../../../types').SortState;
 	limit?: number;
 	period?: string;
 	metrics?: string;

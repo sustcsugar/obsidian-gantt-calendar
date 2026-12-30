@@ -21,10 +21,10 @@ export const maxNodes = 128;
 export const taskSortFields: readonly TaskSortField[] = [...SORT_OPTIONS.map(option => option.field), ...additional];
 export const taskGroupFields = ['none', 'project', 'status', 'priority', 'dueDate', 'tags'] as const;
 export type TaskGroupField = typeof taskGroupFields[number];
-export type TaskFilterField = TaskSortField | 'metadata';
+export type TaskFilterField = TaskSortField | 'metadata' | 'anchor';
 export type TaskOperator = 'equals' | 'notEquals' | 'contains' | 'empty' | 'notEmpty' | 'range'
 	| 'oneOf' | 'allOf' | 'noneOf' | 'overdue' | 'today' | 'week' | 'month'
-	| 'lt' | 'lte' | 'gt' | 'gte' | 'notContains';
+	| 'lt' | 'lte' | 'gt' | 'gte' | 'notContains' | 'incomplete' | 'unscheduled' | 'late' | 'done' | 'cancelled';
 
 export interface TaskQueryCondition {
 	field: TaskFilterField;
@@ -58,15 +58,18 @@ export function isDateField(field: TaskFilterField): field is DateFieldType {
 export const numericField = (field:TaskFilterField) => field === 'progress' || field === 'lineNumber';
 export const multiOperator = (op: TaskOperator) => op === 'oneOf' || op === 'allOf' || op === 'noneOf';
 export const relativeOperator = (op:TaskOperator):op is 'today'|'week'|'month'|'overdue' => op === 'today' || op === 'week' || op === 'month' || op === 'overdue';
-export const unaryOperator = (op:TaskOperator) => relativeOperator(op) || op === 'empty' || op === 'notEmpty';
+export const statusOperator = (op:TaskOperator) => op==='incomplete'||op==='unscheduled'||op==='late'||op==='done'||op==='cancelled';
+export const unaryOperator = (op:TaskOperator) => statusOperator(op) || relativeOperator(op) || op === 'empty' || op === 'notEmpty';
 
 export function operatorsFor(field: TaskFilterField): TaskOperator[] {
+	if (field==='anchor') return ['today','week','month'];
+	if (field==='status') return ['oneOf','noneOf','equals','notEquals','incomplete','unscheduled','late','done','cancelled','empty','notEmpty'];
 	if (isDateField(field)) return ['range','today','week','month','overdue','equals','lt','lte','gt','gte','empty','notEmpty'];
 	if (field==='lineNumber') return ['equals','notEquals','range','lt','lte','gt','gte','contains','empty','notEmpty'];
 	if (field==='progress') return ['equals','notEquals','range','lt','lte','gt','gte','empty','notEmpty'];
 	if (field === 'tags') return ['oneOf','allOf','noneOf','contains','notContains','equals','notEquals','empty','notEmpty'];
 	if (field==='format') return ['oneOf','noneOf','equals','notEquals','contains','empty','notEmpty'];
-	if (field === 'project' || field === 'priority' || field === 'status')
+	if (field === 'project' || field === 'priority')
 		return ['oneOf','noneOf','equals','notEquals','empty','notEmpty'];
 	return ['contains', 'notContains', 'equals', 'notEquals', 'empty', 'notEmpty'];
 }
@@ -138,7 +141,7 @@ function uniqueRules(input: readonly unknown[]): TaskSortRule[] {
 function readCondition(input: unknown, structured=false): TaskQueryCondition[] {
 	if (!input || typeof input !== 'object' || !('field' in input) || !('operator' in input)) return [];
 	const { field, operator } = input;
-	if (field !== 'metadata' && !isOption(taskSortFields, field)) return [];
+	if (field !== 'metadata' && field !== 'anchor' && !isOption(taskSortFields, field)) return [];
 	if (!isOption(operatorsFor(field), operator)) return [];
 	const result: TaskQueryCondition = { field, operator };
 	if ('not' in input && input.not===true) result.not=true;

@@ -26,7 +26,9 @@ Select any image to open it at full size.
 
 Right-click a task card and choose **Schedule**. Postponing adds days to the existing due date, or to today if there’s no due date. Setting a due date always counts from today. Use ↑ and ↓ within a menu and Esc to go back one level. On a touchscreen, press and hold a task card, then lift your finger and tap a menu item.
 
-In Home, Task list, Week, Month and Gantt, choose **Project** to filter the current view. Choose **All projects** to keep your other filters and clear only the project selection. Leaving Week, Month or Gantt resets its project selection. Task list retains project grouping. Manage projects from Home or use the command palette to manage or create projects.
+Open **Filters** in Home, Day, Week, Month, Gantt, the task table, the sidebar task list or the phone task library. Add **Project** as a condition and combine it with statuses, tags, dates or properties using nested AND, OR and NOT. Each view remembers its own rules, including an explicit clear. Manage projects from Home or use the command palette to manage or create projects.
+
+Day and Week keep chronological placement. Month and Gantt each have one **Sort** panel for properties, direction, rule order, empty values and conditional sorts. Spans still follow calendar lanes and children stay under visible parents. The sidebar and phone library also have their own sort settings. Phone users can drag up to three rules.
 
 The standalone **Task list** always uses a table. If you previously used cards, your column layouts, filters, sort order and tree settings carry over. Row numbers and task descriptions stay pinned as you scroll. In splits narrower than 276 px, the description column scrolls so you can still reach the other fields. Use **Columns and layouts** to show fields, reorder or resize columns, choose 32, 40 or 48 px rows, or save a named layout. Five presets cover daily work, projects, scheduling, completion review and vault cleanup. Layouts leave sorting and filters unchanged.
 
@@ -53,6 +55,8 @@ Click row numbers to select tasks, Ctrl/Cmd-click to toggle them and Shift-click
 When the desktop sidebar’s daily timeline has more than 200 all-day tasks, scroll inside the all-day section to browse the full list.
 
 In card display settings, you can hide project names separately for each view and the sidebar. The open **+N** list in Month view updates in place. Task details still show the project when the card hides it.
+
+Task cards and Gantt bars share one detail popup per window. Switching views or tabs, losing window focus, or scrolling the list containing the card closes the popup and cancels a pending preview.
 
 ### Capture a thought and find it again
 
@@ -147,7 +151,7 @@ In **Home → Edit layout**, add multiple copies of a module, configure each one
 
 A subtle outline separates Home modules. Desktop resizing snaps to 48 columns horizontally and 8 pixels vertically. Drop a module into a gap to align it below the cards above it. Increasing the height of a card on the right leaves cards on the left unchanged. Long project names wrap. In completion history, the title, filters and search stay above the list. Resize the module vertically to see more records. Keep scrolling at either end of the list to scroll Home. Task lists show as many whole rows as fit, with page controls only when needed. Choose **Edit layout** in the Home toolbar. Use the same toolbar to toggle the panel, reset the draft, cancel, or choose **Done** to save. Select any module row to add it. Restore disabled modules below the list. Press Escape to close the panel and return focus to its opener. Drag a lower-right corner or focus it and press the arrow keys to resize on desktop.
 
-New installs start Home with today's tasks and a shared focus timer. Existing vaults keep their previous arrangement and startup view. Choose **Follow Home** for cards that should respond to project and date selections. Clear individual filters or reload to clear temporary selections. During indexing, task previews open the source note read-only. Timers continue when their cards are hidden. Memo activity hides text by default and respects masking when opened.
+New installs start Home with today's tasks and a shared focus timer. Existing vaults keep their previous arrangement and startup view. **Follow Home** applies the saved Home filter alongside a card's own rules. Configure filters and task order in the layout editor. Date and period drill-downs are temporary. Focus history uses a single required project and its recorded dates. Memo activity keeps its own filters and masking. During indexing, task previews open the source note read-only. Timers continue when their cards are hidden.
 
 | I want to… | Start here |
 | --- | --- |

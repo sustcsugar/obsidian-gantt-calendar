@@ -240,3 +240,13 @@ test('the focused search owns the first Escape when Obsidian already prevented t
 	expect(document.querySelector('[data-query-panel]')).toBeNull();
 	expect(document.activeElement).toBe(document.querySelector('[data-query-panel-toggle=search]'));
 });
+
+test('opening a query in another host closes the first even for a keyboard click', () => {
+	act(() => root.render(h('div', null, h(Harness), h(Harness))));
+	const buttons = document.querySelectorAll<HTMLButtonElement>('[data-query-panel-toggle=filters]');
+	act(() => buttons[0].click());
+	act(() => buttons[1].click());
+	expect(document.querySelectorAll('[data-query-panel]')).toHaveLength(1);
+	expect(buttons[0].getAttribute('aria-expanded')).toBe('false');
+	expect(buttons[1].getAttribute('aria-expanded')).toBe('true');
+});

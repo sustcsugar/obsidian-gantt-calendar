@@ -364,22 +364,7 @@ export class TaskDataAdapter {
 
 		const { selectedStatuses } = statusFilter;
 		if (selectedStatuses.length > 0) {
-			const hideDone = hierarchy && !selectedStatuses.includes('done');
-			filtered = filtered.filter(task => {
-				const taskStatus = task.status || TaskDataAdapter.getInferredStatus(task);
-				if (hideDone) {
-					const root = getHierarchyNode(hierarchy, task)?.rootTask;
-					if (root && root !== task) {
-						// 已完成的根项隐藏整组，防止待办子项被提升到顶层。
-						if (root.completed || root.status === 'done') return false;
-						// 已勾选子孙跟随未完成的根项。其余状态和标签仍逐项匹配。
-						if (taskStatus === 'done' && !root.cancelled) {
-							return selectedStatuses.includes(root.status || TaskDataAdapter.getInferredStatus(root));
-						}
-					}
-				}
-				return selectedStatuses.includes(taskStatus);
-			});
+			filtered = filtered.filter(TaskDataAdapter.statusPredicate(selectedStatuses, hierarchy));
 		}
 
 		// 标签筛选（大小写不敏感匹配）
@@ -430,6 +415,26 @@ export class TaskDataAdapter {
 	/**
 	 * 推断任务状态（当任务没有明确的 status 字段时）
 	 */
+	/** Apply root completion semantics inside a status clause, never ahead of an OR group. */
+	static statusPredicate(selectedStatuses: string[], hierarchy?: TaskHierarchyIndex | null) {
+		const hideDone = hierarchy && !selectedStatuses.includes('done');
+		return (task:GCTask) => {
+			const taskStatus = task.status || TaskDataAdapter.getInferredStatus(task);
+			if (hideDone) {
+				const root = getHierarchyNode(hierarchy, task)?.rootTask;
+				if (root && root !== task) {
+					// 已完成的根项隐藏整组，防止待办子项被提升到顶层。
+					if (root.completed || root.status === 'done') return false;
+					// 已勾选子孙跟随未完成的根项。其余状态和标签仍逐项匹配。
+					if (taskStatus === 'done' && !root.cancelled) {
+						return selectedStatuses.includes(root.status || TaskDataAdapter.getInferredStatus(root));
+					}
+				}
+			}
+			return selectedStatuses.includes(taskStatus);
+		};
+	}
+
 	private static getInferredStatus(task: GCTask): string {
 		if (task.completed) return 'done';
 		if (task.cancelled) return 'canceled';

@@ -3,12 +3,16 @@ import { useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent, type P
 import { choiceAlignment } from './useChoicePosition';
 import { ChoiceMenu } from './MobileChoice';
 import { i18n } from '../../i18n/i18n';
-import type { SortField, SortOrder } from '../../types';
+import type { SortOrder } from '../../types';
+import { fieldLabel as sharedLabel, copy } from '../views/taskTable/query/labels';
+import { ExpressionEditor } from '../views/taskTable/query/ExpressionEditor';
+import type { QueryControls } from '../views/taskTable/query/controller';
+import { taskSortFields, type TaskSortField, type TaskSortRule } from '../views/taskTable/query/preferences';
 import { Icon } from '../components/Icon';
 import { label, mobile } from './TaskRows';
-import { defaultOrderForField, MAX_MOBILE_SORT_RULES, MOBILE_SORT_FIELDS, type MobileSortRule } from './model';
+import { defaultOrderForField, MAX_MOBILE_SORT_RULES, MOBILE_SORT_FIELDS } from './model';
 
-const fieldLabel = (field: SortField) => {
+const fieldLabel = (field: TaskSortRule['field']) => {
 	switch (field) {
 		case 'priority': return i18n.t('mobile.sortFields.priority');
 		case 'description': return i18n.t('mobile.sortFields.description');
@@ -17,40 +21,38 @@ const fieldLabel = (field: SortField) => {
 		case 'scheduledDate': return i18n.t('mobile.sortFields.scheduledDate');
 		case 'dueDate': return i18n.t('mobile.sortFields.dueDate');
 		case 'completionDate': return i18n.t('mobile.sortFields.completionDate');
-		default: return field;
+		default: return field==='expression'?copy('条件排序','Conditional sort'):sharedLabel(field);
 	}
 };
 const orderLabel = (order: SortOrder) => i18n.t(order === 'asc' ? 'mobile.sortAsc' : 'mobile.sortDesc');
-const ruleLabel = (rule: MobileSortRule) =>
+const ruleLabel = (rule: TaskSortRule) =>
 	i18n.t('mobile.sortRuleLabel', { field: fieldLabel(rule.field), order: orderLabel(rule.order) });
 
 interface SortFieldMenuProps {
-	value: SortField;
-	used: ReadonlySet<SortField>;
+	value: TaskSortField;
+	fields: TaskSortField[];
+	used: ReadonlySet<TaskSortRule['field']>;
 	trigger: HTMLElement;
 	alignment: number;
-	onSelect: (field: SortField) => void;
+	onSelect: (field: TaskSortField) => void;
 	onClose: () => void;
 }
 
-function SortFieldMenu({ value, used, trigger, alignment, onSelect, onClose }: SortFieldMenuProps) {
+function SortFieldMenu({ value, fields, used, trigger, alignment, onSelect, onClose }: SortFieldMenuProps) {
 	return <ChoiceMenu kind="sort" label={i18n.t('mobile.sortFieldTitle')} value={value}
 		trigger={trigger} alignment={alignment} className={mobile('sort-field-menu')} onClose={onClose}
-		onSelect={field => onSelect(field as SortField)}
-		options={MOBILE_SORT_FIELDS.map(field => ({
+		onSelect={field => onSelect(field as TaskSortField)}
+		options={fields.map(field => ({
 			value: field, label: fieldLabel(field), disabled: used.has(field),
 			hint: used.has(field) ? i18n.t('mobile.sortUsed') : undefined,
 		}))}/>;
 }
 
-interface SortRulePanelProps {
-	rules: MobileSortRule[];
-	onChange: (rules: MobileSortRule[]) => void;
-	onClear: () => void;
-}
-
-/** 手机任务库多规则排序面板：空状态、增删规则、字段下拉、方向切换与即时生效。 */
-export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps): JSX.Element {
+// Keep the phone's drag handles, roving focus and live announcements inside the shared panel.
+export function SortRulePanel({query}:{query:QueryControls}): JSX.Element {
+	const {rules,setRules:onChange}=query;
+	const fields=[...new Set<TaskSortField>([...MOBILE_SORT_FIELDS,...taskSortFields,
+		...query.metadata.map(key=>'meta:'+key as `meta:${string}`)])];
 	const [fieldMenu, setFieldMenu] = useState<{ index: number; trigger: HTMLElement; alignment: number } | null>(null);
 	const [live, setLive] = useState('');
 	const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -135,17 +137,17 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 		if (!canAdd) return;
 		const field = MOBILE_SORT_FIELDS.find((candidate) => !rules.some((rule) => rule.field === candidate));
 		if (!field) return;
-		const rule: MobileSortRule = { field, order: defaultOrderForField(field) };
+		const rule: TaskSortRule = { field, order: defaultOrderForField(field) };
 		pendingFocus.current = rules.length;
 		onChange([...rules, rule]);
 		setLive(i18n.t('mobile.sortRuleAdded', { rule: ruleLabel(rule) }));
 	};
-	const update = (index: number, patch: Partial<MobileSortRule>) => {
-		onChange(rules.map((rule, i) => (i === index ? { ...rule, ...patch } : rule)));
+	const update = (index: number, next:TaskSortRule) => {
+		onChange(rules.map((rule, i) => i===index?next:rule));
 	};
 	const toggleDirection = (index: number) => {
 		const order: SortOrder = rules[index].order === 'asc' ? 'desc' : 'asc';
-		update(index, { order });
+		update(index, { ...rules[index],order });
 		setLive(i18n.t(order === 'asc' ? 'mobile.sortChangedToAsc' : 'mobile.sortChangedToDesc'));
 	};
 	const remove = (index: number) => {
@@ -157,12 +159,12 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 	};
 	const clear = () => {
 		pendingFocus.current = 'add';
-		onClear();
+		onChange([]);
 		setFieldMenu(null);
 		setLive(i18n.t('mobile.sortCleared'));
 	};
 	return (
-		<div className={mobile('popover') + ' ' + mobile('sort-panel')} data-popover="sort" data-sort-panel>
+		<div className={mobile('sort-panel')} data-sort-panel>
 			<div className={mobile('sort-head')}>
 				<strong>{label('sort')}</strong>
 				<Button type="button" className={mobile('sort-clear')} data-sort-clear disabled={!rules.length} onClick={clear}>
@@ -187,7 +189,7 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 				) : (
 					<>
 						{rules.map((rule, index) => (
-							<div key={rule.field} className={mobile('sort-rule')} data-sort-rule={index}
+							<div key={rule.field==='expression'?'expression'+index:rule.field} className={mobile('sort-rule')} data-sort-rule={index} data-query-rule={rule.field}
 								ref={(el) => { rowRefs.current[index] = el; }}
 								data-dragging={drag?.from === index || undefined}
 								style={drag ? { order: preview.indexOf(rule) - rules.length } : undefined}>
@@ -213,6 +215,7 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 									}}
 									type="button"
 									className={mobile('sort-field-trigger')}
+									disabled={rule.field==='expression'}
 									data-sort-field-trigger={index}
 									aria-haspopup="menu"
 									aria-expanded={fieldMenu?.index === index}
@@ -224,7 +227,8 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 										)
 									}
 								>
-									<span>{fieldLabel(rule.field)}</span>
+									<span>{rule.field==='expression'?
+										(rule.order==='asc'?copy('匹配优先','Matches first'):copy('不匹配优先','Non-matches first')):fieldLabel(rule.field)}</span>
 									<Icon icon="chevron-down" />
 								</Button>
 								<Button
@@ -245,6 +249,8 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 								>
 									<Icon icon="x" />
 								</Button>
+								{rule.field==='expression' && <ExpressionEditor query={query} group={rule.expression}
+									change={expression=>update(index,{...rule,expression})}/>}
 							</div>
 						))}
 						<Button ref={addRef} type="button" className={mobile('sort-add')} data-sort-add disabled={!canAdd} onClick={add}>
@@ -265,9 +271,9 @@ export function SortRulePanel({ rules, onChange, onClear }: SortRulePanelProps):
 			{fieldMenu && triggers.current[fieldMenu.index] && (
 				<SortFieldMenu
 					trigger={fieldMenu.trigger} alignment={fieldMenu.alignment}
-					value={rules[fieldMenu.index].field}
+					fields={fields} value={rules[fieldMenu.index].field as TaskSortField}
 					used={new Set(rules.filter((_, i) => i !== fieldMenu.index).map((rule) => rule.field))}
-					onSelect={(field) => update(fieldMenu.index, { field })}
+					onSelect={(field) => update(fieldMenu.index, { field,order:rules[fieldMenu.index].order })}
 					onClose={() => setFieldMenu(null)}
 				/>
 			)}

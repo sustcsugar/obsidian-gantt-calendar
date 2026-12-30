@@ -1,22 +1,18 @@
 import { quickMemo } from '../../memo/Composer';
 import { availableViews, resolveView } from '../../settings/views';
 import { Button } from './Controls';
-import { statusIcon } from '../mobile/choiceIcons';
-import { useMemo, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
-import type { CalendarViewType, SortField } from '../../types';
+import { Fragment, useMemo, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
+import type { CalendarViewType } from '../../types';
 import { ToolbarClasses, CreateTaskButtonClasses } from '../../utils/bem';
 import { usePlugin } from '../pluginContext';
-import { useCalendarStore, type ViewScope } from '../store/calendarStore';
+import { useCalendarStore } from '../store/calendarStore';
 import { i18n } from '../../i18n/i18n';
 import { formatDate, getWeekOfDate } from '../../dateUtils/dateUtilsIndex';
 import { openCreateTaskModal } from '../modals/TaskFormModal';
 import { syncFeishuTasks } from '../../commands/feishuCommands';
 import type GanttCalendarPlugin from '../../../main';
-import type { TaskStatus } from '../../tasks/taskStatus';
-import { DEFAULT_TASK_STATUSES } from '../../tasks/taskStatus';
 import { Icon } from './Icon';
-import { TagTreeFilter } from './TagTreeFilter';
-import { DropdownMenu, type MenuItemDef, type DropdownMenuSection } from './DropdownMenu';
+import { DropdownMenu, type DropdownMenuSection } from './DropdownMenu';
 import { useIsNarrow } from '../utils/platform';
 
 const VIEW_BUTTONS: Array<{ type: CalendarViewType; icon: string }> = [
@@ -41,13 +37,8 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 	const active = useCalendarStore(s => resolveView(plugin.settings, s.viewType));
 	const viewType = active === 'year' ? 'home' : active;
 	const currentDate = useCalendarStore((s) => s.currentDate);
-	const scope = viewType as ViewScope;
-	const filter = useCalendarStore((s) => s.viewFilters[scope]);
 	const setViewType = useCalendarStore((s) => s.setViewType);
 	const setCurrentDate = useCalendarStore((s) => s.setCurrentDate);
-	const setStatusFilter = useCalendarStore((s) => s.setStatusFilter);
-	const setTagFilter = useCalendarStore((s) => s.setTagFilter);
-	const setSort = useCalendarStore((s) => s.setSort);
 	const setTasks = useCalendarStore((s) => s.setTasks);
 	const taskTable = viewType === 'task';
 	useCalendarStore(s=>s.settingsVersion);
@@ -113,57 +104,8 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 		a.setting?.openTabById('gantt-calendar');
 	};
 
-	// ===== 下拉菜单（声明式） =====
-	const statusMenuSections = (): DropdownMenuSection[] => {
-		const statuses: TaskStatus[] = plugin.settings.taskStatuses || DEFAULT_TASK_STATUSES;
-		const selected = filter?.status.selectedStatuses || [];
-		const items: MenuItemDef[] = statuses.map((st) => ({
-			key: st.key,
-			title: st.name, icon:statusIcon(st.key),
-			checked: selected.includes(st.key),
-			keepOpen: true,
-			onClick: () => {
-				const next = selected.includes(st.key)
-					? selected.filter((k) => k !== st.key)
-					: [...selected, st.key];
-				setStatusFilter(scope, { selectedStatuses: next });
-			},
-		}));
-		if (items.length === 0) {
-			items.push({ key: '__empty__', title: i18n.t('toolbar.statusFilter.empty'), disabled: true });
-		}
-		return [{ items }];
-	};
-
-	const sortMenuSections = (): DropdownMenuSection[] => {
-		const fields: Array<{ key: SortField; label: string }> = [
-			{ key: 'dueDate', label: i18n.t('toolbar.sort.options.dueDate') },
-			{ key: 'priority', label: i18n.t('toolbar.sort.options.priority') },
-			{ key: 'description', label: i18n.t('toolbar.sort.options.description') },
-			{ key: 'createdDate', label: i18n.t('toolbar.sort.options.createdDate') },
-			{ key: 'startDate', label: i18n.t('toolbar.sort.options.startDate') },
-			{ key: 'scheduledDate', label: i18n.t('toolbar.sort.options.scheduledDate') },
-			{ key: 'completionDate', label: i18n.t('toolbar.sort.options.completionDate') },
-		];
-		const items: MenuItemDef[] = fields.map((f) => ({
-			key: f.key,
-			title: f.label,
-			checked: filter?.sort.field === f.key,
-			onClick: () => {
-				const order = filter?.sort.order === 'desc' ? 'asc' : 'desc';
-				setSort(scope, { field: f.key, order });
-			},
-		}));
-		return [{ items }];
-	};
-
-	// ===== 手机端溢出菜单：筛选/排序/视图专属选项/设置/同步/刷新 收纳为"⋯" =====
 	const overflowMenuSections = (): DropdownMenuSection[] => {
 		const sections: DropdownMenuSection[] = [];
-		// 状态筛选（多选，平铺为勾选项）
-		if (!taskTable && viewType !== 'home' && viewType !== 'memo') sections.push(...statusMenuSections());
-		// 排序
-		if (!taskTable && viewType !== 'home' && viewType !== 'memo') sections.push(...sortMenuSections());
 		// 动作
 		sections.push({
 			items: [
@@ -177,13 +119,12 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 
 	// ===== 渲染 =====
 	const isCalendar = viewType === 'month' || viewType === 'week' || viewType === 'day';
-	const showStatusSort = viewType === 'month' || viewType === 'week' || viewType === 'day';
 	const requestGanttScroll = useCalendarStore((s) => s.requestGanttScroll);
 	// 空间适配：窄窗口即收纳（桌面窄分栏同样受益），非视图形态判定
 	const isPhone = useIsNarrow();
 
 	return (
-		<div className={ToolbarClasses.block} data-task-table-tools={taskTable || undefined} data-project-tools={targetRef && (viewType === 'week' || viewType === 'month' || viewType === 'gantt' || viewType === 'home' || viewType === 'task') || undefined}>
+		<div className={ToolbarClasses.block} data-task-table-tools={taskTable || undefined} data-project-tools={targetRef && (isCalendar || viewType === 'gantt' || viewType === 'home' || viewType === 'task') || undefined}>
 			<div className={ToolbarClasses.elements.left}>
 				<div className={`${ToolbarClasses.components.viewSelectorGroup.group}${showButtonText ? '' : ` ${ToolbarClasses.components.viewSelectorGroup.iconOnly}`}`}>
 					{VIEW_BUTTONS.filter(btn => availableViews(plugin.settings).some(view => view === btn.type)).map((btn) => (
@@ -212,57 +153,10 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 
 			<div className={ToolbarClasses.elements.right}>
 				<div ref={targetRef} data-view-tools />
+				{/* Drop open dropdowns with their view, keeping the portal target and navigation stable. */}
+				<Fragment key={active}>
 				{isCalendar && (
 					<>
-						{showStatusSort && !isPhone && (
-							<div className={ToolbarClasses.components.navButtons.group}>
-								<DropdownMenu sections={statusMenuSections()}>
-									{({ onClick, 'aria-expanded': expanded }) => (
-										<ToolbarBtn icon="filter" label={i18n.t('toolbar.statusFilter.ariaLabel')} ariaExpanded={expanded} onClick={onClick} />
-									)}
-								</DropdownMenu>
-							</div>
-						)}
-						{showStatusSort && !isPhone && (
-							<div className={ToolbarClasses.components.navButtons.group}>
-								<DropdownMenu sections={sortMenuSections()}>
-									{({ onClick, 'aria-expanded': expanded }) => (
-										<ToolbarBtn icon="arrow-down-up" label={i18n.t('toolbar.sort.ariaLabel')} ariaExpanded={expanded} onClick={onClick} />
-									)}
-								</DropdownMenu>
-							</div>
-						)}
-						<div className={ToolbarClasses.components.navButtons.group}>
-							<DropdownMenu
-								content={() => (
-									<TagTreeFilter
-										allTags={(() => {
-											const set = new Set<string>();
-											for (const t of plugin.taskCache.getAllTasks('Toolbar.tagFilter.allTags')) {
-												for (const tag of t.tags || []) set.add(tag);
-											}
-											return Array.from(set).sort();
-										})()}
-										selectedTags={filter?.tag.selectedTags || []}
-										onToggle={(fp) => {
-											const selected = filter?.tag.selectedTags || [];
-											const next = selected.includes(fp)
-												? selected.filter(t => t !== fp)
-												: [...selected, fp];
-											setTagFilter(scope, { selectedTags: next, operator: filter?.tag.operator || 'OR' });
-										}}
-										operator={filter?.tag.operator || 'OR'}
-										onOperatorChange={(op) => setTagFilter(scope, { selectedTags: filter?.tag.selectedTags || [], operator: op })}
-									/>
-								)}
-								align="right"
-							>
-								{({ onClick, 'aria-expanded': expanded }) => (
-									<ToolbarBtn icon="tag" label={i18n.t('toolbar.tagFilter.ariaLabel')} ariaExpanded={expanded} onClick={onClick} />
-								)}
-							</DropdownMenu>
-						</div>
-
 						<div className={ToolbarClasses.components.navButtons.group}>
 							<ToolbarBtn
 								icon="chevron-left"
@@ -303,60 +197,10 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 							/>
 							<ToolbarBtn icon="search" label={i18n.t('gantt.search')} onClick={() => requestGanttScroll('search')} />
 						</div>
-						{!isPhone && (
-							<>
-								<div className={ToolbarClasses.components.navButtons.group}>
-									<DropdownMenu sections={statusMenuSections()}>
-										{({ onClick, 'aria-expanded': expanded }) => (
-											<ToolbarBtn icon="filter" label={i18n.t('toolbar.statusFilter.ariaLabel')} ariaExpanded={expanded} onClick={onClick} />
-										)}
-									</DropdownMenu>
-								</div>
-								<div className={ToolbarClasses.components.navButtons.group}>
-									<DropdownMenu sections={sortMenuSections()}>
-										{({ onClick, 'aria-expanded': expanded }) => (
-											<ToolbarBtn icon="arrow-down-up" label={i18n.t('toolbar.sort.ariaLabel')} ariaExpanded={expanded} onClick={onClick} />
-										)}
-									</DropdownMenu>
-								</div>
-							</>
-						)}
-						{!isPhone && (
-						<div className={ToolbarClasses.components.navButtons.group}>
-							<DropdownMenu
-								content={() => (
-									<TagTreeFilter
-										allTags={(() => {
-											const set = new Set<string>();
-											for (const t of plugin.taskCache.getAllTasks('Toolbar.tagFilter.allTags')) {
-												for (const tag of t.tags || []) set.add(tag);
-											}
-											return Array.from(set).sort();
-										})()}
-										selectedTags={filter?.tag.selectedTags || []}
-										onToggle={(fp) => {
-											const selected = filter?.tag.selectedTags || [];
-											const next = selected.includes(fp)
-												? selected.filter(t => t !== fp)
-												: [...selected, fp];
-											setTagFilter(scope, { selectedTags: next, operator: filter?.tag.operator || 'OR' });
-										}}
-										operator={filter?.tag.operator || 'OR'}
-										onOperatorChange={(op) => setTagFilter(scope, { selectedTags: filter?.tag.selectedTags || [], operator: op })}
-									/>
-								)}
-								align="right"
-							>
-								{({ onClick, 'aria-expanded': expanded }) => (
-									<ToolbarBtn icon="tag" label={i18n.t('toolbar.tagFilter.ariaLabel')} ariaExpanded={expanded} onClick={onClick} />
-								)}
-								</DropdownMenu>
-							</div>
-							)}
-						</>
-					)}
+					</>
+				)}
 
-					<div className={ToolbarClasses.priority.priority3}>
+				<div className={ToolbarClasses.priority.priority3}>
 					<div className={ToolbarClasses.components.navButtons.group}>
 						<ToolbarBtn
 							icon="plus"
@@ -406,6 +250,7 @@ export function ToolbarBar({targetRef}: {targetRef?: React.Ref<HTMLDivElement>})
 							</DropdownMenu>
 						</div>
 					)}
+				</Fragment>
 				</div>
 			</div>
 		);
