@@ -21,7 +21,7 @@ import { QueryToolbar } from '../taskTable/query/TaskQueryToolbar';
 import { useProjectIndex } from '../../../projects/Scope';
 import { availableViews } from '../../../settings/views';
 import { formatDate } from '../../../dateUtils/dateUtilsIndex';
-import { TaskRows } from './TaskRows';
+import { TaskRows, ReviewTaskRows } from './TaskRows';
 import { openCreateTaskModal } from '../../modals/TaskFormModal';
 import { MemoStrip } from '../../components/MemoStrip';
 import { ToolbarSlot } from '../../components/ToolbarSlot';
@@ -34,7 +34,7 @@ import { Review, History } from './HomeView';
 import { ProjectBoard } from './Insights';
 import { Editor, name } from './Editor';
 import { readLayout, type Card } from './layout';
-import { home, type Selection } from './shared';
+import { home, label as homeLabel, type Selection } from './shared';
 import { filterRows, reviewFor, type Filters } from './rows';
 import { periodStart, summarize } from './review';
 
@@ -111,7 +111,7 @@ export function Dashboard({ today, mobile, annualFirst, onEditing }: Props) {
 	const ready = useCalendarStore((s) => s.tasksReady);
 	const cache = plugin.taskCache;
 	const preview = useSyncExternalStore(cache?.subscribePreview ?? noop, cache?.getPreview ?? none);
-	const props = { today, annualFirst, filters, reveal, rows, now, predicate,
+	const props = { today, annualFirst, filters, reveal, rows, now, predicate, dismissDetails: () => show(undefined),
 		selectProject:(id:string)=>controls.changeFilter(selectHomeProject(controls.expression,id)),
 	};
 	const layout = readLayout(plugin.settings, mobile);
@@ -208,6 +208,7 @@ type WidgetProps = {
 	selectProject:(id:string)=>void;
 	card: Card;
 	reveal: (kind: Card['kind']) => void;
+	dismissDetails: () => void;
 };
 const Widget = memo(WidgetBody, (a, b) => {
 	if (a.now !== b.now || a.rows !== b.rows || a.filters !== b.filters || a.today !== b.today || a.annualFirst !== b.annualFirst || a.reveal !== b.reveal)
@@ -215,7 +216,7 @@ const Widget = memo(WidgetBody, (a, b) => {
 	const keys = new Set([...Object.keys(a.card), ...Object.keys(b.card)] as (keyof Card)[]);
 	return Array.from(keys).every((key) => ['x', 'y', 'w', 'h'].includes(key) || a.card[key] === b.card[key]);
 });
-function WidgetBody({ today, annualFirst, filters, card, reveal, rows:following, selectProject, now, predicate }: WidgetProps) {
+function WidgetBody({ today, annualFirst, filters, card, reveal, dismissDetails, rows:following, selectProject, now, predicate }: WidgetProps) {
 	useCalendarStore((s) => s.settingsVersion);
 	const plugin = usePlugin(),
 		projects = useProjectIndex(plugin.projects);
@@ -288,6 +289,36 @@ function WidgetBody({ today, annualFirst, filters, card, reveal, rows:following,
 		return <p>{tr('项目失效，请重新选择', 'Project unavailable. Select another project.')}</p>;
 	if (fixed && card.follow && filters.project && fixed !== filters.project)
 		return <p>{tr('没有匹配项目', 'No matching project')}</p>;
+	function taskList(tasks: GCTask[], close?: () => void) {
+		return (
+			<section className={home('card')} data-task-widget>
+				<header>
+					<h3>{close ? homeLabel('count', { count: tasks.length }) : name('tasks')}</h3>
+					<Button
+						onClick={() => {
+							close?.();
+							openCreateTaskModal({
+								app: plugin.app,
+								plugin,
+								project: projects.byId.get(scope),
+								targetDate: today,
+								onSuccess: () => plugin.calendarView?.render(),
+							});
+						}}
+					>
+						{tr('添加任务', 'Add task')}
+					</Button>
+				</header>
+				{!tasks.length ? (
+					<p>{tr('没有匹配任务', 'No matching tasks')}</p>
+				) : close ? (
+					<ReviewTaskRows tasks={tasks} close={close} />
+				) : (
+					<TaskRows tasks={tasks} />
+				)}
+			</section>
+		);
+	}
 	switch (card.kind) {
 		case 'review':
 			return (
@@ -298,10 +329,8 @@ function WidgetBody({ today, annualFirst, filters, card, reveal, rows:following,
 					today={today}
 					embeddedProject={scope}
 					selectDate={pick}
-					drill={(value) => {
-						change({ range: value, date: undefined, tag: undefined });
-						reveal(value.kind === 'done' ? 'history' : value.kind === 'focus' ? 'focus' : 'tasks');
-					}}
+					dismissDetails={dismissDetails}
+					renderTasks={taskList}
 				/>
 			);
 		case 'history': {
@@ -374,29 +403,7 @@ function WidgetBody({ today, annualFirst, filters, card, reveal, rows:following,
 			) : (
 				<p>{tr('计时器不可用', 'Clock unavailable')}</p>
 			);
-		case 'tasks': {
-			const tasks = taskRows;
-			return (
-				<section className={home('card')} data-task-widget>
-					<header>
-						<h3>{name('tasks')}</h3>
-						<Button
-							onClick={() =>
-								openCreateTaskModal({
-									app: plugin.app,
-									plugin,
-									project: projects.byId.get(scope),
-									targetDate: today,
-									onSuccess: () => plugin.calendarView?.render(),
-								})
-							}
-						>
-							{tr('添加任务', 'Add task')}
-						</Button>
-					</header>
-					{tasks.length ? <TaskRows tasks={tasks} /> : <p>{tr('没有匹配任务', 'No matching tasks')}</p>}
-				</section>
-			);
-		}
+		case 'tasks':
+			return taskList(taskRows);
 	}
 }

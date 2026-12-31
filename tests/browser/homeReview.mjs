@@ -62,6 +62,8 @@ try {
 			for (const path of ['styles.css', 'tests/browser/host.css']) await page.addStyleTag({ path });
 			await page.addStyleTag({
 				content: `
+ :root{--layer-modal:1000;--background-modifier-cover:rgba(0,0,0,.42);--font-ui-medium:15px}
+ [data-gc-icon=x]::before{content:'×';font-size:20px}
  [data-gc-icon]{display:inline-grid;place-content:center;width:17px;height:17px}
  [data-gc-icon=chevron-left]::before{content:'‹';font-size:22px}
  [data-gc-icon=chevron-right]::before{content:'›';font-size:22px}
@@ -213,6 +215,7 @@ try {
 		await page.goto('http://review.test/');
 		await mount();
 		await shot('month');
+		await checkMetricDialogs(page, card, settle, lang, theme, mode);
 		const initial = await check(31);
 		assert.deepEqual(
 			initial.stats,
@@ -282,6 +285,12 @@ try {
 		if (mode === 'sample') {
 			await card.locator('[data-day="2026-12-15"]').click();
 			await page.locator('[data-home-filters] button').last().waitFor();
+			await page.locator('[data-details] [data-history]').waitFor();
+			await card.locator('.gc-home__metrics button').nth(1).click();
+			await page.locator('[data-review-detail=done]').waitFor();
+			assert.equal(await page.locator('[data-details]').count(), 0);
+			assert.equal(await page.locator('[data-review-detail] [data-record]').count(), 16);
+			await page.keyboard.press('Escape');
 		}
 		if (mode === 'sample') await checkFloatingControls(page, mount, settle);
 		assert.deepEqual(errors, []);
@@ -324,6 +333,44 @@ async function checkFloatingControls(page, mount, settle) {
 	});
 	await reload();
 	await check(816, 336);
+	// A real following clock is present. The modal must not switch its tab,
+	// scroll the dashboard, move adjacent cards or persist a layout.
+	const view = page.locator('.calendar-content');
+	await view.evaluate((n) => Object.assign(n.style, { height: '460px', overflowY: 'auto' }));
+	await view.evaluate((n) => (n.scrollTop = 60));
+	await settle();
+	const snapshot = () =>
+		page.evaluate(() => [
+			document.querySelector('.calendar-content').scrollTop,
+			localStorage.layout,
+			...[...document.querySelectorAll('[data-widget],.gc-home__bars')].map((n) =>
+				n.getBoundingClientRect().toJSON(),
+			),
+		]);
+	const prior = await snapshot();
+	assert.equal(prior[0], 60);
+	for (const button of await page.locator('[data-review] .gc-home__metrics button').all()) {
+		await button.evaluate((n) => {
+			n.click();
+			n.click();
+		});
+		await settle();
+		assert.equal(await page.locator('[data-gc-dialog]').count(), 1);
+		assert.equal(
+			await page.locator('main [data-focus-history],main [data-home-filters],main [data-details]').count(),
+			0,
+		);
+		assert.deepEqual(await snapshot(), prior);
+		await page.keyboard.press('Escape');
+		await settle();
+		assert.deepEqual(await snapshot(), prior);
+	}
+	await view.evaluate((n) => {
+		n.scrollTop = 0;
+		n.style.height = '';
+		n.style.overflowY = '';
+	});
+	await settle();
 	await click('home-edit');
 	await check(792, 336);
 	const tools = page.locator('[data-widget=review] [data-layout-controls]');
@@ -374,4 +421,108 @@ async function checkFloatingControls(page, mount, settle) {
 	await check(792, 312);
 	await click('layout-save');
 	await check(816, 312);
+}
+
+async function checkMetricDialogs(page, card, settle, lang, theme, mode) {
+	const dialog = page.locator('[data-gc-dialog]');
+	const metrics = card.locator('.gc-home__metrics button');
+	const pager = card.locator('header .gc-home__pager button');
+	const period = card.locator('header .gc-home__segments button');
+	const kinds = ['all', 'done', 'open', 'focus'];
+	const geometry = () =>
+		page.evaluate(() => [
+			document.querySelector('.calendar-content').scrollTop,
+			scrollY,
+			...[...document.querySelectorAll('[data-widget],.gc-home__bars')].map((n) =>
+				n.getBoundingClientRect().toJSON(),
+			),
+		]);
+	const capture = async (tag) => {
+		if (process.env.DETAIL_SHOTS)
+			await page.screenshot({ path: process.env.DETAIL_SHOTS + '/' + lang + '-' + theme + '-' + tag + '.png' });
+	};
+	await page.evaluate(() => {
+		window.inlineDetails = 0;
+		new MutationObserver((changes) => {
+			for (const change of changes)
+				for (const n of change.addedNodes)
+					if (
+						n.nodeType === 1 &&
+						(n.matches('[data-details],[data-home-filters]') ||
+							n.querySelector('[data-details],[data-home-filters]'))
+					)
+						window.inlineDetails++;
+		}).observe(document.querySelector('main'), { subtree: true, childList: true });
+	});
+	const run = async (tag, expected) => {
+		for (const [i, kind] of kinds.entries()) {
+			const trigger = metrics.nth(i);
+			const count = Number(await trigger.locator('strong').textContent());
+			if (expected) assert.equal(count, expected[i]);
+			const before = await geometry();
+			if (i === 0) await trigger.press('Enter');
+			else await trigger.click();
+			await settle();
+			await dialog.locator('[data-review-detail=' + kind + ']').waitFor();
+			assert.equal(await dialog.count(), 1);
+			assert.deepEqual(await geometry(), before);
+			assert.equal(await page.locator('[data-details],[data-home-filters]').count(), 0);
+			const title = await dialog.locator('h2').textContent();
+			assert(title.includes(await trigger.locator('small').textContent()), title);
+			assert(title.includes(await pager.nth(1).textContent()), title);
+			assert(
+				await dialog.evaluate((d) => d.contains(document.activeElement) && d.scrollWidth <= d.clientWidth + 1),
+			);
+			await capture(tag + '-' + kind);
+			if (kind === 'focus') {
+				assert((await dialog.locator('[data-focus-summary] strong').textContent()).includes(String(count)));
+				assert.equal(await dialog.locator('[data-focus-item]').count(), count ? 1 : 0);
+				assert.equal(await dialog.locator('[data-task-row]').count(), 0);
+			} else {
+				const rows = dialog.locator(kind === 'done' ? '[data-record]' : '[data-task-row]');
+				const heading = await dialog.locator('header').textContent();
+				assert(heading.includes(String(count)), heading);
+				if (count <= 91) assert.equal(await rows.count(), count);
+				if (count > 100) {
+					const list = dialog.locator('.gc-home__records');
+					assert(await list.evaluate((n) => n.scrollHeight > n.clientHeight));
+					await list.evaluate((n) => (n.scrollTop = n.scrollHeight));
+					await settle();
+					assert.deepEqual(await geometry(), before);
+				}
+				if (kind === 'done' && count) {
+					await dialog.locator('input[type=search]').fill('missing-term');
+					assert.equal(await rows.count(), 0);
+					await dialog.locator('input[type=search]').fill('');
+					await dialog.locator('[data-scope=unknown]').click();
+					assert.equal(await rows.count(), 0);
+				}
+			}
+			if (i % 2) await dialog.locator('.gc-modal__close-btn').click();
+			else await page.keyboard.press('Escape');
+			await settle();
+			assert.equal(await dialog.count(), 0);
+			assert(await trigger.evaluate((n) => document.activeElement === n));
+			assert.deepEqual(await geometry(), before);
+			assert.equal(await page.evaluate(() => window.inlineDetails), 0);
+		}
+	};
+	await page.setViewportSize({ width: 900, height: 720 });
+	await run('month', mode === 'sample' ? [91, 65, 26, 50] : undefined);
+	if (mode === 'sample') {
+		await pager.first().click();
+		await settle();
+		await run('previous', [0, 0, 0, 0]);
+		await pager.nth(1).click();
+		await period.first().click();
+		await settle();
+		await page.setViewportSize({ width: 360, height: 640 });
+		await page.locator('.gantt-calendar-app').evaluate((n) => (n.style.width = '350px'));
+		await settle();
+		await run('week', [44, 18, 26, 50]);
+		await period.last().click();
+		await page.locator('.gantt-calendar-app').evaluate((n) => (n.style.width = '840px'));
+	}
+	await page.setViewportSize({ width: 1580, height: 950 });
+	await settle();
 }

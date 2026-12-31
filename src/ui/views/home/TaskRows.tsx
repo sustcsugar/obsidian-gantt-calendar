@@ -4,18 +4,42 @@ import { tr } from '../../../memo/model';
 import type { GCTask } from '../../../types';
 import { Button } from '../../components/Controls';
 import { Icon } from '../../components/Icon';
+import { WindowList } from '../../components/WindowList';
 import { TaskCard } from '../../components/TaskCard';
 import { usePlugin } from '../../pluginContext';
+import { home } from './shared';
 import { taskKey } from '../../utils/taskKey';
 
 type Bounds = { width: number; height: number };
 type Fit = { tasks: GCTask[]; bounds: Bounds; start: number; count: number; minimum: number };
 
+function homeTaskConfig(settings: Parameters<typeof buildSidebarConfig>[0]) {
+	return { ...buildSidebarConfig(settings), enableDrag: false, showCheckbox: true };
+}
+
+// The modal scrolls independently of the paginated dashboard widget.
+export function ReviewTaskRows({ tasks, close }: { tasks: GCTask[]; close: () => void }) {
+	const { settings } = usePlugin();
+	const config = homeTaskConfig(settings);
+	return (
+		<WindowList
+			items={tasks}
+			itemKey={taskKey}
+			className={home('records')}
+			renderItem={(task) => (
+				<div data-task-row>
+					<TaskCard task={task} config={config} onClick={close} />
+				</div>
+			)}
+		/>
+	);
+}
+
 // The row box is sized independently of its children. Only mount enough candidates
 // to fill it even at the minimum row height, then remove partial rows before paint.
 export function TaskRows({ tasks }: { tasks: GCTask[] }) {
 	const { settings } = usePlugin();
-	const config = { ...buildSidebarConfig(settings), enableDrag: false, showCheckbox: true };
+	const config = homeTaskConfig(settings);
 	const ref = useRef<HTMLDivElement>(null);
 	const [bounds, resize] = useState<Bounds>({ width: 0, height: 0 });
 	const [page, go] = useState({ tasks, starts: [0] });

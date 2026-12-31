@@ -1,3 +1,22 @@
+/* The review dialog lives in the owner document, outside the dashboard grid. */
+.gc-home__review-dialog .gc-modal__title {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.gc-home__review-dialog .gc-modal__title small {font-size:var(--font-ui-small,13px);font-weight:400;color:var(--text-muted)}
+.gc-home__review-dialog .gc-modal__close-btn {flex:none}
+.gc-home__review-dialog .gc-modal__content {overscroll-behavior:contain}
+.gc-home[data-review-detail] .gc-home__card {padding:0;gap:10px;border:0;box-shadow:none}
+.gc-home[data-review-detail] .gc-home__records {max-height:min(48vh,480px)}
+.gc-home[data-review-detail] [data-focus-history] {contain:none;grid-template-rows:auto auto auto minmax(180px,36vh)}
+.gc-home[data-review-detail] :is([data-focus-range],[data-focus-summary],[data-focus-toolbar]) {flex-wrap:wrap}
+@container (max-width:460px) {
+ .gc-home[data-review-detail] [data-focus-body][data-split=true] {
+  grid-template-columns:minmax(0,1fr);grid-template-rows:100px minmax(100px,1fr)
+ }
+ .gc-home[data-review-detail] [data-focus-log] {border-inline-start:0;padding:0}
+ .gc-home[data-review-detail] [data-record] {grid-template-columns:auto minmax(0,1fr)}
+ .gc-home[data-review-detail] [data-record]>small {grid-column:2;text-align:start}
+ .gc-home[data-review-detail] [data-history] .gc-home__segments button {font-size:12px;padding:2px 4px;white-space:normal}
+}
+
 /* Home uses the available leaf width, including a narrow split on desktop. */
 .gc-home {
 	--home-accent: var(--interactive-accent);

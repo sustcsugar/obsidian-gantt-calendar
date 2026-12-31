@@ -1,11 +1,13 @@
 import { ToolbarTarget } from '../../components/ToolbarSlot';
+import { Modal } from '../../components/Modal';
+import { FocusHistory } from './Insights';
 import { Dashboard } from './Dashboard';
 
 import { availableViews } from '../../../settings/views';
 import { Button, TextInput } from '../../components/Controls';
 import { useProjectIndex } from '../../../projects/Scope';
 import { reviewFor } from './rows';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { formatDate, getTodayInTimezone } from '../../../dateUtils/dateUtilsIndex';
 import { i18n } from '../../../i18n/i18n';
 import type { GCTask } from '../../../types';
@@ -22,6 +24,7 @@ import { Annual } from './Annual';
 import { tr } from '../../../memo/model';
 import { FocusCard } from './FocusCard';
 
+type ReviewMetric = NonNullable<import('./rows').Filters['range']>['kind'];
 type Index = ReturnType<typeof buildReview>;
 const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
@@ -163,6 +166,7 @@ function Bars({
 export function History({
 	index,
 	periodTasks,
+	onSource,
 	selection,
 	choose,
 	limit,
@@ -170,6 +174,7 @@ export function History({
 	limit?: number;
 	index: Index;
 	periodTasks: GCTask[];
+	onSource?: () => void;
 	selection: Selection;
 	choose: (s: Selection) => void;
 }) {
@@ -242,7 +247,10 @@ export function History({
 							data-record
 							aria-label={t.description || label('untitled')}
 							tooltip={label('source') + ' · ' + t.filePath}
-							onClick={() => void openFileInExistingLeaf(app, t.filePath, t.lineNumber)}
+							onClick={() => {
+								onSource?.();
+								void openFileInExistingLeaf(app, t.filePath, t.lineNumber);
+							}}
 						>
 							<Icon icon="check-circle" />
 							<span>
@@ -355,7 +363,8 @@ export function Review({
 	embeddedProject,
 	reviewOnly,
 	card,
-	drill,
+	dismissDetails,
+	renderTasks,
 	selectDate,
 }: {
 	tasks: GCTask[];
@@ -363,7 +372,8 @@ export function Review({
 	embeddedProject?: string;
 	reviewOnly?: boolean;
 	card?: import('./layout').Card;
-	drill?: (range: NonNullable<import('./rows').Filters['range']>) => void;
+	dismissDetails?: () => void;
+	renderTasks?: (rows: GCTask[], close: () => void) => ReactNode;
 	selectDate?: (s: Selection) => void;
 }) {
 	const plugin = usePlugin();
@@ -433,18 +443,38 @@ export function Review({
 		</Annual>
 	);
 
+	const [detail, setDetail] = useState<{ kind: ReviewMetric; doc: Document }>();
 	const open = useMemo(
 		() =>
 			card
 				? tasks.filter((t) => {
 						const d = anchorDate(t);
 						return !t.completed && !t.cancelled && d && d >= start && d < review.end;
-					}).length
-				: 0,
+					})
+				: [],
 		[tasks, start, review.end, !!card],
 	);
 	const pager = <Pager title={title} change={move} nextDisabled={review.end > today} />;
-	const jump = (kind: NonNullable<import('./rows').Filters['range']>['kind']) => drill?.({ kind, start, period });
+	// Use the same projected rows as the counters, including card-local filters.
+	// Do not publish a range to following widgets or reveal a dashboard target.
+	const total = useMemo(() => {
+		if (detail?.kind !== 'all') return [];
+		const included = new Set([...review.tasks, ...open]);
+		return tasks.filter((task) => included.has(task));
+	}, [detail?.kind, review.tasks, open, tasks]);
+	const captions = {
+		all: tr('总数', 'Total'),
+		done: label('done'),
+		open: tr('未完成', 'Open'),
+		focus: label('focusTime'),
+	};
+	function jump(kind: ReviewMetric, trigger: HTMLButtonElement) {
+		trigger.focus({ preventScroll: true });
+		dismissDetails?.();
+		setSelection('period');
+		setDetail({ kind, doc: trigger.ownerDocument });
+	}
+	const close = () => setDetail(undefined);
 	return (
 		<div
 			className={home('grid')}
@@ -478,28 +508,28 @@ export function Review({
 						<>
 							{card.metrics !== 'focus' && (
 								<>
-									<Button onClick={() => jump('all')}>
+									<Button onClick={(e) => jump('all', e.currentTarget)}>
 										<div>
-											<small>{tr('总数', 'Total')}</small>
-											<strong>{review.tasks.length + open}</strong>
+											<small>{captions.all}</small>
+											<strong>{review.tasks.length + open.length}</strong>
 										</div>
 									</Button>
-									<Button onClick={() => jump('done')}>
+									<Button onClick={(e) => jump('done', e.currentTarget)}>
 										<div>
-											<small>{label('done')}</small>
+											<small>{captions.done}</small>
 											<strong>{review.tasks.length}</strong>
 										</div>
 									</Button>
-									<Button onClick={() => jump('open')}>
+									<Button onClick={(e) => jump('open', e.currentTarget)}>
 										<div>
-											<small>{tr('未完成', 'Open')}</small>
-											<strong>{open}</strong>
+											<small>{captions.open}</small>
+											<strong>{open.length}</strong>
 										</div>
 									</Button>
 								</>
 							)}
 							{card.metrics !== 'tasks' && pomodoro && (
-								<Button onClick={() => jump('focus')}>
+								<Button onClick={(e) => jump('focus', e.currentTarget)}>
 									<FocusMinutes
 										scope={scope}
 										clock={pomodoro}
@@ -564,6 +594,47 @@ export function Review({
 				/>
 			)}
 
+			{card && detail && (
+				<Modal
+					open
+					ownerDocument={detail.doc}
+					onClose={close}
+					width={640}
+					title={
+						<>
+							{captions[detail.kind]}{' '}
+							<small>
+								{label(period)} · {title}
+							</small>
+						</>
+					}
+					className={home('review-dialog')}
+				>
+					<div className={home()} data-review-detail={detail.kind}>
+						{detail.kind === 'done' ? (
+							<History
+								index={index}
+								periodTasks={review.tasks}
+								selection={selection}
+								choose={setSelection}
+								onSource={close}
+							/>
+						) : detail.kind === 'focus' ? (
+							pomodoro && (
+								<FocusHistory
+									clock={pomodoro}
+									scope={scope}
+									projects={projects}
+									today={today}
+									range={{ start, period, kind: 'focus' }}
+								/>
+							)
+						) : (
+							renderTasks?.(detail.kind === 'open' ? open : total, close)
+						)}
+					</div>
+				</Modal>
+			)}
 			{!card && annual}
 		</div>
 	);
