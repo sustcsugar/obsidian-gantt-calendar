@@ -76,7 +76,7 @@ test.each([true,false])('open Home, drill into records, open source, return (mob
    const card=grip.closest<HTMLElement>('[data-widget]')!;
    const height=Number(card.style.getPropertyValue('--widget-h'));
    act(()=>{grip.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))});
-   expect(Number(card.style.getPropertyValue('--widget-h'))).toBe(height+0.0625);
+   expect(Number(card.style.getPropertyValue('--widget-h'))).toBe(height+0.375);
    const grid=host.querySelector<HTMLElement>('[data-layout-grid]')!;
    Object.defineProperty(grid,'clientWidth',{value:1188});
    grid.setPointerCapture=jest.fn();
@@ -93,12 +93,12 @@ test.each([true,false])('open Home, drill into records, open source, return (mob
     const original=card.style.getPropertyValue('--widget-x');
     move.dispatchEvent(pointer('pointerdown',0));
     act(()=>{grid.onpointerup!.call(grid,pointer('pointerup',13))});
-    expect(Number(card.style.getPropertyValue('--widget-x'))).toBe(Number(original)+0.125);
+    expect(Number(card.style.getPropertyValue('--widget-x'))).toBeCloseTo(Number(original)+24*12/1176,5);
     move.dispatchEvent(pointer('pointerdown',0));
     act(()=>{grid.onpointermove!.call(grid,pointer('pointermove',50))});
     act(()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))});
     expect(grid.onpointermove).toBeNull();
-    expect(Number(card.style.getPropertyValue('--widget-x'))).toBe(Number(original)+0.125);
+    expect(Number(card.style.getPropertyValue('--widget-x'))).toBeCloseTo(Number(original)+24*12/1176,5);
     expect(saveHomeLayouts).not.toHaveBeenCalled();
    }finally{frame.mockRestore()}
   }

@@ -103,6 +103,7 @@ try {
 			await page.click('[data-layout-save]');
 			const saved = await snap('saved');
 			assert(saved.height < normal.height);
+			assert.equal(saved.height % 24, 0);
 			// Exercise the content in isolation from the editor's grid rounding.
 			const [focus, single, double] = await page.evaluate(() => [
 				window.widgetMinimum('focus'),
@@ -111,7 +112,7 @@ try {
 			]);
 			assert.deepEqual([focus, single, double], [{ width: 240, height: 300 }, { width: 216 }, { width: 412 }]);
 			const size = await page.addStyleTag({
-				content: `[data-widget=focus]{width:${focus.width}px;min-height:${focus.height}px!important}
+				content: `[data-widget=focus]{width:${focus.width}px;min-height:${focus.height}px!important;padding-bottom:0!important}
 					[data-widget=projects]{width:${double.width}px}`,
 			});
 			const small = await snap('small');

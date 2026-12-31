@@ -1,7 +1,9 @@
 import { widgetMinimum } from './widgetMinimum';
 import type { GanttCalendarSettings } from '../../../settings/types';
 
-export const subdivisions = 8;
+// Binary fractions keep shared edges exact through addition and JSON round trips.
+const precision = 2 ** 24;
+export const column = (value: number) => Math.max(0, Math.round(value * precision) / precision);
 export const kinds = ['tasks', 'focus', 'review', 'projects', 'annual', 'history', 'memo'] as const;
 export type Kind = (typeof kinds)[number];
 export type Card = {
@@ -74,27 +76,35 @@ function compactLegacy(cards: Card[]) {
 	}
 	return cards.map((c) => ({ ...c, y: next.get(c.id) ?? c.y }));
 }
-export const gap = 12;
 export const scale = 64;
-export const columns = 12 * subdivisions;
 export const projectColumns = (card: Card) => card.projectColumns ?? (card.list ? 1 : undefined);
 // Persist in the original 12-column space. The widest dashboard sets the
 // validation floor. Narrower panes project the same preference without saving it.
-export function minimumWidth(card: Card, extent = 1440 + gap) {
+export function minimumWidth(card: Card, extent = 1440) {
 	const min = widgetMinimum(card.kind, projectColumns(card));
 	if (!min) return 4;
-	return Math.min(
-		12,
-		Math.ceil(((min.width + gap) * columns) / Math.min(1440 + gap, extent || 1440 + gap)) / subdivisions,
-	);
+	return Math.min(12, Math.ceil((min.width * 12 * precision) / Math.min(1440, extent || 1440)) / precision);
 }
 export function fitWidth(card: Card, extent: number) {
 	const w = Math.max(card.w, minimumWidth(card, extent));
 	return w === card.w ? card : { ...card, w, x: Math.min(card.x, 12 - w) };
 }
+// A third of a pane can lose part of a cell when three neighbours
+// share a row. Only accept such widths if they represent whole tracks.
+function validWidth(card: Card) {
+	if (card.w >= minimumWidth(card)) return true;
+	if (widgetMinimum(card.kind, projectColumns(card))) return false;
+	for (let cells = 16; cells <= 60; cells++) {
+		const unit = cells / 12;
+		const start = Math.round(card.x * unit);
+		const end = start + Math.floor(cells / 3);
+		if (column(start / unit) === card.x && column(end / unit) === card.x + card.w) return true;
+	}
+	return false;
+}
 export function place(cards: Card[], id: string, patch: Partial<Card>) {
 	const target = { ...cards.find((c) => c.id === id)!, ...patch };
-	target.w = Math.max(minimumWidth(target), Math.min(12, target.w));
+	target.w = Math.min(12, validWidth(target) ? target.w : minimumWidth(target));
 	target.x = Math.max(0, Math.min(12 - target.w, target.x));
 	target.h = Math.min(30, Math.max(3, target.h));
 	target.y = Math.min(bottom(cards), Math.max(0, target.y));
@@ -140,13 +150,13 @@ function valid(value: unknown, mobile = false): value is Card[] {
 			slots.push(c);
 		}
 		return (
-			[c.x, c.w].every((v) => typeof v === 'number' && Number.isSafeInteger(v * subdivisions)) &&
-			[c.y, c.h].every((v) => typeof v === 'number' && Number.isSafeInteger(v * 64)) &&
+			[c.x, c.w].every((v) => typeof v === 'number' && Number.isSafeInteger(v * precision)) &&
+			[c.y, c.h].every((v) => typeof v === 'number' && Number.isSafeInteger(v * scale * 64)) &&
 			c.x >= 0 &&
 			c.y >= 0 &&
 			c.y < 10000 &&
 			(c.projectColumns === undefined || c.projectColumns === 1 || c.projectColumns === 2) &&
-			c.w >= minimumWidth(c) &&
+			validWidth(c) &&
 			c.x + c.w <= 12 &&
 			c.h >= 3 &&
 			c.h <= 30 &&
@@ -167,6 +177,7 @@ export function readLayout(settings: Settings, mobile: boolean) {
 		| {
 				version?: number;
 				fineGrid?: boolean;
+				dotGrid?: boolean;
 				desktop?: Card[];
 				mobile?: Card[];
 				presets?: Record<string, { desktop: Card[]; mobile?: Card[] }>;
@@ -177,6 +188,7 @@ export function readLayout(settings: Settings, mobile: boolean) {
 		(!raw ||
 			raw.version !== 1 ||
 			(raw.fineGrid !== undefined && typeof raw.fineGrid !== 'boolean') ||
+			(raw.dotGrid !== undefined && typeof raw.dotGrid !== 'boolean') ||
 			!valid(raw.desktop) ||
 			(raw.mobile !== undefined && !valid(raw.mobile, true)));
 	const original = invalid || !raw ? defaults(settings) : raw.desktop!;
@@ -184,6 +196,7 @@ export function readLayout(settings: Settings, mobile: boolean) {
 	const phone = invalid ? undefined : raw?.mobile;
 	return {
 		invalid,
+		dotGrid: raw?.dotGrid === true,
 		cards: mobile ? (phone ?? [...desktop].sort(order)) : desktop,
 		save: (cards: Card[]) => ({
 			...raw,

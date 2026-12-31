@@ -1,6 +1,6 @@
 import { attachHomePanel, type PanelPoint } from './homePanel';
 import { useHomeDrag } from './useHomeDrag';
-import { columns, gap, projectBoxes, resizePatch } from './geometry';
+import { step, projectBoxes, gridPatch, pixel, wholeWidth, snapLayout, roundHeight } from './geometry';
 import { ToolbarSlot } from '../../components/ToolbarSlot';
 import { ToolbarClasses } from '../../../utils/bem';
 import { Icon } from '../../components/Icon';
@@ -11,18 +11,7 @@ import { showConfirmDialog } from '../../modals/ConfirmDialog';
 import { usePlugin } from '../../pluginContext';
 import { useCalendarStore } from '../../store/calendarStore';
 import { CardQuery } from './cardQuery';
-import {
-	projectColumns,
-	fitWidth,
-	subdivisions,
-	addCard,
-	defaults,
-	kinds,
-	place,
-	readLayout,
-	type Kind,
-	type Card,
-} from './layout';
+import { projectColumns, fitWidth, addCard, defaults, kinds, place, readLayout, type Kind, type Card } from './layout';
 
 const moduleIcons: Record<Kind, string> = {
 	tasks: 'list-checks',
@@ -153,7 +142,13 @@ function Options({ card: c, mobile, change }: { card: Card; mobile: boolean; cha
 		</>
 	);
 }
-type Props = { mobile: boolean; annualFirst: boolean; onSave: () => void; onEditing?: (editing: boolean) => void; children: (card: Card) => ReactNode };
+type Props = {
+	mobile: boolean;
+	annualFirst: boolean;
+	onSave: () => void;
+	onEditing?: (editing: boolean) => void;
+	children: (card: Card) => ReactNode;
+};
 export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Props) {
 	const plugin = usePlugin();
 	useCalendarStore((s) => s.settingsVersion);
@@ -178,7 +173,12 @@ export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Pro
 		[selected, select] = useState(''),
 		[saving, busy] = useState(false),
 		[failed, fail] = useState(false);
-	const cards = draft ?? layout.cards;
+	const [extent, resizeGrid] = useState(0);
+	const [collapsed, collapse] = useState(false);
+	const snapped = !mobile && (!!draft || layout.dotGrid) && extent >= step;
+	const source = draft ?? layout.cards;
+	const cards = snapped && !collapsed ? snapLayout(source, extent) : source;
+	const width = snapped ? wholeWidth(extent) : extent;
 	const visible = cards.filter((c) => !c.off);
 	const pattern = useId();
 	const gridRef = useRef<HTMLDivElement>(null);
@@ -192,9 +192,9 @@ export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Pro
 				let next = old;
 				for (const entry of entries) {
 					const id = (entry.target as HTMLElement).dataset.instance!;
-					const height = Math.ceil(
-						entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height,
-					);
+					// Padding completes the last partial cell. Observe only content so
+					// that padding never feeds back into the next measurement.
+					const height = entry.contentRect.height;
 					if (old.get(id) === height) continue;
 					if (next === old) next = new Map(old);
 					next.set(id, height);
@@ -205,7 +205,6 @@ export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Pro
 		for (const child of Array.from(grid.children)) observer.observe(child);
 		return () => observer.disconnect();
 	}, [ids, mobile]);
-	const [extent, resizeGrid] = useState(0);
 	useLayoutEffect(() => {
 		const grid = gridRef.current;
 		if (!grid || mobile || typeof ResizeObserver === 'undefined') return;
@@ -214,12 +213,17 @@ export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Pro
 			if (entry.contentRect.width === width) return;
 			width = entry.contentRect.width;
 			resizeGrid(width);
+			collapse(grid.ownerDocument.defaultView?.getComputedStyle(grid).display === 'flex');
 		});
 		observer.observe(grid);
 		return () => observer.disconnect();
 	}, [mobile]);
-	const rendered = visible.map((c) => (mobile ? c : fitWidth(c, extent)));
-	const boxes = projectBoxes(rendered, heights);
+	const rendered = visible.map((c) => (mobile || snapped ? c : fitWidth(c, extent)));
+	const edge = (value: number) => pixel((value * width) / 12);
+	const boxes = projectBoxes(
+		rendered,
+		snapped ? new Map([...heights].map(([id, h]) => [id, roundHeight(h)])) : heights,
+	);
 	const current = visible.find((c) => c.id === selected);
 	const position = useRef<PanelPoint | undefined>(undefined);
 	const panelRef = useRef<HTMLElement>(null);
@@ -260,13 +264,16 @@ export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Pro
 		if (!mobile && 'projectColumns' in patch) {
 			const card = { ...cards.find((c) => c.id === id)!, ...patch };
 			set(place(cards, id, fitWidth(card, extent)));
-		} else set(cards.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+		} else set(source.map((c) => (c.id === id ? { ...c, ...patch } : c)));
 	}
 	async function save() {
 		busy(true);
 		try {
 			if (!plugin.saveHomeLayouts) throw Error();
-			await plugin.saveHomeLayouts(layout.save(cards));
+			// Resizing a pane alone never rewrites a previously snapped layout.
+			const saved = layout.save(layout.dotGrid ? source : cards);
+			if (snapped && !collapsed) saved.dotGrid = true;
+			await plugin.saveHomeLayouts(saved);
 			onSave();
 			set(undefined);
 			fail(false);
@@ -276,23 +283,18 @@ export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Pro
 			busy(false);
 		}
 	}
-	const drag = useHomeDrag(editing, mobile, cards, visible, rendered, set);
+	const drag = useHomeDrag(editing, mobile, cards, visible, rendered, set, extent, source);
 	if (annualFirst && !draft) visible.sort((a, b) => Number(b.kind === 'annual') - Number(a.kind === 'annual'));
 	const start = () => {
 		position.current = undefined;
 		lastKind.current = null;
 		opener.current = null;
-		set(cards);
+		set(source);
 		openPanel(true);
 		select('');
 	};
 	return (
-		<div
-			data-dashboard
-			style={{ '--grid-columns': columns, '--grid-gap': gap + 'px' } as CSSProperties}
-			data-editing={!!draft}
-			aria-busy={saving}
-		>
+		<div data-dashboard data-editing={!!draft} aria-busy={saving}>
 			{layout.invalid ? (
 				<p role="alert">
 					{tr(
@@ -405,7 +407,7 @@ export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Pro
 											disabled={saving}
 											onClick={() => {
 												lastKind.current = kind;
-												const next = addCard(cards, kind);
+												const next = addCard(source, kind);
 												set(next);
 												select(next[next.length - 1].id);
 											}}
@@ -446,7 +448,7 @@ export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Pro
 																'Delete this configuration? Source data will remain.',
 															),
 														).then((ok) => {
-															if (ok) set(cards.filter((row) => row !== c));
+															if (ok) set(source.filter((row) => row.id !== c.id));
 														})
 													}
 												>
@@ -463,14 +465,14 @@ export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Pro
 			{editing && !mobile && (
 				<svg data-home-dots aria-hidden="true" focusable="false">
 					<defs>
-						<pattern id={pattern} patternUnits="userSpaceOnUse" width={24} height={24} x="-1" y="-1">
+						<pattern id={pattern} patternUnits="userSpaceOnUse" width={step} height={step} x="-1" y="-1">
 							<circle cx="1" cy="1" r="1" fill="currentColor" />
 						</pattern>
 					</defs>
 					<rect width="100%" height="100%" fill={'url(#' + pattern + ')'} />
 				</svg>
 			)}
-			<div ref={gridRef} data-layout-grid data-single={mobile || (annualFirst && !draft)}>
+			<div ref={gridRef} data-layout-grid data-snapped={snapped} data-single={mobile || (annualFirst && !draft)}>
 				{visible.map((c, index) => (
 					<div
 						key={c.id}
@@ -489,17 +491,27 @@ export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Pro
 								'--widget-x': c.x + 1,
 								'--widget-w': c.w,
 								'--widget-h': c.h,
+								'--widget-pad': roundHeight(heights.get(c.id) ?? 0) - (heights.get(c.id) ?? 0) + 'px',
+								'--widget-full': width + 'px',
 								'--widget-y': c.y + 1,
-								'--widget-offset': boxes.get(c.id)!.top + 1,
-								'--widget-span': boxes.get(c.id)!.height,
-								'--widget-column': rendered[index].x * subdivisions + 1,
-								'--widget-columns': rendered[index].w * subdivisions,
+								'--widget-top': boxes.get(c.id)!.top + 'px',
+								'--widget-left': edge(rendered[index].x) + 'px',
+								'--widget-width': extent
+									? edge(rendered[index].x + rendered[index].w) - edge(rendered[index].x) + 'px'
+									: '100%',
 							} as CSSProperties
 						}
 					>
 						{draft && (
 							<div data-layout-controls>
-								<Button data-move aria-label={tr('移动', 'Move')} onPointerDown={(e) => drag(e, c)}>
+								<Button
+									data-move
+									aria-label={tr('移动', 'Move')}
+									onPointerDown={(e) => {
+										if (e.pointerType === 'touch') e.currentTarget.focus({ preventScroll: true });
+										drag(e, c);
+									}}
+								>
 									<Icon icon="grip-vertical" />
 								</Button>
 								<Button
@@ -525,32 +537,45 @@ export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Pro
 								</Button>
 							</div>
 						)}
-						{draft && !mobile && (
-							<Button
-								data-resize
-								aria-label={tr('调整大小', 'Resize')}
-								onPointerDown={(e) => drag(e, c, true)}
-								onKeyDown={(e) => {
-									const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
-									const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
-									if (!dx && !dy) return;
-									e.preventDefault();
-									set(
-										place(
-											cards,
-											c.id,
-											resizePatch(
-												rendered[index],
-												e.currentTarget.parentElement!.getBoundingClientRect().height,
-												dx,
-												dy,
-												extent,
-											),
-										),
-									);
-								}}
-							/>
-						)}
+						{draft &&
+							!mobile &&
+							(['corner', 'right', 'bottom'] as const).map((side) => (
+								<Button
+									key={side}
+									data-resize={side === 'corner' ? true : undefined}
+									data-edge={side}
+									aria-label={
+										side === 'corner'
+											? tr('调整大小', 'Resize')
+											: side === 'right'
+												? tr('调整宽度', 'Resize width')
+												: tr('调整高度', 'Resize height')
+									}
+									onPointerDown={(e) => drag(e, c, side)}
+									onKeyDown={(e) => {
+										const dx =
+											side === 'bottom'
+												? 0
+												: Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
+										const dy =
+											side === 'right'
+												? 0
+												: Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
+										if (!dx && !dy) return;
+										e.preventDefault();
+										const patch = gridPatch(
+											rendered,
+											rendered.map((row) => boxes.get(row.id)!),
+											index,
+											dx * step,
+											dy * step,
+											extent,
+											true,
+										);
+										if (Object.keys(patch).length) set(place(cards, c.id, patch));
+									}}
+								/>
+							))}
 						{c.title && !c.hideTitle && <h3>{c.title}</h3>}
 						{children(c)}
 					</div>

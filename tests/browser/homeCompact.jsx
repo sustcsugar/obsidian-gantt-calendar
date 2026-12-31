@@ -1,4 +1,5 @@
 import React from 'react';
+import { TooltipProvider } from '../../src/ui/components/TooltipProvider';
 import { ToolbarTarget } from '../../src/ui/components/ToolbarSlot';
 import { createRoot } from 'react-dom/client';
 import { initializeI18n } from '../../src/i18n/i18n';
@@ -22,9 +23,10 @@ const projects = projectIndex(
 	})),
 );
 const app = {
+	vault: { on: () => ({}), offref() {}, getFiles: () => [], getMarkdownFiles: () => [] },
 	loadLocalStorage: () => ({
 		mode: 'focus',
-		sessions: [{ label: 'Example', day: '2026-12-23', minutes: 25, end: Date.now() }],
+		sessions: window.fixtureSessions ?? [{ label: 'Example', day: '2026-12-23', minutes: 25, end: Date.now() }],
 	}),
 	saveLocalStorage() {},
 };
@@ -39,11 +41,15 @@ const desktop = ['focus', 'projects'].map((kind, i) => ({
 }));
 const plugin = {
 	app,
-	settings: { ...DEFAULT_SETTINGS, homeLayouts: { version: 1, fineGrid: true, desktop } },
+	settings: {
+		...DEFAULT_SETTINGS,
+		homeLayouts: window.fixtureLayout ?? { version: 1, fineGrid: true, desktop },
+	},
 	projects: { snapshot: () => projects, subscribe: () => () => {} },
 	pomodoro: new Pomodoro(app, () => {}),
 	async saveHomeLayouts(value) {
 		plugin.settings.homeLayouts = value;
+		window.persistHome?.(value);
 		useCalendarStore.getState().bumpSettings();
 	},
 };
@@ -55,17 +61,20 @@ const tasks = [...projects.byPath.keys()].flatMap((filePath) =>
 		content: 'Example ' + i,
 		lineNumber: i + 1,
 		completed: i < 105,
+		completionDate: new Date(),
 		tags: [],
 		priority: 'normal',
 	})),
 );
-useCalendarStore.setState({ tasksReady: true, tasks, viewType: 'home' });
+useCalendarStore.setState({ tasksReady: true, tasks: window.fixtureTasks ?? tasks, viewType: 'home' });
 initializeI18n(document.documentElement.lang).then(() => {
 	initModalHost();
 	createRoot(document.querySelector('main')).render(
 		<PluginContext.Provider value={plugin}>
 			<ToolbarTarget.Provider value={document.querySelector('[data-fixture-toolbar]')}>
-				<HomeView />
+				<TooltipProvider>
+					<HomeView />
+				</TooltipProvider>
 			</ToolbarTarget.Provider>
 		</PluginContext.Provider>,
 	);

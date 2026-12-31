@@ -1,4 +1,4 @@
-import { movePatch, projectBoxes, resizePatch } from '../src/ui/views/home/geometry';
+import { gridPatch, projectBoxes, step, snapLayout } from '../src/ui/views/home/geometry';
 import { filterRows, reviewFor } from '../src/ui/views/home/rows';
 import type { GCTask } from '../src/types';
 import { toggleModule, defaults, place, readLayout, addCard } from '../src/ui/views/home/layout';
@@ -79,24 +79,20 @@ test('a tall card slots under just the columns it crosses, even when the right c
 		['lower', 513],
 	]);
 	const positions = projectBoxes(cards, heights);
-	const drag = movePatch(
+	const drag = gridPatch(
 		cards,
 		cards.map((c) => positions.get(c.id)!),
 		3,
 		0,
-		-10,
+		-155,
+		1200,
 	);
-	expect(drag).toEqual({ x: 0, y: 6 });
+	expect(drag.y).toBe(432 / 64);
 	const placed = place(cards, 'lower', drag);
 	const after = projectBoxes(placed, heights);
-	expect(after.get('lower')).toEqual({ top: 431, height: 513 });
-	const grown = place(placed, 'right', resizePatch(cards[2], 765, 0, 20));
-	heights.set('right', 845);
-	const resized = projectBoxes(grown, heights);
-	for (const id of ['left', 'middle', 'lower']) expect(resized.get(id)).toEqual(after.get(id));
-	const settings = { homeLayouts: readLayout({}, false).save(grown) };
-	expect(readLayout(settings, false).cards).toEqual(grown);
-	expect(resizePatch(cards[3], 513, -1, 1)).toMatchObject({ w: 7.875, h: (513 + 4 + 12) / 64 });
+	expect(after.get('lower')).toEqual({ top: 432, height: 513 });
+	const grown = place(placed, 'right', { h: 14 });
+	for (const id of ['left', 'middle', 'lower']) expect(projectBoxes(grown, heights).get(id)).toEqual(after.get(id));
 });
 test('legacy empty bands compact once and fine grid gaps survive another save', () => {
 	const legacy = defaults(null).slice(0, 3);
@@ -110,29 +106,114 @@ test('legacy empty bands compact once and fine grid gaps survive another save', 
 	expect(readLayout({ homeLayouts: moved }, false).cards[2].y).toBe(12);
 });
 
-test('one eighth column and four pixel moves persist without rounding old coordinates', () => {
-	const c = { ...defaults(null)[0], x: 0.25, y: 1.125 };
-	const patch = movePatch([c], [{ top: 72, height: 372 }], 0, 1, 1);
-	expect(patch).toEqual({ x: 0.375, y: 1.1875 });
-	const moved = place([c], c.id, patch);
-	expect(readLayout({ homeLayouts: readLayout({}, false).save(moved) }, false).cards).toEqual(moved);
-	expect(place(moved, c.id, { x: 15, y: -1 })[0]).toMatchObject({ x: 4, y: 0 });
+test('absolute edges snap to dots, bounds and legacy neighbours without drifting', () => {
+	const c = { ...defaults(null)[0], x: 0, y: 1.125, w: 6 };
+	const resize = (dx: number, dy: number) => gridPatch([c], [{ top: 72, height: 384 }], 0, dx, dy, 1200, true);
+	expect(step).toBe(24);
+	expect(resize(11, -11)).toEqual({});
+	expect(resize(13, -13).w).toBeCloseTo(6.24, 5);
+	expect(resize(13, -13).h).toBe(5.625);
+	const other = { ...c, id: 'copy', x: 6.25, w: 4 };
+	const boxes = [c, other].map(() => ({ top: 72, height: 384 }));
+	for (const sizing of [true, false]) {
+		const projected = snapLayout([c, other], 1200);
+		const patch = gridPatch(projected, boxes, 0, 13, 0, 1200, sizing);
+		const next = place(projected, c.id, patch);
+		expect(next[0].x + next[0].w).toBe(projected[1].x);
+		expect(next[1].y).toBe(c.y);
+		expect(readLayout({ homeLayouts: readLayout({}, false).save(next) }, false).cards).toEqual(next);
+	}
+	let card = c;
+	for (let i = 0; i < 100; i++) {
+		const patch = gridPatch([card], boxes, 0, i % 2 ? -24 : 24, 0, 1177);
+		card = { ...card, ...patch };
+	}
+	expect(card.x).toBe(0);
+	expect(gridPatch([c], boxes, 0, 9999, 0, 1177, true).w).toBe(12);
+});
+test('compact minima round up on the visible grid and survive reload', () => {
+	const [task, focus] = defaults(null);
+	for (const [card, width] of [
+		[{ ...focus, x: 0, w: 8 }, 240],
+		[{ ...task, kind: 'projects', projectColumns: 1 }, 216],
+		[{ ...task, kind: 'projects', projectColumns: 2 }, 432],
+		[task, 408],
+	] as const) {
+		const patch = gridPatch([card], [{ top: 0, height: 384 }], 0, -9999, -9999, 1200, true);
+		expect(patch.w! * 100).toBeCloseTo(width, 3);
+		expect(patch.h! * 64).toBe(card.kind === 'focus' ? 312 : 192);
+		const saved = readLayout({}, false).save(place([card], card.id, patch));
+		expect(readLayout({ homeLayouts: saved }, false).cards).toEqual(saved.desktop);
+		expect(
+			readLayout(
+				{
+					homeLayouts: {
+						...saved,
+						desktop: [{ ...card, projectColumns: 3 }],
+					},
+				},
+				false,
+			).invalid,
+		).toBe(true);
+	}
 });
 
-test('compact minima round up at the current pitch, switch columns and survive a reload', () => {
-	const [task, focus, , projects] = defaults(null);
-	const clock = resizePatch(focus, 372, -100, -100, 1212);
-	expect(clock).toMatchObject({ w: 2.5, h: 4.875 });
-	expect(resizePatch({ ...focus, ...clock }, 318, 0, 1, 1212).h).toBe(4.9375);
-	const single = resizePatch({ ...projects, projectColumns: 1 }, 372, -100, 0, 1212);
-	expect(single.w).toBe(2.375);
-	const pair = resizePatch({ ...projects, projectColumns: 2 }, 372, -100, 0, 1212);
-	expect(pair.w).toBe(4.25);
-	const cards = place([task, focus, projects], focus.id, clock);
-	const saved = readLayout({}, false).save(place(cards, projects.id, { ...single, projectColumns: 1 }));
-	expect(readLayout({ homeLayouts: saved }, false).cards).toEqual(saved.desktop);
-	expect(
-		readLayout({ homeLayouts: { ...saved, desktop: [{ ...projects, projectColumns: 3 }] } }, false).invalid,
-	).toBe(true);
-	expect(resizePatch(task, 372, -100, 0, 1212).w).toBe(4);
+test('corners may meet, but crossing an edge pushes only the intersecting neighbour', () => {
+	const a = { ...defaults(null)[0], w: 6, h: 6 };
+	const b = { ...a, id: 'other', x: 6, y: 6 };
+	expect(place([a, b], a.id, {})).toEqual([a, b]);
+	const sizes = [
+		{ top: 0, height: 384 },
+		{ top: 384, height: 384 },
+	];
+	for (const resize of [true, false]) {
+		const patch = gridPatch([a, b], sizes, 0, 24, 24, 1200, resize);
+		const moved = place([a, b], a.id, patch);
+		expect(moved[1].y).toBe(moved[0].y + moved[0].h);
+		expect(readLayout({ homeLayouts: readLayout({}, false).save(moved) }, false).invalid).toBe(false);
+	}
+});
+
+test('whole shared tracks on entry, across responsive layouts and after saving', () => {
+	const legacy = [
+		{ ...defaults(null)[0], kind: 'annual' as const, x: 1.375, w: 5.625, y: 2.125, h: 7.125 },
+		{ ...defaults(null)[2], kind: 'history' as const, x: 7, w: 5, y: 1.125, h: 8.6875 },
+	];
+	const before = JSON.stringify(legacy);
+	for (const width of [981, 1199, 803, 1440]) {
+		const next = snapLayout(legacy, width);
+		expect(next[0].x + next[0].w).toBe(next[1].x);
+		for (const c of next) {
+			for (const v of [c.x, c.w])
+				expect((v * Math.floor(width / 24)) / 12).toBeCloseTo(Math.round((v * Math.floor(width / 24)) / 12), 5);
+			for (const v of [c.y, c.h]) expect((v * 64) % 24).toBe(0);
+		}
+		expect(snapLayout(next, width)).toEqual(next);
+		expect(readLayout({ homeLayouts: readLayout({}, false).save(next) }, false).invalid).toBe(false);
+	}
+	expect(JSON.stringify(legacy)).toBe(before);
+});
+
+test('three shared thirds fit without a phantom wrap and compact widgets reserve whole cells', () => {
+	const base = defaults(null)[0];
+	const thirds = [0, 4, 8].map((x) => ({ ...base, id: String(x), x, w: 4 }));
+	for (let count = 16; count <= 60; count++) {
+		const result = snapLayout(thirds, count * 24 + 11);
+		expect(result[0].x + result[0].w).toBe(result[1].x);
+		expect(result[1].x + result[1].w).toBe(result[2].x);
+		expect(result[2].x + result[2].w).toBe(12);
+		expect(result.map((c) => c.y)).toEqual([0, 0, 0]);
+		expect(readLayout({ homeLayouts: readLayout({}, false).save(result) }, false).invalid).toBe(false);
+	}
+	const compact = snapLayout(
+		[
+			{ ...base, kind: 'focus', w: 3, h: 3 },
+			{ ...base, id: 'other', kind: 'projects', projectColumns: 2, x: 3, w: 9 },
+		],
+		701,
+	);
+	expect(compact[0].h * 64).toBe(312);
+	expect((compact[0].w * 696) / 12).toBeCloseTo(240);
+	expect(compact[0].w).toBe(compact[1].x);
+	expect((compact[1].w * 696) / 12).toBeGreaterThan(412);
 });

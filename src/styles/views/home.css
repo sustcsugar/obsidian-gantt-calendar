@@ -319,15 +319,14 @@
 .gc-home [data-dashboard] {max-width:1440px;margin:auto}
 .calendar-content[data-home-reserved] {margin-top:var(--home-reserved,0px)}
 .gc-home [data-dashboard][data-editing=true] {padding-right:var(--home-inset,0px);box-sizing:border-box}
-/* The last virtual gutter participates in track math only. */
+/* Both the SVG and the grid share the dashboard content origin. */
 .gc-home [data-dashboard] {position:relative;overflow-x:clip}
 .gc-home [data-home-dots] {
- position:absolute;pointer-events:none;left:0;top:0;height:100%;width:calc(100% - var(--home-inset,0px) + var(--grid-gap));
+ position:absolute;pointer-events:none;left:0;top:0;height:100%;width:calc(100% - var(--home-inset,0px));
  color:var(--text-muted);opacity:0.29
 }
 .gc-home [data-editing=true] [data-layout-grid][data-single=false] {min-height:55vh}
 .gc-home [data-editing=true] [data-widget] {background:var(--background-primary)}
-.gc-home [data-layout-grid][data-single=true],.gc-home [data-single=true] [data-widget] {margin-right:0}
 .gc-home [data-dashboard] [data-layout-panel][popover] {
  position:fixed;inset:var(--home-panel-top) auto auto var(--home-panel-left);margin:0;padding:0;color:inherit;
  width:var(--home-panel-width);max-height:min(var(--home-panel-room),640px)
@@ -335,14 +334,16 @@
 .gc-home [data-layout-panel][popover] [data-panel-actions] {cursor:grab;touch-action:none;user-select:none}
 .gc-home [data-layout-panel][popover] [data-panel-actions][data-dragging] {cursor:grabbing}
 .gc-home [data-dashboard] [data-layout-panel][popover]:not(:popover-open) {display:none}
-/* Fixed tracks separate the visual height of neighbours. The observer only
-   reserves the measured span; it never sizes the observed element. */
+/* One shared track avoids accumulating rounding error from 1px rows at fractional zoom. */
 .gc-home [data-layout-grid] {
- display:grid;grid-template-columns:repeat(var(--grid-columns),minmax(0,1fr));grid-auto-rows:1px;margin-right:calc(-1 * var(--grid-gap));align-items:start
+ display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;align-items:start
 }
 .gc-home [data-widget] {
- margin-right:var(--grid-gap);position:relative;grid-column:var(--widget-column)/span var(--widget-columns);grid-row:var(--widget-offset)/span var(--widget-span);
- display:flex;flex-direction:column;min-width:0;min-height:calc(var(--widget-h) * 64px - 12px);container-type:inline-size;
+ margin-top:var(--widget-top);margin-left:var(--widget-left);width:var(--widget-width);position:relative;grid-column:1;grid-row:1;
+ display:flex;flex-direction:column;min-width:0;min-height:calc(var(--widget-h) * 64px);container-type:inline-size;
+}
+.gc-home [data-snapped=true] [data-widget] {
+ box-sizing:content-box;padding-bottom:var(--widget-pad)
 }
 .gc-home [data-widget] > * {flex-shrink:0;min-width:0}
 .gc-home [data-widget] > :is(.gc-home__card,.gc-home__grid) {flex-grow:1}
@@ -364,14 +365,43 @@
 .gc-home [data-widget] [data-timer] {gap:8px;padding-block:12px}
 .gc-home [data-widget] [data-focus-range] {flex-wrap:wrap}
 .gc-home [data-widget] [data-focus-summary] {flex-wrap:wrap}
-.gc-home [data-widget] [data-layout-controls] {position:relative}
 .gc-home [data-widget] [data-focus-log] {overscroll-behavior:auto}
 .gc-home [data-custom=true] header>h3,.gc-home [data-compact=true] :is([data-clock-length],.gc-home__topic),
 .gc-home [data-no-progress=true] progress {display:none}
 .gc-home [data-list=true] [data-project-grid] {grid-template-columns:1fr}
+/* The grip stays inside its own card. Only the grip intercepts input until
+   hover or focus, so the collapsed tools leave the content interactive. */
 .gc-home [data-layout-controls] {
- display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--background-secondary);
- border-radius:10px;padding:6px;position:sticky;top:0;z-index:2
+ position:absolute;left:0;top:0;z-index:3;
+ display:flex;max-width:100%;pointer-events:none;border-radius:14px 8px 8px;
+ --home-hit:32px
+}
+.gc-home [data-layout-controls] button {
+ width:var(--home-hit);padding:0;color:var(--text-muted);opacity:0
+}
+.gc-home [data-layout-controls] [data-move] {
+ width:24px;pointer-events:auto;opacity:1;border-radius:14px 6px 6px;
+ align-items:flex-start;justify-content:flex-start;color:var(--text-accent,var(--home-accent))
+}
+/* Tint only the icon, leaving the larger pointer target transparent.
+   The clock and narrow cards have just 10px before the heading. */
+.gc-home [data-layout-controls] [data-move] [data-gc-icon] {
+ display:grid;place-content:center;width:var(--grip-badge,12px);height:22px;margin:5px 0 0 1px;
+ border-radius:6px;background:color-mix(in srgb,var(--home-accent) 18%,var(--background-primary))
+}
+.gc-home [data-widget=focus] [data-layout-controls] {--grip-badge:9px}
+@container (max-width:460px) {
+ .gc-home [data-layout-controls] {--grip-badge:9px}
+}
+.gc-home [data-layout-controls] [data-move] svg {width:15px;height:15px}
+.gc-home [data-layout-controls]:is(:hover,:focus-within) {
+ pointer-events:auto;background:var(--background-primary);
+ box-shadow:inset 0 0 0 1px var(--home-border),var(--shadow-s,0 2px 6px var(--home-track))
+}
+.gc-home [data-layout-controls]:is(:hover,:focus-within) button {opacity:1}
+.gc-home [data-layout-controls] button:hover {color:var(--text-normal)}
+@media (pointer:coarse), (hover:none) {
+ .gc-home [data-layout-controls] {--home-hit:44px}
 }
 .gc-home [data-panel-anchor] {position:sticky;top:0;height:0;z-index:5}
 /* finesse · component: HomePanel · product · inherited Obsidian tokens
@@ -436,9 +466,6 @@
 .gc-home [data-layout-options] {display:flex;flex-wrap:wrap;gap:3px;width:100%;padding-top:6px}
 .gc-home [data-layout-options] button {padding-inline:8px}
 
-.gc-home [data-layout-controls] {background:transparent;padding:2px 6px}
-.gc-home [data-layout-controls] button {padding-inline:8px;color:var(--text-muted)}
-.gc-home [data-layout-controls] button:hover {color:var(--text-normal)}
 .gc-home [data-widget] header h3 > svg {display:none}
 :is(.gc-toolbar,.gc-home) [data-layout-bar] {display:flex;align-items:center;gap:3px}
 .gc-toolbar [data-layout-bar] button {
@@ -470,21 +497,108 @@
 .gc-home [data-task-widget] > header button {margin-block-start:calc((22.4px - var(--home-hit)) / 2)}
 .gc-home [data-layout-panel] [aria-pressed=true] {background:var(--interactive-accent);color:var(--text-on-accent,white)}
 .gc-home :is([data-move],[data-resize]) {touch-action:none;cursor:grab;font-size:20px}
-.gc-home [data-widget] button[data-resize] {
- position:absolute;right:0;bottom:0;z-index:2;cursor:nwse-resize;width:30px;height:30px;min-height:0;
+.gc-home [data-widget] button[data-edge] {
+ position:absolute;right:0;bottom:0;z-index:2;cursor:nwse-resize;touch-action:none;min-width:0;width:30px;height:30px;min-height:0;
  padding:0;background:transparent;box-shadow:none;border-radius:0 0 14px 0;color:var(--text-muted)
+}
+.gc-home [data-widget] button[data-edge=right] {bottom:calc(50% - 18px);width:14px;height:36px;cursor:ew-resize}
+.gc-home [data-widget] button[data-edge=bottom] {right:calc(50% - 18px);width:36px;height:14px;cursor:ns-resize}
+.gc-home [data-edge=right]::after,.gc-home [data-edge=bottom]::after {
+ content:'';position:absolute;inset:6px;background:currentColor;border-radius:2px
 }
 .gc-home [data-resize]::after {
  content:'';position:absolute;bottom:3px;right:3px;width:11px;height:11px;
  border:solid currentColor;border-width:0 2px 2px 0;border-bottom-right-radius:11px
 }
-.gc-home [data-widget] button[data-resize]:is(:hover,:focus-visible,:active) {color:var(--home-accent);background:transparent}
+.gc-home [data-widget] button[data-edge]:is(:hover,:focus-visible,:active) {color:var(--home-accent);background:transparent}
 .gc-home [data-dashboard] [data-widget] .gc-home__card {border-radius:14px}
 
 .gc-home [data-widget] .gc-home__grid {max-width:none}
-.gc-home [data-widget] .gc-home__metrics button {min-height:42px;font-weight:600}
+/* Only the Home widget has the four drill-down totals. Embedded reviews
+   keep their comparison metrics and their own pager. */
+.gc-home [data-widget=review] [data-review] {
+ display:grid;grid-template-columns:clamp(156px,23cqi,208px) minmax(0,1fr);
+ grid-template-rows:auto 1fr auto;gap:14px clamp(12px,2.5cqi,24px)
+}
+.gc-home [data-widget=review] [data-review] > header {
+ grid-column:1/-1;display:grid;grid-template-columns:1fr auto 1fr
+}
+.gc-home [data-widget=review] .gc-home__segments {justify-self:end}
+.gc-home [data-widget=review] .gc-home__segments button {min-width:var(--home-hit)}
+.gc-home [data-widget=review] .gc-home__pager button {min-width:var(--home-hit);white-space:nowrap}
+.gc-home [data-widget=review] .gc-home__rules {grid-column:1/-1}
+.gc-home [data-widget=review] .gc-home__metrics {
+ grid-auto-flow:row;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(42px,1fr);
+ gap:0;padding:4px 8px
+}
+.gc-home [data-widget=review] .gc-home__metrics button {min-height:42px;padding:4px 8px;white-space:normal}
+.gc-home [data-widget=review] .gc-home__metrics button+button {border-top:1px solid var(--home-border);border-radius:0}
+.gc-home [data-widget=review] .gc-home__metrics button>div {
+ width:100%;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:start
+}
+.gc-home [data-widget=review] .gc-home__metrics small {font-size:13px;font-weight:500;line-height:1.25}
+.gc-home [data-widget=review] .gc-home__metrics strong {font-size:clamp(17px,2.7cqi,23px);font-weight:650}
+.gc-home [data-widget=review] .gc-home__bars {container:review-plot / inline-size;min-width:0}
+.gc-home [data-widget=review] .gc-home__bars button {
+ grid-template-rows:var(--review-labels,15px) minmax(76px,1fr) 18px;
+ gap:6px;padding:0;overflow:visible;white-space:nowrap
+}
+.gc-home [data-widget=review] .gc-home__bars button b {
+ position:relative;align-self:end;justify-self:center;min-width:0;width:max-content;line-height:15px;font-size:12px
+}
+.gc-home [data-widget=review] .gc-home__bars[data-size="7"] button>span {max-width:52px}
+@container (max-width:640px) {
+ .gc-home [data-widget=review] [data-review] {grid-template-columns:124px minmax(0,1fr);gap:12px}
+ .gc-home [data-widget=review] .gc-home__metrics {padding:4px}
+ .gc-home [data-widget=review] .gc-home__metrics button {padding:4px}
+ .gc-home [data-widget=review] .gc-home__metrics small {font-size:12px}
+ .gc-home [data-widget=review] .gc-home__metrics strong {font-size:16px}
+}
+@container (max-width:510px) {
+ .gc-home [data-widget=review] [data-review] {grid-template-columns:94px minmax(0,1fr);gap:12px 10px}
+ .gc-home [data-widget=review] .gc-home__metrics button>div {flex-direction:column;align-items:flex-start;gap:2px}
+ .gc-home [data-widget=review] [data-review] > header {grid-template-columns:auto 1fr auto;gap:4px}
+ .gc-home [data-widget=review] .gc-home__pager {gap:0}
+ .gc-home [data-widget=review] .gc-home__pager button {font-size:12px;padding-inline:2px}
+ .gc-home [data-widget=review] h3 {font-size:14px;gap:4px}
+ .gc-home [data-widget=review] .gc-home__segments button {padding-inline:5px;font-size:12px}
+}
+@container (max-width:395px) {
+ .gc-home [data-widget=review] .gc-home__pager button>span>span {display:block}
+ .gc-home [data-widget=review] .gc-home__pager button {line-height:1.2}
+ .gc-home [data-widget=review] .gc-home__segments button {padding-inline:4px}
+ .gc-home [data-widget=review] [data-review] > header {grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+ .gc-home [data-widget=review] [data-review] {grid-template-columns:80px minmax(0,1fr);gap:8px;padding:10px}
+}
+@container (max-width:325px) {
+ .gc-home [data-widget=review] [data-review] > header {grid-template-columns:minmax(0,1fr) auto auto;gap:2px}
+ .gc-home [data-widget=review] h3 {font-size:13px;gap:2px}
+ .gc-home [data-widget=review] .gc-home__segments button {padding-inline:2px}
+ .gc-home [data-widget=review] .gc-home__pager button {font-size:11px;padding-inline:0}
+ .gc-home[data-mobile=true] [data-widget=review] [data-review] > header {grid-template-columns:1fr auto}
+ .gc-home[data-mobile=true] [data-widget=review] .gc-home__pager {grid-row:2;grid-column:1/-1}
+ .gc-home[data-mobile=true] [data-widget=review] .gc-home__pager button>span>span {display:inline}
+}
+@container (max-width:300px) {
+ .gc-home [data-widget=review] h3 {font-size:12px;gap:1px}
+ .gc-home [data-widget=review] h3 :is([data-gc-icon],svg) {width:14px}
+}
+@container (max-width:255px) {
+ .gc-home [data-widget=review] [data-review] > header {grid-template-columns:1fr auto}
+ .gc-home [data-widget=review] .gc-home__pager {grid-row:2;grid-column:1/-1}
+ .gc-home [data-widget=review] .gc-home__pager button>span>span {display:inline}
+}
+@container review-plot (max-width:540px) {
+ .gc-home [data-widget=review] .gc-home__bars button b {font-size:11px}
+ .gc-home [data-widget=review] .gc-home__bars small {font-size:11px}
+}
+@container review-plot (max-width:210px) {
+ .gc-home [data-widget=review] .gc-home__bars button b,
+ .gc-home [data-widget=review] .gc-home__bars small {font-size:10px}
+ .gc-home [data-widget=review] .gc-home__bars:not([data-size="7"]) button:nth-child(25) small {display:none}
+}
 .gc-home [data-layout-grid][data-single=true] {display:flex;flex-direction:column;gap:12px;align-items:stretch}
-.gc-home [data-single=true] [data-widget] {min-height:min-content}
+.gc-home [data-single=true] [data-widget] {min-height:min-content;margin:0;width:auto}
 @container home (min-width:771px) {
  .gc-home [data-single=false] [data-sized=true][data-widget=annual] :is(.gc-home__annual,[data-portrait]),
  .gc-home [data-single=false] [data-sized=true][data-widget=annual] > div:not([data-layout-controls]) {
@@ -501,16 +615,17 @@
 .gc-home[data-mobile=true] [data-editing=true] {padding-bottom:44vh}
 
 @container home (max-width: 770px) {
- .gc-home [data-layout-grid],.gc-home [data-widget] {margin-right:0}
  .gc-home [data-layout-grid] {display:flex;flex-direction:column;gap:12px;align-items:stretch}
- .gc-home [data-widget] {min-height:min-content}
+ .gc-home [data-widget] {min-height:min-content;margin:0;width:auto}
  .gc-home [data-widget] [data-history] > .gc-home__records {flex-basis:clamp(160px,38vh,360px)}
  .gc-home [data-widget] [data-task-rows] {flex-basis:clamp(220px,42vh,420px)}
- .gc-home [data-widget] button[data-resize] {display:none}
+ .gc-home [data-widget] button[data-edge] {display:none}
+ .gc-home [data-layout-grid][data-snapped=true] {gap:0}
+ .gc-home [data-snapped=true] [data-widget] {width:var(--widget-full)}
 }
 
 /* 204px stage = 96px dial + three 30px rows + three 6px gaps.
-   Size the dial from the actual panel left after headings and edit controls. */
+   Size the dial from the actual panel left after headings. */
 .gc-home[data-mobile=false] [data-widget=focus] [data-timer] {
  --home-hit:30px;
  --stage:204px;
@@ -518,7 +633,6 @@
  padding:6px 10px;
 }
 .gc-home[data-mobile=false] [data-widget=focus] [data-timer] > header {gap:2px 6px}
-.gc-home[data-mobile=false] [data-editing=true] [data-widget=focus] .gc-home__actions {padding-inline-end:20px}
 .gc-home[data-mobile=false] [data-widget=focus] [data-timer] > .gc-home__segments {padding:2px}
 .gc-home[data-mobile=false] [data-widget=focus] [data-clock-panel] {
  container-type:size;

@@ -109,6 +109,7 @@ export async function checkPagination(page, dir, mode) {
 		await wait();
 		assert.equal(await el('[data-widget=memo]').count(), 1);
 		await click(edit);
+		await tasks.locator('[data-move]').hover();
 		await tasks.locator('[data-layout-controls] button:nth-child(2)').click();
 		await wait();
 		await snap('edit');
@@ -116,6 +117,7 @@ export async function checkPagination(page, dir, mode) {
 		await click('[data-panel-close]');
 		report.closed = await geo();
 		assert.deepEqual(report.closed, report.open);
+		await el('[data-widget=focus] [data-move]').hover();
 		await click('[data-widget=focus] [data-layout-controls] button:nth-child(2)');
 		assert.equal(await el('[data-layout-panel] input').first().getAttribute('placeholder'), '番茄时钟与统计');
 		await click('[data-panel-close]');

@@ -1,5 +1,5 @@
 import { useRef, useLayoutEffect, type PointerEvent as ReactPointerEvent } from 'react';
-import { columns, gap, step, resizePatch, movePatch } from './geometry';
+import { gridPatch, pixel, wholeWidth } from './geometry';
 import { minimumWidth, place, type Card } from './layout';
 
 export function useHomeDrag(
@@ -9,10 +9,12 @@ export function useHomeDrag(
 	visible: Card[],
 	rendered: Card[],
 	set: (cards: Card[]) => void,
+	measuredWidth: number,
+	source: Card[],
 ) {
 	const stopDrag = useRef<(() => void) | undefined>(undefined);
 	useLayoutEffect(() => () => stopDrag.current?.(), [editing]);
-	function drag(e: ReactPointerEvent<HTMLButtonElement>, card: Card, resize = false) {
+	function drag(e: ReactPointerEvent<HTMLButtonElement>, card: Card, resize?: 'corner' | 'right' | 'bottom') {
 		if (stopDrag.current || e.button !== 0) return;
 		const handle = e.currentTarget,
 			grid = handle.closest<HTMLElement>('[data-layout-grid]')!;
@@ -26,10 +28,15 @@ export function useHomeDrag(
 		// taller than the viewport can swap with the next card in one gesture.
 		const index = visible.indexOf(card);
 		const origin = grid.getBoundingClientRect();
-		const unit = (origin.width || grid.clientWidth + gap) / columns;
+		const width = measuredWidth || grid.clientWidth || origin.width || 1440;
+		const extent = wholeWidth(width);
+		const zoom = origin.width ? origin.width / width : 1;
 		const bounds = Array.from(grid.children, (el) => el.getBoundingClientRect());
-		const active = rendered[index];
-		const positions = bounds.map((b) => ({ top: b.top - origin.top, height: b.height }));
+
+		const positions = bounds.map((b) => ({
+			top: pixel((b.top - origin.top) / zoom),
+			height: pixel(b.height / zoom),
+		}));
 		const thresholds = bounds.map((rect, i) => {
 			const inset = Math.min(rect.height / 2, 180);
 			return i < index ? rect.bottom - inset - bounds[index].top : rect.top + inset - bounds[index].bottom;
@@ -38,8 +45,8 @@ export function useHomeDrag(
 		const pointer = e.pointerId;
 		grid.setPointerCapture(pointer);
 		let frame = 0,
-			dx = 0,
-			dy = 0,
+			clientX = x,
+			patch: Partial<Card> = {},
 			target = index,
 			clientY = y;
 		const scroll = grid.closest('.calendar-content');
@@ -49,14 +56,14 @@ export function useHomeDrag(
 			scrolled = (scroll?.scrollTop ?? 0) - initialScroll;
 			schedule();
 		}
-		let last = single ? String(index) : '0/0';
+		let last = single ? String(index) : '{}',
+			slot = last;
 		function apply() {
 			frame = 0;
-			const slot = single ? String(target) : dx + '/' + dy;
 			if (last === slot) return;
 			last = slot;
-			if (single ? target === index : !dx && !dy) {
-				set(cards);
+			if (single ? target === index : slot === '{}') {
+				set(source);
 				return;
 			}
 			if (single) {
@@ -89,26 +96,31 @@ export function useHomeDrag(
 					]);
 				}
 			} else {
-				set(
-					place(
-						cards,
-						card.id,
-						resize
-							? resizePatch(active, positions[index].height, dx, dy, origin.width)
-							: movePatch(rendered, positions, index, dx, dy),
-					),
-				);
+				set(place(cards, card.id, patch));
 			}
 		}
 		function schedule() {
-			const delta = clientY - y + scrolled;
-			dy = Math.round(delta / step);
-			if (single) target = thresholds.filter((offset, i) => i !== index && offset < delta).length;
-			if (!frame && last !== (single ? String(target) : dx + '/' + dy)) frame = win.requestAnimationFrame(apply);
+			const delta = (clientY - y) / zoom + scrolled;
+			if (single) {
+				target = thresholds.filter((offset, i) => i !== index && offset < delta * zoom).length;
+				slot = String(target);
+			} else {
+				patch = gridPatch(
+					rendered,
+					positions,
+					index,
+					resize === 'bottom' ? 0 : (clientX - x) / zoom,
+					resize === 'right' ? 0 : delta,
+					extent,
+					!!resize,
+				);
+				slot = JSON.stringify(patch);
+			}
+			if (!frame && last !== slot) frame = win.requestAnimationFrame(apply);
 		}
 		function sample(ev: PointerEvent) {
 			if (ev.pointerId !== pointer) return;
-			dx = Math.round((ev.clientX - x) / unit);
+			clientX = ev.clientX;
 			clientY = ev.clientY;
 			schedule();
 		}
@@ -124,7 +136,7 @@ export function useHomeDrag(
 		}
 		function cancel() {
 			stop();
-			set(cards);
+			set(source);
 		}
 		function key(event: KeyboardEvent) {
 			if (event.key === 'Escape') {

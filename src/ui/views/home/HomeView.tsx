@@ -52,13 +52,17 @@ function FocusMinutes({ clock, start, end, scope }: { scope: string; clock: Pomo
 }
 
 function Pager({ title, change, nextDisabled }: { title: string; change: (n: number) => void; nextDisabled: boolean }) {
+	const [start, end] = title.split(' – ');
 	return (
 		<div className={home('pager')}>
 			<Button aria-label={label('previous')} onClick={() => change(-1)}>
 				<Icon icon="chevron-left" />
 			</Button>
 			<Button onClick={() => change(0)} aria-label={title} tooltip={label('current')}>
-				{title}
+				<span>
+					{start}
+					{end && <span> – {end}</span>}
+				</span>
 			</Button>
 			<Button aria-label={label('next')} disabled={nextDisabled} onClick={() => change(1)}>
 				<Icon icon="chevron-right" />
@@ -67,26 +71,84 @@ function Pager({ title, change, nextDisabled }: { title: string; change: (n: num
 	);
 }
 
+// Fit each count over its own bar. Only neighbouring labels that would
+// touch need another line, even when the two edge labels are inset.
+function useCountLabels(values: number[], enabled: boolean, firstDay: string) {
+	const plot = useRef<HTMLDivElement>(null);
+	const [labels, setLabels] = useState<{ rows: number; offsets: { left: number; row: number }[] }>();
+	const counts = values.join(',');
+	useLayoutEffect(() => {
+		const node = plot.current;
+		if (!node || !enabled || typeof ResizeObserver === 'undefined') return;
+		const numbers = Array.from(node.querySelectorAll('b'));
+		const measure = () => {
+			const width = node.clientWidth;
+			if (!width) return;
+			const ends: number[] = [];
+			const gap = numbers.length === 7 ? 2 : 0;
+            const slot = (width + gap) / numbers.length;
+			const offsets = numbers.map((label, i) => {
+				const size = label.offsetWidth;
+				if (!size) return { left: 0, row: 0 };
+				const center = (i + 0.5) * slot - gap / 2;
+				const start = Math.max(1, Math.min(center - size / 2, width - size - 1));
+				let row = 0;
+				while (row < ends.length && ends[row] + 4 > start) row++;
+				ends[row] = start + size;
+				return { left: start - center + size / 2, row };
+			});
+			const rows = Math.max(1, ends.length);
+			setLabels((old) =>
+				old?.rows === rows &&
+				old.offsets.length === offsets.length &&
+				offsets.every(({ left, row }, i) => old.offsets[i].left === left && old.offsets[i].row === row)
+					? old
+					: { rows, offsets },
+			);
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(node);
+		for (const label of numbers) observer.observe(label);
+		return () => observer.disconnect();
+	}, [enabled, counts, firstDay]);
+	return { plot, labels: enabled ? labels : undefined };
+}
+
 function Bars({
+	dashboard,
 	values,
 	labels,
 	keys,
 	pick,
 }: {
+	dashboard: boolean;
 	values: number[];
 	labels: string[];
 	keys: string[];
 	pick: (date: string) => void;
 }) {
 	const max = Math.max(1, ...values);
+	const layout = useCountLabels(values, dashboard, keys[0]);
 	return (
-		<div className={home('bars')} data-size={values.length} data-stagger={values.length > 7 && max >= 10}>
+		<div
+			ref={layout.plot}
+			className={home('bars')}
+			data-size={values.length}
+			data-stagger={!dashboard && values.length > 7 && max >= 10}
+			style={
+				layout.labels
+					? ({ '--review-labels': layout.labels.rows * 15 + 'px' } as React.CSSProperties)
+					: undefined
+			}
+		>
 			{values.map((count, i) => {
+				const offset = layout.labels?.offsets[i];
 				const date = keys[i],
 					title = label('dayCount', { date, count });
 				return (
 					<Button key={date} data-day={date} aria-label={title} disabled={!count} onClick={() => pick(date)}>
-						<b>{count || ''}</b>
+						<b style={offset ? { left: offset.left, bottom: offset.row * 15 } : undefined}>{count || ''}</b>
 						<span>
 							<i style={{ height: (count ? Math.max(5, (100 * count) / max) : 0) + '%' }} />
 						</span>
@@ -381,6 +443,7 @@ export function Review({
 				: 0,
 		[tasks, start, review.end, !!card],
 	);
+	const pager = <Pager title={title} change={move} nextDisabled={review.end > today} />;
 	const jump = (kind: NonNullable<import('./rows').Filters['range']>['kind']) => drill?.({ kind, start, period });
 	return (
 		<div
@@ -393,6 +456,7 @@ export function Review({
 						<Icon icon="chart-no-axes-column" />
 						{label('review')}
 					</h3>
+					{card && pager}
 					<div className={home('segments')}>
 						{(['week', 'month'] as const).map((p) => (
 							<Button
@@ -408,20 +472,29 @@ export function Review({
 						))}
 					</div>
 				</header>
-				<Pager title={title} change={move} nextDisabled={review.end > today} />
+				{!card && pager}
 				<div className={home('metrics')}>
 					{card ? (
 						<>
 							{card.metrics !== 'focus' && (
 								<>
 									<Button onClick={() => jump('all')}>
-										{tr('总数', 'Total')} {review.tasks.length + open}
+										<div>
+											<small>{tr('总数', 'Total')}</small>
+											<strong>{review.tasks.length + open}</strong>
+										</div>
 									</Button>
 									<Button onClick={() => jump('done')}>
-										{label('done')} {review.tasks.length}
+										<div>
+											<small>{label('done')}</small>
+											<strong>{review.tasks.length}</strong>
+										</div>
 									</Button>
 									<Button onClick={() => jump('open')}>
-										{tr('未完成', 'Open')} {open}
+										<div>
+											<small>{tr('未完成', 'Open')}</small>
+											<strong>{open}</strong>
+										</div>
 									</Button>
 								</>
 							)}
@@ -465,6 +538,7 @@ export function Review({
 					)}
 				</div>
 				<Bars
+					dashboard={!!card}
 					values={review.days.map((d) => d.count)}
 					keys={review.days.map((d) => formatDate(d.day))}
 					labels={review.days.map((d) =>

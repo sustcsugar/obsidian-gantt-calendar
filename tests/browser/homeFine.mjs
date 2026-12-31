@@ -79,7 +79,7 @@ export async function checkFine(page, root, mode) {
 		await card('projects')
 			.locator('[data-project-grid]')
 			.screenshot({ path: root + '/' + mode + '-names.png', scale: 'css' });
-		report.direct = await drag('projects', 0, 12 - gap(report.initial), true);
+		report.direct = await drag('projects', 0, -gap(report.initial), true);
 		report.gap = gap(report.direct);
 		await snap('placed');
 		report.down = await drag('annual', 0, 80);
@@ -88,26 +88,26 @@ export async function checkFine(page, root, mode) {
 		await snap('shorter');
 		console.log(JSON.stringify(report));
 		assert(report.titles.length >= 6 && report.titles.every(([, a, b]) => a > 10 && b >= 4));
-		assert(Math.abs(report.gap - 12) <= 1);
+		assert(Math.abs(report.gap) <= 1);
 		assert.equal(report.direct.projects[2], report.initial.projects[2]);
 		for (const k of ['review', 'focus', 'projects']) {
 			assert.deepEqual(report.direct[k], report.down[k]);
 			assert.deepEqual(report.up[k], report.down[k]);
 		}
-		assert(Math.abs(report.down.annual[3] - report.direct.annual[3] - 80) <= 4);
+		assert(Math.abs(report.down.annual[3] - report.direct.annual[3] - 80) <= 12);
 		assert(Math.abs(report.up.annual[3] - report.down.annual[3] + 120) <= 4);
 		await click('[data-layout-cancel]');
 		await edit();
 		assert.deepEqual(await boxes(), report.initial);
 		const smaller = await drag('projects', -121, 0);
-		await drag('projects', 0, 72 - gap(smaller), true);
+		await drag('projects', 0, -gap(smaller), true);
 		report.viaSmall = await drag('projects', 121, 0);
 		assert.deepEqual(report.viaSmall.projects, report.direct.projects);
-		report.fine = await drag('projects', -31, 8);
-		assert(Math.abs(report.fine.projects[2] - report.direct.projects[2] + 30) <= 2);
-		assert.equal(report.fine.projects[3] - report.direct.projects[3], 8);
+		report.fine = await drag('projects', -24, 24);
+		assert(Math.abs(report.fine.projects[2] - report.direct.projects[2] + 24) <= 2);
+		assert.equal(report.fine.projects[3] - report.direct.projects[3], 24);
 		report.final = await drag('annual', 0, -64);
-		assert.equal(report.final.annual[3], report.initial.annual[3] - 64);
+		assert(Math.abs(report.final.annual[3] - report.initial.annual[3] + 64) <= 12);
 		assert.deepEqual(report.final.projects, report.fine.projects);
 		await click('[data-layout-save]');
 		await el('[data-home-edit]').waitFor();
@@ -162,8 +162,8 @@ export async function checkFine(page, root, mode) {
 		await wait();
 		await edit();
 		const scaled = await boxes();
-		report.scaled = await drag('annual', 0, 32);
-		assert.equal(report.scaled.annual[3] - scaled.annual[3], 32);
+		report.scaled = await drag('annual', 0, 24);
+		assert.equal(report.scaled.annual[3] - scaled.annual[3], 24);
 		assert.deepEqual(report.scaled.projects, scaled.projects);
 		await click('[data-layout-cancel]');
 		console.log('PASS');

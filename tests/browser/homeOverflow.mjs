@@ -228,6 +228,7 @@ export async function checkHomeOverflow(page, dir, mode) {
 		const c = await dimensions();
 		report.heights = [a, b, c];
 		assert(b.height > a.height + 130 && c.height < b.height - 95, JSON.stringify(report.heights));
+		await history.locator('[data-move]').hover();
 		await history.locator('[data-layout-controls] button:nth-child(2)').click();
 		const title = '本周完成记录 · 设计与研发小组'.repeat(4);
 		await page.locator('[data-layout-panel] input').first().fill(title);
