@@ -71,7 +71,7 @@ class DocumentTooltip {
 	private observer?: MutationObserver;
 	private readonly unsubscribe: () => void;
 
-	constructor(private doc: Document, private win: Window & typeof globalThis) {
+	constructor(private doc: Document, private win: NonNullable<Document['defaultView']>) {
 		win.addEventListener('pagehide', this.release);
 		win.addEventListener('blur', this.cancel);
 		win.addEventListener('resize', this.cancel);
@@ -139,12 +139,12 @@ class DocumentTooltip {
 			});
 		}
 		if (!this.shell) {
-			this.shell = this.doc.createElement('div');
-			this.shell.className = TooltipClasses.block;
+			this.shell = this.doc.body.createDiv(TooltipClasses.block);
 			this.root = createRoot(this.shell);
+		} else {
+			this.doc.body.append(this.shell);
 		}
 		const shell = this.shell;
-		this.doc.body.append(shell);
 		this.mounted = true;
 		const position = () => {
 			if (this.active !== request) return;

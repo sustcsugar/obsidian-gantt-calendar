@@ -153,8 +153,8 @@ function Options({ card: c, mobile, change }: { card: Card; mobile: boolean; cha
 		</>
 	);
 }
-type Props = { mobile: boolean; annualFirst: boolean; onSave: () => void; children: (card: Card) => ReactNode };
-export function Editor({ mobile, annualFirst, children, onSave }: Props) {
+type Props = { mobile: boolean; annualFirst: boolean; onSave: () => void; onEditing?: (editing: boolean) => void; children: (card: Card) => ReactNode };
+export function Editor({ mobile, annualFirst, children, onSave, onEditing }: Props) {
 	const plugin = usePlugin();
 	useCalendarStore((s) => s.settingsVersion);
 	const layout = readLayout(plugin.settings, mobile);
@@ -227,6 +227,12 @@ export function Editor({ mobile, annualFirst, children, onSave }: Props) {
 	const opener = useRef<HTMLButtonElement | null>(null);
 	const lastKind = useRef<Kind | null>(null);
 	const editing = !!draft;
+	const showLayoutBar = editing && !layout.invalid;
+	useLayoutEffect(() => {
+		if (!showLayoutBar || !onEditing) return;
+		onEditing(true);
+		return () => onEditing(false);
+	}, [showLayoutBar, onEditing]);
 	const error = failed && <span role="alert">{tr('保存失败，请重试', 'Save failed. Try again.')}</span>;
 	useLayoutEffect(() => {
 		const node = panelRef.current;

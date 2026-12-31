@@ -78,8 +78,8 @@ function change(patch: Filters) {
 function clear() {
 	useCalendarStore.setState({ homeFilters: undefined });
 }
-type Props = { mobile: boolean; annualFirst: boolean; today: Date };
-export function Dashboard({ today, mobile, annualFirst }: Props) {
+type Props = { mobile: boolean; annualFirst: boolean; today: Date; onEditing?: (editing: boolean) => void };
+export function Dashboard({ today, mobile, annualFirst, onEditing }: Props) {
 	const plugin = usePlugin(),
 		projects = useProjectIndex(plugin.projects);
 	const drill = useCalendarStore((s) => s.homeFilters) ?? empty;
@@ -168,7 +168,7 @@ export function Dashboard({ today, mobile, annualFirst }: Props) {
 				</div>
 			)}
 			{!ready && !hasTasks && hasCards && Array.isArray(preview) && <IndexingTasks tasks={preview} />}
-			<Editor mobile={mobile} annualFirst={annualFirst} onSave={() => show(undefined)}>
+			<Editor mobile={mobile} onEditing={onEditing} annualFirst={annualFirst} onSave={() => show(undefined)}>
 				{(card) => {
 					if (!ready && card.kind !== 'focus' && card.kind !== 'memo')
 						return card.kind === 'tasks' && Array.isArray(preview) ? (

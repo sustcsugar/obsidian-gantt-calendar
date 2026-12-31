@@ -139,9 +139,21 @@ try {
 	await page.waitForSelector('[data-window-row="409"]');
 	assert.equal((await numbers()).at(-1),'410');
 	// A very narrow editor split can fit only the number column. Restore both pins on expansion.
-	await page.setViewportSize({width:242,height:640});
-	await frame();
-	await checkToolbar();
+	for (const [width, maxHeight] of [[320,146],[242,186]]) {
+		await page.setViewportSize({width,height:640});
+		await frame();
+		await checkToolbar();
+		assert.ok((await toolbar.boundingBox()).height <= maxHeight, 'no extra row at '+width);
+	}
+	for (const offset of [0, 80]) {
+		await scroll.evaluate((el,x)=>{el.scrollLeft=x;},offset);
+		await frame();
+		const title = await rows.first().locator('[data-field=description]').boundingBox();
+		const header = await head('description').boundingBox();
+		assert.deepEqual([title.x,title.width],[header.x,header.width]);
+		assert.equal((await rows.first().locator('[role=rowheader]').boundingBox()).x,(await scroll.boundingBox()).x);
+	}
+	await page.screenshot({path:resolve(output,'split-242.png')});
 	await scroll.evaluate(el=>{el.scrollLeft=el.scrollWidth;});
 	await frame();
 	assert.equal((await rows.first().locator('[role=rowheader]').boundingBox()).x,(await scroll.boundingBox()).x);

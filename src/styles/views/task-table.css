@@ -469,7 +469,15 @@
 	}
 	[data-table-row] .gc-tree-entry {
 		--gc-step: min(var(--tree-step), calc(40px / (var(--tree-levels) + 1)));
-		display: contents;
+		/* Sticky numbering needs a containing block spanning the entire scroll range.
+		   Reserve only the first two columns in the row's flex flow. */
+		position: relative;
+		left: auto;
+		z-index: auto;
+		flex-basis: 100%;
+		margin-inline-end: calc(var(--table-frozen) - 100%);
+		background: transparent;
+		box-shadow: none;
 	}
 	[data-table-row] .gc-tree-content { flex: 0 0 var(--table-title); }
 	[data-table-row] .gc-tree-leading {

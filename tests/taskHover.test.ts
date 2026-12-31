@@ -5,6 +5,9 @@ import type { GCTask } from '../src/types';
 import { TooltipProvider, useTaskTooltip } from '../src/ui/components/TooltipProvider';
 import { TooltipManager } from '../src/utils/tooltipManager';
 import { useCalendarStore } from '../src/ui/store/calendarStore';
+import { installObsidianDom } from './harness/obsidianDom';
+
+installObsidianDom();
 
 const note = { description: 'Synthetic', filePath: 'Fixture.md', fileName: 'Fixture', lineNumber: 1 } as GCTask;
 const popup = (doc = document) => doc.querySelector('.gc-task-tooltip');
@@ -106,6 +109,13 @@ it('isolates documents and ignores a previous owner after handoff', () => {
 	document.body.append(frame);
 	const other = frame.contentDocument!;
 	const win = frame.contentWindow!;
+	const createDiv = jest.fn((cls: string) => {
+		const el = other.createElement('div');
+		el.className = cls;
+		other.body.append(el);
+		return el;
+	});
+	Object.assign(other.body, {createDiv});
 	const remote = other.createElement('div');
 	other.body.append(remote);
 	const next = new TooltipManager(null);
@@ -127,6 +137,8 @@ it('isolates documents and ignores a previous owner after handoff', () => {
 		api.show(note, remote);
 		tick();
 		expect(popup(other)).toBeTruthy();
+		expect(createDiv).toHaveBeenCalledTimes(1);
+		expect(popup(other)).toBe(createDiv.mock.results[0].value);
 		act(() => { win.dispatchEvent(new Event('pagehide')); });
 		expect(popup(other)).toBeNull();
 		expect(popup()).toBeTruthy();

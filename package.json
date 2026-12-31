@@ -8,7 +8,7 @@
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
 		"lint": "eslint .",
 		"scan:eslint": "eslint --config scripts/eslint.scanner.config.mjs .",
-		"scan:css": "stylelint --config scripts/stylelint.scanner.config.mjs \"**/*.css\" --ignore-pattern \"**/{node_modules,dist,build,.git,.obsidian}/**\"",
+		"scan:css": "stylelint --config scripts/stylelint.scanner.config.mjs \"**/*.css\" --ignore-pattern \"**/{node_modules,dist,build,.git,.obsidian}/**\" && node scripts/check-review-css.mjs",
 		"scan": "npm run scan:eslint && npm run scan:css",
 		"postinstall": "node -e \"const fs=require('fs'),p='node_modules/obsidian-daily-notes-interface/node_modules/obsidian';if(fs.existsSync(p))fs.rmSync(p,{recursive:true})\"",
 		"test": "jest --verbose",

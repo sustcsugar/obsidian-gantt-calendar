@@ -1,4 +1,4 @@
-import { useRef, useLayoutEffect, type PointerEvent } from 'react';
+import { useRef, useLayoutEffect, type PointerEvent as ReactPointerEvent } from 'react';
 import { columns, gap, step, resizePatch, movePatch } from './geometry';
 import { minimumWidth, place, type Card } from './layout';
 
@@ -12,13 +12,16 @@ export function useHomeDrag(
 ) {
 	const stopDrag = useRef<(() => void) | undefined>(undefined);
 	useLayoutEffect(() => () => stopDrag.current?.(), [editing]);
-	function drag(e: PointerEvent<HTMLButtonElement>, card: Card, resize = false) {
+	function drag(e: ReactPointerEvent<HTMLButtonElement>, card: Card, resize = false) {
 		if (stopDrag.current || e.button !== 0) return;
 		const handle = e.currentTarget,
 			grid = handle.closest<HTMLElement>('[data-layout-grid]')!;
 		const x = e.clientX,
 			y = e.clientY;
-		const single = mobile || grid.ownerDocument.defaultView?.getComputedStyle(grid).display === 'flex';
+		const owner = grid.ownerDocument.defaultView;
+		if (!owner) return;
+		const win = owner;
+		const single = mobile || win.getComputedStyle(grid).display === 'flex';
 		// A handle sits at the top. Use the moving edge so even a task list
 		// taller than the viewport can swap with the next card in one gesture.
 		const index = visible.indexOf(card);
@@ -34,7 +37,6 @@ export function useHomeDrag(
 		// Grid identity survives sorting. Moving the handle itself can lose pointer capture.
 		const pointer = e.pointerId;
 		grid.setPointerCapture(pointer);
-		const win = grid.ownerDocument.defaultView ?? window;
 		let frame = 0,
 			dx = 0,
 			dy = 0,
@@ -104,7 +106,7 @@ export function useHomeDrag(
 			if (single) target = thresholds.filter((offset, i) => i !== index && offset < delta).length;
 			if (!frame && last !== (single ? String(target) : dx + '/' + dy)) frame = win.requestAnimationFrame(apply);
 		}
-		function sample(ev: globalThis.PointerEvent) {
+		function sample(ev: PointerEvent) {
 			if (ev.pointerId !== pointer) return;
 			dx = Math.round((ev.clientX - x) / unit);
 			clientY = ev.clientY;
@@ -116,6 +118,7 @@ export function useHomeDrag(
 			scroll?.removeEventListener('scroll', onScroll);
 			win.removeEventListener('keydown', key, true);
 			win.removeEventListener('blur', cancel);
+			win.removeEventListener('pagehide', cancel);
 			stopDrag.current = undefined;
 			if (grid.hasPointerCapture?.(pointer)) grid.releasePointerCapture(pointer);
 		}
@@ -144,6 +147,7 @@ export function useHomeDrag(
 		scroll?.addEventListener('scroll', onScroll);
 		win.addEventListener('keydown', key, true);
 		win.addEventListener('blur', cancel);
+		win.addEventListener('pagehide', cancel);
 	}
 	return drag;
 }

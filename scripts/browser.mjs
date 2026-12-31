@@ -659,6 +659,19 @@ async function homeCheck(widths) {
 			if(mobile){
 				await page.locator('[data-title-action=more]').tap();
 				await page.locator('[data-view=home]').tap();
+				const nav = page.locator('.gc-home nav').filter({has:page.locator('[data-home-edit], [data-layout-bar]')});
+				await nav.locator('[data-home-edit]').tap();
+				await nav.locator('[data-layout-bar]').waitFor();
+				assert.equal(await nav.locator('[data-nav-label]:visible').count(), 0);
+				assert.equal(await nav.locator('h2').isVisible(), (await nav.boundingBox()).width > 370);
+				assert(await nav.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
+				await nav.screenshot({path:dir+'/home-edit-'+width+'.png'});
+				await page.setViewportSize({width:480,height:960});
+				assert(await nav.locator('h2').isVisible());
+				await page.setViewportSize({width,height:960});
+				await nav.locator('[data-layout-cancel]').tap();
+				await nav.locator('[data-home-edit]').waitFor();
+				assert(await nav.locator('h2').isVisible());
 			}
 			// The annual widget can mount on approach in narrow single-column layouts.
 			await page.locator('[data-widget=annual]').scrollIntoViewIfNeeded();

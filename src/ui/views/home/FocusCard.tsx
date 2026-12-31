@@ -68,7 +68,7 @@ export function FocusCard({ statsFirst=false,range,filterDate,clock, today, task
 					}}>{label(value)}</Button>)}
 			<Button data-mode-choice="stats" aria-pressed={stats} onClick={() => showStats(true)}>{label('stats')}</Button>
 		</div>
-		{stats ? <FocusHistory filterDate={filterDate} range={range} clock={clock} projects={projects} today={today} scope={scope}/> : <div data-clock-panel>
+		{stats ? <FocusHistory filterDate={filterDate} range={range} clock={clock} projects={projects} today={today} scope={scope}/> : <div data-clock-panel data-resting={mode !== 'focus' || undefined}>
 		<Countdown clock={clock}/>
 		<label data-clock-length>{projectText('duration')}
 			<TextInput disabled={!!active} type="number" min="1" max="180" step="1" key={mode} defaultValue={clock.minutes(mode)}

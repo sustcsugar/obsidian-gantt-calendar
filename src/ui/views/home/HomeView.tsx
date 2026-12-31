@@ -237,6 +237,7 @@ export function HomeView({
 		return () => window.clearInterval(id);
 	}, []);
 
+	const [editing, setEditing] = useState(false);
 	const [nav, setNav] = useState<HTMLElement | null>(null);
 	if (embeddedTasks)
 		return (
@@ -247,7 +248,7 @@ export function HomeView({
 	return (
 		<div className={home()} data-mobile={mobile}>
 			{mobile && (
-				<nav ref={setNav}>
+				<nav ref={setNav} data-layout-editing={editing || undefined}>
 					<h2>
 						<Icon icon="house" />
 						{i18n.t('toolbar.leftButtons.home.label')}
@@ -278,7 +279,7 @@ export function HomeView({
 
 			{mobile ? (
 				<ToolbarTarget.Provider value={nav}>
-					<Dashboard today={today} mobile annualFirst={annualFirst} />
+					<Dashboard today={today} mobile onEditing={setEditing} annualFirst={annualFirst} />
 				</ToolbarTarget.Provider>
 			) : (
 				<Dashboard today={today} mobile={false} annualFirst={annualFirst} />
