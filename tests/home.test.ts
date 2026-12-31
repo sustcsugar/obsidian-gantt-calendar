@@ -37,6 +37,15 @@ test('completion history respects precision, leap days, checkbox state and actua
  expect(year.tags).toEqual([['work',2],['code',1]]);
  expect(portrait(index,2027).total).toBe(1);
 });
+test('month buckets include both endpoints and keep completion separate from scheduling',()=>{
+ const rows=[
+  '- [x] First #work 📅 2028-02-29 23:59 ✅ 2028-02-01',
+  '- [x] Last #work 📅 2028-03-01 ✅ 2028-02-29 23:59',
+  '- [x] Next 📅 2028-02-01 ✅ 2028-03-01',
+ ].map((line,i)=>parseSingleTaskLine(line,'demo.md','demo',i+1)!);
+ expect(portrait(buildReview(rows),2028).byMonth[1]).toEqual([rows[1],rows[0]]);
+ expect(plannedYear(rows,2028,2).byMonth[1]).toEqual([rows[0],rows[2]]);
+});
 test('annual plans anchor once, include Dec 31 times and previews, and skip cancelled rows',()=>{
  const rows=[
   '- [x] Cross year #release 🛫 2027-12-29 ⏳ 2027-12-30 📅 2027-12-31 23:59 ✅ 2028-01-01',

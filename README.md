@@ -149,6 +149,8 @@ On this device, each vault caches matching Markdown task lines, line numbers, pa
 
 ## Make it your own
 
+In **Home → Annual activity**, select a month to filter completion history by completion date or see plans by due date (falling back to scheduled date, then start date). Select another month to switch, or select the same month again to clear it.
+
 In **Home → Edit layout**, add multiple copies of a module, configure each one, and drag the handle to move it. Drag the diagonal handle to resize it on a wide desktop. On a phone, the first layout inherits desktop order and then saves separately. **Done** saves the current device layout. **Cancel** discards changes, including a reset. Disable a module to keep its settings. Deleting a disabled module removes only that configuration.
 
 In **Task review**, use the arrows in the title bar to change periods or select the date range to return to the current week or month. Select Total, Completed, Open or Focus minutes on the left to see details for that week or month in a dialog. The daily chart on the right still opens completion records on Home.

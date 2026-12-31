@@ -229,7 +229,7 @@ function WidgetBody({ today, annualFirst, filters, card, reveal, dismissDetails,
 	const [local, setLocal] = useState<Selection>(card.period === 'all' ? 'all' : 'period');
 	const scope = fixed || (card.follow && filters.project) || '';
 	const range = card.follow ? filters.range : undefined;
-	const date = card.follow ? filters.date : undefined;
+	const date = card.follow || card.kind === 'annual' ? filters.date : undefined;
 	const projection = useMemo(()=>projectView(pool,projects,hierarchy,state,false,now,settings.startOnMonday),
 		[pool,projects,hierarchy,state,now,settings.startOnMonday]);
 	const planFilter = useMemo(()=>{

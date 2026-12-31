@@ -274,7 +274,9 @@ describe('显式清空筛选后逐视图操作', () => {
 	const button = (name: string) => Array.from(document.querySelectorAll('button')).find(el => el.textContent === name)!;
 	const day = (date: number) => document.querySelector<HTMLElement>('[data-date="2026-12-' + date + '"]')!;
 	function yearCounts() {
-		return [14, 15, 16, 17, 18].map(date => Number(day(date).dataset.count));
+		const dates = Array.from(document.querySelectorAll('[data-plan-list] [data-record] > small'),
+			el => el.textContent);
+		return [14, 15, 16, 17, 18].map(day => dates.filter(date => date === '2026-12-' + day).length);
 	}
 
 	test.each([
@@ -690,7 +692,7 @@ describe('显式清空筛选后逐视图操作', () => {
 	}
 	const tagFilter = (name:string)=>toggleFilter('tags',name);
 
-	test('V04 年视图只计锚定日，忽略折叠、关系和汇总范围，点击进入当日', async () => {
+	test('V04 年视图只计锚定日，忽略折叠、关系和汇总范围，点击峰值日进入当日', async () => {
 		await switchTo('year');
 		expect(document.querySelector('[data-tag-timeline]')?.textContent).toContain('发布');
 		expect(document.querySelector('button[aria-label="' + i18n.t('toolbar.tagFilter.ariaLabel') + '"]')).toBeNull();
@@ -708,7 +710,7 @@ describe('显式清空筛选后逐视图操作', () => {
 		await click(button(i18n.t('common.save')));
 		await switchTo('year');
 		expect(yearCounts()).toEqual([0, 1, 1, 0, 2]);
-		await click(day(18));
+		await click(document.querySelector<HTMLElement>('.gc-home__best')!);
 		expect(card('复核')).toBeDefined();
 		expect(card('打包')).toBeDefined();
 	});

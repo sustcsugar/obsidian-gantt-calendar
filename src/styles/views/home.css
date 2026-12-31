@@ -76,7 +76,6 @@
 .gc-home [data-focus-history] {display:flex; flex-direction:column; gap:12px; min-width:0}
 .gc-home [data-timer] > .gc-home__segments button {padding-inline:3px;white-space:normal}
 .gc-home [data-plan-detail] {min-width:0;scroll-margin-block:60px 12px}
-.gc-home [data-plan-detail]:first-child {grid-column:1/-1}
 .gc-home__card p {color:var(--text-muted);font-size:13px;text-align:center;margin:14px auto}
 .gc-home__segments {display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--home-track)}
 .gc-home__segments button {flex:1;font-size:13px;font-weight:500;color:var(--text-muted)}

@@ -2,7 +2,6 @@ import { Tooltip } from '../../components/Tooltip';
 import { Button } from '../../components/Controls';
 import { TagTimeline } from './Insights';
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { generateMonthCalendar } from '../../../calendar/calendarGenerator';
 import { formatDate } from '../../../dateUtils/dateUtilsIndex';
 import { i18n } from '../../../i18n/i18n';
 import { isVirtualTask } from '../../../tasks/virtualTaskGenerator';
@@ -83,17 +82,19 @@ export function Annual({card,index,tasks,planSources,planFilter,today,annualFirs
 	const planDetail = useRef<HTMLDivElement>(null);
 	const [planned,setPlanned]=useState(annualFirst);
 	const [chosen,setYear]=useState(annualFirst?current.getFullYear():card?.year);
-	const [month,setMonth]=useState(annualFirst?current.getMonth():undefined);
-	const detail=useRef<HTMLElement>(null);
+	const [planMonth,setPlanMonth]=useState(annualFirst?current.getMonth():undefined);
+	const year=chosen??today.getFullYear();
+	const completed=typeof selection==='object'?selection:undefined;
+	const month=planned?planMonth:completed?.date.startsWith(year+'-') && completed.date.length===7
+		?Number(completed.date.slice(5))-1:undefined;
 	const reveal=useRef(false);
 	useLayoutEffect(()=>{
 		if(!reveal.current) return;
 		reveal.current=false;
-		const target = planTag || planDate ? planDetail.current : detail.current;
+		const target = planDetail.current;
 		target?.focus({preventScroll:true});
 		target?.scrollIntoView?.({block:'nearest'});
 	},[month,planTag,planDate]);
-	const year=chosen??today.getFullYear();
 	const limit=settings.recurringTaskDisplayLimit??5;
 	const monday=!!settings.startOnMonday;
 	const heat=settings.yearHeatmapEnabled??true;
@@ -114,18 +115,14 @@ export function Annual({card,index,tasks,planSources,planFilter,today,annualFirs
 			reveal.current = true;
 			setPlanDate(undefined);
 			setPlanTag(tag);
-			setMonth(selectedMonth === undefined ? undefined : selectedMonth - 1);
+			setPlanMonth(selectedMonth === undefined ? undefined : selectedMonth - 1);
 			return;
 		}
-		setMonth(undefined);
 		const date = selectedMonth ? year+'-'+String(selectedMonth).padStart(2,'0') : String(year);
 		pick({date,tag});
 	};
 	const grid=useMemo(()=>monthGrid(year,monday,data.activity),[year,monday,data]);
-	const calendar=useMemo(()=>month===undefined?undefined:generateMonthCalendar(year,month+1,monday),
-		[year,month,monday]);
 	const names=i18n.t('common.monthsAbbr') as unknown as string[];
-	const weekdays=i18n.t(monday?'views.yearView.weekdaysShortMon':'views.yearView.weekdaysShort') as unknown as string[];
 	const todayKey=formatDate(today);
 	const {best}=data;
 	const describe=(date:string,count:number)=>label(planned?'planCount':'dayCount',{date,count});
@@ -133,8 +130,12 @@ export function Annual({card,index,tasks,planSources,planFilter,today,annualFirs
 		clearPlan();
 		setYear(nextYear);
 		setPlanned(nextMode);
-		if(month!==undefined && !nextMode) select({date:formatDate(new Date(nextYear??today.getFullYear(),month,1),'yyyy-MM')});
-		else if(typeof selection==='object') select('period');
+		if(nextMode) {
+			setPlanMonth(month ?? (completed?.date.startsWith(year+'-') ? Number(completed.date.slice(5,7))-1 : undefined));
+			if(completed) select('period');
+		} else if(month!==undefined) {
+			select({date:formatDate(new Date(nextYear??today.getFullYear(),month,1),'yyyy-MM'),tag:completed?.tag});
+		} else if(completed) select('period');
 	};
 	const openDay=(date:Date)=>{
 		if(!planned) return pick({date:formatDate(date)});
@@ -150,7 +151,6 @@ export function Annual({card,index,tasks,planSources,planFilter,today,annualFirs
 	};
 	const style={
 		'--year-ink':`var(--gc-heat-${card?.palette||settings.yearHeatmapPalette||'blue'},var(--home-accent))`,
-		'--year-lunar':(settings.yearLunarFontSize??10)+'px',
 	} as CSSProperties;
 	return <div className={home('annual')} style={style} data-depth={heat&&!card?.flat?settings.yearHeatmap3DEnabled:0}>
 		<section className={home('card')} data-portrait>
@@ -171,17 +171,20 @@ export function Annual({card,index,tasks,planSources,planFilter,today,annualFirs
 				<span><strong>{data.active}</strong>{label(planned?'plannedDays':'active')}</span>
 				<span><strong>{data.streak}</strong>{label('streak')}</span>
 				{best && <Button className={home('best')} onClick={()=>{
-					setMonth(best.day.getMonth());
+					if(planned) setPlanMonth(best.day.getMonth());
 					openDay(best.day);
 				}}><Icon icon="sparkles"/>{label('best',{date:best.date,count:best.count})}<Icon icon="chevron-right"/></Button>}
 			</div>
 			<div className={home('months')}>
-				{grid.map(({key,lead,counts},m)=><Button key={key} data-month={key} aria-expanded={month===m}
+				{grid.map(({key,lead,counts},m)=><Button key={key} data-month={key} aria-pressed={month===m && !planDate}
 					aria-label={describe(key,data.months[m])} onClick={()=>{
-						clearPlan();
-						reveal.current=month!==m;
-						setMonth(month===m?undefined:m);
-						if(!planned) select(month===m?'period':{date:key});
+						const clear=month===m && !planDate;
+						if(planned) {
+							reveal.current=!clear;
+							setPlanDate(undefined);
+							setPlanMonth(clear?undefined:m);
+						} else if(clear) select(completed?.tag?{date:String(year),tag:completed.tag}:'period');
+						else select({date:key,tag:completed?.tag});
 					}}>
 					<span><b>{names[m]}</b><small>{data.months[m]}</small></span>
 					{heat && <span className={home('activity')} aria-hidden="true">
@@ -203,33 +206,11 @@ export function Annual({card,index,tasks,planSources,planFilter,today,annualFirs
 					onClick={()=>openTag(tag)}>#{tag} · {count}</Button>)}
 			</div>}
 		</section>
-		<div className={home('detail')} data-planned={planned}>
-			{calendar && month!==undefined && <section className={home('card')} ref={detail} tabIndex={-1} aria-label={grid[month].key}>
-				<header><h3>{grid[month].key}</h3>
-					<Button aria-label={label('collapseMonth')} onClick={()=>{clearPlan();setMonth(undefined);}}><Icon icon="x"/></Button>
-				</header>
-				<div className={home('dates')}>
-					{weekdays.map((name,i)=><small key={i}>{name}</small>)}
-					{calendar.days.filter(day=>day.isCurrentMonth).map(day=>{
-						const key=formatDate(day.date),count=grid[month].counts[day.day-1];
-						return <Button key={key} data-date={key} data-count={count} data-level={heat?level(count):0}
-							style={day.day===1?{gridColumnStart:grid[month].lead+1}:undefined}
-							aria-current={todayKey===key?'date':undefined}
-							aria-pressed={planned?planDate===key:typeof selection==='object' && selection.date===key}
-							aria-label={describe(key,count)} onClick={()=>openDay(day.date)}>
-							<span>{day.day}</span>
-							{settings.showLunar && <small data-festival={settings.showFestivals?day.festivalType:undefined}>{day.lunarText}</small>}
-							{settings.yearShowTaskCount!==false && count>0 && <b>{count}</b>}
-						</Button>;
-					})}
-				</div>
-			</section>}
-			{planned && (month!==undefined || planTag) &&
-				<div ref={planDetail} data-plan-detail tabIndex={-1}>
-					<PlannedList key={planDate ?? month} tasks={planTasks} monthly={month!==undefined} tag={planTag} clear={clearPlan}/>
-					{planDate && <Button className={home('chip')} onClick={clearPlan}>{planDate}<Icon icon="x" aria-label={label('clear')}/></Button>}
-				</div>}
-			{children}
-		</div>
+		{planned && (month!==undefined || planTag) &&
+			<div ref={planDetail} data-plan-detail tabIndex={-1}>
+				<PlannedList key={planDate ?? month} tasks={planTasks} monthly={month!==undefined} tag={planTag} clear={clearPlan}/>
+				{planDate && <Button className={home('chip')} onClick={clearPlan}>{planDate}<Icon icon="x" aria-label={label('clear')}/></Button>}
+			</div>}
+		{children}
 	</div>;
 }

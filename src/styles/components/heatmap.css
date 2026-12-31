@@ -1,4 +1,3 @@
-/* Month buttons open a calendar with full-size date controls. */
 .gc-home__annual {
 	grid-column:1/-1;
 	display:grid;
@@ -6,8 +5,7 @@
 	gap:16px;
 	min-width:0;
 }
-.gc-home [data-portrait],.gc-home__detail>section {scroll-margin-block:60px 12px}
-.gc-home__detail>section:focus {outline:none}
+.gc-home [data-portrait] {scroll-margin-block:60px 12px}
 .gc-home [data-portrait] header {gap:8px 16px;justify-content:flex-start}
 .gc-home [data-portrait] .gc-home__segments {margin-inline-start:auto}
 .gc-home [data-portrait] .gc-home__segments button {flex:auto;white-space:nowrap}
@@ -38,7 +36,7 @@
 	padding:6px;align-self:stretch;justify-content:flex-start;flex-direction:column;gap:7px;
 	border:1px solid transparent;
 }
-.gc-home__months button[aria-expanded=true] {
+.gc-home__months button[aria-pressed=true] {
 	border-color:var(--home-accent);
 	background:var(--home-tint);
 }
@@ -47,7 +45,7 @@
 	width:100%;font-size:13px;flex-wrap:wrap;
 }
 .gc-home__months b {font-weight:550}
-.gc-home__activity,.gc-home__dates {
+.gc-home__activity {
 	display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;width:100%;
 }
 .gc-home__activity {grid-template-rows:repeat(6,1fr)}
@@ -73,25 +71,6 @@
 .gc-home__legend {gap:10px}
 .gc-home__legend span {gap:4px}
 .gc-home__legend i {width:11px}
-.gc-home__detail {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px;align-items:start}
-.gc-home__detail>.gc-home__history:only-child,.gc-home__detail[data-planned=true]>.gc-home__history {grid-column:1/-1}
-.gc-home__dates {text-align:center;gap:4px}
-.gc-home__dates button {
-	display:flex;flex-wrap:wrap;align-content:center;gap:2px 4px;
-	padding:4px 1px;min-height:48px;
-	font-size:13px;background:color-mix(in srgb,var(--cell-fill,var(--home-track)) 34%,var(--background-primary));
-	border-bottom:3px solid var(--cell-fill,var(--home-track));
-}
-.gc-home__dates button[aria-current=date] {box-shadow:inset 0 0 0 1px var(--text-normal)}
-.gc-home__dates button[aria-pressed=true] {outline:2px solid var(--home-accent);outline-offset:-2px}
-.gc-home__dates b {
-	font-size:10px;line-height:1.5;overflow-wrap:anywhere;max-width:100%;min-width:15px;
-	background:var(--background-primary);color:var(--text-accent,var(--text-normal));border-radius:6px;padding-inline:2px;
-}
-.gc-home__dates button small {order:1;width:100%;font-size:var(--year-lunar);line-height:1.25;white-space:normal}
-.gc-home__dates [data-festival=solar] {color:var(--gc-festival-solar)}
-.gc-home__dates [data-festival=lunar] {color:var(--gc-festival-lunar)}
-.gc-home__dates [data-festival=solarTerm] {color:var(--gc-festival-solar-term)}
 .gc-home [data-plan-list] [data-record] svg {color:var(--text-muted)}
 @container (max-width:1060px) {
 	.gc-home__months {grid-template-columns:repeat(6,minmax(0,1fr));gap:4px 10px}
@@ -99,7 +78,6 @@
 	.gc-home__activity i {border-radius:3px}
 }
 @container (max-width:800px) {
-	.gc-home__detail {grid-template-columns:minmax(0,1fr)}
 	.gc-home__yearStats {gap:10px 20px}
 	.gc-home__yearStats>span {flex-direction:column;gap:3px}
 }
@@ -117,9 +95,6 @@
 	.gc-home__months {grid-template-columns:repeat(3,minmax(0,1fr))}
 	.gc-home__months button {padding:4px}
 	.gc-home__yearStats>span {flex:1;min-width:0;overflow-wrap:anywhere}
-	.gc-home__dates {gap:2px}
-	.gc-home__dates button {flex-direction:column;gap:1px}
-	.gc-home__dates b {order:2}
 	.gc-home [data-portrait] header {gap:8px}
 	.gc-home [data-portrait] h3 {font-size:15px}
 	.gc-home [data-portrait] .gc-home__pager button {min-width:34px}
